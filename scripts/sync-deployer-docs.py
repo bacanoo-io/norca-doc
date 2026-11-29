@@ -2,13 +2,43 @@
 # SPDX-License-Identifier: MPL-2.0
 """Embed the norca-deployer documentation into norca-doc (content/docs/deployer).
 
-Usage: python3 scripts/sync-deployer-docs.py [norca-deployer checkout, default ../norca-deployer]
+Usage:
+  python3 scripts/sync-deployer-docs.py [norca-deployer checkout]
+  python3 scripts/sync-deployer-docs.py --check [norca-deployer checkout]
 
-The pages are copied in full (not linked): front matter added, the H1 title
-moved into the front matter, links between the deployer pages rewritten to
-the norca-doc paths, and the example plans embedded with their content. The
-originals stay in the norca-deployer repository; run this again after they
-change.
+The checkout defaults to ../norca-deployer. The deployer's README.md, doc/*.md
+and examples/nodes/ are the only source of content/docs/deployer: a sync is a
+plain overwrite of that directory, so never edit the pages here; change the
+deployer's files and sync again. --check builds every page in memory and
+exits 1 with the list of the files of content/docs/deployer that differ from
+what a sync would write (or that a sync would not write), 0 when all equal;
+it writes nothing. The Deployer docs workflow runs it daily against the
+deployer's main branch.
+
+What a sync does:
+- copies the pages in full (not linked): front matter added (`origin:` names
+  the source file), the H1 title moved into the front matter;
+- rewrites the links between the deployer pages to the norca-doc paths, links
+  to the site (https://bacanoo-io.github.io/norca-doc/...) to paths of the
+  site, and links to source files to GitHub;
+- generates the section index (_index.md) from README.md, the Architecture
+  part of doc/README.md and one card per page;
+- generates the example pages from examples/nodes/ (the YAML and HCL plans
+  as tabs, further files below them).
+
+Markers in the deployer's Markdown (GitHub-flavoured Markdown that renders on
+GitHub as it is) that a sync translates; nothing inside a fenced code block
+is ever transformed:
+- `<!-- description: text -->` as the first paragraph after the H1: the
+  `description` of the front matter; the comment is removed. Without it the
+  description is the first sentence of the page.
+- `<!-- steps -->` ... `<!-- /steps -->` around an ordered list whose items
+  each start with a bold title (`1. **Write a plan.** text`): a Hextra steps
+  block. Each item becomes `### Title` followed by the rest of its first line
+  and its other lines, de-indented by the width of the list marker.
+- GitHub alerts (`> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`,
+  `[!CAUTION]`) stay as they are: Hextra renders them as callouts, like on
+  the other pages of this site.
 
 doc/gitops.md and the platform tree pages (doc/tree*.md) are not copied: the
 GitOps section (content/docs/gitops) is written by hand from them, and links
@@ -20,9 +50,9 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, '..', 'norca-deployer')
 DST = os.path.join(ROOT, 'content', 'docs', 'deployer')
 BASE = '/docs/deployer'
+SRC = None  # set by main()
 
 # (source file in doc/, target page, weight, linkTitle)
 PAGES = [
@@ -84,7 +114,8 @@ EXAMPLES = [
     ('cluster', 'Cluster', 'Three servers, Linux clients with Docker, a Windows client; firewall, PKI and SPIFFE, node labels and pools, secrets, NATS for the applications, an ACL policy for event stream readers.',
      [('YAML', 'examples/nodes/cluster.yaml', 'yaml'), ('HCL', 'examples/nodes/cluster.hcl', 'hcl'),
       ('policies/events-reader.hcl', 'examples/nodes/policies/events-reader.hcl', 'hcl'),
-      ('scripts/prepare-data-disk.sh', 'examples/nodes/scripts/prepare-data-disk.sh', 'bash')]),
+      ('scripts/prepare-data-disk.sh', 'examples/nodes/scripts/prepare-data-disk.sh', 'bash'),
+      ('scripts/windows-firewall.ps1', 'examples/nodes/scripts/windows-firewall.ps1', 'powershell')]),
     ('multi-datacenter', 'Several datacenters with NATS', 'One region over three datacenters: a server per datacenter, the event stream on the system bus with 3 replicas, a NATS cluster with one server per datacenter for the applications.',
      [('YAML', 'examples/nodes/multi-datacenter.yaml', 'yaml'), ('policies/events-reader.hcl', 'examples/nodes/policies/events-reader.hcl', 'hcl')]),
     ('local-dev', 'Local development node', 'Norca on the machine the deployer runs on, without SSH, on loopback only.',
@@ -107,8 +138,9 @@ SITE = 'https://bacanoo-io.github.io/norca-doc/'
 
 def rewrite_link(target):
     if target.startswith(SITE):
-        # A page of this site: a link within it.
-        return '/' + target[len(SITE):].rstrip('/')
+        # A page of this site: a link within it (its anchor kept).
+        path, _, anchor = target[len(SITE):].partition('#')
+        return '/' + path.rstrip('/') + ('#' + anchor if anchor else '')
     if re.match(r'^[a-z]+://', target) or target.startswith('#') or target.startswith('/'):
         return target
     path, _, anchor = target.partition('#')
@@ -141,6 +173,79 @@ def rewrite_links(text):
     return LINK_RE.sub(lambda m: '](' + rewrite_link(m.group(1)) + ')', text)
 
 
+FENCE_RE = re.compile(r'^\s*(```|~~~)')
+STEPS_OPEN = '<!-- steps -->'
+STEPS_CLOSE = '<!-- /steps -->'
+STEP_ITEM_RE = re.compile(r'^(\d+\.\s+)\*\*(.+?)\*\*[ \t]*(.*)$')
+
+
+def steps_block(lines, where):
+    """The lines of an ordered list between the steps markers as a Hextra steps block."""
+    items = []  # (title, width of the list marker, body lines)
+    fence = False
+    for line in lines:
+        m = None if fence else STEP_ITEM_RE.match(line)
+        if m:
+            items.append((m.group(2), len(m.group(1)), [m.group(3)] if m.group(3) else []))
+        elif items:
+            title, width, body = items[-1]
+            if line.strip() and not line.startswith(' ' * width):
+                raise SystemExit(f'{where}: a line of the steps item "{title}" is not indented '
+                                 f'by {width} spaces: {line!r}')
+            body.append(line[width:])
+        elif line.strip():
+            raise SystemExit(f'{where}: the steps block must start with an item "1. **Title.** ...": {line!r}')
+        if FENCE_RE.match(line):
+            fence = not fence
+    if not items:
+        raise SystemExit(f'{where}: an empty steps block')
+    out = ['{{% steps %}}', '']
+    for title, _, body in items:
+        while body and not body[0].strip():
+            body.pop(0)
+        while body and not body[-1].strip():
+            body.pop()
+        out += ['### ' + title, ''] + body + ['']
+    out.append('{{% /steps %}}')
+    return out
+
+
+def convert_steps(text, where):
+    """Translates the steps markers outside of fenced code blocks."""
+    lines = text.split('\n')
+    out = []
+    fence = False
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if not fence and line.strip() == STEPS_OPEN:
+            try:
+                j = lines.index(STEPS_CLOSE, i + 1)
+            except ValueError:
+                raise SystemExit(f'{where}: {STEPS_OPEN} without {STEPS_CLOSE}')
+            out += steps_block(lines[i + 1:j], where)
+            i = j + 1
+            continue
+        if not fence and line.strip() == STEPS_CLOSE:
+            raise SystemExit(f'{where}: {STEPS_CLOSE} without {STEPS_OPEN}')
+        if FENCE_RE.match(line):
+            fence = not fence
+        out.append(line)
+        i += 1
+    return '\n'.join(out)
+
+
+DESCRIPTION_RE = re.compile(r'<!-- description: (.+?) -->\n*', re.S)
+
+
+def take_description(body):
+    """The description marker at the top of a page body, and the body without it."""
+    m = DESCRIPTION_RE.match(body)
+    if not m:
+        return None, body
+    return ' '.join(m.group(1).split()).replace('"', "'"), body[m.end():]
+
+
 def split_title(text):
     lines = text.split('\n')
     assert lines[0].startswith('# '), lines[0]
@@ -151,7 +256,7 @@ def first_sentence(body):
     for para in body.split('\n\n'):
         p = para.strip()
         # A paragraph may start with inline code; a code block is skipped.
-        if p and not p.startswith(('#', '|', '```', '-', '>', '{{', '!', '1.')):
+        if p and not p.startswith(('#', '|', '```', '-', '>', '{{', '!', '1.', '<!--')):
             s = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', p.replace('\n', ' '))
             s = s.split('. ')[0].rstrip('.') + '.'
             return s.replace('"', "'")
@@ -175,14 +280,19 @@ def read(rel):
         return f.read().replace('\r\n', '\n')
 
 
-def write(rel, text):
-    path = os.path.join(DST, rel)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, 'w', encoding='utf-8', newline='\n') as f:
-        f.write(text)
+def page_parts(src):
+    """Title, description and body (markers translated) of a page of doc/."""
+    title, body = split_title(read('doc/' + src))
+    desc, body = take_description(body)
+    if desc is None:
+        desc = first_sentence(body)
+    return title, desc, convert_steps(body, 'doc/' + src)
 
 
-def main():
+def build():
+    """Every file of content/docs/deployer: {path relative to it: text}."""
+    out = {}
+
     # Section index: the deployer README (features, build, commands, state),
     # then the overview of doc/README.md (architecture), then the page cards.
     readme_title, readme = split_title(read('README.md'))
@@ -195,18 +305,18 @@ def main():
                     '\n## Examples\n\nComplete plans with a comment on every setting are in the '
                     '[examples](' + BASE + '/examples/) section, in YAML and HCL.\n',
                     readme, flags=re.S)
-    arch = overview.split('\n## Architecture in one picture\n', 1)[1]
+    readme = convert_steps(readme, 'README.md')
+    arch = convert_steps(overview.split('\n## Architecture in one picture\n', 1)[1], 'doc/README.md')
 
     cards = ['{{< cards >}}']
     # The icon of each card, in the order of CARD_ORDER.
     icons = ['play', 'refresh', 'adjustments', 'shield-check', 'server', 'cube', 'globe-alt', 'tag',
              'switch-horizontal', 'key', 'cube', 'server', 'globe', 'desktop-computer', 'cloud-upload']
     assert len(icons) == len(PAGES), 'one icon per page'
-    descs = {}
+    parts = {}
     titles = {}
     for src, slug, weight, link_title in PAGES:
-        t, b = split_title(read('doc/' + src))
-        descs[slug] = first_sentence(b)
+        parts[slug] = page_parts(src)
         titles[slug] = link_title
     for slug, icon in zip(CARD_ORDER, icons):
         cards.append(f'  {{{{< card link="{slug}" title="{titles[slug]}" icon="{icon}" >}}}}')
@@ -220,13 +330,13 @@ def main():
                          'rolling restarts, TLS and ACLs, packages, Rigger stacks and secrets.')
     index += rewrite_links(readme).rstrip() + '\n\n## Documentation\n\n' + '\n'.join(cards) + '\n\n'
     index += '## Architecture in one picture\n' + rewrite_links(arch)
-    write('_index.md', index)
+    out['_index.md'] = index
 
     for src, slug, weight, link_title in PAGES:
-        title, body = split_title(read('doc/' + src))
-        page = front_matter(title, link_title, weight, 'norca-deployer/doc/' + src, descs[slug])
+        title, desc, body = parts[slug]
+        page = front_matter(title, link_title, weight, 'norca-deployer/doc/' + src, desc)
         page += rewrite_links(body)
-        write(slug + '.md', page)
+        out[slug + '.md'] = page
 
     # Examples section with the full plans.
     rows = ['| Example | Content |', '| --- | --- |']
@@ -239,7 +349,7 @@ def main():
                  'scripts, policies) are relative to the plan file.\n\n' + '\n'.join(rows) + '\n\n'
                  'The cluster example reads the signing key of the Docker APT repository from `keys/docker.asc`; '
                  'download it from <https://download.docker.com/linux/debian/gpg> next to the plan.\n')
-    write('examples/_index.md', ex_index)
+    out['examples/_index.md'] = ex_index
 
     for i, (slug, title, desc, files) in enumerate(EXAMPLES, start=1):
         page = front_matter(title, None, i, 'norca-deployer/' + files[0][1], desc.replace('"', "'"))
@@ -256,8 +366,54 @@ def main():
             page += f'`{os.path.basename(path)}`:\n\n```{lang}\n{read(path).rstrip()}\n```\n'
         for label, path, lang in extras:
             page += f'\n## {label}\n\n```{lang}\n{read(path).rstrip()}\n```\n'
-        write(f'examples/{slug}.md', page)
+        out[f'examples/{slug}.md'] = page
+    return out
+
+
+def existing():
+    """The files now in content/docs/deployer: {path relative to it: text}."""
+    found = {}
+    for dirpath, _, names in os.walk(DST):
+        for name in names:
+            path = os.path.join(dirpath, name)
+            rel = os.path.relpath(path, DST).replace(os.sep, '/')
+            with open(path, encoding='utf-8') as f:
+                found[rel] = f.read().replace('\r\n', '\n')
+    return found
+
+
+def main(argv):
+    global SRC
+    check = '--check' in argv
+    args = [a for a in argv if a != '--check']
+    if len(args) > 1 or any(a.startswith('-') for a in args):
+        raise SystemExit(__doc__)
+    SRC = args[0] if args else os.path.join(ROOT, '..', 'norca-deployer')
+    files = build()
+
+    if check:
+        have = existing()
+        differ = sorted(rel for rel in files if have.get(rel) != files[rel])
+        extra = sorted(rel for rel in have if rel not in files)
+        if not differ and not extra:
+            print('content/docs/deployer is in sync with', SRC)
+            return 0
+        for rel in differ:
+            print(('differs: ' if rel in have else 'missing: ') + 'content/docs/deployer/' + rel)
+        for rel in extra:
+            print('not from the deployer: content/docs/deployer/' + rel)
+        print('content/docs/deployer is not in sync with', SRC,
+              '- run: python3 scripts/sync-deployer-docs.py <norca-deployer checkout>')
+        return 1
+
+    for rel, text in files.items():
+        path = os.path.join(DST, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(text)
     print('written to', DST)
+    return 0
 
 
-main()
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

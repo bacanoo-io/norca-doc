@@ -1,0 +1,58 @@
+# SPDX-FileCopyrightText: 2026 Norca contributors
+# SPDX-License-Identifier: MPL-2.0
+#
+# Checks that content/docs/deployer equals what scripts/sync-deployer-docs.py
+# writes from the main branch of norca-deployer (the only source of those
+# pages). A failure means "run the sync": the deployer docs changed, or a page
+# here was edited by hand (change the deployer's doc/ instead):
+#
+#   python3 scripts/sync-deployer-docs.py ../norca-deployer
+#
+# Actions are pinned by commit:
+#   actions/checkout v7.0.1.
+name: Deployer docs
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "content/docs/deployer/**"
+      - "scripts/sync-deployer-docs.py"
+      - ".github/workflows/deployer-docs.yml"
+  push:
+    branches: [main]
+    paths:
+      - "content/docs/deployer/**"
+      - "scripts/sync-deployer-docs.py"
+      - ".github/workflows/deployer-docs.yml"
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: In sync with norca-deployer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: norca-doc
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: bacanoo-io/norca-deployer
+          ref: main
+          path: norca-deployer
+          persist-credentials: false
+      - name: Compare content/docs/deployer with the deployer docs
+        working-directory: norca-doc
+        run: |
+          echo "norca-deployer main at $(git -C ../norca-deployer rev-parse --short HEAD)"
+          python3 scripts/sync-deployer-docs.py --check ../norca-deployer

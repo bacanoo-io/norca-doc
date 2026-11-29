@@ -42,9 +42,39 @@ Pages configuration (the repository's Pages source must be set to "GitHub Action
 | `content/docs/concepts/`, `job-specification/`, `configuration/`, `commands/`, `api/`, ... | Reference, adapted from the Nomad v1.6.5 documentation and extended with the Norca additions |
 | `content/docs/operations/` | Backups, seal and unseal, upgrades, monitoring |
 | `content/docs/design/` | The design documents of the Norca features (moved from the Norca repository's `docs/`) |
+| `content/docs/deployer/` | Norca Deployer, generated from the norca-deployer repository (see below) |
+| `content/docs/gitops/` | GitOps and the platform tree of the deployer, written by hand |
 | `layouts/` | Small overrides of the theme (attribution footer) |
 
 Diagrams are written in Mermaid (fenced `mermaid` code blocks), which Hextra renders in the browser.
+
+## Deployer documentation
+
+`content/docs/deployer/` is generated from the
+[norca-deployer](https://github.com/bacanoo-io/norca-deployer) repository (`README.md`, `doc/*.md`,
+`examples/nodes/`) by [`scripts/sync-deployer-docs.py`](scripts/sync-deployer-docs.py). The deployer's
+files are the only source: a sync overwrites the directory, so do not edit those pages here; change
+the deployer's Markdown and sync again. The GitOps section (`content/docs/gitops/`) is written by hand
+from the deployer's `doc/gitops.md` and `doc/tree*.md` and is not generated.
+
+```shell
+python3 scripts/sync-deployer-docs.py ../norca-deployer          # write content/docs/deployer
+python3 scripts/sync-deployer-docs.py --check ../norca-deployer  # exit 1 and list the files that differ
+```
+
+The sync adds the front matter, moves the H1 into it, rewrites the links to the paths of this site, and
+generates the section index (cards) and the example pages (tabs). The deployer's Markdown stays
+GitHub-flavoured Markdown; what the site shows differently is written with markers there:
+
+| In the deployer | On this site |
+| --- | --- |
+| `<!-- description: text -->` right after the H1 | The `description` of the front matter (otherwise the first sentence) |
+| `<!-- steps -->` and `<!-- /steps -->` around an ordered list of `1. **Title.** text` items | A `{{% steps %}}` block with a `### Title` per item |
+| GitHub alerts (`> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`) | Unchanged: Hextra renders them as callouts |
+
+The [Deployer docs workflow](.github/workflows/deployer-docs.yml) runs the check every day against the
+`main` branch of norca-deployer, on a manual run, and on changes to `content/docs/deployer/` or the
+script. A failure means: run the sync and commit the result.
 
 ## Licence and attribution
 
