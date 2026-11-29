@@ -75,6 +75,7 @@ The body of the block is taken as it is written, one level of indentation less: 
 | `secrets` | | Secrets and Variables written after the cluster is up |
 | `rigger` | | A Rigger stack applied after the cluster is up; `rigger.gitops` holds GitOps bindings |
 | `gitops` | | GitOps bindings, the same as `rigger.gitops` |
+| `tree` | | A tree of `norca-deployer tree` applied as the last stage, after the `rigger` section |
 | `inventory` | | Servers and clients |
 
 ## metadata
@@ -274,7 +275,6 @@ consul:
 
 See [DNS of the hosts: the consul domain](/docs/deployer/networking-and-tuning#dns-of-the-hosts-the-consul-domain).
 
-
 ## host_packages
 
 | Key | Default | Description |
@@ -354,10 +354,20 @@ Under `rigger.gitops` or the top-level `gitops`. A binding is an entry of `bindi
 | `enabled` | `false` | Run the bindings |
 | `debounce_duration` | `5s` | Pushes within it become one run of the daemon |
 | `log_buffer_size` | `200` | Entries of the log of the daemon |
+| `notifications[]` (`notification "name"` in HCL) | | Outgoing webhooks of the daemon, see [Notifications](/docs/gitops/daemon#notifications) |
+| `notifications[].url` | | Where the notification is posted; a secret (`!enc:`, `!file:`), an http or https URL |
+| `notifications[].format` | `json` | `json`, `slack` or `mattermost` |
+| `notifications[].events` | all | Of `applied`, `failed`, `degraded`, `drifted`, `healed`, `image-updated`, `image-failed` |
+| `notifications[].bindings` | all | The bindings whose events are sent |
 | `bindings[].name` | | Name of the binding; each name once |
 | `bindings[].namespace` | `default` | Namespace the stack is sent to: the one of its `rigger` block |
 | `bindings[].region` | the region of the server asked | Region the stack is sent to: the one of its `rigger` block |
-| `bindings[].values` | | Values of the variables of the stack |
+| `bindings[].values` | | Values of the variables of the stack; they win over `values_files` |
+| `bindings[].source` | | A published stack instead of a repository: `<namespace>/<name>` in the global registry, `<name>` in another; see [A published stack](/docs/gitops/stack-bindings#a-published-stack) |
+| `bindings[].version` | newest | Version constraint of the published stack |
+| `bindings[].registry` | `global` | Registry of the published stack |
+| `bindings[].values_files` | | Values files (`*.vars.hcl`) of the fetched subpath, merged in their order; not of a tree binding |
+| `bindings[].sync_registries` | | Registries the servers sync before the plan, in this order; a failed sync stops the run |
 | `bindings[].forgejo`, `gitea`, `github`, `gitlab` | | The repository, exactly one: `url`, `branch` or `ref`, `subpath` (the directory with the `stack.hcl`), `auth_secret`, `ssh_private_key`, `known_hosts`, `ca_cert_pem`, `insecure_skip_verify`; `api_url` (`github`), `project_path` (`gitlab`) |
 | `bindings[].verify.public_keys` | | Armored PGP public keys: the stack needs a commit or tag signed with one of them |
 | `bindings[].verify.enabled` | `true` | `false` turns the check off and keeps the keys |
@@ -367,8 +377,36 @@ Under `rigger.gitops` or the top-level `gitops`. A binding is an entry of `bindi
 | `bindings[].webhook.filter_tags` | | Patterns of the tags that run the binding; without it no tag does |
 | `bindings[].policy.mode` | `apply` | `apply`: the servers apply the stack, which needs `verify`; `plan-only`: they plan it, and the plan is logged |
 | `bindings[].policy.prune` | `false` | Uninstall the releases the stack owns and no longer has |
+| `bindings[].policy.poll_interval` | `60s` | How often the head of the branch or tag is looked at; at least `10s`, `off` never |
+| `bindings[].policy.max_failures` | `3` | Failed runs of a commit in a row before the binding is `Degraded`; `0` never |
+| `bindings[].policy.drift` | `report` | `heal`: a binding that applies sets a drifted release back to its deployed revision (a stack binding) |
+| `bindings[].policy.window` | — | Change window, e.g. `Mon-Fri 07:00-19:00 Europe/Budapest`: outside it a run only plans and a run at its opening applies ([GitOps](/docs/gitops/status-and-lifecycle)) |
+| `bindings[].policy.test` | `off` | `after-apply` runs the tests of the releases an apply installed or upgraded; a failed test fails the run (stack bindings) |
+| `bindings[].policy.on_test_failure` | `report` | `rollback` also rolls the upgraded releases back to their revision before the run; needs `test: after-apply` |
+| `bindings[].policy.cancel_on_shutdown` | `false` | Cancel the running operation of the binding when the daemon stops |
+| `bindings[].policy.drift_interval` | `5m` | How often the drift of the releases is looked at; at least `1m`, `off` never |
+| `bindings[].tree` | | `tree {}`: the binding applies a whole tree; its `subpath` is the root of the tree. See [Platform tree](/docs/gitops/tree-watch#tree-bindings-of-the-gitops-daemon) |
+| `bindings[].policy.auto_apply` | every kind | Of a tree binding: the kinds a stack's plan may change to be applied by the run; `[]` none |
+| `bindings[].policy.heal` | | Of a tree binding: the kinds whose drift is healed |
 
 A binding and its `policy` take no other key. See [GitOps](/docs/gitops/stack-bindings).
+
+## tree
+
+A tree of `norca-deployer tree` ([Platform tree](/docs/gitops/platform-tree)) that `apply` applies as its last stage, after the `rigger`
+section and the GitOps bindings, through the first server with the management token.
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `path` | | The root of the tree (its `tree.hcl`), relative to the plan; required |
+| `config` | | A startup configuration of the tree commands, relative to the plan: its `values` block and `limits` |
+| `region` | `metadata.region` | The region of the stacks |
+| `mode` | `apply` | `plan-only` plans the stacks and applies nothing |
+| `prune` | `false` | Allow deletes |
+| `prune_jobs`, `prune_data` | `false` | Also allow the deletes of jobs (purged) and of Variables, with `prune` |
+
+An ACL policy of `security.acl.policies`, a secret or Variable of `secrets.bootstrap`, or the stack of the `rigger`
+section that the tree has too stops the stage before anything is sent: two tools never own one object.
 
 ## node_scaling
 
