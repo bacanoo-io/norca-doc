@@ -172,6 +172,9 @@ runs it and records it:
 - **The last 10 operations of a stack are kept**; the leader deletes older finished ones. **The log of
   an operation goes with it**, also of one deleted through the object API: the leader purges it within
   a minute, as it does the log of a start that failed at its plan.
+- **The operations that have ended go with their namespace.** When the namespace of a stack is deleted
+  (after its releases were uninstalled, for example by a destroy), its ended operations are deleted
+  with it and their logs purged; a running operation keeps the namespace until it has ended.
 
 Operations are written by the servers only; they are read (and deleted) with the
 [Custom Objects HTTP API](/docs/api/objects): `/v1/objects/rigger.norca.io/Operation?namespace=shop`,

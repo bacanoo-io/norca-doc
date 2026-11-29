@@ -33,6 +33,13 @@ not deleted either. The command fails and says what holds the namespace, for
 example `contains at least one variable`. Deleting a namespace that does not
 exist fails with `namespace "<name>" not found`.
 
+(Norca) **The operations of Rigger stacks that have ended go with the namespace.**
+They are the history of stacks whose releases were uninstalled (a
+[stack destroy](/docs/api/rigger-stacks) leaves its last operations), so they
+don't keep it; their logs are purged within a minute. A release does keep it:
+uninstall it first. A running operation keeps it too, until it has ended
+(`has the running operation <name> of the stack <stack>`).
+
 ## General Options
 
 - `-address=<addr>`: The address of the Norca server. Overrides the `NORCA_ADDR`
