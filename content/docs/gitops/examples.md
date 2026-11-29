@@ -768,13 +768,17 @@ exist (add `platform.namespace.hcl` to `global/namespaces/` of the tree, next to
 ```shell
 norca var put -namespace platform nomad/jobs/norca-platform \
   config=@watch/norca-tree.hcl \
+  ca_cert=@certs/norca-ca.pem \
   git_token=@secrets/git-token \
+  signers_key=@keys/ops.asc \
   webhook_secret=@secrets/webhook-secret \
+  chat_webhook=@secrets/chat-webhook \
   api_token=@secrets/api-token
 ```
 
-The startup configuration also names `/secrets/norca-ca.pem`, `/secrets/ops.asc` and
-`/secrets/chat-webhook`: add a template for each to the job, from items of the same Variable.
+The job writes each item to the file under `/secrets/` that the startup configuration names: `ca_cert` to
+`norca-ca.pem`, `signers_key` (the public keys of the signers) to `ops.asc`, `chat_webhook` (the address of the
+chat webhook) to `chat-webhook`.
 
 ### The job
 
@@ -784,8 +788,11 @@ The startup configuration also names `/secrets/norca-ca.pem`, `/secrets/ops.asc`
 # tree watch as a Norca job: the platform watches itself from inside. One
 # instance; two would both apply. Its token is its workload identity
 # (NORCA_TOKEN), with the policy of tree-watch.acl.hcl bound to it. The
-# startup configuration and the files it names come from the Variable
-# nomad/jobs/norca-platform, never from the job file.
+# startup configuration and every file it names (the CA of the cluster, the
+# Git token, the public key of the signers, the webhook secret, the address
+# of the chat webhook) come from the Variable nomad/jobs/norca-platform,
+# never from the job file. Its items: config, ca_cert, git_token,
+# signers_key, webhook_secret, chat_webhook, api_token.
 job "norca-platform" {
   namespace   = "platform"
   datacenters = ["*"]
@@ -831,13 +838,28 @@ job "norca-platform" {
       }
 
       template {
+        destination = "secrets/norca-ca.pem"
+        data        = "{{ with nomadVar \"nomad/jobs/norca-platform\" }}{{ .ca_cert }}{{ end }}"
+      }
+
+      template {
         destination = "secrets/git-token"
         data        = "{{ with nomadVar \"nomad/jobs/norca-platform\" }}{{ .git_token }}{{ end }}"
       }
 
       template {
+        destination = "secrets/ops.asc"
+        data        = "{{ with nomadVar \"nomad/jobs/norca-platform\" }}{{ .signers_key }}{{ end }}"
+      }
+
+      template {
         destination = "secrets/webhook-secret"
         data        = "{{ with nomadVar \"nomad/jobs/norca-platform\" }}{{ .webhook_secret }}{{ end }}"
+      }
+
+      template {
+        destination = "secrets/chat-webhook"
+        data        = "{{ with nomadVar \"nomad/jobs/norca-platform\" }}{{ .chat_webhook }}{{ end }}"
       }
 
       template {
