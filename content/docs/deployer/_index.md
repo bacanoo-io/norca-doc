@@ -72,6 +72,8 @@ norca-deployer apply -c cluster-deploy.yaml
 | `pki issue-intermediate --name <name>` | Issue an intermediate CA signed by the cluster CA, for a system with a PKI of its own |
 | `pki issue-node-ca [--region <region>]` | Issue the name-constrained intermediate CA of a region, with which an operator signs the certificates of nodes that join by themselves |
 | `node-scaling install-script [--arch <arch>]` | Print the POSIX sh script that installs the norca binary, the CNI plugins, `norca-join` and the agent unit on a machine of the node scaling operator (for its image, or run at the first boot) |
+| `gitops run\|daemon\|status\|...` | Rigger stacks applied from Git repositories ([GitOps](/docs/gitops/stack-bindings)) |
+| `tree init\|validate\|plan\|apply\|import\|watch\|...` | The objects of a running platform from a directory tree, applied as Rigger stacks ([Platform tree](/docs/gitops/platform-tree)) |
 | `version` | Print the version |
 
 `-o json` prints a JSON document on stdout for scripts. Errors go to stderr as `[ERROR] ...`, never to stdout. Exit codes:
@@ -148,12 +150,12 @@ NORCA_E2E_SSH=127.0.0.1:2222 NORCA_E2E_USER=deploy NORCA_E2E_PASSWORD=... \
   {{< card link="adding-and-removing-nodes" title="Adding and removing nodes" icon="switch-horizontal" >}}
   {{< card link="secrets-and-policies" title="Secrets and ACL policies" icon="key" >}}
   {{< card link="rigger" title="Rigger stacks" icon="cube" >}}
-  {{< card link="gitops" title="GitOps" icon="code" >}}
   {{< card link="multi-datacenter" title="Several datacenters" icon="server" >}}
   {{< card link="multi-region" title="Multi-region" icon="globe" >}}
   {{< card link="windows" title="Windows nodes" icon="desktop-computer" >}}
   {{< card link="node-scaling-machines" title="Scaled machines" icon="cloud-upload" >}}
   {{< card link="examples" title="Examples" icon="document-text" >}}
+  {{< card link="/docs/gitops" title="GitOps and the platform tree" icon="code" >}}
 {{< /cards >}}
 
 ## Architecture in one picture

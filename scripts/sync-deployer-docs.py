@@ -9,6 +9,11 @@ moved into the front matter, links between the deployer pages rewritten to
 the norca-doc paths, and the example plans embedded with their content. The
 originals stay in the norca-deployer repository; run this again after they
 change.
+
+doc/gitops.md and the platform tree pages (doc/tree*.md) are not copied: the
+GitOps section (content/docs/gitops) is written by hand from them, and links
+to them go to its pages (GITOPS_PAGE_OF). Update that section by hand when
+they change.
 """
 import os
 import re
@@ -31,13 +36,44 @@ PAGES = [
     ('adding-and-removing-nodes.md', 'adding-and-removing-nodes', 8, 'Adding and removing nodes'),
     ('secrets-and-policies.md', 'secrets-and-policies', 9, 'Secrets and ACL policies'),
     ('rigger.md', 'rigger', 10, 'Rigger stacks'),
-    ('gitops.md', 'gitops', 11, 'GitOps'),
+    # Weight 11 was the GitOps page: GitOps is a section of its own now.
     ('multi-datacenter.md', 'multi-datacenter', 12, 'Several datacenters'),
     ('multi-region.md', 'multi-region', 13, 'Multi-region'),
     ('windows.md', 'windows', 14, 'Windows nodes'),
     ('node-scaling-machines.md', 'node-scaling-machines', 15, 'Scaled machines'),
+    ('supported-platforms.md', 'supported-platforms', 16, 'Supported systems'),
 ]
 PAGE_OF = {src: slug for src, slug, _, _ in PAGES}
+# The order of the cards on the index: the supported systems come right
+# after the security page.
+CARD_ORDER = ['getting-started', 'how-apply-works', 'configuration', 'security', 'supported-platforms',
+              'host-packages-and-scripts', 'networking-and-tuning', 'node-labels-and-pools',
+              'adding-and-removing-nodes', 'secrets-and-policies', 'rigger', 'multi-datacenter',
+              'multi-region', 'windows', 'node-scaling-machines']
+assert sorted(CARD_ORDER) == sorted(PAGE_OF.values()), 'one card per page'
+
+# GitOps and the platform tree are the GitOps section of norca-doc
+# (content/docs/gitops), written by hand there and not copied. Links of the
+# deployer pages to them go to the pages of that section; an anchor that is
+# not listed goes to the top of the page.
+GITOPS_BASE = '/docs/gitops'
+GITOPS_PAGE_OF = {
+    'gitops.md': 'stack-bindings',
+    'tree.md': 'platform-tree',
+    'tree-watch.md': 'tree-watch',
+    'tree-runbook.md': 'runbook',
+}
+GITOPS_ANCHORS = {
+    ('gitops.md', 'a-published-stack'): 'stack-bindings#a-published-stack',
+    ('gitops.md', 'policy'): 'stack-bindings#policy',
+    ('gitops.md', 'notifications'): 'daemon#notifications',
+    ('gitops.md', 'metrics'): 'daemon#metrics',
+    ('gitops.md', 'gitops-daemon'): 'daemon',
+    ('gitops.md', 'status-retries-and-pause'): 'status-and-lifecycle',
+    ('gitops.md', 'signed-commits-and-tags'): 'security#signed-commits-and-tags',
+    ('tree.md', 'a-tree-binding-of-the-gitops-daemon'): 'tree-watch#tree-bindings-of-the-gitops-daemon',
+    ('tree.md', 'placement-and-proxies'): 'placement-and-proxies',
+}
 
 # Example plans: slug, title, description, files (label, path, language). The
 # plans are in examples/nodes/ of the deployer; examples/platform/ describes a
@@ -83,6 +119,11 @@ def rewrite_link(target):
         return BASE + '/' + anchor
     if path in PAGE_OF:
         return BASE + '/' + PAGE_OF[path] + anchor
+    if path in GITOPS_PAGE_OF:
+        key = (path, anchor.lstrip('#'))
+        if key in GITOPS_ANCHORS:
+            return GITOPS_BASE + '/' + GITOPS_ANCHORS[key]
+        return GITOPS_BASE + '/' + GITOPS_PAGE_OF[path]
     if path == 'examples' or path == 'examples/':
         return BASE + '/examples/' + anchor
     if path.startswith('examples/'):
@@ -157,16 +198,21 @@ def main():
     arch = overview.split('\n## Architecture in one picture\n', 1)[1]
 
     cards = ['{{< cards >}}']
-    icons = ['play', 'refresh', 'adjustments', 'shield-check', 'cube', 'globe-alt', 'tag', 'switch-horizontal',
-             'key', 'cube', 'code', 'server', 'globe', 'desktop-computer', 'cloud-upload']
+    # The icon of each card, in the order of CARD_ORDER.
+    icons = ['play', 'refresh', 'adjustments', 'shield-check', 'server', 'cube', 'globe-alt', 'tag',
+             'switch-horizontal', 'key', 'cube', 'server', 'globe', 'desktop-computer', 'cloud-upload']
     assert len(icons) == len(PAGES), 'one icon per page'
     descs = {}
+    titles = {}
     for src, slug, weight, link_title in PAGES:
         t, b = split_title(read('doc/' + src))
         descs[slug] = first_sentence(b)
-    for (src, slug, weight, link_title), icon in zip(PAGES, icons):
-        cards.append(f'  {{{{< card link="{slug}" title="{link_title}" icon="{icon}" >}}}}')
+        titles[slug] = link_title
+    for slug, icon in zip(CARD_ORDER, icons):
+        cards.append(f'  {{{{< card link="{slug}" title="{titles[slug]}" icon="{icon}" >}}}}')
     cards.append('  {{< card link="examples" title="Examples" icon="document-text" >}}')
+    # GitOps and the platform tree have a section of their own.
+    cards.append('  {{< card link="' + GITOPS_BASE + '" title="GitOps and the platform tree" icon="code" >}}')
     cards.append('{{< /cards >}}')
 
     index = front_matter('Norca Deployer', 'Deployer', 9, 'norca-deployer/README.md',

@@ -1,0 +1,456 @@
+---
+title: "Stack bindings"
+linkTitle: "Stack bindings"
+weight: 2
+description: "A stack binding applies a Rigger stack from a Forgejo, Gitea, GitHub or GitLab repository, or a published stack of a registry: every key of a binding and its policy, the repository settings of each provider, values, registries, gitops run, and bindings on apply."
+---
+
+A **stack binding** ties one stack directory of a Git repository, the directory with a `stack.hcl`, to a
+namespace and a region of a cluster. Its runs fetch the directory into memory, check its signature, and
+have the servers plan and apply the stack (see [How it works](/docs/gitops/architecture)). A binding is
+configured in a [deployment plan](/docs/deployer/configuration) of `norca-deployer`, and run three ways:
+
+- once, with [`gitops run`](#gitops-run);
+- on every `apply` of the plan ([on apply](#on-apply));
+- on every push and poll, by the [GitOps daemon](/docs/gitops/daemon).
+
+## A first binding
+
+```hcl
+rigger {
+  gitops {
+    enabled           = true
+    log_buffer_size   = 500
+    debounce_duration = "5s"
+
+    binding "platform" {
+      namespace = "platform"
+      region    = "eu-1"
+
+      forgejo {
+        url         = "https://forgejo.internal/acme/platform-env.git"
+        branch      = "main"
+        subpath     = "stacks/platform"
+        auth_secret = "!enc:v1:aes-gcm:..."
+        ca_cert_pem = "!file:certs/internal-ca.pem"
+      }
+
+      verify {
+        public_keys = ["!file:keys/ops.asc"]
+      }
+
+      webhook {
+        secret_key      = "!enc:v1:aes-gcm:..."
+        events          = ["push"]
+        filter_branches = ["main"]
+      }
+
+      policy {
+        mode  = "apply"
+        prune = false
+      }
+
+      values = {
+        replicas = 5
+      }
+    }
+  }
+}
+```
+
+The repository holds the stack:
+
+```text
+platform-env/
+└── stacks/
+    └── platform/
+        ├── stack.hcl          # rigger { name = "platform", namespace = "platform", region = "eu-1" }
+        ├── variables.hcl
+        ├── rigger.lock.hcl    # written by rigger stack sync
+        ├── values/
+        │   └── prod.vars.hcl
+        └── modules/
+            └── web/           # a module of the stack's own
+```
+
+**Nothing runs without `enabled = true`.** Bindings are under `rigger.gitops` or a top-level `gitops`
+block, in HCL or YAML; a `rigger` section may hold bindings only, without a stack of the plan. A key that a
+binding or its `policy` does not have is refused.
+
+The same binding in YAML:
+
+```yaml
+rigger:
+  gitops:
+    enabled: true
+    bindings:
+      - name: platform
+        namespace: platform
+        region: eu-1
+        forgejo:
+          url: https://forgejo.internal/acme/platform-env.git
+          branch: main
+          subpath: stacks/platform
+          auth_secret: "!enc:v1:aes-gcm:..."
+        verify:
+          public_keys: ["!file:keys/ops.asc"]
+        webhook:
+          secret_key: "!enc:v1:aes-gcm:..."
+          filter_branches: [main]
+        policy:
+          mode: apply
+        values:
+          replicas: 5
+```
+
+In YAML, quote a value that starts with `!` (`"!enc:..."`, `"!file:..."`): unquoted, YAML reads it as a tag.
+
+## The gitops block
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `enabled` | `false` | Run the bindings |
+| `debounce_duration` | `5s` | Pushes within it become one run of the daemon |
+| `log_buffer_size` | `200` | Entries of the in-memory log of the daemon, shared by the bindings |
+| `binding "<name>"` (YAML: `bindings[]` with `name`) | | The bindings; each name once |
+| `notification "<name>"` (YAML: `notifications[]`) | | Outgoing webhooks of the daemon, see [Notifications](/docs/gitops/daemon#notifications) |
+
+## The keys of a binding
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `namespace` | `default` | Namespace the stack is sent to: the one of the `rigger` block of its `stack.hcl` |
+| `region` | the region of the server asked | Region the stack is sent to: the one of its `rigger` block |
+| `forgejo`, `gitea`, `github`, `gitlab` | | The repository; exactly one of them ([below](#the-repository)) |
+| `provider` | the repository block's | `forgejo`, `gitea`, `github` or `gitlab`; it only needs to be set when it differs from the block |
+| `values` | | Values of the variables of the stack; they win over `values_files` per variable |
+| `values_files` | | Values files (`*.vars.hcl`) of the fetched subpath, merged in their order |
+| `sync_registries` | | Registries the servers sync before the plan, in this order; a failed sync stops the run |
+| `source`, `version`, `registry` | | A [published stack](#a-published-stack) instead of a repository |
+| `verify` | | The keys a commit or tag must be signed with ([Security](/docs/gitops/security#signed-commits-and-tags)) |
+| `webhook` | | The pushes that run the binding in the [daemon](/docs/gitops/daemon#webhooks) |
+| `policy` | | What a run does ([below](#policy)) |
+| `tree` | | `tree {}` makes the binding a [tree binding](/docs/gitops/tree-watch#tree-bindings-of-the-gitops-daemon): its `subpath` is the root of a tree |
+
+A stack names its releases, and sets `atomic` and `max_history` for each module, in its own `stack.hcl`:
+a binding has no keys for them.
+
+The name of a binding is the name of its status Variable (`gitops/<name>/status`) and appears in the logs,
+the metrics and the notifications.
+
+## The repository
+
+Each provider has a block with the same keys; `github` adds `api_url` and `gitlab` adds `project_path`.
+
+| Key | Description |
+| --- | --- |
+| `url` | Repository URL, `http(s)` or SSH. Required. |
+| `branch` | The branch to fetch; by default `main` |
+| `ref` | Any revision to fetch, instead of a branch |
+| `subpath` | The directory of the stack (it has the `stack.hcl`); it may not leave the repository |
+| `auth_secret` | The token of the provider |
+| `ssh_private_key`, `known_hosts` | The deploy key of an SSH URL; without `known_hosts`, those of the user apply |
+| `ca_cert_pem`, `insecure_skip_verify` | The TLS of the Git host |
+| `api_url` (`github`) | API of a GitHub Enterprise Server; by default `https://<host>/api/v3` |
+| `project_path` (`gitlab`) | The project, when it differs from the path of the URL |
+
+**Secrets in the plan.** `!enc:` values are decrypted with the master key of the plan (`--secret-key`,
+`--secret-key-file` or `NORCA_DEPLOYER_SECRET_KEY`), and a value that can't be decrypted is an error.
+`!file:` reads a file relative to the plan, for `ca_cert_pem`, `ssh_private_key`, `known_hosts`,
+`auth_secret` and `secret_key` (and the `public_keys` of `verify`).
+
+{{< tabs >}}
+
+{{< tab name="Forgejo" >}}
+
+```hcl
+forgejo {
+  url         = "https://forgejo.example.com/acme/platform-env.git"
+  branch      = "main"
+  subpath     = "stacks/platform"
+  auth_secret = "!enc:v1:aes-gcm:..."      # an access token with read on the repository
+}
+```
+
+{{< /tab >}}
+
+{{< tab name="Gitea" >}}
+
+```hcl
+gitea {
+  url         = "https://gitea.example.com/acme/platform-env.git"
+  branch      = "main"
+  subpath     = "stacks/platform"
+  auth_secret = "!file:secrets/gitea-token"
+  ca_cert_pem = "!file:certs/internal-ca.pem"
+}
+```
+
+{{< /tab >}}
+
+{{< tab name="GitHub" >}}
+
+```hcl
+github {
+  url         = "https://github.example.com/acme/platform-env.git"
+  api_url     = "https://github.example.com/api/v3"   # GitHub Enterprise Server; leave out for github.com
+  branch      = "main"
+  subpath     = "stacks/platform"
+  auth_secret = "!enc:v1:aes-gcm:..."                 # a fine-grained token with contents: read
+}
+```
+
+{{< /tab >}}
+
+{{< tab name="GitLab" >}}
+
+```hcl
+gitlab {
+  url          = "https://gitlab.example.com/platform/envs/acme.git"
+  project_path = "platform/envs/acme"                 # only when it differs from the path of the URL
+  branch       = "main"
+  subpath      = "stacks/platform"
+  auth_secret  = "!enc:v1:aes-gcm:..."                # a project access token with read_repository
+}
+```
+
+{{< /tab >}}
+
+{{< tab name="SSH" >}}
+
+```hcl
+forgejo {
+  url             = "ssh://git@forgejo.example.com:2222/acme/platform-env.git"
+  branch          = "main"
+  subpath         = "stacks/platform"
+  ssh_private_key = "!file:keys/deploy_ed25519"       # a read-only deploy key
+  known_hosts     = "!file:keys/known_hosts"
+}
+```
+
+{{< /tab >}}
+
+{{< /tabs >}}
+
+## Policy
+
+```hcl
+policy {
+  mode           = "plan-only"   # apply (default) | plan-only
+  prune          = true          # default false
+  poll_interval  = "60s"         # default 60s, at least 10s; "off" never
+  max_failures   = 3             # failed runs of a commit in a row before Degraded; 0 never
+  drift          = "report"      # report (default) | heal
+  drift_interval = "5m"          # default 5m, at least 1m; "off" never
+  window         = "Mon-Fri 07:00-19:00 Europe/Budapest"   # optional change window
+  test           = "after-apply" # off (default) | after-apply
+  on_test_failure = "rollback"   # report (default) | rollback; needs test = "after-apply"
+  cancel_on_shutdown = false     # default false
+}
+```
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `mode` | `apply` | `apply`: the servers apply the stack, which needs a `verify` block. `plan-only`: the run stops after the plan and logs it: the releases to install, upgrade and remove, the secrets and the generated values |
+| `prune` | `false` | Uninstall the releases the stack owns and no longer has. Without it they stay and the plan says so; a stack that differs from the cluster only by such releases is in sync |
+| `poll_interval` | `60s` | How often the daemon looks at the head of the branch or tag; at least `10s`, `off` never |
+| `max_failures` | `3` | Failed runs of a commit in a row before the binding is `Degraded`; `0` never |
+| `drift` | `report` | `heal`: a binding that applies sets a drifted release back to its deployed revision ([Drift and heal](/docs/gitops/drift-and-heal)) |
+| `drift_interval` | `5m` | How often the drift of the releases is looked at; at least `1m`, `off` never |
+| `window` | none | A [change window](/docs/gitops/change-windows-and-freeze): outside it a run only plans |
+| `test` | `off` | `after-apply` runs the tests of the releases an apply installed or upgraded ([release tests](/docs/gitops/status-and-lifecycle#release-tests)) |
+| `on_test_failure` | `report` | `rollback` also rolls the upgraded releases back to their revision before the run |
+| `cancel_on_shutdown` | `false` | Cancel the running operation of the binding when the daemon stops |
+| `auto_apply`, `heal` | | Keys of a [tree binding](/docs/gitops/tree-watch#tree-bindings-of-the-gitops-daemon) only |
+
+**A binding with `mode = "apply"` needs a `verify` block.** The servers evaluate a stack in their own
+process: a stack that exhausts its memory ends the leader, and applying on every push would put that within
+reach of everyone who can push. So the servers are sent to apply only what a signed commit or tag vouches
+for. A binding with `plan-only` needs no `verify`. See [Security](/docs/gitops/security).
+
+## Values, values files and registries
+
+```hcl
+binding "shop" {
+  namespace       = "shop"
+  values_files    = ["values/common.vars.hcl", "values/prod.vars.hcl"]
+  values          = { replicas = 5 }        # wins over the files, per variable
+  sync_registries = ["global", "acme"]      # synced by the servers before the plan, in this order
+
+  forgejo {
+    url     = "https://git.example.com/acme/shop.git"
+    subpath = "deploy/stack"
+  }
+
+  policy {
+    mode = "plan-only"
+  }
+}
+```
+
+- **`values_files`** are files of the fetched subpath (`*.vars.hcl`), merged in their order; `values` of
+  the binding win per variable. A values file holds plain values only, no secrets: those belong in the
+  secret store or in a `secret` block of the stack (see [stack language](/docs/rigger/stack-language)).
+- **`sync_registries`** has the servers sync these registries before the plan; a sync that fails stops the
+  run. Syncing moves what a registry offers, never the versions of the stack: its lock file names them.
+- **Outputs.** After an apply the outputs of the stack are logged, the sensitive ones left out, and an output
+  `next_steps` is shown as text, as `rigger` does after an install. The binding status keeps them.
+
+## A published stack
+
+A binding with `source` instead of a repository applies a stack **published in a registry**. The servers
+fetch it and check its signatures against the trusted keys of the registry, so the binding needs no
+`verify` block, even in mode `apply`.
+
+```hcl
+binding "data" {
+  namespace       = "data"
+  source          = "acme/data-platform"   # <namespace>/<name> in the global registry
+  version         = "~> 1.2"               # a constraint; default: the newest
+  # registry      = "acme"                 # another registry the servers synced: source is then <name>
+  sync_registries = ["global"]             # the poll syncs the registry to see new versions
+  values          = { tier = "prod" }
+
+  policy {
+    mode          = "apply"
+    poll_interval = "5m"
+  }
+}
+```
+
+- **What a run applies.** The deployer asks the servers which version the constraint names (the newest
+  that meets it in the registry as last synced, `GET /v1/rigger/registry/<registry>/stack`) and sends the
+  source with that exact version; plan and apply agree on it. The version takes the place of the commit in
+  the status, the log and the notifications.
+- **New versions.** The poll resolves the constraint and runs a version the binding has not applied. The
+  servers sync no registry by themselves: with the registry in `sync_registries` the poll syncs it first (the
+  token then needs to sync registries); without it, a new version is seen after someone syncs the registry
+  (`rigger registry sync`).
+- A published stack has no webhook, no `verify` block, no `values_files` and no `tree`; `values` give its
+  variables. `gitops rollback` takes a version for `--commit`, and by default the version applied before.
+
+See [Publishing and signing](/docs/rigger/publishing) for how a stack is published.
+
+## Tokens
+
+The deployer reaches the cluster with `--server` or `NORCA_ADDR`, its token from `NORCA_TOKEN`
+(`--norca-token-env` names another variable), its CA from `--norca-ca-cert` or `NORCA_CACERT`.
+
+| A binding that | needs in the namespace of the stack |
+| --- | --- |
+| applies | object `write` on `rigger.norca.io/Release`, object `read` on `rigger.norca.io/Operation`, and the rights of every resource of its releases |
+| only plans | object `read` on `rigger.norca.io/Release`, and the right to read what the plan compares: `read-job` for jobs, `read` on the paths of Variables, `read-secret` for the stack's secrets and generated values |
+| uses modules of a registry | object `read` on `rigger.norca.io/Registry` |
+| syncs registries (`sync_registries`) | the right to sync them |
+| runs in the daemon | `read` and `write` on the Variable `gitops/<binding>/status` (and `gitops/<binding>/image-updates`) |
+| reports drift / heals it | `read` on the releases / `write` on them |
+
+A plan-only token can't apply: it is the safe token for a first daemon, and for the plans of pull requests.
+See [Permissions of Rigger](/docs/rigger/permissions#what-each-operation-needs).
+
+## gitops run
+
+`gitops run` runs one binding once, in the foreground, and exits with the outcome.
+
+```shell
+norca-deployer gitops run \
+  --provider forgejo --url https://forgejo.internal/acme/platform-env.git \
+  --branch main --subpath stacks/platform --token-env GIT_TOKEN \
+  --verify-key-file keys/ops.asc \
+  --namespace platform --var replicas=5
+```
+
+Without `--url` it runs a binding of the plan (`--binding`, by default the first), and the flags override it.
+
+| Flag | Description |
+| --- | --- |
+| `--binding NAME` | The binding of the plan to run (default: the first) |
+| `--provider` | `forgejo`, `gitea`, `github`, `gitlab` |
+| `--url` | The repository URL |
+| `--branch`, `--tag`, `--ref`, `--commit` | What to fetch (default: the branch `main`) |
+| `--subpath` | The directory of the stack within the repository |
+| `--token-env NAME`, `--token`, `--username`, `--password` | The credentials of the Git host; prefer `--token-env` (arguments are visible to other processes); `--token` and `--password` take `!enc:` values |
+| `--ssh-key-file`, `--known-hosts-file` | A deploy key and the host keys of an SSH URL |
+| `--ca-cert`, `--insecure-skip-tls-verify` | The TLS of the Git host |
+| `--api-url` | The API of a GitHub Enterprise Server or a GitLab instance |
+| `--namespace`, `--region` | Where the stack is sent: those of its `rigger` block |
+| `--mode apply\|plan-only` | The mode of this run (default: the binding's, else `apply`) |
+| `--prune` | Uninstall the releases the stack owns and no longer has |
+| `--var name=value` | A variable of the stack as text (repeatable); the servers convert it to the type of the variable |
+| `--verify-key-file FILE` | An armored PGP public key the commit or tag must be signed with (repeatable) |
+| `--no-verify` | Skip the signature check of the binding once; only with `--mode plan-only` |
+| `--adopt` | Take over releases another stack or package manager owns, for this run only |
+| `--tree-config FILE` | A startup configuration of the tree commands: its placement and proxies are used, and a tree binding reads its values and limits from it |
+| `--server`, `--norca-token-env`, `--norca-ca-cert`, `--norca-insecure-skip-tls-verify` | The cluster |
+
+- A run that applies needs `--verify-key-file`, or the `verify` block of its binding.
+- `--adopt` exists for the first takeover of releases installed by hand. A binding never adopts by itself:
+  a push must not take over releases.
+
+## On apply
+
+`norca-deployer apply` runs every binding of the plan after the stack of the plan (its post-cluster
+stage): it fetches the stack, the servers plan it, and a stack that is not in sync is applied, or, with
+`plan-only`, its plan is shown. It runs through the CLI of the first server, which must run Linux; on a
+first server that runs Windows `apply` fails at this step, while `gitops run` works. See
+[How apply works](/docs/deployer/how-apply-works).
+
+A tree is applied by `apply` too, as its last stage, with the `tree` block of the plan
+([Platform tree next to a node plan](/docs/gitops/platform-tree#next-to-a-node-plan)).
+
+## Pull requests: checks in CI
+
+A pull request is checked before it is merged, by the `rigger` program in the CI of the repository. The
+first checks need no cluster:
+
+```shell
+rigger fmt --check .                       # every .hcl file formatted
+rigger stack validate stacks/platform      # the stack evaluates, its lock file fits
+rigger module test modules/web             # the tests of the stack's own modules
+```
+
+A plan against the cluster needs a token that may read (the plan-only token of the binding is enough):
+
+```shell
+NORCA_ADDR=https://norca.example:4646 NORCA_TOKEN=$PLAN_TOKEN \
+  rigger stack plan stacks/platform --server --values values/prod.vars.hcl
+```
+
+`rigger stack plan` exits with 0 when nothing would change, 2 when something would, and 1 on an error; a
+CI step that should fail on an error only treats 2 as a success. For a tree, `norca-deployer tree plan
+--detailed-exitcode --out plan.json` does the same for every stack and keeps the plan for the apply
+([tree commands](/docs/gitops/tree-commands#saved-plans)).
+
+## Without a network: bundles
+
+A cluster that reaches no module source gets its modules from a [bundle](/docs/rigger/registries); the
+daemon needs a Git server it can reach and nothing else.
+
+{{% steps %}}
+
+### Create the bundle
+
+Where the sources are reachable, after `rigger stack sync` has written the lock file:
+
+```shell
+rigger bundle create stacks/platform -o platform.riggerbundle
+```
+
+### Import it into the cluster
+
+Carry the bundle across and import it, with `NORCA_ADDR` and a token that may write. Each module is checked
+against the digest the bundle names.
+
+```shell
+rigger bundle import platform.riggerbundle --server
+```
+
+### Push the stack
+
+Push the stack, with its lock file, to the Git server the daemon watches. The servers fetch the modules of
+the lock file from the imported bundle as from a synced registry; `sync_registries` stays empty.
+
+{{% /steps %}}
+
+A new version of a module needs a new bundle, imported **before** the commit that names it is pushed: a run
+whose module is in no bundle fails at the plan, and is tried again on the next commit.

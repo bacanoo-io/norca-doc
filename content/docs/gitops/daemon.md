@@ -1,0 +1,304 @@
+---
+title: "The GitOps daemon"
+linkTitle: "The GitOps daemon"
+weight: 3
+description: "gitops daemon runs the bindings of a plan continuously: webhooks authenticated with HMAC, filters, debounce, polling of the Git hosts, its HTTP API with logs and status, Prometheus metrics, and outgoing notifications to JSON, Slack or Mattermost."
+---
+
+`norca-deployer gitops daemon` runs the bindings of a deployment plan continuously. It listens for the
+webhooks of the Git hosts, polls the heads of the bindings' branches, checks drift, and runs each binding
+when its repository changes. It is a foreground process: run it under the supervisor of your system
+(systemd, a Windows service wrapper, a container, or a Norca job). **The deployer installs no services**,
+and `apply` does not install the daemon into the cluster.
+
+```shell
+export NORCA_ADDR=https://10.0.0.11:4646 NORCA_TOKEN=... NORCA_GITOPS_API_TOKEN=...
+norca-deployer -c cluster-deploy.hcl gitops daemon --addr :9095 \
+  --tls-cert daemon.pem --tls-key daemon-key.pem
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `--addr` | `:9095` | The listen address of the webhooks and the API |
+| `--api-token-env` | `NORCA_GITOPS_API_TOKEN` | The environment variable with the token of the API; without a token the API answers on the loopback interface only |
+| `--tls-cert`, `--tls-key` | | The TLS certificate and key of the daemon; both or neither |
+| `--no-poll` | `false` | Do not poll the Git hosts: run on webhooks only |
+| `--tree-config FILE` | | A startup configuration of the tree commands: its placement and proxies, and the values and limits of [tree bindings](/docs/gitops/tree-watch#tree-bindings-of-the-gitops-daemon) |
+| `--server`, `--norca-token-env`, `--norca-ca-cert`, `--norca-insecure-skip-tls-verify` | | The cluster (default `NORCA_ADDR`, `NORCA_TOKEN`, `NORCA_CACERT`) |
+| `-c`, `--secret-key`, `--secret-key-file` | | The plan with the bindings, and the master key of its `!enc:` values |
+
+On `SIGINT` or `SIGTERM` the daemon stops: it waits for the notifications under way, and leaves a
+running operation of the servers running unless the binding's `policy.cancel_on_shutdown` is set.
+
+## Webhooks
+
+Point the webhook of the provider at `POST /v1/gitops/webhook` (`POST /webhook` works too).
+
+```mermaid
+sequenceDiagram
+    participant G as Git host
+    participant D as gitops daemon
+    participant R as Run of the binding
+    G->>D: POST /v1/gitops/webhook (payload, signature)
+    D->>D: find the bindings whose secret_key signed it
+    alt no binding verifies
+        D-->>G: 401 Unauthorized, logged as FAILED
+    else signed
+        D->>D: parse the event, match repository, events, branches, tags
+        D-->>G: 200 accepted (or ignored)
+        D->>D: wait debounce_duration for more pushes
+        D->>R: one run of the latest commit
+    end
+```
+
+- **Authentication.** Each binding has its `webhook.secret_key`, and the kind of the signature must fit the
+  provider of the binding. The secrets never leave the memory of the daemon.
+
+  | Provider | Header | Check |
+  | --- | --- | --- |
+  | Forgejo | `X-Forgejo-Signature` (Forgejo also sends the Gitea header) | HMAC-SHA256 of the body |
+  | Gitea | `X-Gitea-Signature` | HMAC-SHA256 of the body |
+  | GitHub | `X-Hub-Signature-256` (`sha256=...`) | HMAC-SHA256 of the body |
+  | GitLab | `X-Gitlab-Token` | the secret token, compared in constant time |
+
+- **A shared URL** finds the bindings by their secret: one webhook can serve several bindings of the same
+  repository. `?binding=<name>` names one binding; an unknown name answers `404`.
+- **Filters.**
+  - `events` defaults to `push`; `release` counts published releases.
+  - A branch push needs `filter_branches`, or the `branch` of the binding (by default `main`).
+  - A tag needs `filter_tags`: without it no tag runs the binding.
+  - Patterns are those of `path.Match`: `*` stops at a `/` (`release/*` matches `release/1.2`, not
+    `release/1.2/fix`).
+  - The repository of the event must have the path of the binding's `url`; pings and deleted refs run
+    nothing.
+- **What runs** is the pushed commit, or the tag.
+- **Limits.** A body may have 25 MiB. Too many webhook requests at once answer `503`;
+  the poll catches up a push that was lost this way.
+
+| Answer | Meaning |
+| --- | --- |
+| `200` `{"status":"accepted","matched_bindings":N,...}` | Verified; `N` bindings matched and are scheduled (`0` means ignored by the filters) |
+| `400` | The payload could not be read as an event of the provider |
+| `401` | No binding's secret verifies the signature, or the provider of the signature does not fit |
+| `404` | `?binding=` names no binding |
+| `413` | The body is larger than 25 MiB |
+| `503` | Too many webhook requests at once |
+
+**Setting up the provider.** Content type `application/json`, the secret of the binding, the push event
+(and the release event when `events` has `release`). The URL is reached by the Git host, so it needs an
+inbound path to the daemon; without one, set `placement.inbound = "none"` in the
+[startup configuration](/docs/gitops/placement-and-proxies) and rely on polling.
+
+```hcl
+webhook {
+  secret_key      = "!enc:v1:aes-gcm:..."    # required with a webhook block
+  events          = ["push", "release"]
+  filter_branches = ["main", "release/*"]
+  filter_tags     = ["v*"]
+}
+```
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `secret_key` | | The secret of the provider's webhook; required |
+| `events` | `push` | `push`, `release` |
+| `filter_branches` | the `branch` of the binding, else `main` | Patterns of the branches whose pushes run the binding |
+| `filter_tags` | | Patterns of the tags that run the binding; without it no tag does |
+
+## Debounce and serialization
+
+- **Pushes within `debounce_duration`** (default `5s`; `watch.debounce` for `tree watch`) become one run of
+  the latest.
+- **A push during a run** waits for it and runs after it.
+- **Runs of a stack directory are serialized**, even when two bindings name the same one. The servers run one
+  operation of a stack at a time too.
+- Pending events are lost when the daemon stops; the poll of the next daemon catches them up.
+
+## Polling
+
+Next to the webhook the daemon asks the Git host for the head of each binding's branch or tag every
+`poll_interval` (default `60s`, at least `10s`, with a jitter), the way `git ls-remote` does, with the
+credentials of the binding. A head that is not the last good commit starts a run, as a push would. A poll
+of a [published stack](/docs/gitops/stack-bindings#a-published-stack) resolves its version constraint
+instead.
+
+- `policy.poll_interval = "off"` turns the poll off for one binding, `--no-poll` for the whole daemon.
+- A poll that fails is recorded in the status (`Poll:` in `gitops status`) and counted in the metrics; it does
+  not fail the binding.
+- Polling is the way when no webhook can reach the daemon: a workstation, a CI runner, a host behind NAT.
+
+## The API
+
+| Endpoint | Token | What it does |
+| --- | --- | --- |
+| `POST /v1/gitops/webhook`, `POST /webhook` | the HMAC of the provider | A push |
+| `GET /healthz` | none | Liveness, for a health check or a watchdog |
+| `GET /v1/gitops/status` | API token | The configuration of each binding with its binding status |
+| `GET /v1/gitops/logs?tail=N&binding=NAME` | API token | The last entries of the log (default 50), as JSON |
+| `POST /v1/gitops/sync/<binding>` | API token | A run of the binding now (`202`) |
+| `GET /metrics` | API token | Prometheus metrics |
+
+**The API token.** The endpoints marked "API token" need `Authorization: Bearer <token>` with the token
+of `NORCA_GITOPS_API_TOKEN` (`--api-token-env`). Without a token they answer only a program on the same
+machine: a request from the loopback interface, addressed to a loopback name, and not sent by a web page
+(a request with `Origin` or a cross-site `Sec-Fetch-Site` is refused, against cross-site requests and DNS
+rebinding). Anything else answers `403`. **Behind a reverse proxy on the same host, set a token**: every
+client of the proxy looks local.
+
+The commands that talk to a running daemon:
+
+```shell
+norca-deployer gitops logs platform --tail 50          # --addr :9095, --api-token-env
+norca-deployer gitops logs platform -f                 # follow
+norca-deployer gitops sync platform                    # POST /v1/gitops/sync/platform
+```
+
+`gitops status`, `pause`, `resume`, `cancel`, `rollback`, `destroy` and `images` talk to the cluster, not
+to the daemon: they work while the daemon is down. See [Status and lifecycle](/docs/gitops/status-and-lifecycle).
+
+## Logs
+
+An entry of the log names the binding, the provider, the trigger, the commit and its author, and, once
+the run knows them, the stack and the operation. A run's entries go through these phases:
+
+| Phase | What |
+| --- | --- |
+| `TRIGGER` | Why the run started: `webhook`, `poll`, `manual` (`gitops sync`), `window` (the change window opened), `heal` (a drift) |
+| `SKIPPED` | The run did not start, and why: paused, `Degraded`, a failed commit before its retry |
+| `FETCH` | The repository was read |
+| `VERIFY` | The signature verified, and who signed |
+| `PLAN` | What the servers would do |
+| `APPLY` | The apply started (and, for a heal, each release set back) |
+| `OPERATION` | A record of the log of the operation (`INFO` and above) |
+| `IMAGE` | A [pending image update](/docs/gitops/status-and-lifecycle#pending-image-updates) was cleared or failed |
+| `WARN` | Something the run went on without, such as a status that could not be read |
+| `SUCCESS`, `FAILED` | The end of the run, with its duration |
+
+The log is in memory (`log_buffer_size` entries, shared by the bindings) and is lost when the daemon
+stops; the binding status is in the cluster and stays. Secrets are removed from every entry
+([redaction](/docs/gitops/security#what-never-appears-in-a-log)).
+
+## Metrics
+
+`GET /metrics` serves Prometheus metrics, behind the API token as the status is (a scraper sends
+`Authorization: Bearer <token>`).
+
+| Metric | Type | Labels |
+| --- | --- | --- |
+| `norca_deployer_gitops_runs_total` | counter | `binding`, `result`: `applied`, `in-sync`, `planned`, `failed`, `skipped` |
+| `norca_deployer_gitops_run_duration_seconds` | histogram | `binding` |
+| `norca_deployer_gitops_last_applied_timestamp_seconds` | gauge | `binding` |
+| `norca_deployer_gitops_drifted_releases` | gauge | `binding` |
+| `norca_deployer_gitops_consecutive_failures` | gauge | `binding` |
+| `norca_deployer_gitops_degraded`, `norca_deployer_gitops_paused` | gauge (0 or 1) | `binding` |
+| `norca_deployer_gitops_polls_total` | counter | `binding`, `result`: `ok`, `error` |
+| `norca_deployer_gitops_webhook_deliveries_total` | counter | `provider`, `result`: `accepted`, `ignored`, `unauthorized`, `invalid` |
+| `norca_deployer_gitops_notifications_total` | counter | `notification`, `result`: `sent`, `failed` |
+
+The gauges come from the binding status whenever the daemon reads or writes it, so after a restart they
+appear with the first poll or drift check.
+
+```yaml
+# Prometheus alerting rules
+groups:
+  - name: norca-gitops
+    rules:
+      - alert: GitOpsBindingDegraded
+        expr: norca_deployer_gitops_degraded == 1
+        for: 5m
+      - alert: GitOpsNoApplyForADay
+        expr: time() - norca_deployer_gitops_last_applied_timestamp_seconds > 86400
+      - alert: GitOpsDrift
+        expr: norca_deployer_gitops_drifted_releases > 0
+        for: 30m
+```
+
+## Notifications
+
+The daemon posts an outgoing webhook when:
+
+| Event | When |
+| --- | --- |
+| `applied` | A binding applied a commit |
+| `failed` | A run failed (also a heal that failed) |
+| `degraded` | A binding failed `max_failures` times in a row and waits for a new commit or `gitops sync` |
+| `drifted` | The drift of its releases changed (not at every check) |
+| `healed` | A drift was healed |
+| `image-updated`, `image-failed` | A [pending image update](/docs/gitops/status-and-lifecycle#pending-image-updates) was applied and runs, or failed |
+
+```hcl
+rigger {
+  gitops {
+    enabled = true
+
+    notification "ops" {
+      url      = "!enc:v1:aes-gcm:..."                 # a secret: a Slack webhook URL holds its token
+      format   = "slack"                               # json (default), slack or mattermost
+      events   = ["failed", "degraded", "drifted"]     # default: all
+      bindings = ["platform"]                          # default: all
+    }
+  }
+}
+```
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `url` | | Where the notification is posted: an `http` or `https` URL, a secret (`!enc:`, `!file:`) |
+| `format` | `json` | `json`, `slack` or `mattermost` |
+| `events` | all | Of the events above |
+| `bindings` | all | The bindings whose events are sent |
+
+- `json` posts the notification as an object: `event`, `binding`, `commit`, `operation`, `summary`,
+  `error`, `drifted` (the drifted releases and resources) and `time`. `slack` and `mattermost` post a text
+  message.
+- The `url` is never logged: a delivery that failed is logged with the name of the notification.
+- A delivery never holds a run up. A network error, a `5xx` or a `429` is tried again twice; a `4xx` is not.
+  The deliveries under way are waited for when the daemon stops.
+
+```json
+{
+  "event": "failed",
+  "binding": "platform",
+  "commit": "<the commit of the run>",
+  "operation": "<the name of the operation>",
+  "summary": "<what happened, in one line>",
+  "error": "<the error of the run, secrets removed>",
+  "time": "2026-11-28T10:15:42Z"
+}
+```
+
+## Proxies
+
+With `--tree-config FILE`, the daemon (and `gitops run`) reaches the API through the `placement` of that
+startup configuration, and the Git servers through its `git.proxy`: HTTP CONNECT, SOCKS5 or an SSH bastion.
+`placement.inbound = "none"` says no webhook can reach the daemon: the bindings poll. See
+[Placement and proxies](/docs/gitops/placement-and-proxies).
+
+## Running it
+
+```ini
+# /etc/systemd/system/norca-gitops.service, an example; the deployer installs no unit
+[Unit]
+Description=Norca GitOps daemon
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=norca-gitops
+WorkingDirectory=/etc/norca-gitops
+EnvironmentFile=/etc/norca-gitops/env           # NORCA_ADDR, NORCA_TOKEN, NORCA_GITOPS_API_TOKEN
+ExecStart=/usr/local/bin/norca-deployer -c cluster-deploy.hcl --secret-key-file /etc/norca-gitops/master.key \
+  gitops daemon --addr :9095 --tls-cert daemon.pem --tls-key daemon-key.pem
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+- Run **one** daemon for a set of bindings. Two would both apply; a second one is safe only if it is
+  `plan-only`. High availability with a leader is the operator form, which is not available yet.
+- The daemon keeps no state on disk: a restarted or moved daemon goes on from the binding status in the
+  cluster.
+- `GET /healthz` answers without a token, for the health check of the supervisor.
+
+A tree applied continuously has its own form of the daemon, with its own API: [tree watch](/docs/gitops/tree-watch).

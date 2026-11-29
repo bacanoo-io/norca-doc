@@ -1,0 +1,129 @@
+---
+title: "Drift and heal"
+linkTitle: "Drift and heal"
+weight: 5
+description: "How the GitOps daemon finds the drift of the releases its stacks own, records and reports it, and heals it by setting a drifted release back to its deployed revision: drift = heal for a stack binding, policy.heal by kind for a tree binding."
+---
+
+A release **drifts** when its live resources differ from what its deployed revision applied: someone
+changed a job, deleted a Variable or edited a policy by hand. The servers find drift themselves (see
+[releases on the servers](/docs/rigger/releases)); the GitOps daemon asks them for it regularly, records
+it in the [binding status](/docs/gitops/status-and-lifecycle), reports it, and, when the policy says so,
+heals it.
+
+## How drift is checked
+
+Every `policy.drift_interval` (default `5m`, at least `1m`, `off` never; the first check after a random part
+of the interval) the daemon asks the servers for the drift of every release the binding's stacks own
+(`GET /v1/release/<name>/drift`, which checks a release at once).
+
+- A drift is recorded in the status (`drifted`: the release, its deployed revision, and each resource with
+  whether it is `missing` or `modified`), shown by `gitops status` (`Drifted:` lines), counted in the metric
+  `norca_deployer_gitops_drifted_releases`, and logged.
+- It is logged and notified (`drifted`) **when it changes**, not at every check.
+- **Fields the autoscaler owns are no drift**: a count the autoscaler scaled is not reported.
+- The token needs `read` on the releases to check drift, and `write` on them to heal.
+
+```text
+  Status:  InSync
+    Applied:  51c0aa3e9f10
+    Drifted:  platform/web: job web modified
+```
+
+## Healing: back to the deployed revision
+
+A heal **rolls each drifted release back to its deployed revision**, once per new drift. The rollback
+writes the resources of that revision again, which ends the drift. Applying the commit again would not:
+the servers skip a release whose input is unchanged, and the input of a drifted release has not changed.
+
+```mermaid
+sequenceDiagram
+    participant D as GitOps daemon
+    participant S as Norca servers
+    participant V as Binding status
+    loop every drift_interval
+        D->>S: GET /v1/release/name/drift for each release of the stacks
+        S-->>D: drifted releases and resources
+        D->>V: record the drift
+        opt the drift changed
+            D->>D: log it, notify drifted
+        end
+        opt the policy heals this drift
+            alt outside the change window, or the commit is frozen
+                D->>V: healPending, healed by the first check that may
+            else
+                D->>S: roll the release back to its deployed revision
+                S-->>D: a new revision with the same content
+                D->>D: log APPLY and SUCCESS, notify healed
+            end
+        end
+    end
+```
+
+- A heal runs as a run of the binding (trigger `heal`): one run per stack directory at a time, not while
+  the binding is paused.
+- **Not outside the [change window](/docs/gitops/change-windows-and-freeze), and not while the commit is
+  frozen.** Such a drift is marked `healPending`, and the first drift check that may heals it.
+- A drift that a heal did not end is not healed again until it changes: a heal never loops.
+- A release with no deployed revision can't be healed; the heal fails with
+  `the release <ns>/<name> has no deployed revision to restore` and is notified as `failed`.
+
+## Stack bindings: drift = "heal"
+
+```hcl
+policy {
+  mode           = "apply"
+  drift          = "heal"     # report (default) | heal
+  drift_interval = "5m"
+}
+```
+
+With `drift = "heal"`, a binding that applies heals every drift of its releases. A `plan-only` binding
+only reports. `drift = "report"` (the default) only reports.
+
+## Tree bindings: heal by kind
+
+A tree binding names **the kinds whose drift is healed** instead (`policy.drift` is a key of stack bindings
+only):
+
+```hcl
+policy {
+  mode       = "apply"
+  auto_apply = ["job", "data", "custom-object"]
+  heal       = ["admission-policy", "acl"]   # kind identifiers and groups
+}
+```
+
+```mermaid
+flowchart TD
+    Drift["A release of the tree drifted"] --> Self{"Is a drifted resource<br/>the watcher's own job?"}
+    Self -- "yes" --> Report["Report only"]
+    Self -- "no" --> Kinds{"Is every drifted resource<br/>of a kind in policy.heal?"}
+    Kinds -- "no" --> Report
+    Kinds -- "yes" --> Allowed{"Inside the change window<br/>and not frozen?"}
+    Allowed -- "no" --> Pending["healPending: the next check heals it"]
+    Allowed -- "yes" --> Heal["Roll each drifted release back<br/>to its deployed revision"]
+```
+
+- A drift is healed when **every** drifted resource is of a kind `heal` names. The kinds are the kind
+  identifiers of the tree (`namespace`, `quota`, `acl-policy`, `admission-policy`, `object-kind`,
+  `variable`, `secret`, `external-service`, `job`, `custom-object`) and the groups `acl`, `data`,
+  `foundation` and `all` ([kinds](/docs/gitops/platform-tree#kinds-and-groups)).
+- The heal uses the daemon's token, not the scoped tokens of the stacks.
+- **Jobs are not healed unless named**, so an operator's emergency `job scale` or `job stop` is not undone.
+- A drift of the [watcher's own job](/docs/gitops/tree-watch#the-watchers-own-job) is reported, never healed.
+- Without `heal`, a tree binding only reports.
+
+## Without the daemon
+
+The same information is available by hand:
+
+```shell
+norca-deployer tree diff -d cluster-config --detailed-exitcode   # 2 when a release drifted
+norca-deployer tree status -d cluster-config                     # releases, revisions, drift, last operation
+norca rigger release status web --namespace platform             # one release
+norca rigger release rollback web --namespace platform           # one release, by hand
+```
+
+`tree rollback --stack S` re-applies an earlier revision of the releases of one stack
+([tree commands](/docs/gitops/tree-commands)).

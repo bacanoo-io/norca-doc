@@ -28,7 +28,7 @@ Windows nodes are supported as clients (typically for native `.exe` workloads wi
 | Paths | Separate defaults under `C:\Program Files\norca` and `C:\ProgramData\norca` (see [Networking and tuning](/docs/deployer/networking-and-tuning)) |
 | Host packages | No package manager: none of the blocks of `host_packages` applies; a selection for the node is skipped with a warning |
 | Scripts | Run in Windows PowerShell 5.1 (`interpreter: powershell`, the default on Windows nodes); `bash` and `sh` scripts are skipped without a warning; see [Scripts](#scripts) |
-| [GitOps](/docs/deployer/gitops) bindings on `apply` | Not run when the first server runs Windows: `apply` fails; `gitops run` works |
+| [GitOps](/docs/gitops/stack-bindings) bindings on `apply` | Not run when the first server runs Windows: `apply` fails; `gitops run` works |
 | CNI plugins | Not installed |
 | `release.source: host-package` | Not possible; `validate` rejects it |
 

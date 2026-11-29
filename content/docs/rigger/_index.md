@@ -86,4 +86,7 @@ norca rigger stack apply ./platform -f values/prod.vars.hcl
   ([Rigger catalog](/docs/features/packages/rigger-catalog)).
 - **Deployer:** a deployment plan applies a stack after the cluster is up
   ([Rigger stacks of the deployer](/docs/deployer/rigger)).
+- **GitOps:** stacks applied from Git repositories by the deployer's GitOps controller, and the
+  platform tree, which keeps the objects of a running platform in a directory tree and applies them as
+  stacks ([GitOps](/docs/gitops)).
 - **Feature overview:** [Package management](/docs/features/packages).

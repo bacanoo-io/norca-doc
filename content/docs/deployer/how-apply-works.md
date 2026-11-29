@@ -79,7 +79,7 @@ Clients are prepared in parallel like the servers, then restarted in batches of 
 - **Namespaces:** `norca-system`, the namespace of the operator modules, and those of `namespaces`; a missing one is created, and none is deleted (see [Namespaces](/docs/deployer/secrets-and-policies#namespaces)).
 - The **secrets and Variables** of `secrets.bootstrap` (see [Bootstrap secrets and ACL policies](/docs/deployer/secrets-and-policies)), and with `node_scaling.enabled` the Variables of the node scaling operator.
 - **Rigger:** the stack of the `rigger` section is applied with `norca rigger stack apply` on the first server, by the servers; the plan may choose the `rigger` program of the operator machine, and the program as the one that applies (see [Rigger stacks](/docs/deployer/rigger)).
-- **GitOps:** the stack of each enabled binding is fetched into memory and planned by the servers; one that is not in sync is applied, or with `plan-only` its plan is shown (see [GitOps](/docs/deployer/gitops)).
+- **GitOps:** the stack of each enabled binding is fetched into memory and planned by the servers; one that is not in sync is applied, or with `plan-only` its plan is shown (see [GitOps](/docs/gitops/stack-bindings)).
 
 These calls use the `norca` CLI on the first server (`norca operator api`), so the API does not have to be reachable from the operator machine.
 

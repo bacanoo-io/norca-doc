@@ -113,7 +113,7 @@ Choose **the servers** when:
 
 - an admission policy of a protected namespace requires releases the servers rendered
   (`release.pack.serverRendered`);
-- the web UI, the [install API](/docs/api/rigger-install) or GitOps installs from a registry of the
+- the web UI, the [install API](/docs/api/rigger-install) or [GitOps](/docs/gitops) installs from a registry of the
   cluster;
 - the machine that applies can't reach the sources, but the servers can (or a bundle was imported);
 - an apply must outlive the terminal that started it.

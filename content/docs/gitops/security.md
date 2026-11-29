@@ -1,0 +1,190 @@
+---
+title: "Security of GitOps"
+linkTitle: "Security"
+weight: 11
+description: "What protects a cluster that is changed from Git: signed commits and tags, least-privilege tokens and scoped tokens per stack, webhook secrets, the API token of the daemon, secrets in the configuration and the tree, and what never appears in a log or a plan."
+---
+
+A GitOps controller turns **a push into a change of the cluster**. The question is therefore who can push,
+who can reach the controller, and what its tokens may do. Norca's answers, from the outside in:
+
+| Who | What stops them |
+| --- | --- |
+| Someone who can push to the repository but holds no signing key | A binding that applies runs only signed commits and tags |
+| Someone who can reach the daemon's webhook URL | The HMAC of each binding's `secret_key`; at worst a run of the head, which is what a poll does anyway |
+| Someone who can reach the daemon's API | The API token; without one, only programs on the same machine |
+| A commit that tries to widen what the controller may do | What it may do (tokens, limits, value settings) is outside the repository |
+| A token of the controller | It holds only the rights of its bindings; per stack with scoped tokens |
+
+## Signed commits and tags
+
+A `verify` block runs a stack only from a commit or tag **signed with one of its keys**:
+
+```hcl
+binding "platform" {
+  # ...
+  verify {
+    public_keys = ["!file:keys/release.asc", "!file:keys/ci.asc"]
+    # enabled = false turns the check off and keeps the keys.
+  }
+}
+```
+
+- `public_keys` are **armored PGP public keys**, inline or with `!file:`. PGP signatures only: commits
+  signed with SSH keys or X.509 certificates are refused.
+- **A branch or commit** needs a signed commit. **A tag** needs a signed annotated tag that points at its
+  commit, or a signed commit.
+- Only the fetched commit is checked, not its history: an unsigned ancestor is accepted.
+- An archive has no signatures, so a verified binding always clones, which takes longer and more memory.
+- A failure stops the run, on `apply`, `gitops run` and in the daemon, where it shows in the logs and the
+  status; a success is the `VERIFY` phase of the logs, naming who signed.
+- **The check runs in the deployer.** The servers record who signed as the deployer says and verify nothing
+  of it: a token with the right to write releases can send them any stack. The token is the boundary; the
+  signature protects the path from the repository to that token.
+
+```mermaid
+flowchart LR
+    Dev["Developer<br/>git commit -S"] --> Repo["Repository"]
+    Repo --> Fetch["Deployer: fetch<br/>(clone, not an archive)"]
+    Fetch --> Check{"Signed by a key<br/>of verify.public_keys?"}
+    Check -- "no" --> Stop["FAILED: not retried<br/>until a new commit"]
+    Check -- "yes" --> Plan["Plan and apply<br/>with the binding's token"]
+    Plan --> Record["Operation records<br/>repository, ref, commit, signer"]
+```
+
+**A binding with `mode = "apply"` needs a `verify` block.** The servers evaluate a stack in their own
+process: a stack that exhausts its memory ends the leader, and applying on every push would put that within
+reach of everyone who can push. So the servers are sent to apply only what a signed commit or tag vouches for.
+A `plan-only` binding needs no `verify`. A [published stack](/docs/gitops/stack-bindings#a-published-stack) needs
+none either: the servers check its signatures against the trusted keys of its registry.
+
+`gitops run` takes `--verify-key-file` (repeatable), and `--no-verify` to skip the check of a binding once,
+which only `--mode plan-only` allows.
+
+### Signing with Git
+
+```shell
+gpg --quick-generate-key "Platform Ops <ops@example.com>" ed25519 sign 2y
+gpg --armor --export ops@example.com > keys/ops.asc            # the public key for verify.public_keys
+
+git config user.signingkey ops@example.com
+git config commit.gpgsign true                                 # sign every commit
+git commit -S -m "platform: raise the replicas of web"
+git tag -s v1.4.0 -m "release 1.4.0"                           # a signed annotated tag
+git verify-commit HEAD                                         # check before pushing
+```
+
+Merges made by the Git host's web interface are signed with the host's key, if at all: add that key to
+`public_keys`, or merge locally and sign. A CI job that commits (an image updater) signs with a key of its own,
+listed separately so that it can be removed on its own.
+
+## Tokens
+
+Give every binding the **least token that does its work**, and keep the management token for the stacks
+that need it.
+
+| Use | Rights |
+| --- | --- |
+| A stack binding that applies | object `write` on `rigger.norca.io/Release` and `read` on `rigger.norca.io/Operation` in its namespace, plus the rights of the resources its releases hold |
+| A binding that only plans, a pull request plan | object `read` on `rigger.norca.io/Release`, and read on what the plan compares (`read-job`, Variables `read`, `read-secret`) |
+| The daemon's status | `read` and `write` on the Variables `gitops/*` of the bindings' namespaces (`default` for tree bindings) |
+| `tree-global` | a management token: it writes namespaces and ACL policies |
+| The version preflight of a tree | `agent:read`, `node:read` |
+| Modules of a registry | object `read` on `rigger.norca.io/Registry`; to sync, the right to sync it |
+
+**Scoped tokens per stack.** In the [startup configuration](/docs/gitops/platform-tree#the-startup-configuration)
+of a tree, a `scoped_token` block names the stacks it is used for, and one with `for = ["plan"]` is used for
+the plans and statuses. A team's namespace is then applied with a token that can write only there, and only
+`tree-global` needs the management token:
+
+```hcl
+region "global" {
+  address   = "https://10.0.0.11:4646"
+  token_env = "NORCA_TOKEN"            # the management token, for tree-global
+
+  scoped_token "apps" {
+    token_env = "NORCA_TOKEN_APPS"     # release write in the namespace apps
+    stacks    = ["tree-ns-apps"]
+  }
+
+  scoped_token "read" {
+    token_env = "NORCA_TOKEN_READ"     # read only: the plans
+    for       = ["plan"]
+  }
+}
+```
+
+- The most specific scoped token that names a stack wins (a name over a pattern).
+- **A token that is named and gives nothing** (an empty variable, a file that can't be read) **blocks the
+  stack**: a stack is never applied with another token.
+- A heal uses the daemon's token, not the scoped tokens.
+- A watcher that runs as a Norca job uses its **workload identity**: the ACL policy is bound to the job with
+  `job_acl`, and no long-lived token exists. See the [example policy](/docs/gitops/examples#the-watcher-as-a-norca-job).
+
+See [Permissions of Rigger](/docs/rigger/permissions) for the rights of each resource.
+
+## Webhook secrets
+
+- Each binding has its own `webhook.secret_key`. Forgejo, Gitea and GitHub sign the body with HMAC-SHA256;
+  GitLab sends the secret token, compared in constant time.
+- The kind of the signature must fit the provider of the binding: a GitHub signature does not run a GitLab
+  binding.
+- A secret never leaves the memory of the daemon. Give it as `!enc:` or `!file:`, never in plain text in a
+  committed plan.
+- A verified webhook only **schedules** a run of the binding; the run fetches the repository itself, and checks
+  the signature of what it fetched. A forged event can at most cause a run of the head.
+
+## The daemon's API
+
+- `/v1/gitops/*`, `/v1/tree/*` (but the webhooks) and `/metrics` need `Authorization: Bearer <token>`, the
+  token of `NORCA_GITOPS_API_TOKEN` or `NORCA_TREE_API_TOKEN`.
+- Without a token they answer only a program on the same machine: a request from the loopback interface,
+  addressed to a loopback name, and not sent by a web page (requests with `Origin` or a cross-site
+  `Sec-Fetch-Site` are refused, against cross-site requests and DNS rebinding).
+- Behind a reverse proxy on the same host, set a token: every client of the proxy looks local.
+- Serve the API with TLS (`--tls-cert`, `--tls-key`; `watch.tls_cert`, `watch.tls_key`) when it is reached
+  over a network.
+
+## Secrets in the configuration
+
+- **The plan's secrets** (`auth_secret`, `ssh_private_key`, `secret_key`, a notification `url`) are `!enc:`
+  values decrypted with the master key of the plan, or `!file:` files relative to the plan. A value that can't
+  be decrypted is an error.
+- **The startup configuration of a tree** lives **outside the tree**, so that a commit can never widen what the
+  program may do: its tokens, its limits, which environment variables and files the value forms may read.
+  `tree init` writes it with mode `0600`; a configuration inside the tree, or one that others may read, is
+  warned about.
+- **The tree's own key** (`values.key_file`) encrypts the `!enc:` values of the tree. It is never the master key
+  of the node plan: a value encrypted for the plan does not decrypt in the tree. `tree rekey` rotates it.
+- **Value forms reach only what the operator allowed**: `@path` only below `values.dir`, `!env:` only names
+  `values.env` allows, and never the program's own credentials (`NORCA_TOKEN`, `NORCA_TREE_API_TOKEN`,
+  `NORCA_GITOPS_API_TOKEN`, `NORCA_DEPLOYER_SECRET_KEY`, `CONSUL_HTTP_TOKEN`, `VAULT_TOKEN`).
+- `tree import --kind variable` writes Variables in plain text: move the secret ones into `secrets/` before the
+  tree goes into Git.
+
+## What never appears in a log
+
+- **Resolved secret values** of a tree travel only in the values of the request, as sensitive variables. They
+  are never written to the files of a stack, and they are removed from the plans, the outputs and the errors the
+  servers answer (`<redacted>`). A saved plan holds no secret value.
+- **The log and the status of the daemon** replace tokens, passwords, secrets and keys that follow a word such as
+  `token`, `password`, `secret`, `key` or `bearer`, `Authorization: Basic` headers, and the user part of URLs
+  (`https://[REDACTED]@host`).
+- **The repository URL** is recorded in the operation without credentials, and `gitops status` shows it
+  sanitized.
+- **The URL of a notification** is never logged: a delivery that failed is logged with the name of the
+  notification.
+- **Sensitive outputs** of a stack are left out of the log and the binding status.
+
+## A checklist
+
+- [ ] Every binding that applies has a `verify` block, and the keys are of people or jobs that may change the
+      cluster.
+- [ ] The first daemon or watcher runs `plan-only` with a read token.
+- [ ] Each binding has its own token; tree namespaces have scoped tokens; the management token is only for
+      `tree-global`.
+- [ ] Webhook secrets, Git tokens and notification URLs are `!enc:` or `!file:`.
+- [ ] The API has a token, and TLS when reached over a network.
+- [ ] The startup configuration is outside the tree, mode `0600`, and `values.env` names only what the tree needs.
+- [ ] `limits` cap what a run may do: `kinds`, `prune = false` until the plans are trusted, `max_changes`.
+- [ ] A watcher outside the cluster exists as the break-glass path.

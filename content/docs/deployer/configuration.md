@@ -368,7 +368,7 @@ Under `rigger.gitops` or the top-level `gitops`. A binding is an entry of `bindi
 | `bindings[].policy.mode` | `apply` | `apply`: the servers apply the stack, which needs `verify`; `plan-only`: they plan it, and the plan is logged |
 | `bindings[].policy.prune` | `false` | Uninstall the releases the stack owns and no longer has |
 
-A binding and its `policy` take no other key. See [GitOps](/docs/deployer/gitops).
+A binding and its `policy` take no other key. See [GitOps](/docs/gitops/stack-bindings).
 
 ## node_scaling
 

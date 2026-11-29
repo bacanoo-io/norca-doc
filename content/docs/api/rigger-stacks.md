@@ -52,7 +52,7 @@ $ curl -X PUT -H "X-Nomad-Token: $TOKEN" "https://localhost:4646/v1/rigger/stack
 ## The origin of a stack sent as files
 
 Whoever sends a stack as files may say where the files came from. A GitOps controller, such as the
-one of the [deployer](/docs/deployer/gitops), fetches a stack directory from a repository and knows
+one of the [deployer](/docs/gitops/stack-bindings), fetches a stack directory from a repository and knows
 the commit it applies; the servers can't know it.
 
 ```json

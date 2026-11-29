@@ -67,7 +67,7 @@ The body is taken as it is written, one level of indentation less: comments, her
 
 `stack_dir` and `stack` exclude each other. Value files (`values`) belong to `stack_dir`; with `stack` give `vars`. A `stack` that looks like a directory (one line, without `{` or `=`) is refused: a directory is `stack_dir`.
 
-The section also holds the GitOps bindings (`rigger.gitops`), which apply stacks of Git repositories; it may hold them alone, without a stack of the plan. See [GitOps](/docs/deployer/gitops).
+The section also holds the GitOps bindings (`rigger.gitops`), which apply stacks of Git repositories; it may hold them alone, without a stack of the plan. See [GitOps](/docs/gitops/stack-bindings).
 
 ## Where the program runs, and who applies
 

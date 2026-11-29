@@ -1,0 +1,464 @@
+---
+title: "Platform tree"
+linkTitle: "Platform tree"
+weight: 7
+description: "norca-deployer tree keeps the objects of a running platform in a directory tree: the layout and the kinds of files, the manifest, the startup configuration, values and secrets, how the tree is built into Rigger stacks and applied, the guards and limits, versions, failures, importing a live platform, and tokens."
+---
+
+`norca-deployer tree` manages the objects of a running Norca platform from a **directory tree**, usually a
+Git repository: namespaces, quotas, ACL policies, admission policies, object kinds, jobs, Variables,
+secrets, external services, objects, and Rigger stacks written by hand. The tree is applied as
+[Rigger](/docs/rigger) stacks: the deployer turns each part of the tree into a stack and sends it to the
+servers, and the release engine of the servers applies it, **owns what it created, and finds drift**. The
+deployer keeps no state.
+
+```shell
+norca-deployer tree init -d cluster-config        # the skeleton and a startup configuration template
+norca-deployer tree validate -d cluster-config    # offline: paths, names, kinds, values, HCL
+norca-deployer tree plan -d cluster-config        # the servers' plan of every stack
+norca-deployer tree apply -d cluster-config       # plan, show, ask, apply in order
+```
+
+A tree is applied by hand with these commands, continuously from Git with
+[`tree watch`](/docs/gitops/tree-watch) or a tree binding of the GitOps daemon, or as the last stage of a
+node plan's `apply` ([below](#next-to-a-node-plan)). The [runbook](/docs/gitops/runbook) takes a platform
+under a tree step by step, and the [examples](/docs/gitops/examples#the-example-tree) have a complete tree.
+
+## The layout
+
+```text
+cluster-config/
+├── tree.hcl                      # the manifest: name, format version, stack order
+├── global/                       # cluster-wide objects: the stack tree-global
+│   ├── namespaces/apps.namespace.hcl
+│   ├── quotas/apps.quota.hcl
+│   ├── acl/policies/developer.acl.hcl
+│   ├── admission-policies/no-latest.admission.hcl
+│   └── object-kinds/database.kind.hcl
+├── namespaces/                   # one directory per namespace: the stack tree-ns-<ns>
+│   └── apps/
+│       ├── jobs/api.norca.hcl
+│       ├── variables/api-config.var.hcl
+│       ├── services/billing.external.hcl
+│       ├── objects/orders-db.object.hcl
+│       └── secrets/api/db.hcl    # a secret of the stack: items, never in plain text
+├── stacks/                       # Rigger stacks written by hand
+│   └── data/
+│       ├── stack.hcl
+│       ├── variables.hcl
+│       └── values/default.vars.hcl
+└── modules/                      # local Rigger modules the written stacks share
+    └── postgres/
+```
+
+- **The extension decides the kind**; the directory below `global/` or `namespaces/<ns>/` only sorts.
+- **One object per file.** The file name before the extension is the name of the object.
+- Files and directories whose names start with `_` or `.` are left out (drafts).
+- A **namespace directory name** is lower case letters, digits and `-`, at most 58 characters, so that its
+  release `tree-<ns>` is a valid release name.
+- **The paths are checked before any file is read:** no symbolic link, no two paths that differ only by
+  case, no character or name Windows refuses (`<>:"|?*`, a trailing dot or space, `CON`, `NUL`, ...), at
+  most 240 characters. A tree checked out on Windows, macOS or Linux is the same tree.
+- **Not supported yet, and refused rather than ignored:** ACL roles, auth methods and binding rules, node
+  pools, network policies, service intentions, CSI volumes, Consul KV (`kv/`), the `layers` of the
+  manifest and the file `_ignore.hcl`. Each comes when Rigger has a resource kind for it.
+
+### Kinds and groups
+
+| Kind identifier | Extension | Where | In the groups |
+| --- | --- | --- | --- |
+| `namespace` | `.namespace.hcl` | `global/` | `foundation`, `all` |
+| `quota` | `.quota.hcl` | `global/` | `foundation`, `all` |
+| `acl-policy` | `.acl.hcl` | `global/` | `acl`, `foundation`, `all` |
+| `admission-policy` | `.admission.hcl` | `global/` | `foundation`, `all` |
+| `object-kind` | `.kind.hcl` | `global/` | `foundation`, `all` |
+| `job` | `.norca.hcl` | `namespaces/<ns>/` | `all` |
+| `variable` | `.var.hcl` | `namespaces/<ns>/` | `data`, `foundation`, `all` |
+| `external-service` | `.external.hcl` | `namespaces/<ns>/` | `foundation`, `all` |
+| `custom-object` | `.object.hcl` | `namespaces/<ns>/` | `all` |
+| `secret` | `<path>.hcl` below `namespaces/<ns>/secrets/` | `namespaces/<ns>/` | `data`, `foundation`, `all` |
+
+The kind identifiers and groups are the words of `limits.kinds`, `--kind`, and the `auto_apply` and `heal` of a
+tree binding. An unknown word is an error. A file of a kind that does not belong where it is (a job in
+`global/`) is refused.
+
+The content of each file is what a [Rigger module](/docs/rigger/module-language) takes for that kind: a
+job file is a plain job specification, a namespace file a `namespace` block, and so on. A job in
+`namespaces/apps/` sets no namespace: the path gives it.
+
+## The manifest
+
+```hcl
+tree {
+  name        = "acme-prod"
+  version     = "norca.io/tree/v1alpha1"
+  environment = "prod" # optional: shown in the plan and its JSON, changes nothing
+}
+
+# Stacks applied right after tree-global, in this order; the others follow by name.
+stack_order = ["tree-ns-platform", "data"]
+
+# Optional: the versions the files were written for, checked before every run.
+requires {
+  norca    = ">=0.3.0 <0.5.0"
+  deployer = ">=0.9.0"
+}
+```
+
+- `tree.hcl` (or `tree.yaml`; one of them) holds only **what the files mean**. How the program reaches the
+  cluster and what it may do is in the [startup configuration](#the-startup-configuration), outside the
+  tree, so that **a commit can never widen it**.
+- `tree.name` is lower case letters, digits and `-`, at most 63 characters. `tree.version` is
+  `norca.io/tree/v1alpha1`, the only format this release reads.
+- `tree.namespace` is the namespace of the stack `tree-global` and can only be `default` for now.
+- `stack_order` names stacks of the tree, each once; `tree-global` is always first and is not named.
+
+## The startup configuration
+
+The tree commands read `--config FILE`, else the file `NORCA_DEPLOYER_PLATFORM_CONFIG` names, else
+`./norca-tree.hcl` when it exists. Flags win over the file. `tree init` writes a commented template with mode
+`0600`. A configuration inside the tree, or one that others may read, is warned about.
+
+```hcl
+region "eu-1" {
+  address   = "https://10.0.0.11:4646"
+  token_env = "NORCA_TOKEN" # or token_file, or token (which may be encrypted, !enc:...)
+  ca_cert   = "certs/ca.pem"
+
+  # Values of the written stacks, over their values/default.vars.hcl.
+  values = {
+    replicas = 3
+  }
+
+  # A token used only for the stacks it names (names or patterns of path.Match).
+  scoped_token "apps" {
+    token_env = "NORCA_TOKEN_APPS"
+    stacks    = ["tree-ns-app-*"]
+  }
+
+  # A token for the reads of plans and statuses.
+  scoped_token "readonly" {
+    token_env = "NORCA_TOKEN_READ"
+    for       = ["plan"]
+  }
+}
+
+# Registries the servers sync before the plans.
+sync_registries = ["global"]
+
+values {
+  key_file = "tree.key" # the tree's own key for !enc: values
+  dir      = "values"   # where @path values are read from
+  env      = ["APP_*"]  # the environment variables !env: values may read
+}
+
+limits {
+  kinds          = ["foundation", "job"] # the kinds a run may change
+  prune          = false                 # refuse --prune
+  max_changes    = 50                    # a larger run needs --yes-really
+  on_failure     = "rollback"            # rollback (generated stacks atomic) or stop
+  rollback_scope = "release"             # release or run
+  test           = "off"                 # off or after-apply
+}
+```
+
+| Block | Key | Description |
+| --- | --- | --- |
+| `region "<name>"` | `address` | The API of the region |
+| | `token_env`, `token_file`, `token` | The token of the region; `token` may be `!enc:` (decrypted with the master key) |
+| | `ca_cert`, `insecure_skip_tls_verify` | The TLS of the API |
+| | `values` | Values of the written stacks |
+| | `scoped_token "<name>"` | `token_env`, `token_file` or `token`, and `stacks` (names or patterns) or `for = ["plan"]` |
+| | `placement` | How this region is reached ([placement](/docs/gitops/placement-and-proxies)) |
+| (top level) | `sync_registries` | Registries the servers sync before the plans |
+| `values` | `key_file`, `dir`, `env` | The settings of the [value forms](#values-and-secrets) |
+| `limits` | `kinds`, `prune`, `max_changes`, `on_failure`, `rollback_scope`, `test` | What a run may do ([guards](#guards-and-limits)) |
+| `placement`, `proxy "<name>"`, `git` | | Where the tool runs and its proxies ([placement](/docs/gitops/placement-and-proxies)) |
+| `watch` | | The tree binding of `tree watch` ([tree watch](/docs/gitops/tree-watch)) |
+
+- **Several regions** mean one `region` block each, and one run per region (`--region`). With one block,
+  `--region` can be left out.
+- **Tokens.** A stack is planned and applied with **the most specific scoped token that names it** (a name
+  wins over a pattern), else with the token of its region. A plan uses the `for = ["plan"]` token when there is
+  one. `--norca-token-env` overrides them all. Without any, `NORCA_TOKEN` is used. A token that is named and
+  gives nothing (an empty variable, a file that can't be read) blocks the stack: **a stack is never applied
+  with another token**.
+- **The key** of the tree's encrypted values (`values.key_file`, `--key-file`) is never the master key of the
+  node plan: a value encrypted for the plan does not decrypt in the tree. An encrypted `token` of the
+  configuration is the operator's credential and is decrypted with the master key (`--secret-key`,
+  `--secret-key-file`).
+
+## Values and secrets
+
+A file below `namespaces/<ns>/secrets/` is a **secret of the stack** of that namespace; its path below
+`secrets/` is the path of the secret:
+
+```hcl
+# namespaces/apps/secrets/api/db.hcl
+items = {
+  user     = "api"
+  password = "!enc:v1:aes-gcm:..." # decrypted with values.key_file
+  ca       = "@certs/ca.pem"       # read from values.dir
+  token    = "!env:APP_DB_TOKEN"   # an allowed environment variable
+  session  = "!generate:session"   # made once by the servers and kept
+}
+
+overwrite = false
+```
+
+| Form | Value | Needs |
+| --- | --- | --- |
+| plain text | the text | nothing |
+| `!enc:v1:...` | decrypted with the tree's key | `values.key_file` or `--key-file` |
+| `@path` | the content of a file, at most 1 MiB, relative to the values directory | `values.dir` or `--values-dir` |
+| `!env:NAME` | an environment variable whose name `values.env` allows (names or patterns) | `values.env` or `--values-env` |
+| `!generate:name` | a random value the servers create once for the stack and keep | nothing |
+
+- **No form reaches more than the operator gave the process on purpose.** A tree comes from a commit, so
+  whoever can push decides which forms its files use: a file is read only below the values directory, an
+  environment variable only when its name is allowed, and no form is resolved without the setting that
+  enables it. The program's own credentials (`NORCA_TOKEN`, `NORCA_TREE_API_TOKEN`,
+  `NORCA_GITOPS_API_TOKEN`, `NORCA_DEPLOYER_SECRET_KEY`, `CONSUL_HTTP_TOKEN`, `VAULT_TOKEN`) are never read,
+  whatever `values.env` says.
+- **A resolved value travels only in the values of the request**, as a sensitive variable of the stack. It is
+  never written to the files of the stack, and it is removed from the errors the servers answer, from the plans
+  and from the output.
+- The same forms work in the values of written stacks; a variable read with a form must be declared
+  `sensitive = true`.
+- A secret is created **once**, before any release, and left as it is on a later apply, unless
+  `overwrite = true` (then its items are written at every apply); see the
+  [secrets of a stack](/docs/rigger/stack-language#secretshcl). A stack never deletes a secret, so a secret
+  file removed from the tree leaves the secret in the store.
+- `tree rekey` encrypts every `!enc:` value of the tree again with a new key ([tree commands](/docs/gitops/tree-commands)).
+
+## How the tree is applied
+
+| Part of the tree | Becomes | Namespace of the stack | Releases |
+| --- | --- | --- | --- |
+| `global/` | the stack `tree-global` | `default` | one release `tree-global` |
+| `namespaces/<ns>/` | the stack `tree-ns-<ns>` | `<ns>` | one release `tree-<ns>` |
+| `stacks/<name>/` | that stack, as written | its `rigger` block | its module blocks |
+| `modules/<name>/` | copied into each written stack that uses it | – | – |
+
+```mermaid
+flowchart LR
+    subgraph Tree["cluster-config/"]
+        G["global/"]
+        N1["namespaces/apps/"]
+        N2["namespaces/web/"]
+        W["stacks/web-settings/"]
+        M["modules/settings/"]
+    end
+    subgraph Stacks["Stacks, in order"]
+        SG["1. tree-global"]
+        SN1["2. tree-ns-apps<br/>(stack_order)"]
+        SN2["3. tree-ns-web"]
+        SW["4. web-settings"]
+    end
+    subgraph Releases["Releases on the servers"]
+        RG["tree-global<br/>namespace default"]
+        RN1["tree-apps<br/>namespace apps"]
+        RN2["tree-web<br/>namespace web"]
+        RW["settings<br/>namespace web"]
+    end
+    G --> SG --> RG
+    N1 --> SN1 --> RN1
+    N2 --> SN2 --> RN2
+    W --> SW --> RW
+    M -. "copied into" .-> SW
+```
+
+- **Order.** `tree-global` first, then the stacks of `stack_order`, then the other `tree-ns-*` stacks by name,
+  then the other written stacks by name. **One stack at a time: the first stack that fails stops the run.**
+  `tree graph` shows the order, and per written stack which releases wait for which.
+- **Generated stacks.** The files of a directory become one module; the deployer writes its `stack.hcl` and
+  `metadata.hcl`. The region of the stack is the region of the run. `tree build --out DIR` writes them, to read
+  or to validate.
+- **Written stacks** are sent as they are. The directory name is the stack's name and must be the `name` of its
+  `rigger` block. Its namespace is the block's `namespace` (default `default`), its region the block's `region`
+  (default `global`), which must be the region of the run. A module used as `source = "./modules/<name>"` that
+  the stack does not have is copied from the tree's `modules/`; a module in both places is an error.
+- **Values of a written stack** are its `values/default.vars.hcl`, then the `values` of the region block for
+  the variables the stack declares; a later source wins per variable. A value of the region that no written
+  stack declares is warned about.
+- **Reserved names.** The stacks `tree-global` and `tree-ns-*` and the releases `tree-*` are the deployer's;
+  a written stack that uses one is refused.
+
+### Deletes are the servers'
+
+- **Every release names its stack as its owner.** A file removed from `namespaces/apps/` is a resource removed
+  from the release `tree-apps`, deleted by the next apply with `--prune`.
+- **A namespace directory removed altogether** leaves its release behind: the plan shows it as `remove`, and an
+  apply with `--prune` uninstalls it.
+- **A namespace removed** (its file in `global/namespaces/` and its directory below `namespaces/`) goes in one
+  apply with `--prune` (and `--prune-jobs`, `--prune-data` for its jobs and Variables): the stack of the
+  directory is uninstalled first, before `tree-global`, which then deletes the namespace. The ended operations
+  of the stack go with the namespace; a running one keeps it.
+- **A written stack directory removed** leaves its releases installed: the servers do not know that the stack
+  is gone. Retire it with `tree destroy --stack S` (or remove its module blocks and apply with `--prune`),
+  then delete the directory.
+- **A secret block removed** leaves the secret in the store: a stack never deletes a secret.
+
+## Guards and limits
+
+**Every stack is planned before any is applied.** Nothing is applied when the run is **blocked**:
+
+- the delete of a resource needs `--prune`; the delete of a job (which purges it) also `--prune-jobs`, and of
+  a Variable also `--prune-data`. This holds for the resources of a release that is removed as a whole;
+- the namespace `default` and the ACL policy `anonymous` are never deleted by a tree;
+- a stack whose plan changes a kind outside `limits.kinds` or `--kind` (kind identifiers or groups);
+- more changes than `limits.max_changes` (default 50), unless `--yes-really`;
+- `--prune` when `limits.prune = false`.
+
+```mermaid
+flowchart TD
+    Plans["Plans of every stack"] --> Del{"A delete?"}
+    Del -- "without --prune" --> Block["Blocked, exit code 3"]
+    Del -- "a job without --prune-jobs,<br/>a Variable without --prune-data" --> Block
+    Del -- "default namespace or<br/>anonymous policy" --> Block
+    Del -- "no, or allowed" --> Kinds{"Only kinds of<br/>limits.kinds and --kind?"}
+    Kinds -- "no" --> Block
+    Kinds -- "yes" --> Count{"At most max_changes,<br/>or --yes-really?"}
+    Count -- "no" --> Block
+    Count -- "yes" --> Ask["Show the plans, ask (or --yes)"]
+    Ask --> Apply["Apply the stacks in order;<br/>each stack's plan passes the guards again"]
+```
+
+The plan the apply of each stack is made of passes the same guards again.
+
+**The size of a namespace.** A namespace directory is one release (`tree-<ns>`), and Norca takes **at most 256
+resources in one release**: a namespace directory holds at most 256 objects (one per file: jobs, Variables,
+external services, objects; the secret manifests of `secrets/` are not counted, they are secrets of the
+stack). The compressed content of a release revision is also bounded, by about 224 KiB, which very large job
+files can reach before the count. `validate`, `build`, `plan` and `apply` refuse a larger namespace before
+anything is sent:
+
+```text
+the stack tree-ns-apps has 257 objects, and its release tree-apps can hold at most 256: move some of them into a written stack (stacks/)
+```
+
+That is far more than a team usually keeps in one namespace (a plan of 250 jobs takes the servers about
+0.2 s). For more, put a group of objects (an application, a team's services) into a written stack below
+`stacks/`, whose modules are releases of their own. `global/` is one release too (`tree-global`), with the
+same limit.
+
+**A delete and a create of the same kind in one release** are noted as a possible rename: the plan carries no
+content to compare, and the delete still needs its flags.
+
+### Versions
+
+Before the plans, the deployer reads the agent of the endpoint and the servers of the region (it needs
+`agent:read` and `node:read`; a token without them skips the check with a warning, unless the tree has a
+`requires` block):
+
+- an endpoint that answers for another region than the run's is an error;
+- the `requires` block of `tree.hcl` must hold for every server of the region (`norca`) and for this program
+  (`deployer`; a build without a version is not checked). A range is written as `">=0.3.0 <0.5.0"`; a
+  prerelease counts as its version;
+- servers on different `major.minor` versions mean an upgrade runs: `plan` warns, `apply` is blocked unless
+  `--allow-mixed-versions`; a tree binding retries later.
+
+`tree status --versions` shows the versions of the region.
+
+### When a stack fails
+
+- **`--on-failure rollback`** (default, `limits.on_failure`): the generated stacks are applied **atomic**, so the
+  servers restore a failed release to what it was. `stop`: the release stays as far as it got. Written stacks
+  are sent with their own settings.
+- **`--rollback-scope release`** (default, `limits.rollback_scope`): the run stops, the stacks applied before
+  stay. `run`: the releases the run upgraded before the failure are rolled back to the revisions they had
+  before the run, newest first. A release the run installed stays installed, and the output says so. The list
+  is kept in memory only: if the deployer itself stops, the next run simply goes forward.
+- **`--test`** or `limits.test = "after-apply"`: after each stack's operation succeeded, the test hooks of the
+  releases it installed or upgraded run; a failed test fails the run, and with `on_failure = rollback` those
+  releases are rolled back (with scope `run`, the earlier ones too). A release without test hooks passes.
+- **A rollback that fails** ends the run with exit code 4. The next `plan` shows the live state against the
+  tree.
+
+## Taking over an existing platform
+
+`tree import` reads the live objects of the region and writes them as the plain files of the tree:
+
+```shell
+norca-deployer tree init -d cluster-config
+norca-deployer tree import -d cluster-config                   # everything but Variables
+norca-deployer tree import -d cluster-config --kind variable   # Variables, on request
+norca-deployer tree plan -d cluster-config
+norca-deployer tree apply -d cluster-config
+```
+
+- Namespaces, quotas, ACL policies, admission policies, object kinds, external services and objects are
+  written from the API, in the form a module of Rigger takes them; jobs from the HCL source the servers keep of
+  them (a job submitted as JSON, or through the API without its source, is listed and left for you to write).
+- An object kind is written as `global/object-kinds/<kind>-<group>.kind.hcl` with `name = "<Kind>"`; one with
+  webhooks is left for you to write (its URLs and certificates). The kinds of Norca and its operators
+  (`norca.io`, `*.norca.io`) and their objects are never written. An object is written as
+  `namespaces/<ns>/objects/<name>.object.hcl` (`kind = "<group>/<Kind>"`, `labels`, `spec`); an object a
+  controller manages (`managed_by`, owners), an object of a cluster kind and an external service of the kind
+  `alias` are left out with the reason. A name that a resource file can't have (upper case, dots) is left out
+  too.
+- **Variables are imported only with `--kind variable`**: their items are written in plain text, so move the
+  secret ones into `secrets/` of their namespace before the tree goes into Git.
+- An object a release owns is of its stack and is left out, as is the `default` namespace. A file that exists
+  is not overwritten. A kind the servers refuse to list (ACLs off) is left out with the answer.
+- **The first apply takes the objects over.** A release takes an object that no release owns as it is: the
+  plan right after an import shows no change to the imported objects. A job gets the owner marks of its release
+  (`norca.owner`, `pack.release`) in its meta, which the plan shows; that is the only change. An object of
+  another release is never taken over: the servers refuse it.
+
+## Next to a node plan
+
+The post-cluster sections of a node plan (`security.acl.policies`, `secrets.bootstrap`, the stack of
+`rigger`) and a tree must not claim the same object. `--deploy-plan cluster-deploy.yaml` on `validate`,
+`build`, `plan` and `apply` makes such an object an error: an ACL policy, a secret or Variable path, or a stack
+name both have. The stacks of the plan's GitOps bindings are in their repositories and are not checked.
+
+A node plan can also apply the tree as its **last stage**, after the `rigger` section and the GitOps
+bindings, through the first server with its management token:
+
+```hcl
+tree {
+  path   = "./cluster-config"
+  config = "./norca-tree.hcl" # optional: values block and limits
+  prune  = false
+}
+```
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `path` | | The root of the tree (its `tree.hcl`), relative to the plan; required |
+| `config` | | A startup configuration, relative to the plan: its `values` block and `limits` |
+| `region` | `metadata.region` | The region of the stacks |
+| `mode` | `apply` | `plan-only` plans the stacks and applies nothing |
+| `prune` | `false` | Allow deletes |
+| `prune_jobs`, `prune_data` | `false` | Also allow the deletes of jobs (purged) and of Variables, with `prune` |
+
+The same checks run there, before anything is sent.
+
+**Both ways stay.** The sections `security.acl.policies` and `secrets.bootstrap` of the node plan and the tree
+are both supported; neither is deprecated. Which one a platform uses for its ACL policies and bootstrap secrets
+is the operator's choice: the plan's sections for a small cluster kept in one file, the tree when the platform
+is kept in Git and changed by several teams. Objects can move from the plan into the tree one by one; an object
+both claim is an error of `--deploy-plan`.
+
+## Tokens on the servers
+
+The servers check the request of each stack in its namespace and write each release with the caller's
+token.
+
+| A run that | needs |
+| --- | --- |
+| applies a stack | object `write` on `rigger.norca.io/Release` and `read` on `rigger.norca.io/Operation` in every namespace its stacks write to, and the rights of the resources its releases hold |
+| applies `tree-global` | a management token: it writes namespaces and ACL policies |
+| plans, or reads a status | `read` on `rigger.norca.io/Release`, and read on what the plan compares |
+| checks versions | `agent:read` and `node:read` |
+| applies a written stack with registry modules | `read` on `rigger.norca.io/Registry` |
+
+See [Security](/docs/gitops/security#tokens) for scoped tokens per team, and
+[Permissions of Rigger](/docs/rigger/permissions).
+
+## Not yet
+
+`--keep-going`, the outputs of the stacks after an apply, the kind support table of the version preflight,
+and the kinds listed above as not supported. The tree format is `norca.io/tree/v1alpha1`: a later release
+may change it, with `tree convert --to-version` to rewrite the manifests.

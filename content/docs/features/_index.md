@@ -54,7 +54,8 @@ supports them ([version gate](/docs/introduction/compatibility#version-gate-of-t
 | Embedded secret store: sealed keyring, versioned and audited secrets, `secret` block, Vault compatibility without a Vault | In progress (phases 0–4 available) | [Secret store](/docs/features/secrets) |
 | New web UI | Available (phases 1–4) | [Web UI](/docs/features/web-ui) |
 | Deployer: clusters on your own machines from a declarative plan (`norca-deployer`, a separate tool) | Available | [Deployer](/docs/features/deployer) |
-| Deployer GitOps: Rigger stacks applied from Forgejo, Gitea, GitHub and GitLab repositories, on demand, on `apply` and on webhooks, from signed commits and tags | Available | [GitOps](/docs/deployer/gitops) |
+| Deployer GitOps: Rigger stacks applied from Forgejo, Gitea, GitHub and GitLab repositories, on demand, on `apply` and on webhooks, from signed commits and tags | Available | [GitOps](/docs/gitops) |
+| Platform tree: the objects of a running platform (namespaces, quotas, ACL and admission policies, object kinds, jobs, Variables, secrets, external services, objects) kept in a directory tree and applied as Rigger stacks, by hand or by the `tree watch` watcher | Available | [Platform tree](/docs/gitops/platform-tree) |
 
 ## Kubernetes-inspired features
 

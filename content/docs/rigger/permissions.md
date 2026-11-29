@@ -41,7 +41,7 @@ answered. A resource it may read but not write is compared, and its change carri
 an apply with that token would be refused. A job it may read but not submit is compared by its diff, without
 the placements of the scheduler. An object it may not write is not compared (the dry run of an object
 applies the defaults and webhooks of its kind and needs `write`): it shows as `create` or `update` with
-`not compared`. So a plan in a pull request, or a GitOps binding that only plans, works with a token that
+`not compared`. So a plan in a pull request, or a [GitOps binding](/docs/gitops/stack-bindings) that only plans, works with a token that
 can't apply.
 
 **Without the right to write every resource, an install, upgrade or rollback is refused with `403`

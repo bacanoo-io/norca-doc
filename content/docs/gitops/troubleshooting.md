@@ -1,0 +1,283 @@
+---
+title: "Troubleshooting GitOps"
+linkTitle: "Troubleshooting"
+weight: 14
+description: "The common errors of stack bindings, the daemon, the platform tree and tree watch, with their messages, causes and fixes: configuration, fetch and signatures, webhooks, runs that are skipped or fail, value forms, guards, tokens, versions, saved plans and the API."
+---
+
+**Read the status and the log first.** `norca-deployer gitops status` shows the phase of each binding, the last
+error, the failures in a row and when the commit is retried; `gitops logs <binding>` (or `GET /v1/tree/logs` of
+`tree watch`) shows the phases of the last runs. An apply on the servers keeps its full log with its operation:
+`norca rigger operation follow <name>`. For a tree, `tree status`, `tree runs` and `tree plan` show the live
+state against the files.
+
+| Exit code of a tree command | Look at |
+| --- | --- |
+| 1 | the error printed (`[ERROR] ...`) |
+| 2 | a wrong command line, or with `--detailed-exitcode` pending changes or drift: not an error |
+| 3 | `blocked: ...`: a guard, mixed versions, or a stale saved plan |
+| 4 | a rollback after a failure failed: run `tree plan` to see the live state |
+
+## Configuration of a binding
+
+These are errors of `norca-deployer validate`, and of every command that reads the plan.
+
+**`gitops binding <name>: mode apply needs a verify block with public_keys: the servers evaluate a stack in their own process, so they are sent to apply only what a signed commit or tag vouches for; mode plan-only needs none`**
+: A binding that applies has no `verify` block. Add one with the keys of the people who may change the
+  cluster ([signed commits](/docs/gitops/security#signed-commits-and-tags)), or set `policy.mode = "plan-only"`.
+
+**`gitops binding <name>: needs exactly one of forgejo, gitea, github and gitlab`**
+: The binding has no repository block, or two. A published stack has `source` and none.
+
+**`gitops binding <name>: the webhook needs a secret_key`**
+: A `webhook` block without its secret. Give the secret of the provider's webhook, as `!enc:` or `!file:`.
+
+**`gitops binding <name>: policy poll_interval "5s": a duration of at least 10s, or "off"`**, **`policy drift_interval ...: a duration of at least 1m0s, or "off"`**
+: The interval is too short. Polls and drift checks have lower bounds so that a binding can't hammer the Git
+  host or the servers.
+
+**`gitops binding <name>: policy heal is a key of a tree binding: a stack binding has drift = "heal"`**, **`policy drift is a key of a stack binding: a tree binding names the kinds it heals in heal`**, **`policy auto_apply is a key of a tree binding`**
+: Stack and tree bindings have different keys for the same idea. See [Drift and heal](/docs/gitops/drift-and-heal).
+
+**`gitops binding <name>: policy test and on_test_failure are keys of a stack binding: a tree binding has limits.test and limits.on_failure in its tree configuration`**
+: Move the setting into the `limits` block of the startup configuration given with `--tree-config`.
+
+**`gitops binding <name>: policy on_test_failure needs test = "after-apply"`**
+: `on_test_failure = "rollback"` only means something when tests run.
+
+**`gitops binding <name>: a tree binding has no namespace: each stack of the tree has its own`**, **`a tree binding takes no values_files: its written stacks have their values/`**
+: Remove the key. `values` of a tree binding are the values of its written stacks.
+
+**`gitops binding <name>: a binding of a published stack has no verify block: the servers check the signatures of the stack (trusted keys of the registry)`** (also: `has no webhook`, `has no repository`, `takes values, not values_files`)
+: A binding with `source` is fetched and verified by the servers. Remove the key.
+
+**`gitops binding <name>: policy window "...": ...`**
+: The change window does not parse; the message names the span and the reason, such as `"7:00" is no time
+  HH:MM` or `"Weekdays" is no day (Mon, Tue, Wed, Thu, Fri, Sat, Sun or *)`. See the
+  [syntax](/docs/gitops/change-windows-and-freeze#the-syntax).
+
+**`gitops binding (line <n>): unknown key "<key>"`**, **`gitops binding policy (line <n>): unknown key "<key>"`**
+: A binding and its `policy` take no other key. Check the spelling against the [keys of a binding](/docs/gitops/stack-bindings#the-keys-of-a-binding).
+
+## Fetch and signatures
+
+**`in-memory fetch failed for <url> (<ref>): archive: ...; clone: ...`**
+: Neither the archive API nor a clone worked. The two causes name the problem: a wrong token (`auth_secret`), a
+  branch that does not exist, a CA the deployer does not trust (`ca_cert_pem`), a proxy (`git.proxy` of the
+  [startup configuration](/docs/gitops/placement-and-proxies)). A host that can't be reached is retried.
+
+**`no stack.hcl in "<subpath>" of the repository: ...`**
+: The `subpath` is not the directory of the stack (for a tree binding: of the tree, its `tree.hcl`).
+
+**`host key of <host> is not in known_hosts`**, **`known_hosts: no host keys`**
+: An SSH URL needs the host key of the Git host in `known_hosts` of the binding (or the user's).
+
+**`the stack directory has more than 4096 files`**, **`the stack directory is larger than 64 MiB`**, **`the archive of the stack is ... bytes compressed, more than ...`**
+: Only the `subpath` is sent; keep large files out of it. Files starting with a dot are not sent.
+
+**`the repository sent more than 512 MiB: a stack directory is fetched from a smaller repository, or from an archive of its host`**
+: A verified binding clones (an archive has no signatures), and the clone is bounded. Keep the stack in a smaller
+  repository.
+
+**`commit <hash> has no signature`**, **`commit <hash> is not signed by a trusted key: ...`**
+: The fetched commit is unsigned, or signed with a key `verify.public_keys` does not have. Sign the commit
+  (`git commit -S`, `git verify-commit HEAD`), or add the signer's armored public key. SSH and X.509 signatures
+  are refused. The commit is not retried: push a signed one.
+
+## Webhooks
+
+**The provider shows `401 Unauthorized`; the log has `Webhook verification failed from <addr>: invalid GitHub HMAC signature`**
+: The secret of the webhook is not the `secret_key` of any binding. Set the same secret on both sides.
+
+**`... a github signature for the forgejo binding <name>`**
+: The signature's provider does not fit the binding's. Configure the webhook as the provider of the binding
+  (Forgejo also sends the Gitea header, which fits).
+
+**`missing or unrecognized webhook signature headers`**
+: The webhook has no secret configured at the provider, or a proxy strips the headers.
+
+**`200` with `"matched_bindings":0`**
+: Verified but ignored: the branch is not in `filter_branches` (or the binding's `branch`), a tag has no
+  `filter_tags`, the event is not in `events`, or the repository of the event is not the binding's `url`. A
+  `*` does not match a `/`.
+
+**`404 Unknown binding`**
+: `?binding=` names a binding the daemon does not have.
+
+**No webhook reaches the daemon at all**
+: The daemon runs behind NAT or a firewall. Rely on polling (`placement.inbound = "none"`), or give the Git host
+  an inbound path.
+
+## Runs that do not start
+
+These are `SKIPPED` entries of the log.
+
+**`the binding is paused: <reason>`**
+: `gitops pause` or `tree pause`, or a `gitops destroy`/`gitops rollback` that paused it. `gitops resume`.
+
+**`the binding is Degraded after 3 failed runs: it waits for a new commit or gitops resume`**
+: Fix the cause in a new commit, or run `gitops resume` (clears the failures) or `gitops sync` (runs once) after
+  the cause is gone.
+
+**`the commit <hash> failed and is not retried until a new commit`**
+: The failure was not transient: a stack the servers refused, a failed operation or test, a bad signature.
+  Push a fix.
+
+**`the commit <hash> is retried from <time>`**
+: A transient failure: the backoff runs (1 minute, doubling up to 30).
+
+**A run only plans, and `gitops status` shows `Window:` or `Frozen:`**
+: Outside the [change window](/docs/gitops/change-windows-and-freeze), or the commit has a `freeze` file. `gitops
+  sync` applies outside the window; a freeze ends with a commit that removes the file.
+
+## Runs that fail
+
+**`another operation of the stack still runs after 10m0s: ...`**
+: Another apply of the same stack (by a person, another binding, the web UI) held the stack for 10 minutes.
+  Find it with `rigger operation list` or `tree runs`; cancel it with `gitops cancel` or
+  `rigger operation cancel <name>` if it hangs.
+
+**`the registry "global" has not been synced: sync it first (rigger registry sync global)`**
+: The servers read a registry only as they last synced it. Sync it, or name it in `sync_registries` of the
+  binding (or the startup configuration of a tree).
+
+**A release another stack owns, or another tool applied**
+: A binding never takes a release over. Run once with `gitops run --adopt`, after checking that the release
+  should belong to this stack.
+
+**`... a release test failed: ...`**, **`...; the releases were rolled back`**
+: A test hook of a release failed after the apply. The run fails and is not retried on the same commit; with
+  `on_test_failure = "rollback"` the upgraded releases were set back. See `rigger release test`.
+
+**`gitops binding <name> at commit <hash>: ...; the rollback failed: ...`**
+: A test failed and the rollback failed too. Look at the releases with `gitops status --releases` and
+  `rigger release status`.
+
+**The heal fails: `the release <ns>/<name> has no deployed revision to restore`**
+: The release never had a deployed revision (its first install failed). Fix the stack; a heal can only go back.
+
+## Platform tree
+
+**`<path>: the extension names no kind (.norca.hcl, .namespace.hcl, ...)`**, **`<path>: a <kind> does not belong in <dir>/`**
+: The extension decides the kind; `global/` takes namespaces, quotas, ACL policies, admission policies and object
+  kinds, `namespaces/<ns>/` the rest. See [the layout](/docs/gitops/platform-tree#the-layout).
+
+**`<path>: namespace "<Name>": lower case letters, digits and -, at most 58, so that its release tree-<name> is a release name`**
+: Rename the namespace directory.
+
+**`<path>: a symbolic link (the tree has none)`**, **`<a> and <b> differ only by case`**, **`<path>: the path is <n> characters long, at most 240`**
+: The tree must be the same on every system. Remove the link, rename one of the files, shorten the path.
+
+**`<path>: <dir>/ is not supported yet`**, **`layers are not supported yet`**
+: A kind Rigger does not register yet (ACL roles, node pools, Consul KV, ...). Keep it out of the tree; the
+  deployer refuses it rather than ignoring it.
+
+**`no tree.hcl at the root of the tree`**, **`tree.version is missing: add version = "norca.io/tree/v1alpha1"`**
+: `-d` is not the root of a tree, or the manifest has no format version.
+
+**`the stack tree-ns-<ns> has 257 objects, and its release tree-<ns> can hold at most 256: move some of them into a written stack (stacks/)`**
+: A namespace directory is one release. Move a group of objects into a written stack below `stacks/`
+  ([size of a namespace](/docs/gitops/platform-tree#guards-and-limits)).
+
+**`stacks/<name>: value <var> is read with a value form (!enc:, @path, !env:): declare variable "<var>" with sensitive = true`**
+: A written stack's variable gets a secret value: declare it sensitive in the stack's `variables.hcl`.
+
+### Value forms
+
+**`... !env:APP_DB_PASSWORD: the environment variable is not set`**
+: Set the variable in the environment of the run (the daemon's service, the CI job).
+
+**`... the environment variable is not allowed by the startup configuration`**
+: Add the name or a pattern to `values.env` (or `--values-env`). The program's own credentials (`NORCA_TOKEN`,
+  ...) are never allowed.
+
+**`a file value (@path) needs the values directory of the startup configuration`**, **`@<path>: a file value is a path relative to the values directory`**
+: Set `values.dir` and keep the files below it. A file value has 1 MiB at most.
+
+**`an encrypted value needs the master key (...)`**, **`decrypting a value: ...`**
+: An `!enc:` value of the tree needs the tree's key (`values.key_file`, `--key-file`), which is not the master
+  key of the node plan: a value encrypted for the plan does not decrypt in the tree. Encrypt it again with the
+  tree's key, or rotate with `tree rekey`.
+
+### Startup configuration and tokens
+
+**`the startup configuration has several regions (eu-1, us-1): give --region`**, **`no region: give --region or a region block in the startup configuration`**
+: One run goes to one region.
+
+**`blocked: the scoped token <name> gives no token (it is empty): the stack is never applied with another token`**
+: The variable or file of that token is empty or unreadable in the environment of the run. Fix the environment;
+  the deployer never falls back to another token.
+
+**`an encrypted token is not read by a tree binding: use token_env or token_file`**
+: A tree binding of the daemon or the watcher reads tokens from variables or files only.
+
+**`the policy prunes, and limits.prune of the tree configuration does not allow it`**
+: The binding has `policy.prune = true` while the startup configuration says `limits.prune = false`. Change one
+  of them.
+
+### Guards
+
+**`blocked: the delete of the <kind> <name> of the release <ns>/<release> needs --prune`**
+: A file was removed. Give `--prune` when the delete is meant, or restore the file.
+
+**`... purges the job: it needs --prune-jobs`**, **`... needs --prune-data`**
+: Deletes of jobs and Variables need their own flag on top of `--prune`.
+
+**`the <kind> <name> of the release ... is never deleted by a tree`**
+: The namespace `default` and the ACL policy `anonymous` are never deleted.
+
+**`blocked: the release <ns>/<release> changes the <kind> <name>, a kind this run may not change`**
+: `limits.kinds` or `--kind` does not name the kind. Apply that stack with a run that may, or widen the limit.
+
+**`blocked: the run changes 80 resources, more than limits.max_changes (50); give --yes-really to apply it`**
+: Check the plan; `--yes-really` when it is meant, or raise the limit.
+
+**`blocked: stale plan: ...`** (exit code 3)
+: The saved plan no longer matches: the tree, the region, the changes, the versions or the flags differ, or it
+  is older than `--max-plan-age`. Plan again; `tree apply plan.json --replan` shows the differences.
+
+### Versions
+
+**`version preflight: a server of the region runs Norca 0.2.4, the tree requires >=0.3.0 <0.5.0: upgrade the cluster first with norca-deployer apply`**
+: Upgrade the cluster, or widen `requires` if the files really work with that version.
+
+**`version preflight: the endpoint answers for the region eu-1, the run is for us-1`**
+: The address or `--server` points at another region.
+
+**`... the servers of the region <r> run <versions>: an upgrade runs, the tree is applied after it`**
+: Servers on different `major.minor` versions: `plan` warns, `apply` is blocked unless `--allow-mixed-versions`,
+  a tree binding retries later.
+
+**A namespace delete is refused with `contains at least one custom object`**
+: The ended operations of the namespace's stack are still there. Removing a namespace with a tree needs a Norca
+  build that deletes the ended operations of Rigger with their namespace.
+
+## tree watch
+
+**`watch: one binding block, not 2: tree watch runs one tree (gitops daemon runs several bindings)`**
+: A watcher runs one tree. Use a second watcher, or `gitops daemon --tree-config` for several bindings.
+
+**A stack is `held: its plan changes the kind acl-policy, which policy.auto_apply does not name`**
+: Working as designed: a person applies it with `tree apply --stack <stack>`. The stacks after it are held with
+  `the stack <stack> before it is held`. Widen `auto_apply` if the team decides so.
+
+**A stack is `held: its plan changes the watcher's own job <ns>/<job>, which only a tree apply changes`**
+: The watcher never changes itself. Apply that stack by hand.
+
+**`SIGHUP` changed nothing, and the log has `FAILED` with trigger `reload`**
+: The configuration could not be read, or its binding has another name. Fix it and send `SIGHUP` again. A `RELOAD`
+  entry lists keys that need a restart (`listen`, `debounce`, `poll_interval`, ...).
+
+## The API of the daemon and the watcher
+
+**`403 Forbidden: not from the loopback interface: set an API token to use the API so`**, **`Forbidden: a request of a web page: ...`**
+: Without an API token only programs on the same machine may use the API. Set `NORCA_GITOPS_API_TOKEN` (or
+  `NORCA_TREE_API_TOKEN`) for the daemon and the client.
+
+**`401 Unauthorized`**
+: The client sends no token, or another one: `Authorization: Bearer <token>`, or the same variable for the CLI
+  (`--api-token-env`).
+
+**`the daemon answered HTTP ...`** from `gitops logs` or `gitops sync`
+: `--addr` points at another address than the daemon's `--addr` (default `:9095`; `tree watch` listens on
+  `:9096`).

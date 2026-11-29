@@ -1,0 +1,148 @@
+---
+title: "GitOps glossary and FAQ"
+linkTitle: "Glossary and FAQ"
+weight: 15
+description: "The terms of GitOps in Norca (binding, run, stack binding, tree binding, platform tree, generated and written stacks, startup configuration, binding status, Degraded, held, drift, heal, change window, freeze, placement, scoped token) and answers to common questions."
+---
+
+## Glossary
+
+**Binding**
+: The tie between a directory of a Git repository and a place in a cluster, with the policy of its runs. A
+  binding is configured under `rigger.gitops` of a deployment plan, or in the `watch` block of a startup
+  configuration. See [stack bindings](/docs/gitops/stack-bindings).
+
+**Stack binding**
+: A binding of one [Rigger stack](/docs/rigger/writing-a-stack): a directory with a `stack.hcl`, or a published
+  stack of a registry (`source`).
+
+**Tree binding**
+: A binding with a `tree {}` block: its `subpath` is the root of a platform tree, and a run applies every stack of
+  the tree. See [tree bindings](/docs/gitops/tree-watch#tree-bindings-of-the-gitops-daemon).
+
+**Run**
+: One pass of a binding: fetch into memory, verify, plan, and apply when there are changes and the policy allows
+  it. Started by `gitops run`, `apply`, a push, a poll, `gitops sync`, the opening of a change window, or a drift to
+  heal.
+
+**Operation**
+: An apply of a stack on the servers, an object of the kind `rigger.norca.io/Operation` with a log. A run follows
+  it until it ends `Succeeded`, `Failed`, `Cancelled` or `Interrupted`. See [Rigger stacks API](/docs/api/rigger-stacks).
+
+**Release**
+: One install of a module, owned by its stack, with a revision per change. The unit of drift and of a heal. See
+  [releases on the servers](/docs/rigger/releases).
+
+**Platform tree**
+: A directory tree of plain object files (namespaces, quotas, policies, object kinds, jobs, Variables, secrets,
+  external services, objects) and written stacks, applied as Rigger stacks. See [platform tree](/docs/gitops/platform-tree).
+
+**Generated stack**
+: A stack the deployer builds from a part of the tree: `tree-global` from `global/`, `tree-ns-<ns>` from
+  `namespaces/<ns>/`. Each has one release (`tree-global`, `tree-<ns>`) and is applied atomic by default.
+
+**Written stack**
+: A Rigger stack written by hand below `stacks/<name>/`, sent as it is, with the shared modules of `modules/` copied
+  in.
+
+**Manifest**
+: `tree.hcl` (or `tree.yaml`): the name and format version of a tree, its `stack_order` and `requires`. It holds
+  only what the files mean.
+
+**Startup configuration**
+: `norca-tree.hcl`, outside the tree: how the program reaches the cluster (regions, tokens, placement, proxies) and
+  what it may do (`limits`, `values` settings), and the `watch` block. A commit can't widen it.
+
+**Scoped token**
+: A token of the startup configuration used only for the stacks it names, or only for plans (`for = ["plan"]`).
+
+**Value forms**
+: `!enc:`, `@path`, `!env:` and `!generate:` values in the secrets and written stacks of a tree, resolved by the
+  deployer (or, for `!generate:`, the servers) and sent only as sensitive variables.
+
+**Binding status**
+: What the controller knows of a binding between runs, kept in the Variable `gitops/<binding>/status` in the
+  cluster. See [status and lifecycle](/docs/gitops/status-and-lifecycle).
+
+**InSync, OutOfSync, Applying, Failed, Degraded, Paused**
+: The phases of a binding. `Degraded`: `max_failures` failed runs of one commit in a row; the commit is not retried.
+  `Paused` is a flag over the phase.
+
+**Good commit**
+: The last commit whose run succeeded (applied, in sync, or planned). Where `gitops rollback` goes back to.
+
+**Held stack**
+: A stack of a tree binding that the run planned and left for a person's `tree apply`: its plan changes a kind
+  outside `auto_apply`, or the watcher's own job, or a stack before it was held.
+
+**Guard**
+: A check of a tree run that blocks it before anything is applied: deletes without their flags, kinds outside
+  the limits, too many changes.
+
+**Drift**
+: A difference between a release's live resources and its deployed revision. **Heal**: rolling a drifted release
+  back to its deployed revision. See [drift and heal](/docs/gitops/drift-and-heal).
+
+**Change window**
+: `policy.window`: when a binding may apply. Outside it, runs only plan. **Freeze**: a file named `freeze` in the
+  repository that makes every run only plan while a commit has it. See
+  [change windows and freeze](/docs/gitops/change-windows-and-freeze).
+
+**Placement**
+: Where the tool runs relative to the cluster (`local`, `proxy`, `node`), which decides how it reaches the API. See
+  [placement and proxies](/docs/gitops/placement-and-proxies).
+
+**Break-glass path**
+: A watcher or daemon outside the cluster it manages, which still runs when the cluster is down.
+
+## FAQ
+
+**Does the deployer keep any state on disk?**
+: No. Repositories are read into memory; the binding status is a Variable in the cluster; releases and operations
+  are on the servers. Only `placement.json`, a cache of connection probes, is in the user's cache directory.
+
+**Can two daemons watch the same bindings?**
+: Not both applying: they would both apply. A second one is safe when it is `plan-only`. High availability with a
+  leader is the operator form of the controller, which is not available yet.
+
+**Why does a binding that applies need signed commits?**
+: The servers evaluate a stack in their own process. Applying every push would put the leader within reach of
+  everyone who can push; a signature limits that to the holders of the keys. See [Security](/docs/gitops/security).
+
+**What happens to a commit that is pushed while a run is under way?**
+: It waits for the run and runs next; several pushes in the debounce window become one run of the latest.
+
+**What if a webhook is lost?**
+: The poll catches it up: every `poll_interval` the daemon compares the head of the branch with the last good
+  commit.
+
+**I changed a job by hand in an emergency. Will the daemon undo it?**
+: A stack binding with `drift = "heal"` will, at the next drift check inside the change window. A tree binding heals
+  jobs only when `heal` names `job`. Pause the binding, or commit a `freeze` file, while the emergency lasts.
+
+**How do I stop all applies right now?**
+: `gitops pause <binding>` (or `tree pause`) with a token of the cluster, or commit a `freeze` file without one.
+  `gitops cancel` also stops a running operation.
+
+**How do I go back to the previous commit?**
+: `gitops rollback <binding>` applies the last good commit and pauses the binding until a new commit. Or revert the
+  commit in Git, sign and push.
+
+**Does deleting a file delete the object?**
+: In a tree, only with `--prune` (and `--prune-jobs` for jobs, `--prune-data` for Variables), or `policy.prune` for
+  a binding. Secrets are never deleted. In a stack binding, a release the stack no longer has is uninstalled only
+  with `policy.prune`.
+
+**Can a tree and a node plan both manage ACL policies?**
+: Yes, but not the same policy: `--deploy-plan` (and the `tree` stage of `apply`) refuses an object both claim.
+
+**Can the watcher run inside the cluster it manages?**
+: Yes, as a Norca job with its workload identity, and it never changes its own job. Keep one outside the cluster too,
+  as the break-glass path. See [tree watch as a Norca job](/docs/gitops/tree-watch#as-a-norca-job).
+
+**Does a run reach several regions?**
+: No. A run of a tree or a binding goes to one region, through that region's endpoint; several regions are several
+  runs (or bindings).
+
+**Does `SIGHUP` work on Windows?**
+: No. Restart the watcher there to apply a changed configuration.
