@@ -9,7 +9,7 @@ Three things stop the applies of a binding while it keeps watching, planning and
 
 | | How | Set by | Ends |
 | --- | --- | --- | --- |
-| **Pause** | `gitops pause` / `tree pause` | a person with a token of the cluster | `gitops resume` / `tree resume` |
+| **Pause** | `gitops pause` / `workbook pause` | a person with a token of the cluster | `gitops resume` / `workbook resume` |
 | **Change window** | `policy.window` | the configuration of the binding | each time the window opens |
 | **Freeze** | a file named `freeze` in the repository | anyone who can commit | a commit that removes the file |
 
@@ -77,18 +77,18 @@ gitops binding platform: policy window "Mon-Fri 7:00-19:00": "7:00" is no time H
 gitops binding platform: policy window "Weekdays 07:00-19:00": "Weekdays" is no day (Mon, Tue, Wed, Thu, Fri, Sat, Sun or *)
 ```
 
-**Tree watch** reports a binding that waits for its window as `waiting` in `GET /v1/tree/status`, and a
-restarted watcher applies at the opening too ([tree watch](/docs/gitops/tree-watch#the-api)).
+**Workbook watch** reports a binding that waits for its window as `waiting` in `GET /v1/workbook/status`, and a
+restarted watcher applies at the opening too ([workbook watch](/docs/gitops/workbook-watch#the-api)).
 
 ## Freeze
 
-A file named **`freeze`** at the root of the stack directory (of the tree, for a tree binding) **freezes the
+A file named **`freeze`** at the root of the stack directory (of the workbook, for a workbook binding) **freezes the
 binding while a commit has it**:
 
-- its runs only plan, `gitops sync` and `tree sync` included;
+- its runs only plan, `gitops sync` and `workbook sync` included;
 - no drift is healed (the heal is marked pending);
 - the first line of the file is the reason, shown in the log and in the status (`Frozen:` in `gitops
-  status`, `frozen` in `GET /v1/tree/status`);
+  status`, `frozen` in `GET /v1/workbook/status`);
 - a commit that removes the file ends the freeze.
 
 ```shell
@@ -102,7 +102,7 @@ The freeze is **the way to stop the controller from Git**, during an incident or
 access to the daemon or a token of the cluster. `gitops pause` is the way without a commit.
 
 - The file must be in the commit the run fetches: on the branch of the binding, inside its `subpath`.
-- A person's `tree apply` stops for neither a window nor a freeze; it warns about a `freeze` file.
+- A person's `workbook apply` stops for neither a window nor a freeze; it warns about a `freeze` file.
 - A binding that applies needs signed commits, so the freezing commit is signed as any other; a
   `plan-only` binding plans anyway.
 

@@ -5,8 +5,8 @@ weight: 10
 description: "Where the deployer runs decides how it reaches the cluster and the Git hosts: the placements local, proxy and node, HTTP CONNECT and SOCKS5 proxies, SSH bastions, TLS names behind load balancers, and connect test, which probes the way and remembers it."
 ---
 
-Where the tool runs decides how it reaches the cluster. The **startup configuration** of the tree commands
-says it once, and the tree commands, `gitops run` and `gitops daemon` (with `--tree-config`) and `tree watch`
+Where the tool runs decides how it reaches the cluster. The **startup configuration** of the workbook commands
+says it once, and the workbook commands, `gitops run` and `gitops daemon` (with `--workbook-config`) and `workbook watch`
 follow it.
 
 ## Placements
@@ -133,10 +133,10 @@ region "eu-1" {
 ## Probing the connection
 
 ```shell
-norca-deployer tree connect test [--region R] [--wait D] [--format json] [--no-cache]
+norca-deployer workbook connect test [--region R] [--wait D] [--format json] [--no-cache]
 ```
 
-`tree connect test` probes each region through its placement, read-only:
+`workbook connect test` probes each region through its placement, read-only:
 
 | Probe | Why |
 | --- | --- |
@@ -145,7 +145,7 @@ norca-deployer tree connect test [--region R] [--wait D] [--format json] [--no-c
 | blocking query | held past the proxy's `idle_timeout` (20s when not known; `--wait`): a proxy that cuts idle answers is found |
 | event stream | a buffering proxy swallows its heartbeats |
 
-The results go into `placement.json` in the cache directory of the user, by region, and `tree status` shows how
+The results go into `placement.json` in the cache directory of the user, by region, and `workbook status` shows how
 the last probe reached the region; a changed placement makes the record stale. A probe that failed exits with 1.
 
 ## Recipes

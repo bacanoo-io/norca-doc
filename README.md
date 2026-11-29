@@ -43,7 +43,7 @@ Pages configuration (the repository's Pages source must be set to "GitHub Action
 | `content/docs/operations/` | Backups, seal and unseal, upgrades, monitoring |
 | `content/docs/design/` | The design documents of the Norca features (moved from the Norca repository's `docs/`) |
 | `content/docs/deployer/` | Norca Deployer, generated from the norca-deployer repository (see below) |
-| `content/docs/gitops/` | GitOps and the platform tree of the deployer, written by hand |
+| `content/docs/gitops/` | GitOps and the platform workbook of the deployer, written by hand |
 | `layouts/` | Small overrides of the theme (attribution footer) |
 
 Diagrams are written in Mermaid (fenced `mermaid` code blocks), which Hextra renders in the browser.
@@ -55,7 +55,7 @@ Diagrams are written in Mermaid (fenced `mermaid` code blocks), which Hextra ren
 `examples/nodes/`) by [`scripts/sync-deployer-docs.py`](scripts/sync-deployer-docs.py). The deployer's
 files are the only source: a sync overwrites the directory, so do not edit those pages here; change
 the deployer's Markdown and sync again. The GitOps section (`content/docs/gitops/`) is written by hand
-from the deployer's `doc/gitops.md` and `doc/tree*.md` and is not generated.
+from the deployer's `doc/gitops.md` and `doc/workbook*.md` and is not generated.
 
 ```shell
 python3 scripts/sync-deployer-docs.py ../norca-deployer          # write content/docs/deployer

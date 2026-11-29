@@ -1,7 +1,7 @@
 ---
 title: "GitOps"
 linkTitle: "GitOps"
-description: "GitOps in Norca: Rigger stacks applied from Git repositories by the deployer's GitOps controller, and the platform tree, which keeps the objects of a running platform in a directory tree. How it works, configuration, the daemon and the watcher, status, drift, change windows, security, a runbook and troubleshooting."
+description: "GitOps in Norca: Rigger stacks applied from Git repositories by the deployer's GitOps controller, and the platform workbook, which keeps the objects of a running platform in a workbook, a directory of files. How it works, configuration, the daemon and the watcher, status, drift, change windows, security, a runbook and troubleshooting."
 weight: 9
 aliases: ["/docs/deployer/gitops/"]
 ---
@@ -20,32 +20,32 @@ a pause) is kept in the cluster.
 
 ## Two forms
 
-| | Stack bindings | Platform tree |
+| | Stack bindings | Platform workbook |
 | --- | --- | --- |
-| **What is in Git** | One [Rigger stack](/docs/rigger/writing-a-stack) per binding: a directory with `stack.hcl`, its own modules and a lock file | A directory tree of plain object files: namespaces, quotas, ACL and admission policies, object kinds, jobs, Variables, secrets, external services, objects, and stacks written by hand |
+| **What is in Git** | One [Rigger stack](/docs/rigger/writing-a-stack) per binding: a directory with `stack.hcl`, its own modules and a lock file | A workbook: a directory of plain object files: namespaces, quotas, ACL and admission policies, object kinds, jobs, Variables, secrets, external services, objects, and stacks written by hand |
 | **Who writes it** | A team that packages its application as Rigger modules | A platform team that keeps the objects of a running platform, with one directory per namespace |
-| **How it is applied** | The stack as it is | The deployer builds the tree into stacks (`tree-global`, `tree-ns-<ns>`, and the written ones) and applies them in order |
-| **By hand** | `norca-deployer gitops run` | `norca-deployer tree plan`, `tree apply` |
-| **Continuously** | `norca-deployer gitops daemon` | `norca-deployer tree watch`, or a tree binding of `gitops daemon` |
-| **Read more** | [Stack bindings](/docs/gitops/stack-bindings) | [Platform tree](/docs/gitops/platform-tree), [tree watch](/docs/gitops/tree-watch) |
+| **How it is applied** | The stack as it is | The deployer builds the workbook into stacks (`workbook-global`, `workbook-ns-<ns>`, and the written ones) and applies them in order |
+| **By hand** | `norca-deployer gitops run` | `norca-deployer workbook plan`, `workbook apply` |
+| **Continuously** | `norca-deployer gitops daemon` | `norca-deployer workbook watch`, or a workbook binding of `gitops daemon` |
+| **Read more** | [Stack bindings](/docs/gitops/stack-bindings) | [Platform workbook](/docs/gitops/platform-workbook), [workbook watch](/docs/gitops/workbook-watch) |
 
 Both share one engine: a **binding** names a repository, a branch or tag and a directory, and a **run**
-of a binding fetches, verifies, plans and applies. A tree binding is a binding whose directory is the
-root of a tree.
+of a binding fetches, verifies, plans and applies. A workbook binding is a binding whose directory is the
+root of a workbook.
 
 **When to use which.** A stack binding fits an application that is a stack already, or a published stack
-of a registry. The platform tree fits the objects that every platform has and that are not packaged:
+of a registry. The platform workbook fits the objects that every platform has and that are not packaged:
 the namespaces, their quotas and policies, the Variables and secrets of the teams, and the jobs that
 are written as plain job files. Both can run side by side; they must not claim the same object.
 
 ```mermaid
 flowchart LR
     subgraph Git["Git host: Forgejo, Gitea, GitHub, GitLab"]
-        Repo["Repository<br/>stack directory or tree"]
+        Repo["Repository<br/>stack directory or workbook"]
     end
     subgraph Deployer["norca-deployer"]
-        Run["gitops run<br/>tree plan / tree apply"]
-        Daemon["gitops daemon<br/>tree watch"]
+        Run["gitops run<br/>workbook plan / workbook apply"]
+        Daemon["gitops daemon<br/>workbook watch"]
     end
     subgraph Cluster["Norca servers"]
         Plan["Stack plan"]
@@ -83,14 +83,14 @@ NORCA_GITOPS_API_TOKEN=... norca-deployer -c cluster-deploy.hcl gitops daemon --
 norca-deployer -c cluster-deploy.hcl gitops status
 ```
 
-A platform tree, by hand and then continuously:
+A platform workbook, by hand and then continuously:
 
 ```shell
-norca-deployer tree init -d cluster-config
-norca-deployer tree validate -d cluster-config
-norca-deployer tree plan -d cluster-config
-norca-deployer tree apply -d cluster-config
-norca-deployer tree watch --config norca-tree.hcl --mode plan-only
+norca-deployer workbook init -d cluster-config
+norca-deployer workbook validate -d cluster-config
+norca-deployer workbook plan -d cluster-config
+norca-deployer workbook apply -d cluster-config
+norca-deployer workbook watch --config norca-workbook.hcl --mode plan-only
 ```
 
 ## The guarantees
@@ -108,8 +108,8 @@ norca-deployer tree watch --config norca-tree.hcl --mode plan-only
   and a `freeze` file committed to the repository.
 - **Drift is found and, when asked for, healed** by setting a drifted release back to its deployed
   revision. See [Drift and heal](/docs/gitops/drift-and-heal).
-- **A tree never deletes without being told:** deletes need `--prune` (and `--prune-jobs`,
-  `--prune-data`), and larger runs need `--yes-really`. See [Platform tree](/docs/gitops/platform-tree#guards-and-limits).
+- **A workbook never deletes without being told:** deletes need `--prune` (and `--prune-jobs`,
+  `--prune-data`), and larger runs need `--yes-really`. See [Platform workbook](/docs/gitops/platform-workbook#guards-and-limits).
 
 ## Pages in this section
 
@@ -118,15 +118,15 @@ norca-deployer tree watch --config norca-tree.hcl --mode plan-only
   {{< card link="/docs/gitops/stack-bindings" title="Stack bindings" subtitle="Every key of a binding, the providers, published stacks, gitops run and apply." >}}
   {{< card link="/docs/gitops/daemon" title="The GitOps daemon" subtitle="Webhooks with HMAC, filters, debounce, polling, the API, logs, metrics, notifications." >}}
   {{< card link="/docs/gitops/status-and-lifecycle" title="Status and lifecycle" subtitle="The phases of a binding, retries, Degraded, pause, sync, cancel, rollback, destroy, tests, image updates." >}}
-  {{< card link="/docs/gitops/drift-and-heal" title="Drift and heal" subtitle="How drift is found, reported and healed, for stacks and for trees." >}}
+  {{< card link="/docs/gitops/drift-and-heal" title="Drift and heal" subtitle="How drift is found, reported and healed, for stacks and for workbooks." >}}
   {{< card link="/docs/gitops/change-windows-and-freeze" title="Change windows and freeze" subtitle="When a binding may apply, and how to stop it from Git." >}}
-  {{< card link="/docs/gitops/platform-tree" title="Platform tree" subtitle="The layout, the kinds, the manifest, values and secrets, how a tree becomes stacks, guards and limits." >}}
-  {{< card link="/docs/gitops/tree-commands" title="Tree commands" subtitle="Every tree command with its flags, exit codes and JSON formats." >}}
-  {{< card link="/docs/gitops/tree-watch" title="Tree watch and tree bindings" subtitle="A tree applied continuously: the watch block, its API, the self guard, running it as a Norca job." >}}
+  {{< card link="/docs/gitops/platform-workbook" title="Platform workbook" subtitle="The layout, the kinds, the manifest, values and secrets, how a workbook becomes stacks, guards and limits." >}}
+  {{< card link="/docs/gitops/workbook-commands" title="Workbook commands" subtitle="Every workbook command with its flags, exit codes and JSON formats." >}}
+  {{< card link="/docs/gitops/workbook-watch" title="Workbook watch and workbook bindings" subtitle="A workbook applied continuously: the watch block, its API, the self guard, running it as a Norca job." >}}
   {{< card link="/docs/gitops/placement-and-proxies" title="Placement and proxies" subtitle="Where the tool runs and how it reaches the API and the Git hosts: HTTP CONNECT, SOCKS5, SSH bastions." >}}
   {{< card link="/docs/gitops/security" title="Security" subtitle="Signed commits and tags, tokens and scoped tokens, webhook secrets, the API token, redaction." >}}
-  {{< card link="/docs/gitops/runbook" title="Runbook" subtitle="Bringing a platform under a tree, step by step from read-only to applying." >}}
-  {{< card link="/docs/gitops/examples" title="Examples" subtitle="A complete example tree, a stack binding per provider, CI checks, the watcher as a Norca job." >}}
+  {{< card link="/docs/gitops/runbook" title="Runbook" subtitle="Bringing a platform under a workbook, step by step from read-only to applying." >}}
+  {{< card link="/docs/gitops/examples" title="Examples" subtitle="A complete example workbook, a stack binding per provider, CI checks, the watcher as a Norca job." >}}
   {{< card link="/docs/gitops/troubleshooting" title="Troubleshooting" subtitle="Error messages, their causes and what to do." >}}
   {{< card link="/docs/gitops/glossary" title="Glossary and FAQ" subtitle="The terms of GitOps in Norca, and common questions." >}}
 {{< /cards >}}
@@ -137,7 +137,7 @@ norca-deployer tree watch --config norca-tree.hcl --mode plan-only
   [lifecycle](/docs/rigger/lifecycle), [releases on the servers](/docs/rigger/releases)).
 - **HTTP API:** the stacks API the controller calls ([Rigger Stacks](/docs/api/rigger-stacks)) and the
   release API ([Releases](/docs/api/releases)).
-- **Deployer:** a deployment plan holds the bindings under `rigger.gitops` and can apply a tree as its last
+- **Deployer:** a deployment plan holds the bindings under `rigger.gitops` and can apply a workbook as its last
   stage ([configuration reference](/docs/deployer/configuration#gitops)).
 
 ## Not available yet
@@ -146,6 +146,6 @@ From the v0.1.0 release of `norca-deployer`:
 
 - the **operator form** of the GitOps controller: bindings as objects of the cluster, leader election and
   high availability. Today the daemon and the watcher are processes you run, one instance each;
-- the kinds Rigger does not register yet, which a tree refuses rather than ignores: ACL roles, auth
+- the kinds Rigger does not register yet, which a workbook refuses rather than ignores: ACL roles, auth
   methods and binding rules, node pools, network policies, service intentions, CSI volumes, Consul KV
   entries, the scheduler and autopilot configurations.

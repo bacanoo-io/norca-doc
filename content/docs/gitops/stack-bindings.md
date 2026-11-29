@@ -130,7 +130,7 @@ In YAML, quote a value that starts with `!` (`"!enc:..."`, `"!file:..."`): unquo
 | `verify` | | The keys a commit or tag must be signed with ([Security](/docs/gitops/security#signed-commits-and-tags)) |
 | `webhook` | | The pushes that run the binding in the [daemon](/docs/gitops/daemon#webhooks) |
 | `policy` | | What a run does ([below](#policy)) |
-| `tree` | | `tree {}` makes the binding a [tree binding](/docs/gitops/tree-watch#tree-bindings-of-the-gitops-daemon): its `subpath` is the root of a tree |
+| `workbook` | | `workbook {}` makes the binding a [workbook binding](/docs/gitops/workbook-watch#workbook-bindings-of-the-gitops-daemon): its `subpath` is the root of a workbook |
 
 A stack names its releases, and sets `atomic` and `max_history` for each module, in its own `stack.hcl`:
 a binding has no keys for them.
@@ -261,7 +261,7 @@ policy {
 | `test` | `off` | `after-apply` runs the tests of the releases an apply installed or upgraded ([release tests](/docs/gitops/status-and-lifecycle#release-tests)) |
 | `on_test_failure` | `report` | `rollback` also rolls the upgraded releases back to their revision before the run |
 | `cancel_on_shutdown` | `false` | Cancel the running operation of the binding when the daemon stops |
-| `auto_apply`, `heal` | | Keys of a [tree binding](/docs/gitops/tree-watch#tree-bindings-of-the-gitops-daemon) only |
+| `auto_apply`, `heal` | | Keys of a [workbook binding](/docs/gitops/workbook-watch#workbook-bindings-of-the-gitops-daemon) only |
 
 **A binding with `mode = "apply"` needs a `verify` block.** The servers evaluate a stack in their own
 process: a stack that exhausts its memory ends the leader, and applying on every push would put that within
@@ -326,7 +326,7 @@ binding "data" {
   servers sync no registry by themselves: with the registry in `sync_registries` the poll syncs it first (the
   token then needs to sync registries); without it, a new version is seen after someone syncs the registry
   (`rigger registry sync`).
-- A published stack has no webhook, no `verify` block, no `values_files` and no `tree`; `values` give its
+- A published stack has no webhook, no `verify` block, no `values_files` and no `workbook`; `values` give its
   variables. `gitops rollback` takes a version for `--commit`, and by default the version applied before.
 
 See [Publishing and signing](/docs/rigger/publishing) for how a stack is published.
@@ -380,7 +380,7 @@ Without `--url` it runs a binding of the plan (`--binding`, by default the first
 | `--verify-key-file FILE` | An armored PGP public key the commit or tag must be signed with (repeatable) |
 | `--no-verify` | Skip the signature check of the binding once; only with `--mode plan-only` |
 | `--adopt` | Take over releases another stack or package manager owns, for this run only |
-| `--tree-config FILE` | A startup configuration of the tree commands: its placement and proxies are used, and a tree binding reads its values and limits from it |
+| `--workbook-config FILE` | A startup configuration of the workbook commands: its placement and proxies are used, and a workbook binding reads its values and limits from it |
 | `--server`, `--norca-token-env`, `--norca-ca-cert`, `--norca-insecure-skip-tls-verify` | The cluster |
 
 - A run that applies needs `--verify-key-file`, or the `verify` block of its binding.
@@ -395,8 +395,8 @@ stage): it fetches the stack, the servers plan it, and a stack that is not in sy
 first server that runs Windows `apply` fails at this step, while `gitops run` works. See
 [How apply works](/docs/deployer/how-apply-works).
 
-A tree is applied by `apply` too, as its last stage, with the `tree` block of the plan
-([Platform tree next to a node plan](/docs/gitops/platform-tree#next-to-a-node-plan)).
+A workbook is applied by `apply` too, as its last stage, with the `workbook` block of the plan
+([Platform workbook next to a node plan](/docs/gitops/platform-workbook#next-to-a-node-plan)).
 
 ## Pull requests: checks in CI
 
@@ -417,9 +417,9 @@ NORCA_ADDR=https://norca.example:4646 NORCA_TOKEN=$PLAN_TOKEN \
 ```
 
 `rigger stack plan` exits with 0 when nothing would change, 2 when something would, and 1 on an error; a
-CI step that should fail on an error only treats 2 as a success. For a tree, `norca-deployer tree plan
+CI step that should fail on an error only treats 2 as a success. For a workbook, `norca-deployer workbook plan
 --detailed-exitcode --out plan.json` does the same for every stack and keeps the plan for the apply
-([tree commands](/docs/gitops/tree-commands#saved-plans)).
+([workbook commands](/docs/gitops/workbook-commands#saved-plans)).
 
 ## Without a network: bundles
 

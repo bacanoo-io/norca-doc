@@ -12,7 +12,7 @@ about that status and the commands that change it.
 ## The binding status
 
 The status of a binding is the Variable **`gitops/<binding>/status`** in the namespace of the binding
-(`default` for a tree binding), item `status`, as JSON. The daemon's token needs `read` and `write` on that
+(`default` for a workbook binding), item `status`, as JSON. The daemon's token needs `read` and `write` on that
 path. It holds:
 
 | Field | Meaning |
@@ -24,7 +24,7 @@ path. It holds:
 | `lastFailedCommit`, `lastError`, `consecutiveFailures` | The last failure, its error (secrets removed), the failures of that commit in a row |
 | `retryable`, `nextRetry` | Whether the failure may pass by itself, and when the commit is tried again |
 | `lastPoll`, `lastPollError` | The last poll of the Git host |
-| `stack`, `stacks` | The stack of a stack binding; the outcome of each stack of a tree binding (`applied`, `in-sync`, `planned`, `held` with the reason) |
+| `stack`, `stacks` | The stack of a stack binding; the outcome of each stack of a workbook binding (`applied`, `in-sync`, `planned`, `held` with the reason) |
 | `outputs` | The outputs of the stack after the last apply, the sensitive ones left out |
 | `drifted`, `lastDriftCheck`, `lastHeal`, `healPending` | The drift found by the last check, and the heals |
 | `frozen` | The reason of the `freeze` file of the last run's commit |
@@ -53,7 +53,7 @@ Binding:   platform
 `NORCA_ADDR`, `NORCA_TOKEN`); `--releases` also lists the releases the stacks of each binding own, with
 their revision and phase. Other lines appear when they apply: `Paused:`, `Poll:` (the last poll failed),
 `Frozen:`, `Window:` (outside the change window, applies when it opens at ...), `Stack:` (each stack of a
-tree binding) and `Drifted:`.
+workbook binding) and `Drifted:`.
 
 ## Phases
 
@@ -76,7 +76,7 @@ stateDiagram-v2
 | --- | --- |
 | `Applying` | A run is under way (it is written when the run starts) |
 | `InSync` | The last run applied its commit, or found nothing to do |
-| `OutOfSync` | The last run only planned and the plan has changes: a `plan-only` binding, a run outside the change window, a frozen commit, or stacks of a tree held for a person |
+| `OutOfSync` | The last run only planned and the plan has changes: a `plan-only` binding, a run outside the change window, a frozen commit, or stacks of a workbook held for a person |
 | `Failed` | The last run failed; the commit is retried after a backoff, or waits for a new one |
 | `Degraded` | `max_failures` runs of one commit failed in a row: the binding stops retrying that commit |
 | `Paused` | Shown as `Paused (<phase>)`: a pause is a flag over the phase. A paused binding is still watched (polled, its drift checked) but runs nothing |
@@ -138,7 +138,7 @@ run a paused binding, and a frozen commit still only plans.
 norca-deployer gitops cancel platform
 ```
 
-`gitops cancel <binding>` cancels the running operation of the binding's stack (of each stack of a tree
+`gitops cancel <binding>` cancels the running operation of the binding's stack (of each stack of a workbook
 binding); the servers stop it before its next release. With `policy.cancel_on_shutdown = true` the daemon
 does so when it stops; by default an operation runs on after the daemon stopped.
 
@@ -158,7 +158,7 @@ norca-deployer gitops rollback platform --commit 51c0aa3e9f10
 
 The commit is verified as a run is. The binding is then **paused until a commit other than the head of
 that moment arrives**, so the next poll does not apply the head again; `gitops resume` ends the pause at once.
-A rollback of one release is `rigger release rollback`, or `tree rollback --stack S` for a tree.
+A rollback of one release is `rigger release rollback`, or `workbook rollback --stack S` for a workbook.
 
 ## Destroy
 
@@ -167,7 +167,7 @@ norca-deployer gitops destroy platform           # lists the releases and asks
 norca-deployer gitops destroy platform --yes
 ```
 
-`gitops destroy <binding>` uninstalls every release the stack of the binding owns (each stack of a tree
+`gitops destroy <binding>` uninstalls every release the stack of the binding owns (each stack of a workbook
 binding, in reverse order) through the servers' stack destroy, after it listed them and asked, and
 **pauses the binding**, so that the next push or poll does not install it again; `gitops resume` lets it
 run. A destroy is never started by a push, a poll or a drift.
@@ -188,8 +188,8 @@ the same commit.
 
 `policy.on_test_failure = "rollback"` then rolls the upgraded releases back to the revision they had before
 the run, newest first; a release the run installed stays installed, since removing it is a prune. The
-default, `report`, leaves them as they are. A tree binding has `limits.test` and `limits.on_failure` in its
-[tree configuration](/docs/gitops/platform-tree#when-a-stack-fails) instead.
+default, `report`, leaves them as they are. A workbook binding has `limits.test` and `limits.on_failure` in its
+[workbook configuration](/docs/gitops/platform-workbook#when-a-stack-fails) instead.
 
 ## Pending image updates
 
@@ -249,7 +249,7 @@ norca-deployer gitops images platform --delete registry.example/acme/api
 | `gitops resume <binding>` | the cluster | Run again; clears the failures |
 | `gitops sync <binding> [--addr A]` | the daemon | A run now |
 | `gitops cancel <binding>` | the cluster | Cancel the running operation of its stacks |
-| `gitops rollback <binding> [--commit C] [--tree-config F]` | the cluster and Git | Apply an earlier commit, pause until a new one |
+| `gitops rollback <binding> [--commit C] [--workbook-config F]` | the cluster and Git | Apply an earlier commit, pause until a new one |
 | `gitops destroy <binding> [--yes]` | the cluster | Uninstall the releases of its stacks, pause |
 | `gitops images <binding> [--delete IMAGE]` | the cluster | The pending image updates |
 | `gitops logs [binding] [--tail N] [-f] [--addr A]` | the daemon | The in-memory log |

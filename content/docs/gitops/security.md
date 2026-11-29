@@ -2,7 +2,7 @@
 title: "Security of GitOps"
 linkTitle: "Security"
 weight: 11
-description: "What protects a cluster that is changed from Git: signed commits and tags, least-privilege tokens and scoped tokens per stack, webhook secrets, the API token of the daemon, secrets in the configuration and the tree, and what never appears in a log or a plan."
+description: "What protects a cluster that is changed from Git: signed commits and tags, least-privilege tokens and scoped tokens per stack, webhook secrets, the API token of the daemon, secrets in the configuration and the workbook, and what never appears in a log or a plan."
 ---
 
 A GitOps controller turns **a push into a change of the cluster**. The question is therefore who can push,
@@ -87,24 +87,24 @@ that need it.
 | --- | --- |
 | A stack binding that applies | object `write` on `rigger.norca.io/Release` and `read` on `rigger.norca.io/Operation` in its namespace, plus the rights of the resources its releases hold |
 | A binding that only plans, a pull request plan | object `read` on `rigger.norca.io/Release`, and read on what the plan compares (`read-job`, Variables `read`, `read-secret`) |
-| The daemon's status | `read` and `write` on the Variables `gitops/*` of the bindings' namespaces (`default` for tree bindings) |
-| `tree-global` | a management token: it writes namespaces and ACL policies |
-| The version preflight of a tree | `agent:read`, `node:read` |
+| The daemon's status | `read` and `write` on the Variables `gitops/*` of the bindings' namespaces (`default` for workbook bindings) |
+| `workbook-global` | a management token: it writes namespaces and ACL policies |
+| The version preflight of a workbook | `agent:read`, `node:read` |
 | Modules of a registry | object `read` on `rigger.norca.io/Registry`; to sync, the right to sync it |
 
-**Scoped tokens per stack.** In the [startup configuration](/docs/gitops/platform-tree#the-startup-configuration)
-of a tree, a `scoped_token` block names the stacks it is used for, and one with `for = ["plan"]` is used for
+**Scoped tokens per stack.** In the [startup configuration](/docs/gitops/platform-workbook#the-startup-configuration)
+of a workbook, a `scoped_token` block names the stacks it is used for, and one with `for = ["plan"]` is used for
 the plans and statuses. A team's namespace is then applied with a token that can write only there, and only
-`tree-global` needs the management token:
+`workbook-global` needs the management token:
 
 ```hcl
 region "global" {
   address   = "https://10.0.0.11:4646"
-  token_env = "NORCA_TOKEN"            # the management token, for tree-global
+  token_env = "NORCA_TOKEN"            # the management token, for workbook-global
 
   scoped_token "apps" {
     token_env = "NORCA_TOKEN_APPS"     # release write in the namespace apps
-    stacks    = ["tree-ns-apps"]
+    stacks    = ["workbook-ns-apps"]
   }
 
   scoped_token "read" {
@@ -136,8 +136,8 @@ See [Permissions of Rigger](/docs/rigger/permissions) for the rights of each res
 
 ## The daemon's API
 
-- `/v1/gitops/*`, `/v1/tree/*` (but the webhooks) and `/metrics` need `Authorization: Bearer <token>`, the
-  token of `NORCA_GITOPS_API_TOKEN` or `NORCA_TREE_API_TOKEN`.
+- `/v1/gitops/*`, `/v1/workbook/*` (but the webhooks) and `/metrics` need `Authorization: Bearer <token>`, the
+  token of `NORCA_GITOPS_API_TOKEN` or `NORCA_WORKBOOK_API_TOKEN`.
 - Without a token they answer only a program on the same machine: a request from the loopback interface,
   addressed to a loopback name, and not sent by a web page (requests with `Origin` or a cross-site
   `Sec-Fetch-Site` are refused, against cross-site requests and DNS rebinding).
@@ -150,21 +150,21 @@ See [Permissions of Rigger](/docs/rigger/permissions) for the rights of each res
 - **The plan's secrets** (`auth_secret`, `ssh_private_key`, `secret_key`, a notification `url`) are `!enc:`
   values decrypted with the master key of the plan, or `!file:` files relative to the plan. A value that can't
   be decrypted is an error.
-- **The startup configuration of a tree** lives **outside the tree**, so that a commit can never widen what the
+- **The startup configuration of a workbook** lives **outside the workbook**, so that a commit can never widen what the
   program may do: its tokens, its limits, which environment variables and files the value forms may read.
-  `tree init` writes it with mode `0600`; a configuration inside the tree, or one that others may read, is
+  `workbook init` writes it with mode `0600`; a configuration inside the workbook, or one that others may read, is
   warned about.
-- **The tree's own key** (`values.key_file`) encrypts the `!enc:` values of the tree. It is never the master key
-  of the node plan: a value encrypted for the plan does not decrypt in the tree. `tree rekey` rotates it.
+- **The workbook's own key** (`values.key_file`) encrypts the `!enc:` values of the workbook. It is never the master key
+  of the node plan: a value encrypted for the plan does not decrypt in the workbook. `workbook rekey` rotates it.
 - **Value forms reach only what the operator allowed**: `@path` only below `values.dir`, `!env:` only names
-  `values.env` allows, and never the program's own credentials (`NORCA_TOKEN`, `NORCA_TREE_API_TOKEN`,
+  `values.env` allows, and never the program's own credentials (`NORCA_TOKEN`, `NORCA_WORKBOOK_API_TOKEN`,
   `NORCA_GITOPS_API_TOKEN`, `NORCA_DEPLOYER_SECRET_KEY`, `CONSUL_HTTP_TOKEN`, `VAULT_TOKEN`).
-- `tree import --kind variable` writes Variables in plain text: move the secret ones into `secrets/` before the
-  tree goes into Git.
+- `workbook import --kind variable` writes Variables in plain text: move the secret ones into `secrets/` before the
+  workbook goes into Git.
 
 ## What never appears in a log
 
-- **Resolved secret values** of a tree travel only in the values of the request, as sensitive variables. They
+- **Resolved secret values** of a workbook travel only in the values of the request, as sensitive variables. They
   are never written to the files of a stack, and they are removed from the plans, the outputs and the errors the
   servers answer (`<redacted>`). A saved plan holds no secret value.
 - **The log and the status of the daemon** replace tokens, passwords, secrets and keys that follow a word such as
@@ -181,10 +181,10 @@ See [Permissions of Rigger](/docs/rigger/permissions) for the rights of each res
 - [ ] Every binding that applies has a `verify` block, and the keys are of people or jobs that may change the
       cluster.
 - [ ] The first daemon or watcher runs `plan-only` with a read token.
-- [ ] Each binding has its own token; tree namespaces have scoped tokens; the management token is only for
-      `tree-global`.
+- [ ] Each binding has its own token; workbook namespaces have scoped tokens; the management token is only for
+      `workbook-global`.
 - [ ] Webhook secrets, Git tokens and notification URLs are `!enc:` or `!file:`.
 - [ ] The API has a token, and TLS when reached over a network.
-- [ ] The startup configuration is outside the tree, mode `0600`, and `values.env` names only what the tree needs.
+- [ ] The startup configuration is outside the workbook, mode `0600`, and `values.env` names only what the workbook needs.
 - [ ] `limits` cap what a run may do: `kinds`, `prune = false` until the plans are trusted, `max_changes`.
 - [ ] A watcher outside the cluster exists as the break-glass path.

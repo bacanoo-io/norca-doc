@@ -48,7 +48,7 @@ applies the Rigger stack of the plan.
 | Lifecycle | Adding nodes, decommissioning (drain, Raft removal, uninstall), a record of the installed nodes |
 | After the bootstrap | Secrets and Variables (also generated passwords and NATS NKeys), ACL policies bound to jobs, a stack of Rigger modules |
 | GitOps | Rigger stacks applied from Forgejo, Gitea, GitHub and GitLab repositories, read into memory: on demand, on `apply` and on webhooks; a binding that applies needs signed commits or tags |
-| Platform tree | The objects of a running platform (namespaces, policies, jobs, Variables, secrets, objects) kept in a directory tree and applied as Rigger stacks, by hand or continuously from Git with `tree watch` |
+| Platform workbook | The objects of a running platform (namespaces, policies, jobs, Variables, secrets, objects) kept in a directory of files and applied as Rigger stacks, by hand or continuously from Git with `workbook watch` |
 
 ## Learn more
 

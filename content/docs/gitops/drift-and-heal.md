@@ -2,7 +2,7 @@
 title: "Drift and heal"
 linkTitle: "Drift and heal"
 weight: 5
-description: "How the GitOps daemon finds the drift of the releases its stacks own, records and reports it, and heals it by setting a drifted release back to its deployed revision: drift = heal for a stack binding, policy.heal by kind for a tree binding."
+description: "How the GitOps daemon finds the drift of the releases its stacks own, records and reports it, and heals it by setting a drifted release back to its deployed revision: drift = heal for a stack binding, policy.heal by kind for a workbook binding."
 ---
 
 A release **drifts** when its live resources differ from what its deployed revision applied: someone
@@ -81,9 +81,9 @@ policy {
 With `drift = "heal"`, a binding that applies heals every drift of its releases. A `plan-only` binding
 only reports. `drift = "report"` (the default) only reports.
 
-## Tree bindings: heal by kind
+## Workbook bindings: heal by kind
 
-A tree binding names **the kinds whose drift is healed** instead (`policy.drift` is a key of stack bindings
+A workbook binding names **the kinds whose drift is healed** instead (`policy.drift` is a key of stack bindings
 only):
 
 ```hcl
@@ -96,7 +96,7 @@ policy {
 
 ```mermaid
 flowchart TD
-    Drift["A release of the tree drifted"] --> Self{"Is a drifted resource<br/>the watcher's own job?"}
+    Drift["A release of the workbook drifted"] --> Self{"Is a drifted resource<br/>the watcher's own job?"}
     Self -- "yes" --> Report["Report only"]
     Self -- "no" --> Kinds{"Is every drifted resource<br/>of a kind in policy.heal?"}
     Kinds -- "no" --> Report
@@ -106,24 +106,24 @@ flowchart TD
 ```
 
 - A drift is healed when **every** drifted resource is of a kind `heal` names. The kinds are the kind
-  identifiers of the tree (`namespace`, `quota`, `acl-policy`, `admission-policy`, `object-kind`,
+  identifiers of the workbook (`namespace`, `quota`, `acl-policy`, `admission-policy`, `object-kind`,
   `variable`, `secret`, `external-service`, `job`, `custom-object`) and the groups `acl`, `data`,
-  `foundation` and `all` ([kinds](/docs/gitops/platform-tree#kinds-and-groups)).
+  `foundation` and `all` ([kinds](/docs/gitops/platform-workbook#kinds-and-groups)).
 - The heal uses the daemon's token, not the scoped tokens of the stacks.
 - **Jobs are not healed unless named**, so an operator's emergency `job scale` or `job stop` is not undone.
-- A drift of the [watcher's own job](/docs/gitops/tree-watch#the-watchers-own-job) is reported, never healed.
-- Without `heal`, a tree binding only reports.
+- A drift of the [watcher's own job](/docs/gitops/workbook-watch#the-watchers-own-job) is reported, never healed.
+- Without `heal`, a workbook binding only reports.
 
 ## Without the daemon
 
 The same information is available by hand:
 
 ```shell
-norca-deployer tree diff -d cluster-config --detailed-exitcode   # 2 when a release drifted
-norca-deployer tree status -d cluster-config                     # releases, revisions, drift, last operation
+norca-deployer workbook diff -d cluster-config --detailed-exitcode   # 2 when a release drifted
+norca-deployer workbook status -d cluster-config                     # releases, revisions, drift, last operation
 norca rigger release status web --namespace platform             # one release
 norca rigger release rollback web --namespace platform           # one release, by hand
 ```
 
-`tree rollback --stack S` re-applies an earlier revision of the releases of one stack
-([tree commands](/docs/gitops/tree-commands)).
+`workbook rollback --stack S` re-applies an earlier revision of the releases of one stack
+([workbook commands](/docs/gitops/workbook-commands)).

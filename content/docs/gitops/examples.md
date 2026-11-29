@@ -2,30 +2,30 @@
 title: "GitOps examples"
 linkTitle: "Examples"
 weight: 13
-description: "End-to-end walkthroughs with complete files: the example platform tree of norca-deployer applied by hand, a stack binding from plan-only to apply, checks of pull requests in CI, and tree watch running as a Norca job with its workload identity."
+description: "End-to-end walkthroughs with complete files: the example platform workbook of norca-deployer applied by hand, a stack binding from plan-only to apply, checks of pull requests in CI, and workbook watch running as a Norca job with its workload identity."
 ---
 
 The files on this page are the examples of the `norca-deployer` repository
-([`examples/tree`](https://github.com/bacanoo-io/norca-deployer/tree/main/examples/tree)), shown in full.
+([`examples/workbook`](https://github.com/bacanoo-io/norca-deployer/tree/main/examples/workbook)), shown in full.
 
-## The example tree
+## The example workbook
 
-A small tree for `norca-deployer tree`:
+A small workbook for `norca-deployer workbook`:
 
 - `cluster-config/global/`: the namespaces `apps` and `web`, an ACL policy, a quota, an admission policy and an
-  object kind, applied as the stack `tree-global`;
+  object kind, applied as the stack `workbook-global`;
 - `cluster-config/namespaces/apps/`: a job, a Variable, a secret, an object of the kind and an external
-  service, applied as the stack `tree-ns-apps`;
+  service, applied as the stack `workbook-ns-apps`;
 - `cluster-config/stacks/web-settings/`: a Rigger stack written by hand, which uses the shared module
   `cluster-config/modules/settings/` and takes `replicas` from the startup configuration;
-- `norca-tree.hcl`: the startup configuration, outside the tree;
-- `watch/`: the watcher of the tree as a Norca job ([below](#the-watcher-as-a-norca-job)).
+- `norca-workbook.hcl`: the startup configuration, outside the workbook;
+- `watch/`: the watcher of the workbook as a Norca job ([below](#the-watcher-as-a-norca-job)).
 
 ```text
-examples/tree/
-├── norca-tree.hcl
+examples/workbook/
+├── norca-workbook.hcl
 ├── cluster-config/
-│   ├── tree.hcl
+│   ├── workbook.hcl
 │   ├── global/
 │   │   ├── acl/policies/apps-developer.acl.hcl
 │   │   ├── admission-policies/apps-baseline.admission.hcl
@@ -48,9 +48,9 @@ examples/tree/
 │       ├── settings.var.hcl
 │       └── variables.hcl
 └── watch/
-    ├── norca-tree.hcl
+    ├── norca-workbook.hcl
     ├── norca-platform.norca.hcl
-    └── tree-watch.acl.hcl
+    └── workbook-watch.acl.hcl
 ```
 
 ### Walkthrough
@@ -59,23 +59,23 @@ Against a development agent (`norca agent -dev`):
 
 ```shell
 export APP_DB_PASSWORD=example
-cd examples/tree
-norca-deployer tree validate -d cluster-config
-norca-deployer tree plan -d cluster-config --detailed-exitcode   # 2: changes pending
-norca-deployer tree apply -d cluster-config
-norca-deployer tree plan -d cluster-config --detailed-exitcode   # 0: in sync
-norca-deployer tree status -d cluster-config
+cd examples/workbook
+norca-deployer workbook validate -d cluster-config
+norca-deployer workbook plan -d cluster-config --detailed-exitcode   # 2: changes pending
+norca-deployer workbook apply -d cluster-config
+norca-deployer workbook plan -d cluster-config --detailed-exitcode   # 0: in sync
+norca-deployer workbook status -d cluster-config
 ```
 
 ```text
-$ norca-deployer tree validate -d cluster-config
-Tree example is valid: 3 stacks (tree-global, tree-ns-apps, web-settings)
+$ norca-deployer workbook validate -d cluster-config
+Workbook example is valid: 3 stacks (workbook-global, workbook-ns-apps, web-settings)
 
-$ norca-deployer tree graph -d cluster-config
-1. tree-global
-   - tree-global
-2. tree-ns-apps
-   - tree-apps
+$ norca-deployer workbook graph -d cluster-config
+1. workbook-global
+   - workbook-global
+2. workbook-ns-apps
+   - workbook-apps
 3. web-settings
    - settings
 ```
@@ -84,45 +84,45 @@ $ norca-deployer tree graph -d cluster-config
   configuration allows. Without it, `validate` stops:
   `namespaces/apps/secrets/api/db.hcl: item password: !env:APP_DB_PASSWORD: the environment variable is not set`.
 - The job uses the Docker driver and an image of a private registry: replace the image, or expect the release
-  `tree-apps` to wait for a deployment that never becomes healthy.
-- `tree-global` comes first: it creates the namespaces and registers the object kind that the object of
-  `namespaces/apps/` needs. `stack_order` puts `tree-ns-apps` right after it; the written stack `web-settings`
+  `workbook-apps` to wait for a deployment that never becomes healthy.
+- `workbook-global` comes first: it creates the namespaces and registers the object kind that the object of
+  `namespaces/apps/` needs. `stack_order` puts `workbook-ns-apps` right after it; the written stack `web-settings`
   follows.
 - The written stack takes `color` from its `values/default.vars.hcl` and `replicas = 3` from the region block
-  of `norca-tree.hcl`, which wins over the file's `replicas = 1`.
+  of `norca-workbook.hcl`, which wins over the file's `replicas = 1`.
 
 Then try a change and a delete:
 
 ```shell
 sed -i 's/count = 1/count = 2/' cluster-config/namespaces/apps/jobs/api.norca.hcl
-norca-deployer tree plan -d cluster-config                       # tree-ns-apps: job api update
+norca-deployer workbook plan -d cluster-config                       # workbook-ns-apps: job api update
 rm cluster-config/namespaces/apps/services/billing.external.hcl
-norca-deployer tree plan -d cluster-config                       # blocked: the delete needs --prune
-norca-deployer tree apply -d cluster-config --prune
+norca-deployer workbook plan -d cluster-config                       # blocked: the delete needs --prune
+norca-deployer workbook apply -d cluster-config --prune
 ```
 
 ### The manifest and the startup configuration
 
-`cluster-config/tree.hcl`:
+`cluster-config/workbook.hcl`:
 
 ```hcl
-# The manifest of the tree: what the files mean. How the program reaches the
-# cluster is in the startup configuration (../norca-tree.hcl), outside the tree.
-tree {
+# The manifest of the workbook: what the files mean. How the program reaches the
+# cluster is in the startup configuration (../norca-workbook.hcl), outside the workbook.
+workbook {
   name        = "example"
-  version     = "norca.io/tree/v1alpha1"
+  version     = "norca.io/workbook/v1alpha1"
   environment = "dev"
 }
 
-# Applied right after tree-global; the written stack web-settings follows.
-stack_order = ["tree-ns-apps"]
+# Applied right after workbook-global; the written stack web-settings follows.
+stack_order = ["workbook-ns-apps"]
 ```
 
-`norca-tree.hcl`, next to the tree and not in it:
+`norca-workbook.hcl`, next to the workbook and not in it:
 
 ```hcl
 # The startup configuration of the example: how this process reaches the
-# cluster and what it may do. It lives outside the tree (cluster-config/), so
+# cluster and what it may do. It lives outside the workbook (cluster-config/), so
 # a commit can never widen it, and it holds no token itself: NORCA_TOKEN.
 region "global" {
   address   = "http://127.0.0.1:4646"
@@ -152,7 +152,7 @@ limits {
 
 ```hcl
 namespace "apps" {
-  description = "The applications of the example tree"
+  description = "The applications of the example workbook"
 }
 ```
 
@@ -217,7 +217,7 @@ policy "apps-developer" {
 
 ```hcl
 # Checked by the servers on every job of the namespace apps. In a module the
-# match and the rules are attributes (as tree import writes them).
+# match and the rules are attributes (as workbook import writes them).
 admission "apps-baseline" {
   description = "Baseline rules for the jobs of the apps namespace"
   action      = "warn" # report the violations; "deny" rejects the job
@@ -366,7 +366,7 @@ external "billing" {
 `namespaces/apps/objects/orders-db.object.hcl`:
 
 ```hcl
-# An object of the kind of global/object-kinds/: tree-global, applied
+# An object of the kind of global/object-kinds/: workbook-global, applied
 # before this namespace, registers the kind.
 object "orders-db" {
   kind = "example.com/Database"
@@ -396,7 +396,7 @@ object "orders-db" {
 # A Rigger stack written by hand. Its name is its directory's; its namespace
 # and region are those of the rigger block (a stack without a region is of
 # global). The module ./modules/settings is not in this directory: the
-# deployer copies it from the tree's modules/.
+# deployer copies it from the workbook's modules/.
 rigger {
   name      = "web-settings"
   namespace = "web"
@@ -447,7 +447,7 @@ replicas = 1
 `modules/settings/metadata.hcl`:
 
 ```hcl
-# A local module the written stacks of the tree share. A module of a stack's
+# A local module the written stacks of the workbook share. A module of a stack's
 # own needs no version.
 module {
   name        = "settings"
@@ -583,13 +583,13 @@ inside the window, tested, and its drift healed.
 
 ## Checks of a pull request
 
-The checks a pull request of a tree runs in CI, with a read-only token; the merge job applies the saved plan:
+The checks a pull request of a workbook runs in CI, with a read-only token; the merge job applies the saved plan:
 
 ```shell
 # On the pull request
-norca-deployer tree fmt -d cluster-config --check
-norca-deployer tree validate -d cluster-config --changed-since origin/main --format json > validate.json
-NORCA_TOKEN=$PLAN_TOKEN norca-deployer tree plan -d cluster-config \
+norca-deployer workbook fmt -d cluster-config --check
+norca-deployer workbook validate -d cluster-config --changed-since origin/main --format json > validate.json
+NORCA_TOKEN=$PLAN_TOKEN norca-deployer workbook plan -d cluster-config \
   --detailed-exitcode --format json --out plan.json
 case $? in
   0) echo "no change" ;;
@@ -599,7 +599,7 @@ case $? in
 esac
 
 # After the merge, with the plan of the pull request
-NORCA_TOKEN=$APPLY_TOKEN norca-deployer tree apply -d cluster-config plan.json
+NORCA_TOKEN=$APPLY_TOKEN norca-deployer workbook apply -d cluster-config plan.json
 ```
 
 For a stack binding, `rigger` does the same: `rigger fmt --check .`, `rigger stack validate`, and
@@ -607,21 +607,21 @@ For a stack binding, `rigger` does the same: `rigger fmt --check .`, `rigger sta
 
 ## The watcher as a Norca job
 
-`tree watch` as a service job of the cluster it manages: the platform watches itself from inside. One
+`workbook watch` as a service job of the cluster it manages: the platform watches itself from inside. One
 instance; two would both apply. Its token is its **workload identity** (`NORCA_TOKEN`), with the policy of
-`tree-watch.acl.hcl` bound to it. The startup configuration and the files it names come from the Variable
+`workbook-watch.acl.hcl` bound to it. The startup configuration and the files it names come from the Variable
 `nomad/jobs/norca-platform`, never from the job file.
 
 {{% steps %}}
 
 ### The startup configuration
 
-`watch/norca-tree.hcl`: how the watcher reaches the cluster and the one tree binding it runs. It starts as
+`watch/norca-workbook.hcl`: how the watcher reaches the cluster and the one workbook binding it runs. It starts as
 `plan-only`.
 
 ```hcl
-# The startup configuration of tree watch: how the watcher reaches the
-# cluster and the one tree binding it runs. It lives outside the tree, so a
+# The startup configuration of workbook watch: how the watcher reaches the
+# cluster and the one workbook binding it runs. It lives outside the workbook, so a
 # commit can never widen what the watcher may do.
 region "global" {
   address   = "https://127.0.0.1:4646"
@@ -640,7 +640,7 @@ limits {
 
 watch {
   listen        = ":9096"
-  api_token_env = "NORCA_TREE_API_TOKEN"
+  api_token_env = "NORCA_WORKBOOK_API_TOKEN"
   debounce      = "10s"
 
   # The watcher's own job: never applied, healed or pruned by the watcher.
@@ -686,22 +686,22 @@ watch {
 
 ### The ACL policy
 
-`watch/tree-watch.acl.hcl`: the policy of the watcher's job, for a binding whose `auto_apply` names jobs,
+`watch/workbook-watch.acl.hcl`: the policy of the watcher's job, for a binding whose `auto_apply` names jobs,
 Variables, external services and objects in the namespaces `apps` and `web`. It may not write namespaces,
-quotas or ACL policies, so `tree-global` stays a manual `tree apply`. The file has the form of the ACL policy
-files of a tree: put it below `global/acl/policies/` of the tree and apply `tree-global` by hand
-(`tree apply --stack tree-global`, with the management token), which also binds it to the job with `job_acl`.
+quotas or ACL policies, so `workbook-global` stays a manual `workbook apply`. The file has the form of the ACL policy
+files of a workbook: put it below `global/acl/policies/` of the workbook and apply `workbook-global` by hand
+(`workbook apply --stack workbook-global`, with the management token), which also binds it to the job with `job_acl`.
 
 ```hcl
 # The policy of the watcher's job (bound to its workload identity by
 # job_acl), for a binding whose auto_apply names jobs, Variables, external
 # services and objects in the namespaces apps and web. It may write the
 # releases there and what they hold; it may not write namespaces, quotas or
-# ACL policies, so tree-global stays a manual tree apply. A plan-only
+# ACL policies, so workbook-global stays a manual workbook apply. A plan-only
 # watcher needs only the read capabilities.
-policy "tree-watch" {
-  name        = "tree-watch"
-  description = "tree watch: the releases of the namespaces apps and web"
+policy "workbook-watch" {
+  name        = "workbook-watch"
+  description = "workbook watch: the releases of the namespaces apps and web"
 
   rules {
     namespace "apps" {
@@ -733,7 +733,7 @@ policy "tree-watch" {
     }
 
     # The binding status of the watcher: the Variable gitops/platform/status
-    # of the namespace default (a tree binding has no namespace of its own).
+    # of the namespace default (a workbook binding has no namespace of its own).
     namespace "default" {
       variables {
         path "gitops/*" {
@@ -762,12 +762,12 @@ policy "tree-watch" {
 ### The Variable of the job
 
 The job reads its files from the Variable `nomad/jobs/norca-platform` of the namespace `platform`, which must
-exist (add `platform.namespace.hcl` to `global/namespaces/` of the tree, next to the policy). With
+exist (add `platform.namespace.hcl` to `global/namespaces/` of the workbook, next to the policy). With
 [`norca var put`](/docs/commands/var/put), an `@` value reads a file as it is:
 
 ```shell
 norca var put -namespace platform nomad/jobs/norca-platform \
-  config=@watch/norca-tree.hcl \
+  config=@watch/norca-workbook.hcl \
   ca_cert=@certs/norca-ca.pem \
   git_token=@secrets/git-token \
   signers_key=@keys/ops.asc \
@@ -785,9 +785,9 @@ chat webhook) to `chat-webhook`.
 `watch/norca-platform.norca.hcl`:
 
 ```hcl
-# tree watch as a Norca job: the platform watches itself from inside. One
+# workbook watch as a Norca job: the platform watches itself from inside. One
 # instance; two would both apply. Its token is its workload identity
-# (NORCA_TOKEN), with the policy of tree-watch.acl.hcl bound to it. The
+# (NORCA_TOKEN), with the policy of workbook-watch.acl.hcl bound to it. The
 # startup configuration and every file it names (the CA of the cluster, the
 # Git token, the public key of the signers, the webhook secret, the address
 # of the chat webhook) come from the Variable nomad/jobs/norca-platform,
@@ -825,7 +825,7 @@ job "norca-platform" {
       config {
         image = "registry.example.com/norca-deployer:0.9"
         ports = ["http"]
-        args  = ["tree", "watch", "--config", "/secrets/norca-tree.hcl"]
+        args  = ["workbook", "watch", "--config", "/secrets/norca-workbook.hcl"]
       }
 
       identity {
@@ -833,7 +833,7 @@ job "norca-platform" {
       }
 
       template {
-        destination = "secrets/norca-tree.hcl"
+        destination = "secrets/norca-workbook.hcl"
         data        = "{{ with nomadVar \"nomad/jobs/norca-platform\" }}{{ .config }}{{ end }}"
       }
 
@@ -865,7 +865,7 @@ job "norca-platform" {
       template {
         destination = "secrets/env"
         env         = true
-        data        = "{{ with nomadVar \"nomad/jobs/norca-platform\" }}NORCA_TREE_API_TOKEN={{ .api_token }}{{ end }}"
+        data        = "{{ with nomadVar \"nomad/jobs/norca-platform\" }}NORCA_WORKBOOK_API_TOKEN={{ .api_token }}{{ end }}"
       }
 
       resources {
@@ -887,6 +887,6 @@ norca job status -namespace platform norca-platform
 - The service check calls `GET /healthz` of the watcher, which needs no token.
 - `auto` placement is `node` inside the task, so the watcher talks to the agent of its node at
   `https://127.0.0.1:4646`.
-- The watcher never applies, heals or prunes its own job `platform/norca-platform`, whatever the tree holds
-  ([the watcher's own job](/docs/gitops/tree-watch#the-watchers-own-job)).
+- The watcher never applies, heals or prunes its own job `platform/norca-platform`, whatever the workbook holds
+  ([the watcher's own job](/docs/gitops/workbook-watch#the-watchers-own-job)).
 - Keep a second watcher **outside** the cluster as the break-glass path; both may run only if one is `plan-only`.

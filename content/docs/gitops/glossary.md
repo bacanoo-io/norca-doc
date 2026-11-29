@@ -2,7 +2,7 @@
 title: "GitOps glossary and FAQ"
 linkTitle: "Glossary and FAQ"
 weight: 15
-description: "The terms of GitOps in Norca (binding, run, stack binding, tree binding, platform tree, generated and written stacks, startup configuration, binding status, Degraded, held, drift, heal, change window, freeze, placement, scoped token) and answers to common questions."
+description: "The terms of GitOps in Norca (binding, run, stack binding, workbook binding, platform workbook, generated and written stacks, startup configuration, binding status, Degraded, held, drift, heal, change window, freeze, placement, scoped token) and answers to common questions."
 ---
 
 ## Glossary
@@ -16,9 +16,9 @@ description: "The terms of GitOps in Norca (binding, run, stack binding, tree bi
 : A binding of one [Rigger stack](/docs/rigger/writing-a-stack): a directory with a `stack.hcl`, or a published
   stack of a registry (`source`).
 
-**Tree binding**
-: A binding with a `tree {}` block: its `subpath` is the root of a platform tree, and a run applies every stack of
-  the tree. See [tree bindings](/docs/gitops/tree-watch#tree-bindings-of-the-gitops-daemon).
+**Workbook binding**
+: A binding with a `workbook {}` block: its `subpath` is the root of a platform workbook, and a run applies every stack of
+  the workbook. See [workbook bindings](/docs/gitops/workbook-watch#workbook-bindings-of-the-gitops-daemon).
 
 **Run**
 : One pass of a binding: fetch into memory, verify, plan, and apply when there are changes and the policy allows
@@ -33,31 +33,31 @@ description: "The terms of GitOps in Norca (binding, run, stack binding, tree bi
 : One install of a module, owned by its stack, with a revision per change. The unit of drift and of a heal. See
   [releases on the servers](/docs/rigger/releases).
 
-**Platform tree**
-: A directory tree of plain object files (namespaces, quotas, policies, object kinds, jobs, Variables, secrets,
-  external services, objects) and written stacks, applied as Rigger stacks. See [platform tree](/docs/gitops/platform-tree).
+**Platform workbook**
+: A directory of plain object files (namespaces, quotas, policies, object kinds, jobs, Variables, secrets,
+  external services, objects) and written stacks, applied as Rigger stacks. See [platform workbook](/docs/gitops/platform-workbook).
 
 **Generated stack**
-: A stack the deployer builds from a part of the tree: `tree-global` from `global/`, `tree-ns-<ns>` from
-  `namespaces/<ns>/`. Each has one release (`tree-global`, `tree-<ns>`) and is applied atomic by default.
+: A stack the deployer builds from a part of the workbook: `workbook-global` from `global/`, `workbook-ns-<ns>` from
+  `namespaces/<ns>/`. Each has one release (`workbook-global`, `workbook-<ns>`) and is applied atomic by default.
 
 **Written stack**
 : A Rigger stack written by hand below `stacks/<name>/`, sent as it is, with the shared modules of `modules/` copied
   in.
 
 **Manifest**
-: `tree.hcl` (or `tree.yaml`): the name and format version of a tree, its `stack_order` and `requires`. It holds
+: `workbook.hcl` (or `workbook.yaml`): the name and format version of a workbook, its `stack_order` and `requires`. It holds
   only what the files mean.
 
 **Startup configuration**
-: `norca-tree.hcl`, outside the tree: how the program reaches the cluster (regions, tokens, placement, proxies) and
+: `norca-workbook.hcl`, outside the workbook: how the program reaches the cluster (regions, tokens, placement, proxies) and
   what it may do (`limits`, `values` settings), and the `watch` block. A commit can't widen it.
 
 **Scoped token**
 : A token of the startup configuration used only for the stacks it names, or only for plans (`for = ["plan"]`).
 
 **Value forms**
-: `!enc:`, `@path`, `!env:` and `!generate:` values in the secrets and written stacks of a tree, resolved by the
+: `!enc:`, `@path`, `!env:` and `!generate:` values in the secrets and written stacks of a workbook, resolved by the
   deployer (or, for `!generate:`, the servers) and sent only as sensitive variables.
 
 **Binding status**
@@ -72,11 +72,11 @@ description: "The terms of GitOps in Norca (binding, run, stack binding, tree bi
 : The last commit whose run succeeded (applied, in sync, or planned). Where `gitops rollback` goes back to.
 
 **Held stack**
-: A stack of a tree binding that the run planned and left for a person's `tree apply`: its plan changes a kind
+: A stack of a workbook binding that the run planned and left for a person's `workbook apply`: its plan changes a kind
   outside `auto_apply`, or the watcher's own job, or a stack before it was held.
 
 **Guard**
-: A check of a tree run that blocks it before anything is applied: deletes without their flags, kinds outside
+: A check of a workbook run that blocks it before anything is applied: deletes without their flags, kinds outside
   the limits, too many changes.
 
 **Drift**
@@ -117,11 +117,11 @@ description: "The terms of GitOps in Norca (binding, run, stack binding, tree bi
   commit.
 
 **I changed a job by hand in an emergency. Will the daemon undo it?**
-: A stack binding with `drift = "heal"` will, at the next drift check inside the change window. A tree binding heals
+: A stack binding with `drift = "heal"` will, at the next drift check inside the change window. A workbook binding heals
   jobs only when `heal` names `job`. Pause the binding, or commit a `freeze` file, while the emergency lasts.
 
 **How do I stop all applies right now?**
-: `gitops pause <binding>` (or `tree pause`) with a token of the cluster, or commit a `freeze` file without one.
+: `gitops pause <binding>` (or `workbook pause`) with a token of the cluster, or commit a `freeze` file without one.
   `gitops cancel` also stops a running operation.
 
 **How do I go back to the previous commit?**
@@ -129,19 +129,19 @@ description: "The terms of GitOps in Norca (binding, run, stack binding, tree bi
   commit in Git, sign and push.
 
 **Does deleting a file delete the object?**
-: In a tree, only with `--prune` (and `--prune-jobs` for jobs, `--prune-data` for Variables), or `policy.prune` for
+: In a workbook, only with `--prune` (and `--prune-jobs` for jobs, `--prune-data` for Variables), or `policy.prune` for
   a binding. Secrets are never deleted. In a stack binding, a release the stack no longer has is uninstalled only
   with `policy.prune`.
 
-**Can a tree and a node plan both manage ACL policies?**
-: Yes, but not the same policy: `--deploy-plan` (and the `tree` stage of `apply`) refuses an object both claim.
+**Can a workbook and a node plan both manage ACL policies?**
+: Yes, but not the same policy: `--deploy-plan` (and the `workbook` stage of `apply`) refuses an object both claim.
 
 **Can the watcher run inside the cluster it manages?**
 : Yes, as a Norca job with its workload identity, and it never changes its own job. Keep one outside the cluster too,
-  as the break-glass path. See [tree watch as a Norca job](/docs/gitops/tree-watch#as-a-norca-job).
+  as the break-glass path. See [workbook watch as a Norca job](/docs/gitops/workbook-watch#as-a-norca-job).
 
 **Does a run reach several regions?**
-: No. A run of a tree or a binding goes to one region, through that region's endpoint; several regions are several
+: No. A run of a workbook or a binding goes to one region, through that region's endpoint; several regions are several
   runs (or bindings).
 
 **Does `SIGHUP` work on Windows?**

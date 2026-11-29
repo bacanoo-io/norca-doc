@@ -17,12 +17,12 @@ A **binding** ties a directory of a Git repository to a place in the cluster:
 
 - a **stack binding** names a directory with a `stack.hcl` (a [Rigger stack](/docs/rigger/writing-a-stack)),
   or a published stack of a registry, and the namespace and region the stack is sent to;
-- a **tree binding** names the root of a [platform tree](/docs/gitops/platform-tree) (the directory with
-  `tree.hcl`); each stack the tree is built into has its own namespace.
+- a **workbook binding** names the root of a [platform workbook](/docs/gitops/platform-workbook) (the directory with
+  `workbook.hcl`); each stack the workbook is built into has its own namespace.
 
 A **run** is one pass of a binding: fetch, verify, plan and, when the plan has changes and the policy
 allows it, apply. A run is started by `gitops run`, by `apply` of a deployment plan, or by the daemon
-(`gitops daemon`, `tree watch`) on a push, a poll, a request, the opening of a change window or a drift
+(`gitops daemon`, `workbook watch`) on a push, a poll, a request, the opening of a change window or a drift
 to heal.
 
 ## A run of a stack binding
@@ -109,11 +109,11 @@ sequenceDiagram
 - **A release that another stack owns**, or that another tool applied, is not taken over: the run fails and
   names it. `gitops run --adopt` takes it over for one run; a binding never does it by itself.
 
-## A run of a tree binding
+## A run of a workbook binding
 
-A tree binding runs the same steps for a whole tree. Between the fetch and the plans the deployer
-**builds** the tree into stacks and **checks** the whole of it; every stack is planned before any is
-applied, and the stacks are applied one at a time, in the order of the tree.
+A workbook binding runs the same steps for a whole workbook. Between the fetch and the plans the deployer
+**builds** the workbook into stacks and **checks** the whole of it; every stack is planned before any is
+applied, and the stacks are applied one at a time, in the order of the workbook.
 
 ```mermaid
 sequenceDiagram
@@ -121,10 +121,10 @@ sequenceDiagram
     participant D as norca-deployer
     participant G as Git host
     participant S as Norca servers
-    D->>G: fetch the tree into memory
-    D->>D: verify the commit, read tree.hcl and the freeze file
-    D->>D: build the stacks tree-global, tree-ns-ns and the written stacks
-    D->>D: check the whole tree: paths, kinds, values, limits
+    D->>G: fetch the workbook into memory
+    D->>D: verify the commit, read workbook.hcl and the freeze file
+    D->>D: build the stacks workbook-global, workbook-ns-ns and the written stacks
+    D->>D: check the whole workbook: paths, kinds, values, limits
     D->>S: version preflight: agent and servers against requires
     loop every stack, in order
         D->>S: plan the stack (its scoped token, or the plan token)
@@ -141,7 +141,7 @@ sequenceDiagram
 - An invalid file, a version outside `requires` or a stack a guard blocks applies **nothing**, and the
   commit is not retried until a new one. Servers on mixed versions (an upgrade under way) are retried later.
 - With `policy.auto_apply`, a stack whose plan changes a kind the policy does not name is **held** for a
-  `tree apply` by a person, and so is every stack after it. See [tree bindings](/docs/gitops/tree-watch#tree-bindings-of-the-gitops-daemon).
+  `workbook apply` by a person, and so is every stack after it. See [workbook bindings](/docs/gitops/workbook-watch#workbook-bindings-of-the-gitops-daemon).
 - The commit goes into each operation and release, as for a stack binding.
 
 ## What starts a run
@@ -151,9 +151,9 @@ flowchart TD
     Push["Webhook: a push or a release"] --> Debounce["Debounce<br/>pushes within debounce_duration"]
     Poll["Poll: the head of the branch or tag<br/>every poll_interval"] --> Check
     Debounce --> Check{"Binding status:<br/>may it run?"}
-    Sync["gitops sync / tree sync"] --> Check
+    Sync["gitops sync / workbook sync"] --> Check
     Window["The change window opens"] --> Check
-    Manual["gitops run, apply, tree apply"] --> Run
+    Manual["gitops run, apply, workbook apply"] --> Run
     Check -- "paused" --> Skip["SKIPPED, logged"]
     Check -- "Degraded, or a failed commit<br/>before its retry" --> Skip
     Check -- "yes" --> Lock["One run per stack directory"]
@@ -177,7 +177,7 @@ flowchart TD
 | The desired state | The Git repository | No |
 | The fetched files | Memory of the run | Yes, by design |
 | Releases, revisions, operations and their logs | The servers (Rigger objects) | No |
-| The binding status: phase, commits, failures, pause, drift, held stacks | The Variable `gitops/<binding>/status` in the binding's namespace (`default` for a tree binding) | No |
+| The binding status: phase, commits, failures, pause, drift, held stacks | The Variable `gitops/<binding>/status` in the binding's namespace (`default` for a workbook binding) | No |
 | Pending image updates | The Variable `gitops/<binding>/image-updates` | No |
 | The log of the daemon | Memory, `log_buffer_size` entries | Yes |
 | Webhook events waiting in the debounce | Memory | Yes; the next poll catches them up |
@@ -192,7 +192,7 @@ would both apply: run one, unless the other is `plan-only`.
 | | The controller (`norca-deployer`) | The servers (Rigger) |
 | --- | --- | --- |
 | Reads | The Git repository, with the binding's credentials | The files the controller sends; the registries they synced; imported bundles |
-| Checks | The PGP signature of the commit or tag; the tree's paths, kinds, values and guards | The stack, its lock file, the signatures of registry modules; ACLs, quotas and admission of every resource |
+| Checks | The PGP signature of the commit or tag; the workbook's paths, kinds, values and guards | The stack, its lock file, the signatures of registry modules; ACLs, quotas and admission of every resource |
 | Decides | When to run, whether the policy lets it apply, whether to heal | What changed, in which order to apply, what a release owns |
 | Applies | Nothing by itself | Every resource, as an operation with a log |
 | Keeps | The binding status, written to a Variable | Releases, revisions, operations |

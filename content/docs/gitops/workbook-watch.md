@@ -1,27 +1,29 @@
 ---
-title: "Tree watch and tree bindings"
-linkTitle: "Tree watch"
+aliases:
+  - /docs/gitops/tree-watch
+title: "Workbook watch and workbook bindings"
+linkTitle: "Workbook watch"
 weight: 9
-description: "A platform tree applied continuously from Git: tree bindings of the GitOps daemon, and tree watch, the watcher of one tree with its own API, held stacks, the guard of its own job, SIGHUP reload, healthz, and running it under a supervisor or as a Norca job."
+description: "A platform workbook applied continuously from Git: workbook bindings of the GitOps daemon, and workbook watch, the watcher of one workbook with its own API, held stacks, the guard of its own job, SIGHUP reload, healthz, and running it under a supervisor or as a Norca job."
 ---
 
-A [platform tree](/docs/gitops/platform-tree) in Git is applied continuously by a **tree binding**: a
-binding whose `subpath` is the root of a tree. A push or a poll fetches the tree into memory, verifies the
-commit, builds the stacks, checks the whole tree, plans every stack and applies them in order, as
-`tree apply` does; the commit goes into each operation and release. The drift of the tree's releases is
+A [platform workbook](/docs/gitops/platform-workbook) in Git is applied continuously by a **workbook binding**: a
+binding whose `subpath` is the root of a workbook. A push or a poll fetches the workbook into memory, verifies the
+commit, builds the stacks, checks the whole workbook, plans every stack and applies them in order, as
+`workbook apply` does; the commit goes into each operation and release. The drift of the workbook's releases is
 checked and healed for the kinds the policy names.
 
-Two programs run tree bindings:
+Two programs run workbook bindings:
 
-| | `gitops daemon --tree-config FILE` | `tree watch` |
+| | `gitops daemon --workbook-config FILE` | `workbook watch` |
 | --- | --- | --- |
-| Bindings | Tree bindings next to stack bindings, from the deployment plan | **One** tree binding, from the `watch` block of the startup configuration |
-| API | `/v1/gitops/*` | `/v1/tree/*`, with drift and graph |
+| Bindings | Workbook bindings next to stack bindings, from the deployment plan | **One** workbook binding, from the `watch` block of the startup configuration |
+| API | `/v1/gitops/*` | `/v1/workbook/*`, with drift and graph |
 | Its own job | Not protected | **Never applied, healed or pruned** |
 | `SIGHUP` reload | No | Yes (Linux, macOS) |
 | Default listen address | `:9095` | `:9096` |
 
-## Tree bindings of the GitOps daemon
+## Workbook bindings of the GitOps daemon
 
 ```hcl
 rigger {
@@ -38,7 +40,7 @@ rigger {
         subpath = "cluster-config"
       }
 
-      tree {}
+      workbook {}
 
       verify {
         public_keys = ["!file:keys/ops.asc"]
@@ -57,35 +59,35 @@ rigger {
 ```
 
 ```shell
-norca-deployer -c cluster-deploy.hcl gitops daemon --tree-config norca-tree.hcl
+norca-deployer -c cluster-deploy.hcl gitops daemon --workbook-config norca-workbook.hcl
 ```
 
-- **A tree binding has no `namespace`**: each stack has its own. Its status is the Variable
+- **A workbook binding has no `namespace`**: each stack has its own. Its status is the Variable
   `gitops/<binding>/status` of the namespace `default`.
 - It has a repository, never a `source`, and no `values_files`: the written stacks have their `values/`.
   `values` of the binding are the values of the written stacks.
-- **`--tree-config FILE`** (also on `gitops run`) reads a startup configuration of the tree commands: its
-  `values` block is what the value forms of the tree may read, its `limits` what a run may do (`kinds`,
-  `prune`, `max_changes`, `on_failure`, `rollback_scope`, `test`). Without it a tree may hold plain and
+- **`--workbook-config FILE`** (also on `gitops run`) reads a startup configuration of the workbook commands: its
+  `values` block is what the value forms of the workbook may read, its `limits` what a run may do (`kinds`,
+  `prune`, `max_changes`, `on_failure`, `rollback_scope`, `test`). Without it a workbook may hold plain and
   generated values only. A policy that prunes while `limits.prune = false` is refused.
-- **Tokens per stack.** With a `region` block of the binding's region in the tree configuration, each stack is
+- **Tokens per stack.** With a `region` block of the binding's region in the workbook configuration, each stack is
   planned and applied with its `scoped_token` (the plans with a `for = ["plan"]` one), else with the token of
   the region block, else with the daemon's. A token that is named and gives nothing blocks the run: a stack is
-  never applied with another token. **An encrypted token is not read by a tree binding**: use `token_env` or
+  never applied with another token. **An encrypted token is not read by a workbook binding**: use `token_env` or
   `token_file`.
-- **The whole tree, or nothing.** An invalid file, a version outside `requires`, or a stack a guard blocks
+- **The whole workbook, or nothing.** An invalid file, a version outside `requires`, or a stack a guard blocks
   applies nothing, and the commit is not retried until a new one. Servers on mixed versions are retried later.
 - The binding status keeps the outcome and the operation of each stack (`Stack:` lines in `gitops status`).
-- Release tests and their rollback are `limits.test` and `limits.on_failure` of the tree configuration, not
+- Release tests and their rollback are `limits.test` and `limits.on_failure` of the workbook configuration, not
   `policy.test`.
 
 ### auto_apply: what a run applies by itself
 
-`policy.auto_apply` (kind identifiers and groups, see [kinds](/docs/gitops/platform-tree#kinds-and-groups))
+`policy.auto_apply` (kind identifiers and groups, see [kinds](/docs/gitops/platform-workbook#kinds-and-groups))
 decides **per stack**, as a release is applied whole:
 
 - a stack whose plan changes only those kinds is applied;
-- a stack whose plan changes another kind is planned and **held** for a `tree apply` by a person, and
+- a stack whose plan changes another kind is planned and **held** for a `workbook apply` by a person, and
   **every stack after it is held too**, as it may rely on it;
 - unset applies every stack; `[]` holds them all.
 
@@ -98,7 +100,7 @@ flowchart TD
     Next --> Before{"Was a stack<br/>before it held?"}
     Before -- "yes" --> Held["Held: the stack before it is held"]
     Before -- "no" --> Self{"Does its plan change<br/>the watcher's own job?"}
-    Self -- "yes" --> HeldSelf["Held: only a tree apply changes it"]
+    Self -- "yes" --> HeldSelf["Held: only a workbook apply changes it"]
     Self -- "no" --> Auto{"Only kinds of auto_apply?"}
     Auto -- "no" --> HeldKind["Held: auto_apply does not name the kind"]
     Auto -- "yes" --> Apply["To apply"]
@@ -110,17 +112,17 @@ flowchart TD
 
 ```text
   Status:  OutOfSync
-    Stack:    tree-global held: its plan changes the kind acl-policy, which policy.auto_apply does not name
-    Stack:    tree-ns-apps held: the stack tree-global before it is held
+    Stack:    workbook-global held: its plan changes the kind acl-policy, which policy.auto_apply does not name
+    Stack:    workbook-ns-apps held: the stack workbook-global before it is held
 ```
 
 A safe start is `auto_apply` with the kinds a team changes daily (`job`, `data`, `external-service`,
-`custom-object`), leaving `tree-global` (namespaces, quotas, ACL policies) to a person's `tree apply`.
+`custom-object`), leaving `workbook-global` (namespaces, quotas, ACL policies) to a person's `workbook apply`.
 
-## tree watch
+## workbook watch
 
-`norca-deployer tree watch` keeps a platform on a tree in Git. It is the GitOps daemon with **one tree
-binding**, configured in the `watch` block of the [startup configuration](/docs/gitops/platform-tree#the-startup-configuration),
+`norca-deployer workbook watch` keeps a platform on a workbook in Git. It is the GitOps daemon with **one workbook
+binding**, configured in the `watch` block of the [startup configuration](/docs/gitops/platform-workbook#the-startup-configuration),
 with its own API and its own protection against changing itself. It runs in the foreground.
 
 ```hcl
@@ -131,7 +133,7 @@ region "global" {
 
 watch {
   listen        = ":9096"                # the API (also --listen)
-  api_token_env = "NORCA_TREE_API_TOKEN" # the token of the API; without one it answers on loopback only
+  api_token_env = "NORCA_WORKBOOK_API_TOKEN" # the token of the API; without one it answers on loopback only
   debounce      = "10s"                  # pushes within this window make one run (default 5s)
 
   self {                                 # the watcher's own job (below)
@@ -143,7 +145,7 @@ watch {
     forgejo {
       url     = "https://git.example.com/acme/platform.git"
       branch  = "main"
-      subpath = "cluster-config"         # the root of the tree
+      subpath = "cluster-config"         # the root of the workbook
     }
 
     verify {
@@ -175,30 +177,30 @@ watch {
 | Key of `watch` | Default | Description |
 | --- | --- | --- |
 | `listen` | `:9096` | The address of the API; `--listen` wins |
-| `api_token_env` | `NORCA_TREE_API_TOKEN` | The variable with the token of the API; without a token the API answers on loopback only |
+| `api_token_env` | `NORCA_WORKBOOK_API_TOKEN` | The variable with the token of the API; without a token the API answers on loopback only |
 | `tls_cert`, `tls_key` | | The TLS of the API, relative to the startup configuration |
 | `debounce` | `5s` | Pushes within this window make one run |
 | `log_buffer_size` | `500` | The entries of the log the API keeps |
 | `self` | the job of the task environment | `namespace` and `job` of the watcher's own job |
-| `binding "<name>"` | | **One** binding, with the keys of a [stack binding](/docs/gitops/stack-bindings#the-keys-of-a-binding); its `tree {}` block may be left out |
+| `binding "<name>"` | | **One** binding, with the keys of a [stack binding](/docs/gitops/stack-bindings#the-keys-of-a-binding); its `workbook {}` block may be left out |
 | `notification "<name>"` | | The [notifications](/docs/gitops/daemon#notifications) of the GitOps daemon |
 
-- The binding has no `namespace` and no `source`: a tree is watched in a repository. Its region is the
+- The binding has no `namespace` and no `source`: a workbook is watched in a repository. Its region is the
   binding's `region`, else `--region`, else the only `region` block; the endpoint and the tokens are those of
   the region block, with its `scoped_token` blocks per stack.
 - `!file:` paths and `tls_cert`/`tls_key` are relative to the startup configuration; `!enc:` values are
   decrypted with the master key (`--secret-key-file`).
-- `values` and `limits` of the same file hold for the runs, as for `tree apply`.
+- `values` and `limits` of the same file hold for the runs, as for `workbook apply`.
 
 ### Running it
 
 ```shell
-norca-deployer tree watch --config norca-tree.hcl --mode plan-only
+norca-deployer workbook watch --config norca-workbook.hcl --mode plan-only
 ```
 
 | Flag | Description |
 | --- | --- |
-| `--config` | The startup configuration with the `watch` block (default `NORCA_DEPLOYER_PLATFORM_CONFIG`, then `./norca-tree.hcl`) |
+| `--config` | The startup configuration with the `watch` block (default `NORCA_DEPLOYER_PLATFORM_CONFIG`, then `./norca-workbook.hcl`) |
 | `--mode apply\|plan-only` | Wins over the policy's mode: the first run of a new watcher should only plan |
 | `--listen` | The address of the API (default `watch.listen`, then `:9096`) |
 | `--no-poll` | Run on webhooks only |
@@ -212,15 +214,15 @@ on what the plans compare).
 **What it does**, all from the GitOps daemon: polls the head of the branch and takes pushes; runs one run at a
 time and merges the pushes of a run into the next; retries transient failures from 1 to 30 minutes and does not
 retry a rejected or invalid commit; after `max_failures` failed runs is `Degraded` until a new commit,
-`tree resume` or `tree sync`; checks drift every `drift_interval`; keeps its status in the cluster (the
+`workbook resume` or `workbook sync`; checks drift every `drift_interval`; keeps its status in the cluster (the
 Variable `gitops/<binding>/status` of the namespace `default`), so a restarted watcher does not apply an
 unchanged commit again.
 
-**Stopping the applies.** Three ways, all keep the watcher watching and reporting: `tree pause` (through the API,
+**Stopping the applies.** Three ways, all keep the watcher watching and reporting: `workbook pause` (through the API,
 or the status in the cluster); a [change window](/docs/gitops/change-windows-and-freeze) (`policy.window`):
 outside it a run only plans, and a run when it opens applies, also after a restart; and a **`freeze` file** at
-the root of the tree, committed during an incident: while the head has it, every run only plans, `tree sync`
-included, and no drift is healed. A person's `tree apply` stops for none of them; it warns about a `freeze`
+the root of the workbook, committed during an incident: while the head has it, every run only plans, `workbook sync`
+included, and no drift is healed. A person's `workbook apply` stops for none of them; it warns about a `freeze`
 file.
 
 The watcher stops on `SIGINT`/`SIGTERM` (Ctrl+C), letting a running operation of the servers go on unless the
@@ -240,15 +242,15 @@ policy says `cancel_on_shutdown`.
   (`FAILED`, trigger `reload`).
 
 ```shell
-systemctl reload norca-tree-watch      # with ExecReload=/bin/kill -HUP $MAINPID
+systemctl reload norca-workbook-watch      # with ExecReload=/bin/kill -HUP $MAINPID
 kill -HUP "$(pidof norca-deployer)"
 ```
 
 ## The watcher's own job
 
-A watcher that runs as a Norca job may find its own job in the tree. It **never applies, heals or prunes its
+A watcher that runs as a Norca job may find its own job in the workbook. It **never applies, heals or prunes its
 own job**: a stack whose plan changes it (an update, a delete, an install of a release that holds it, or a
-release of its namespace that is removed) is **held** for a `tree apply` by a person, and the stacks after it
+release of its namespace that is removed) is **held** for a `workbook apply` by a person, and the stacks after it
 are held too. A drift of the job is reported, never healed. Otherwise a bad commit could stop the only thing
 able to repair it.
 
@@ -259,47 +261,47 @@ the watcher runs as a Norca job.
 
 | Endpoint | What it does |
 | --- | --- |
-| `POST /v1/tree/webhook` | A push (the HMAC providers of the GitOps daemon); `/v1/gitops/webhook` works too |
+| `POST /v1/workbook/webhook` | A push (the HMAC providers of the GitOps daemon); `/v1/gitops/webhook` works too |
 | `GET /healthz` | Liveness, for a service check or a systemd watchdog; no token |
-| `GET /v1/tree/status` | The state and the binding status: commits, the outcome of each stack, held stacks and why, drift |
-| `GET /v1/tree/runs?tail=N` | The outcomes of the last runs |
-| `GET /v1/tree/logs?tail=N` | The log of the last runs |
-| `GET /v1/tree/drift` | The drifted releases of the last drift check |
-| `GET /v1/tree/graph?format=text\|dot\|mermaid\|json` | The order of the stacks and the dependencies of their releases in the tree of the last run (its commit in the header `X-Norca-Tree-Commit`), as `tree graph` shows them |
-| `POST /v1/tree/sync` | A run now, as a push would (also of a `Degraded` watcher, not of a paused one) |
-| `POST /v1/tree/pause?reason=...`, `POST /v1/tree/resume` | Stop and start the applies; the watcher keeps watching and reporting |
+| `GET /v1/workbook/status` | The state and the binding status: commits, the outcome of each stack, held stacks and why, drift |
+| `GET /v1/workbook/runs?tail=N` | The outcomes of the last runs |
+| `GET /v1/workbook/logs?tail=N` | The log of the last runs |
+| `GET /v1/workbook/drift` | The drifted releases of the last drift check |
+| `GET /v1/workbook/graph?format=text\|dot\|mermaid\|json` | The order of the stacks and the dependencies of their releases in the workbook of the last run (its commit in the header `X-Norca-Workbook-Commit`), as `workbook graph` shows them |
+| `POST /v1/workbook/sync` | A run now, as a push would (also of a `Degraded` watcher, not of a paused one) |
+| `POST /v1/workbook/pause?reason=...`, `POST /v1/workbook/resume` | Stop and start the applies; the watcher keeps watching and reporting |
 | `GET /metrics` | The Prometheus [metrics](/docs/gitops/daemon#metrics) of the GitOps daemon |
 
 All but the webhook and `/healthz` need the token of `api_token_env` (`Authorization: Bearer ...`); without a
 token they answer on the loopback interface only, to programs on the same machine (not to web pages).
 
-The state in `GET /v1/tree/status`:
+The state in `GET /v1/workbook/status`:
 
 | State | Meaning |
 | --- | --- |
 | `idle` | Watching; no run under way |
 | `running` | A run is under way |
-| `paused` | `tree pause`: no applies |
+| `paused` | `workbook pause`: no applies |
 | `degraded` | `max_failures` runs of the head failed |
 | `frozen` | The commit has a `freeze` file |
 | `waiting` | Waiting for the change window |
 
 ```shell
-curl -s -H "Authorization: Bearer $NORCA_TREE_API_TOKEN" http://127.0.0.1:9096/v1/tree/status
-curl -s -H "Authorization: Bearer $NORCA_TREE_API_TOKEN" "http://127.0.0.1:9096/v1/tree/graph?format=mermaid"
+curl -s -H "Authorization: Bearer $NORCA_WORKBOOK_API_TOKEN" http://127.0.0.1:9096/v1/workbook/status
+curl -s -H "Authorization: Bearer $NORCA_WORKBOOK_API_TOKEN" "http://127.0.0.1:9096/v1/workbook/graph?format=mermaid"
 ```
 
 The commands that talk to it:
 
 | Command | What it does |
 | --- | --- |
-| `tree status --addr :9096` | The state of the running watcher (`--format json`: the answer of `/v1/tree/status`) |
-| `tree sync [--addr :9096]` | A run now |
-| `tree pause [--addr A] [--reason R]`, `tree resume [--addr A]` | Through the running watcher; without `--addr`, in the binding status in the cluster (`--config` names the startup configuration), for a watcher that is down |
+| `workbook status --addr :9096` | The state of the running watcher (`--format json`: the answer of `/v1/workbook/status`) |
+| `workbook sync [--addr :9096]` | A run now |
+| `workbook pause [--addr A] [--reason R]`, `workbook resume [--addr A]` | Through the running watcher; without `--addr`, in the binding status in the cluster (`--config` names the startup configuration), for a watcher that is down |
 
 ## Keeping it running
 
-`tree watch` is a foreground process; keeping it running is the operator's part, with the tool of the place it
+`workbook watch` is a foreground process; keeping it running is the operator's part, with the tool of the place it
 runs in: a systemd unit, a Windows service wrapper, a container, or a Norca job. **The deployer installs no
 services.** What the watcher gives a supervisor:
 
@@ -311,17 +313,17 @@ services.** What the watcher gives a supervisor:
 - it needs the master key (`--secret-key-file`) only when the startup configuration holds `!enc:` values.
 
 ```ini
-# /etc/systemd/system/norca-tree-watch.service, an example
+# /etc/systemd/system/norca-workbook-watch.service, an example
 [Unit]
-Description=Norca platform tree watcher
+Description=Norca platform workbook watcher
 After=network-online.target
 Wants=network-online.target
 
 [Service]
-User=norca-tree
-WorkingDirectory=/etc/norca-tree
-EnvironmentFile=/etc/norca-tree/env              # NORCA_TOKEN, NORCA_TREE_API_TOKEN
-ExecStart=/usr/local/bin/norca-deployer tree watch --config /etc/norca-tree/norca-tree.hcl
+User=norca-workbook
+WorkingDirectory=/etc/norca-workbook
+EnvironmentFile=/etc/norca-workbook/env              # NORCA_TOKEN, NORCA_WORKBOOK_API_TOKEN
+ExecStart=/usr/local/bin/norca-deployer workbook watch --config /etc/norca-workbook/norca-workbook.hcl
 ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure
 
@@ -342,8 +344,8 @@ flowchart LR
     subgraph Cluster["Norca cluster"]
         Job["Job norca-platform<br/>namespace platform"]
         Var["Variable nomad/jobs/norca-platform<br/>config, git_token, webhook_secret, api_token"]
-        Pol["ACL policy tree-watch<br/>bound with job_acl"]
-        Srv["Servers: releases of the tree"]
+        Pol["ACL policy workbook-watch<br/>bound with job_acl"]
+        Srv["Servers: releases of the workbook"]
     end
     Git["Git host"]
     Var -- "templates" --> Job

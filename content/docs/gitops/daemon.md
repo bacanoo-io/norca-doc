@@ -23,7 +23,7 @@ norca-deployer -c cluster-deploy.hcl gitops daemon --addr :9095 \
 | `--api-token-env` | `NORCA_GITOPS_API_TOKEN` | The environment variable with the token of the API; without a token the API answers on the loopback interface only |
 | `--tls-cert`, `--tls-key` | | The TLS certificate and key of the daemon; both or neither |
 | `--no-poll` | `false` | Do not poll the Git hosts: run on webhooks only |
-| `--tree-config FILE` | | A startup configuration of the tree commands: its placement and proxies, and the values and limits of [tree bindings](/docs/gitops/tree-watch#tree-bindings-of-the-gitops-daemon) |
+| `--workbook-config FILE` | | A startup configuration of the workbook commands: its placement and proxies, and the values and limits of [workbook bindings](/docs/gitops/workbook-watch#workbook-bindings-of-the-gitops-daemon) |
 | `--server`, `--norca-token-env`, `--norca-ca-cert`, `--norca-insecure-skip-tls-verify` | | The cluster (default `NORCA_ADDR`, `NORCA_TOKEN`, `NORCA_CACERT`) |
 | `-c`, `--secret-key`, `--secret-key-file` | | The plan with the bindings, and the master key of its `!enc:` values |
 
@@ -107,7 +107,7 @@ webhook {
 
 ## Debounce and serialization
 
-- **Pushes within `debounce_duration`** (default `5s`; `watch.debounce` for `tree watch`) become one run of
+- **Pushes within `debounce_duration`** (default `5s`; `watch.debounce` for `workbook watch`) become one run of
   the latest.
 - **A push during a run** waits for it and runs after it.
 - **Runs of a stack directory are serialized**, even when two bindings name the same one. The servers run one
@@ -269,7 +269,7 @@ rigger {
 
 ## Proxies
 
-With `--tree-config FILE`, the daemon (and `gitops run`) reaches the API through the `placement` of that
+With `--workbook-config FILE`, the daemon (and `gitops run`) reaches the API through the `placement` of that
 startup configuration, and the Git servers through its `git.proxy`: HTTP CONNECT, SOCKS5 or an SSH bastion.
 `placement.inbound = "none"` says no webhook can reach the daemon: the bindings poll. See
 [Placement and proxies](/docs/gitops/placement-and-proxies).
@@ -301,4 +301,4 @@ WantedBy=multi-user.target
   cluster.
 - `GET /healthz` answers without a token, for the health check of the supervisor.
 
-A tree applied continuously has its own form of the daemon, with its own API: [tree watch](/docs/gitops/tree-watch).
+A workbook applied continuously has its own form of the daemon, with its own API: [workbook watch](/docs/gitops/workbook-watch).

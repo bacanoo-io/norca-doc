@@ -40,7 +40,7 @@ is ever transformed:
   `[!CAUTION]`) stay as they are: Hextra renders them as callouts, like on
   the other pages of this site.
 
-doc/gitops.md and the platform tree pages (doc/tree*.md) are not copied: the
+doc/gitops.md and the platform workbook pages (doc/workbook*.md) are not copied: the
 GitOps section (content/docs/gitops) is written by hand from them, and links
 to them go to its pages (GITOPS_PAGE_OF). Update that section by hand when
 they change.
@@ -82,16 +82,16 @@ CARD_ORDER = ['getting-started', 'how-apply-works', 'configuration', 'security',
               'multi-region', 'windows', 'node-scaling-machines']
 assert sorted(CARD_ORDER) == sorted(PAGE_OF.values()), 'one card per page'
 
-# GitOps and the platform tree are the GitOps section of norca-doc
+# GitOps and the platform workbook are the GitOps section of norca-doc
 # (content/docs/gitops), written by hand there and not copied. Links of the
 # deployer pages to them go to the pages of that section; an anchor that is
 # not listed goes to the top of the page.
 GITOPS_BASE = '/docs/gitops'
 GITOPS_PAGE_OF = {
     'gitops.md': 'stack-bindings',
-    'tree.md': 'platform-tree',
-    'tree-watch.md': 'tree-watch',
-    'tree-runbook.md': 'runbook',
+    'workbook.md': 'platform-workbook',
+    'workbook-watch.md': 'workbook-watch',
+    'workbook-runbook.md': 'runbook',
 }
 GITOPS_ANCHORS = {
     ('gitops.md', 'a-published-stack'): 'stack-bindings#a-published-stack',
@@ -101,8 +101,8 @@ GITOPS_ANCHORS = {
     ('gitops.md', 'gitops-daemon'): 'daemon',
     ('gitops.md', 'status-retries-and-pause'): 'status-and-lifecycle',
     ('gitops.md', 'signed-commits-and-tags'): 'security#signed-commits-and-tags',
-    ('tree.md', 'a-tree-binding-of-the-gitops-daemon'): 'tree-watch#tree-bindings-of-the-gitops-daemon',
-    ('tree.md', 'placement-and-proxies'): 'placement-and-proxies',
+    ('workbook.md', 'a-workbook-binding-of-the-gitops-daemon'): 'workbook-watch#workbook-bindings-of-the-gitops-daemon',
+    ('workbook.md', 'placement-and-proxies'): 'placement-and-proxies',
 }
 
 # Example plans: slug, title, description, files (label, path, language). The
@@ -321,8 +321,8 @@ def build():
     for slug, icon in zip(CARD_ORDER, icons):
         cards.append(f'  {{{{< card link="{slug}" title="{titles[slug]}" icon="{icon}" >}}}}')
     cards.append('  {{< card link="examples" title="Examples" icon="document-text" >}}')
-    # GitOps and the platform tree have a section of their own.
-    cards.append('  {{< card link="' + GITOPS_BASE + '" title="GitOps and the platform tree" icon="code" >}}')
+    # GitOps and the platform workbook have a section of their own.
+    cards.append('  {{< card link="' + GITOPS_BASE + '" title="GitOps and the platform workbook" icon="code" >}}')
     cards.append('{{< /cards >}}')
 
     index = front_matter('Norca Deployer', 'Deployer', 9, 'norca-deployer/README.md',
