@@ -211,8 +211,8 @@ This endpoint is used to delete a namespace.
 
 (Norca) A namespace that still holds non-terminal jobs, CSI volumes, variables or custom objects is
 not deleted, and the answer says what holds it. The operations of Rigger stacks that have ended
-(`rigger.norca.io/Operation`) are deleted with the namespace; a running operation keeps it until it
-has ended.
+(`rigger.norca.io/Operation`) are deleted with the namespace, each published as a `CustomObjectDeleted`
+event; a running operation keeps it until it has ended. The namespace itself has no event topic.
 
 | Method   | Path                       | Produces           |
 | -------- | -------------------------- | ------------------ |

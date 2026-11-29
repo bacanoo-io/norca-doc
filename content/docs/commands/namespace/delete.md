@@ -36,7 +36,9 @@ exist fails with `namespace "<name>" not found`.
 (Norca) **The operations of Rigger stacks that have ended go with the namespace.**
 They are the history of stacks whose releases were uninstalled (a
 [stack destroy](/docs/api/rigger-stacks) leaves its last operations), so they
-don't keep it; their logs are purged within a minute. A release does keep it:
+don't keep it; their logs are purged within a minute. Each is published in the
+[event stream](/docs/api/events) as a `CustomObjectDeleted` event of its namespace, as any
+deleted object is, and so reaches the [event export](/docs/operations/event-export). A release does keep it:
 uninstall it first. A running operation keeps it too, until it has ended
 (`has the running operation <name> of the stack <stack>`).
 
