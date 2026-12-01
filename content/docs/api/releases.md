@@ -307,7 +307,10 @@ A plan compares only the resources the token may read: one it may not read is `u
 `Error` is `Permission denied`: an apply with that token would be refused. A job it may read (`read-job`)
 but not submit is compared by its diff without the scheduler, so its change has a `JobDiff` and no
 placements. An object it may not write is not compared: `create` or `update` with the `Error`
-`not compared: Permission denied`.
+`not compared: Permission denied`. **Each of these changes also has `NotChecked`**: `the token may not
+read <type>` or `the token may not write <type>`. A change with `NotChecked` was not checked for a right
+of the token; Rigger shows it as `not checked: ...` and takes it as no refusal. A change with an `Error`
+and no `NotChecked` is one the servers would refuse.
 
 A plan of a release whose namespace does not exist yet answers every resource as `create`, unchecked,
 with a warning, instead of refusing it: the namespace may come from an apply that runs before it. The

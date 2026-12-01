@@ -96,7 +96,9 @@ became another's after the plan is refused.
 **A resource has one owner too.** A release renamed in a stack keeps the ID of its job, which the
 release of the old name still owns. The plan shows such a change as
 `job web: update (taken over from release apps/old, with --adopt)`; `stack apply --adopt` and
-`install --adopt` take the resource over, and without the flag nothing is applied:
+`install --adopt` take the resource over, and without the flag nothing is applied. The two take-overs
+are apart: an apply takes over a release only where the plan shows the release taken over, and the
+resources of other releases only where the plan lists them.
 
 ```plaintext
 release apps/app takes over job web of release apps/old: it is taken over only when asked to (adopt; the flag --adopt)
@@ -113,7 +115,9 @@ release (`status.lastTest`) and its event log. See [hooks and tests](/docs/rigge
 After every apply the servers record a hash of the content of each resource. `rigger release status`,
 `rigger stack status` and a check on the leader every 5 minutes compare the live resources with it:
 a resource that was changed or deleted outside the release sets the condition `Drifted` and publishes
-a `ReleaseDrifted` event. **Drift is never corrected on its own**: `rigger stack plan` shows a
+a `ReleaseDrifted` event. **A batch or sysbatch job that ran is no drift**: stopped, dead, or removed by
+the garbage collector of the jobs, it is not reported (an upgrade would run it again). A service job
+that is gone is drift. **Drift is never corrected on its own**: `rigger stack plan` shows a
 drifted release as an upgrade and `rigger stack apply` writes it again, or roll it back. The web UI
 shows the drift on the page of each release and stack.
 

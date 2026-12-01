@@ -22,6 +22,8 @@ of the interval) the daemon asks the servers for the drift of every release the 
   `norca_deployer_gitops_drifted_releases`, and logged.
 - It is logged and notified (`drifted`) **when it changes**, not at every check.
 - **Fields the autoscaler owns are no drift**: a count the autoscaler scaled is not reported.
+- **A batch or sysbatch job that ran is no drift**: stopped, dead or garbage-collected, it is not
+  reported. A service job that is gone is.
 - The token needs `read` on the releases to check drift, and `write` on them to heal.
 
 ```text

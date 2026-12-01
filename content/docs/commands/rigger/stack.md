@@ -59,10 +59,15 @@ stack platform, region eu
   `overwrite`); a secret with `overwrite` whose items are those of the store is kept, not written again.
 
 **Exit codes of a plan:** 0 when nothing would change, 2 when something would, and 1 when the servers
-would refuse a change (a `refused:` line) or on an error. **`stack apply` of a plan the servers would
-refuse applies nothing.** A change the token may read but not write is no refusal: it shows
-`not checked: the token may not write <kind>`, and the plan exits with 2 (see
+would refuse a change (a `refused:` line) or on an error. **A plan the servers would refuse is applied
+by no one**: `stack apply` applies nothing of it, and with `--server` the servers answer the apply with
+409 and start no operation. A change the token may not read or write is no refusal: it shows
+`not checked: the token may not write <type>` (or `read`), and the plan exits with 2 (see
 [permissions](/docs/rigger/permissions)).
+
+With `--server`, the warnings of the servers on each release (of its plan and of its apply) are kept in
+the operation: `stack apply --server` writes them as a local apply does, and its `--json` document
+carries them.
 
 Every command but `sync` and `publish` takes, instead of a directory, a **published stack**:
 `<namespace>/<name>` of the global registry or a git address, with `--version`. Nothing records the
@@ -92,7 +97,8 @@ running.** See [`rigger operation`](/docs/commands/rigger/operation) and
   `--var` wins over it.
 
 - `--json`: `plan` and `status`: write the plan or the status as JSON. Each release of a plan has its
-  `warnings`, `drift` and `changes` (with the `namespace` and the `owner` of a resource), and each
+  `warnings`, `drift` and `changes` (with the `namespace` and the `owner` of a resource, the `error` of a
+  refusal and the `not_checked` of a change not checked), and each
   secret its `namespace`. `apply`: write one document after the apply, `{"plan", "outcomes"}`, with
   `--server` `{"operation", "plan", "outcomes"}`; a plan the servers would refuse is written with no
   outcomes.
@@ -101,8 +107,9 @@ running.** See [`rigger operation`](/docs/commands/rigger/operation) and
   release as a change.
 
 - `--adopt`: `apply`: take over releases that another manager applied or another stack owns, and the
-  resources of a release that another release owns. Without it such an apply is refused and nothing
-  is applied.
+  resources of a release that another release owns, each only where the plan showed it: a release
+  marked `takes it over`, a resource marked `taken over from release ...`. Without it such an apply is
+  refused and nothing is applied.
 
 - `--upgrade`: `sync`: take the newest version that meets each constraint, not the locked one.
 

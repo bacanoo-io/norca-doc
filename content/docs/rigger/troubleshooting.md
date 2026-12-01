@@ -150,13 +150,14 @@ for a machine. An apply on the servers keeps its full log with its operation:
 
 **`the servers would refuse a change of the plan (the lines refused: above)`** (exit code 1)
 : A change of the plan carries a `refused:` line: a job with policies the token does not hold, a
-  resource the servers reject. `stack apply` applies nothing of such a plan. Fix the resource or the
-  token and plan again.
+  resource the servers reject. `stack apply` applies nothing of such a plan; with `--server` the servers
+  answer `the servers would refuse a change of the plan: ...` (409) and start no operation. Fix the
+  resource or the token and plan again. A `not checked:` line is no refusal.
 
 **Secret of another stack: `The secret data/admin is of the stack default/site: a stack does not write or keep the secret of another, ...`**
-: Two stacks (or the parts of two stacks) use one secret path in one namespace. Rename the secret, run
-  the stack or its part in another namespace, or hand the secret over by setting its label
-  `rigger.stack` to the new owner.
+: Two stacks (or the parts of two stacks) use one secret path in one namespace, or the stack was renamed.
+  Rename the secret, run the stack or its part in another namespace, or hand the secret over by setting
+  its label: `norca secret put ... -label rigger.stack=<namespace>/<stack>`.
 
 **"Generated value used twice"**
 : The stack generates a value of the name `<part>-<name>` that a part generates too (or two parts make

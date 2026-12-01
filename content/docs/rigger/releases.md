@@ -318,6 +318,11 @@ leader every 5 minutes compare the live resources with these hashes: deleted or 
 set the `Drifted` condition and publish a `ReleaseDrifted` event on the `CustomObject` event topic.
 **Drift is never corrected automatically**; upgrade or roll back to restore the revision.
 
+**A batch or sysbatch job of a release that ran is no drift.** One that is stopped or dead, or that the
+garbage collector of the jobs removed, is not reported: a plan would apply the release again and run the
+job again. The release records the type of each job, so a job that is gone is judged by it. A service
+job that is gone is drift.
+
 **The count of a task group that an enabled scaling policy scales is not compared.** It belongs to the
 policy: the autoscaler or a `job scale` sets it, and a new version of the job keeps it (an upgrade does not
 reset it to the count of the module). Everything else of the group is compared, and so is the count of a

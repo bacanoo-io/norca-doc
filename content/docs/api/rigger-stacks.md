@@ -40,7 +40,7 @@ for a stack sent as files that takes anything from a registry or a bundle, it al
 
 | Method | Path | Answers |
 | --- | --- | --- |
-| `PUT`, `POST` | `/v1/rigger/stack/plan` | the plan: the action of each release (`install`, `upgrade`, `unchanged`, `remove`) with its `drift`, `warnings` and `changes` (each with its `namespace`, its `owner` when another release owns it, and the `error` of a change the servers would refuse), the values an apply generates, the secrets with their `namespace` |
+| `PUT`, `POST` | `/v1/rigger/stack/plan` | the plan: the action of each release (`install`, `upgrade`, `unchanged`, `remove`) with its `drift`, `warnings` and `changes` (each with its `namespace`, its `owner` when another release owns it, the `error` of a change the servers would refuse, and `not_checked` of one not checked for a right of the token), the values an apply generates, the secrets with their `namespace` |
 | `PUT`, `POST` | `/v1/rigger/stack/status` | the releases the stack owns, their current revision and their drift |
 | `PUT`, `POST` | `/v1/rigger/stack/apply` | the operation of the apply, started |
 | `PUT`, `POST` | `/v1/rigger/stack/destroy` | the operation of the uninstall of the releases of the stack, started |
@@ -119,7 +119,11 @@ of a module, so a module can't read it and it can't be the source of a module.
   variable turns it on.
 - **The owner of each release.** A stack is the owner by its namespace and name. A plan shows a release
   it would take over (`takes_over`), and a resource another release owns (the `owner` of the change);
-  an apply without `Adopt` is then refused (409) before it starts.
+  an apply without `Adopt` is then refused (409) before it starts. With `Adopt` the apply takes over
+  each only where the plan showed it.
+- **A plan the servers would refuse is not applied.** An apply whose plan has a change the servers would
+  refuse (the `error` of a change) is answered with 409 and starts no operation. A change not checked
+  for a right of the token (`not_checked`) is no refusal.
 - **The drift of each unchanged release.** A release that drifted is planned as an `upgrade`, with its
   `drift`, and the apply writes it again.
 
@@ -157,7 +161,7 @@ runs it and records it:
 | Status field | Meaning |
 | --- | --- |
 | `phase` | `Running`, then `Succeeded`, `Failed`, `Cancelled` or `Interrupted`. |
-| `plan`, `outcomes` | The action of each release, and what was done to it (the revision, or skipped). |
+| `plan`, `outcomes` | The action of each release, and what was done to it (the revision, or skipped), each with the `warnings` of the servers on its plan and its apply. |
 | `error` | The error of a failed operation. |
 | `startedAt`, `finishedAt` | The times. |
 | `logSubject`, `logStored`, `logDropped` | Where its log is on the bus, whether it was stored there, and how many records were not. |
@@ -286,7 +290,7 @@ error.
   leader, a 5xx of a proxy) is tried again for up to 2 minutes; then the command ends with
   `lost the operation <name>` and the command that follows it again.
 - **`stack apply --json`** writes one document after the operation: `{"operation", "plan",
-  "outcomes"}`. A destroy writes `remove <namespace>/<name>: done` for each release.
+  "outcomes"}`, with the warnings of each release; without `--json` the warnings go to standard error. A destroy writes `remove <namespace>/<name>: done` for each release.
 - **A plan the servers would refuse exits with 1**, as a plan of the program does.
 - **Ctrl-C cancels the operation** before its next release and waits for its end; **a second Ctrl-C
   leaves it running**. `rigger operation follow <name>`, `cancel` and `status` reach it again.

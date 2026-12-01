@@ -36,14 +36,17 @@ revisions are custom objects of the group `rigger.norca.io`, so their rights are
 | A stack's `secrets.hcl` and generated values | `read-secret` and `write-secret` in the namespace of the stack: the secrets of `secrets.hcl` and `rigger/stacks/<stack>/generated` are created in its secret store. A part that names a namespace of its own keeps its secrets and generated values there, so the token needs the same rights in that namespace. A plan only reads them (`read-secret`) |
 
 **A plan needs only the right to read.** It writes nothing, and it compares only the resources the token may
-read: a resource it may not read is shown as `update` with `Permission denied`, and nothing about it is
-answered. A resource it may read but not write is compared, and its change carries
-`not checked: the token may not write <kind>`: an apply with that token would be refused, but the plan
-is no refusal, so it exits with 2 when it has changes, as the plan of a token that may write does. A job
-it may read but not submit is compared by its diff, without the placements of the scheduler. An object it may not write is not compared (the dry run of an object
-applies the defaults and webhooks of its kind and needs `write`): it shows as `create` or `update` with
-`not compared`. So a plan in a pull request, or a [GitOps binding](/docs/gitops/stack-bindings) that only plans, works with a token that
-can't apply.
+read: a resource it may not read is shown as `update` with `not checked: the token may not read <type>`,
+and nothing about it is answered. A resource it may read but not write is compared, and its change
+carries `not checked: the token may not write <type>`: an apply with that token would be refused. A job
+it may read but not submit is compared by its diff, without the placements of the scheduler. An object
+it may not write is not compared (the dry run of an object applies the defaults and webhooks of its kind
+and needs `write`): it shows as `create` or `update` with `not checked: the token may not write object`.
+
+**A change that is not checked for a right of the token is no refusal**: the plan exits with 2 when it
+has changes, as the plan of a token that may write does; only a change the servers would refuse exits
+with 1. So a plan in a pull request, or a [GitOps binding](/docs/gitops/stack-bindings) that only plans,
+works with a token that can't apply.
 
 **Without the right to write every resource, an install, upgrade or rollback is refused with `403`
 before anything is applied**: no release and no revision is created. There is one exception: a
