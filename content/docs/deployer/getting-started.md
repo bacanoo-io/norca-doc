@@ -63,7 +63,7 @@ A master key encrypts passwords in the plan and the ACL token on disk:
 
 ```sh
 norca-deployer secret create-key                 # writes .norca-deployer.key (keep it safe)
-norca-deployer secret encrypt 'ssh-password'     # paste the !enc:v1:... output into the plan
+norca-deployer secret encrypt 'ssh-password'     # paste the "!enc:v1:..." output into the plan, quotes included
 ```
 
 ### Check the plan.

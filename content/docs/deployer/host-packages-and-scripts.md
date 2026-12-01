@@ -92,7 +92,9 @@ Each repository becomes:
 
 **Pins:** `pin_priority` writes an APT preference for the repository's packages (`pin_packages`, default all). Without `pin_release` the pin is `Pin: origin "<host>"`, which applies to **every** repository on that host. Use `pin_release` (e.g. `n=bookworm-backports` or `o=MyCorp,a=stable`) to target one repository. A priority above 1000 also allows downgrades.
 
-**Credentials:** only in `auth` (the password may be an `!enc:` secret). Credentials in the URI are rejected because source files are world-readable.
+**Credentials:** only in `auth` (the password may be an `!enc:` secret). Credentials in the URI are rejected because source files are world-readable. Credentials need an `https` repository: `validate` refuses `auth` with an `http` URI, where basic auth would travel in clear text.
+
+**Dropped repositories:** the files of the deployer's repositories that the plan no longer gives a node (`norca-*` sources, keyrings, pins and credentials) are removed from it, also when the node gets nothing else from `host_packages`.
 
 ## Packages
 
@@ -112,8 +114,9 @@ host_packages:
 ```
 
 - Installation uses `apt-get install -y --no-install-recommends --allow-change-held-packages` with `--force-confdef --force-confold`, so local configuration files are kept. Afterwards the installed versions are checked against the requested ones.
-- `hold: true` holds the package; when the plan no longer asks for the hold, the deployer releases it.
-- `update_cache` (default `true`) runs `apt-get update` first; `lock_timeout` (default 300 s) waits for the dpkg lock.
+- **A package with a `version` (or a local `.deb`) ends at that version**, also when the node has a newer one (an upgrade by hand or by unattended-upgrades, a lower version in the plan): the install then adds `--allow-downgrades`. As with apk, the plan's version wins.
+- `hold: true` holds the package; when the plan no longer asks for the hold, the deployer releases it. A held package without a `version` is installed once and then stays at its version (as with apk); give it a `version` to move it with the plan.
+- `update_cache` (default `true`) runs `apt-get update` first; with `update_cache: false` it runs only when the files of a repository changed, so a new repository is indexed, and again on the next apply until an update has read them (a digest in `/var/lib/norca-deployer/apt-index/`), so a failed update is retried. `lock_timeout` (default 300 s) waits for the dpkg lock.
 - The names and versions follow the rules of Debian.
 
 ### Local `.deb` files (no repository)
@@ -152,9 +155,9 @@ Each repository becomes:
 
 - **Location:** exactly one of `baseurl` or `metalink`, an `http`/`https` URL; the dnf variables `$releasever` and `$basearch` may be used.
 - **Keys:** exactly one of `key` or `key_file`, an ASCII-armored OpenPGP public key (rpm imports no binary key). Every repository is checked with its key (`gpgcheck=1`); unsigned repositories are not supported.
-- **Credentials:** only in `auth` (the password may be an `!enc:` secret and must be one line). dnf reads them from the repository file, which is then readable by root only. Credentials in the URL are rejected. A repository with credentials cannot be used by the install script of a scaled machine at boot (see [node scaling machines](/docs/deployer/node-scaling-machines)).
+- **Credentials:** only in `auth` (the password may be an `!enc:` secret and must be one line). dnf reads them from the repository file, which is then readable by root only. Credentials in the URL are rejected, and so is `auth` with an `http` `baseurl` or `metalink` (credentials need an `https` repository). A repository with credentials cannot be used by the install script of a scaled machine at boot (see [node scaling machines](/docs/deployer/node-scaling-machines)).
 - When the key or the file of a repository changed, `dnf makecache --repo=norca-<name>` reads its metadata, so a wrong URL or key fails at that step.
-- The files of the deployer's repositories that the plan no longer gives a node (`norca-*.repo` and their keys) are removed from it, so a dropped repository does not stay enabled.
+- The files of the deployer's repositories that the plan no longer gives a node (`norca-*.repo` and their keys) are removed from it, so a dropped repository does not stay enabled; also when the node gets nothing else from `host_packages`.
 
 ## dnf packages
 
@@ -174,6 +177,7 @@ host_packages:
 
 - Installation uses `dnf -y install --setopt=install_weak_deps=False` (no weak dependencies, as apt installs no recommended packages), with `--refresh` while `update_cache` is on and a repository is used. Afterwards the installed versions are checked with `rpm -q`.
 - **Versions** are `[epoch:]version-release`. A version without an epoch matches the installed version of any epoch (`27.3.1-1.el9` matches `3:27.3.1-1.el9`).
+- **A package with a `version` (or a local `.rpm`) ends at that version**, also when the node has a newer one: when `dnf install` left it at another version, `dnf downgrade` takes it to the plan's. As with apk and apt, the plan's version wins.
 - **A package without a version is installed once.** `dnf install` does not upgrade an installed package (unlike `apt-get install`), so such a package stays at the version it was installed with; pin a `version` to move it with the plan.
 - **`hold: true`** adds a versionlock entry for the installed version; when the plan no longer asks for the hold, the deployer deletes it. The versionlock command is installed by a step before the holds when a package is held: the `python3-dnf-plugin-versionlock` plugin of dnf 4 (RHEL 9 and 10), nothing on dnf5, which has its own. A held package whose version changes in the plan is released for the install and held again afterwards.
 - **`lock_timeout`** (default 300 s): before every dnf call the deployer waits until no other `dnf`, `yum` or `rpm` process runs, at most this long, and then fails the node. dnf 4 waits for its own lock without an end, and dnf and rpm stop at once on the lock of the rpm database, so this wait is the deployer's.
@@ -213,7 +217,7 @@ The repositories become:
 - **No credentials.** apk reads credentials only from the URL in its repositories files, which every user of the node can read, so `auth` and a user in the `url` are refused. Reach a private repository through local `.apk` files (`file`, below) or a proxy that adds the credentials.
 - **Tagged repositories:** `tagged: true` writes the repository as `@norca-<name>`. apk takes a package from it only when the package names it (`repository: <name>` in `install`), so it cannot replace a package of Alpine.
 - When a key or the repositories file changed, `apk update` reads the indexes, so a wrong URL or key fails at that step.
-- **Dropped repositories:** the repositories file is written whole. The deployer records the keys it installed (`/var/lib/norca-deployer/apk-keys`) and removes the key of a repository the plan no longer gives the node, unless a package owns it (the keys of Alpine stay).
+- **Dropped repositories:** the repositories file is written whole. The deployer records the keys it installed (`/var/lib/norca-deployer/apk-keys`) and removes the key of a repository the plan no longer gives the node, unless a package owns it (the keys of Alpine stay). This happens also when the node gets nothing else from `host_packages`.
 - A package of a tagged repository the plan dropped stays in `/etc/apk/world` as `name@norca-<name>`, and apk refuses every change while a tag of the world has no repository. The node stops with a message that names the tag: keep the repository, or remove its packages (`apk del`) first.
 
 ## apk packages

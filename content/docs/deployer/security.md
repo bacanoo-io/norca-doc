@@ -10,7 +10,7 @@ origin: "norca-deployer/doc/security.md"
 With `security.tls_enabled: true`, HTTP and RPC use mutual TLS.
 
 **CA selection, in this order:**
-1. `security.pki.ca_cert_path` and `ca_key_path` (your own CA). If they cannot be loaded, `apply` fails rather than create a second CA.
+1. `security.pki.ca_cert_path` and `ca_key_path` (your own CA), always both: one without the other is a validation error. If they cannot be loaded, `apply` fails rather than create a second CA.
 2. `certs/norca-ca.pem` from an earlier `apply`.
 3. A new CA, valid for 10 years, written to `certs/` (key mode 0600).
 
@@ -23,11 +23,11 @@ With `security.tls_enabled: true`, HTTP and RPC use mutual TLS.
 | Server | `server.<region>.norca` | `server.<region>.norca`, `*.server.<region>.norca`, `*.<region>.norca`, `localhost`, `*.norca.internal`, `pki.server_additional_dns_sans` | `host`, `cluster_address`, `127.0.0.1`, `pki.server_additional_ip_sans` |
 | Client | `client.<region>.norca` | `client.<region>.norca`, `*.client.<region>.norca`, `localhost` | `127.0.0.1` |
 
-Node certificates are valid for 3 years.
+Node certificates are valid for 3 years, and never beyond the end of the CA that signs them. The deployer has no CA rotation: when the CA has less than 180 days left, `apply` warns.
 
 Norca checks the role names, not the peer IP addresses (`verify_server_hostname: true`). A client certificate is therefore independent of the node address. With `pki.generate_worker_pool_cert: true`, `certs/client-pool.pem` is issued once for clients that join outside the deployer.
 
-An existing certificate on a node is kept while it is signed by the CA, carries the expected names (and exactly the expected SPIFFE ID) and is valid for more than 30 days. Otherwise it is re-issued and the agent restarts.
+An existing certificate on a node is kept while it is signed by the CA, carries the expected names (and exactly the expected SPIFFE ID) and is valid for more than 30 days (or, near the end of the CA, until the CA ends: a new certificate could not live longer). Otherwise it is re-issued and the agent restarts.
 
 **HTTP client certificates:** `security.verify_https_client: true` makes the HTTP API require a client certificate. The deployer then issues `certs/cli.pem` for operators.
 
@@ -65,7 +65,7 @@ A system that runs a PKI of its own, with a signing CA, can chain it up to the c
 norca-deployer pki issue-intermediate -c cluster.yaml --name mesh
 ```
 
-It writes `certs/mesh-ca.pem`, `certs/mesh-ca-key.pem` (0600) and `certs/mesh-ca-chain.pem` (intermediate and root). The intermediate carries `spiffe://<trust_domain>`, is valid for 5 years (`--years`) and allows one more CA level below it (`--max-path-len`, for a signer of the other PKI). An existing intermediate is only replaced with `--force`.
+It writes `certs/mesh-ca.pem`, `certs/mesh-ca-key.pem` (0600) and `certs/mesh-ca-chain.pem` (intermediate and root). The intermediate carries `spiffe://<trust_domain>`, is valid for 5 years (`--years`; refused when it would end after the cluster CA) and allows one more CA level below it (`--max-path-len`, for a signer of the other PKI). An existing intermediate is only replaced with `--force`.
 
 ### Node CA for nodes that come up by themselves
 
@@ -112,27 +112,31 @@ The key is written to the server block (`encrypt`).
 
 ## ACLs
 
-With `security.acl.enabled: true` the agents run with ACLs. With `auto_bootstrap: true`, the first `apply` runs `norca acl bootstrap` on the first server and stores the management token in `security.acl.management_token_output` (default `.norca-deployer/management-token`). Later runs read the stored token; the post-cluster tasks (policies, namespaces, secrets, the Rigger stack, GitOps) run with it.
+With `security.acl.enabled: true` the agents run with ACLs. With `auto_bootstrap: true`, the first `apply` runs `norca acl bootstrap` on the first server and stores the management token in `security.acl.management_token_output` (default `.norca-deployer/management-token`). The bootstrap uses a secret the deployer chose and kept before it (`<token file>.pending`), so a token that could not be stored after the bootstrap (a full disk, a killed run) is stored by the next run, once the cluster accepts it. Later runs read the stored token; the post-cluster tasks (policies, namespaces, secrets, the Rigger stack, GitOps) run with it.
+
+The stored token is never set aside or replaced. Each run asks the cluster whether it accepts it; only the answer "ACL token not found" counts as a refusal, and a cluster that cannot answer stops the run after `upgrade.health_timeout` seconds instead. With `auto_bootstrap: true`, a cluster whose ACLs were never bootstrapped (the nodes were set up anew) is bootstrapped with the stored token, so the token stays the same, and so does the replication token of a federation. A cluster bootstrapped with another token stops the run: put its management token into the file (see "State of an earlier cluster" in [How apply works](/docs/deployer/how-apply-works)).
 
 If the cluster was bootstrapped earlier but the token file is missing, `apply` warns and skips the tasks that need the token (ACL policies, node pools, namespaces, secrets, node scaling Variables, the Rigger stack, GitOps bindings); it cannot bootstrap a second time.
 
 ## Secrets in the plan
 
-The master key is a 256-bit AES key. It is looked up in this order:
+The master key is a 256-bit AES key, written as 64 hex digits (as `secret create-key` writes it) or as the base64 of its 32 bytes; 32 hex digits (a 128-bit key) are refused. Earlier versions took a key of 32 hex digits (for example from `openssl rand -hex 16`) as its 32 characters; to keep decrypting what such a key encrypted, give the base64 of those characters instead, which is the same key: `printf '%s' "$KEY" | base64` (PowerShell: `[Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($KEY))`). It is looked up in this order:
 
 1. `--secret-key`
 2. `NORCA_DEPLOYER_SECRET_KEY`
 3. `--secret-key-file`
 4. `.norca-deployer.key` in the current directory (created by `secret create-key`)
 
-`norca-deployer secret encrypt '<value>'` prints an `!enc:v1:aes-gcm:...` value (AES-256-GCM). These fields accept encrypted values:
+The first of these that is set is the key. When it cannot be read or is not a key, the command stops with an error; it neither tries the next source nor runs without a key. Only when none of the four is set do the commands run without a master key.
+
+`norca-deployer secret encrypt '<value>'` prints an `"!enc:v1:aes-gcm:..."` value (AES-256-GCM) in double quotes. In YAML the value must stay quoted: unquoted, `!enc:...` (like `!generate:...`, `!nkey-seed:...` and `!file:...`) is a YAML tag, which YAML reads as an empty value, so the deployer refuses such a value with the path of its key. These fields accept encrypted values:
 
 - `connection.ssh_password`, `ssh_key_passphrase`, `ssh_private_key`, `become_password`
 - `host_packages.apt.repositories[].auth.password`
 - `scripts[].env` values
 - `security.gossip_encryption_key`
 
-An encrypted value that cannot be decrypted is an error; it is never sent as is. With a master key, the gossip key, the management token and the key of the generated CA are also stored encrypted.
+An encrypted value that cannot be decrypted is an error; it is never sent as is. With a master key, the deployer's own secrets are also stored encrypted: the gossip key, the management token (and the bootstrap secret kept before it), the installed nodes, the generated values and NKey seeds, and the key of the generated CA. A master key that appears later encrypts the ones still in plain text in place on the next `apply` (each is reported as "encrypted with the master key"); commands that change nothing, such as `plan`, leave them as they are. Files you name in the plan (`security.pki.ca_key_path`, `consul.token_file`, `federation.replication_token_file`) are read, and decrypted when encrypted, but never rewritten.
 
 ## SSH host keys
 
@@ -143,6 +147,8 @@ An encrypted value that cannot be decrypted is an error; it is never sent as is.
 | `tofu` (default) | The key seen on the first connection is stored in `.norca-deployer/known_hosts`; a changed key is an error |
 | `strict` | The key must already be in `known_hosts_file` |
 | `off` | No check (lab use only) |
+
+When the known hosts files have keys of the node, the deployer asks the node only for those key types, so a file with only the node's `ssh-ed25519` line (from `ssh-keyscan -t ed25519` or a first OpenSSH login) works although the node also has an ECDSA key. A key marked `@revoked` is refused as revoked.
 
 ## Files
 

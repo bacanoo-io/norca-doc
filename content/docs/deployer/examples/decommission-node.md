@@ -20,9 +20,10 @@ Clients and servers taken out of a running cluster: drain, Raft removal, uninsta
 #                  stops Norca on it, purges the node from the cluster and
 #                  uninstalls Norca;
 #   for a server:  first restarts the remaining servers without it (one at a
-#                  time, quorum kept), then stops it, removes it from Raft and
-#                  Serf, waits until the remaining servers agree on the new
-#                  peer set, and uninstalls Norca.
+#                  time, quorum kept), then lets it leave Raft while it still
+#                  runs (restarted with leave_on_interrupt, stopped with
+#                  SIGINT), waits until the Raft configuration no longer has
+#                  it, uninstalls Norca and removes it from Serf.
 #
 # Clients are removed first, then servers one at a time.
 #
@@ -39,8 +40,9 @@ Clients and servers taken out of a running cluster: drain, Raft removal, uninsta
 # Uninstall removes the service, norca.hcl, the certificates and the binary.
 # Host packages, CNI plugins, sysctl and firewall settings stay. With
 # purge_data the data, log and application directories are deleted too.
-# A machine that no longer exists is only removed from the cluster (with a
-# warning that it could not be reached).
+# A node that cannot be reached, or whose uninstall fails, fails the apply
+# and stays in the list. A machine that no longer exists gets
+# unreachable: true: it is only removed from the cluster, and forgotten.
 
 metadata:
   name: norca-prod
@@ -108,6 +110,11 @@ inventory:
     #   hostname: norca-legacy-01
     #   role: client                # master or client
     #   connection: *ssh
+
+    # A machine that is gone for good: removed from the cluster without a
+    # connection, nothing uninstalled.
+    # - hostname: norca-worker-07
+    #   unreachable: true
 
 # The entries can stay after the apply: a later apply reports them as
 # "decommissioned earlier" and does nothing. Delete them when convenient.

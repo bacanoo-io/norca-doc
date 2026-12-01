@@ -76,14 +76,14 @@ The stack is applied with the command `stack apply` of Rigger. Two settings choo
 | `run_on` | The program | On the operator machine |
 | --- | --- | --- |
 | `server` (default) | `norca rigger` on the first server, on a copy of the stack | Nothing to install: the `norca` binary of the server has the commands of Rigger |
-| `local` | The `rigger` program on the operator machine | `rigger` on the `PATH`, or `binary` names it |
+| `local` | The `rigger` program on the operator machine | `rigger` on the `PATH`, or `binary` names it (a path is relative to the plan file) |
 
 | `mode` | Who applies the stack |
 | --- | --- |
 | `embedded` (default) | The servers. The program sends them the stack (`stack apply -server`); they fetch the modules, evaluate the stack and apply it as an operation, and the program follows its log to the end |
 | `standalone` | The program. It fetches and evaluates the modules where it runs, and sends the resources of each release to the cluster (`stack apply -server=false`) |
 
-The four combinations work. The deployer always gives `-server` or `-server=false`, so `RIGGER_SERVER` of an environment never chooses.
+The four combinations work. The deployer always gives `-server` or `-server=false`, so `RIGGER_SERVER` of an environment never chooses. With `run_on: local` the program reaches the cluster through a port the deployer opens on `127.0.0.1` for the run: the deployer sends the calls on with the management token, and answers only requests that carry a random token of the run, which the program gets as `NORCA_TOKEN` (other processes of the machine get 403).
 
 ## Modules of a registry
 

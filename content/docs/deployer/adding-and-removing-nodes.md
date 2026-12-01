@@ -10,7 +10,7 @@ The inventory of the plan is the desired set of nodes. `apply` installs what is 
 
 ## The list of installed nodes
 
-After a node was provisioned and its agent is healthy, `apply` records it in `.norca-deployer/nodes-<region>.json`: its role, the node definition from the plan (including the connection settings), the release and the time of installation and of the last update. The file is 0600 and encrypted when a master key exists. Each region has its own file, so plans of several regions can share the state directory.
+`apply` records each node in `.norca-deployer/nodes-<region>.json`: its role, the node definition from the plan (including the connection settings), the release, its state and the time of installation and of the last update. A new node is recorded as `installing` before the first file of Norca is written to it (the binary), so that an apply that fails or is interrupted before its agent is healthy still leaves it in the list; it becomes `installed`, with the release of the plan, once its agent was restarted (or found running unchanged) and healthy. A node whose restart did not come (an earlier server or batch of clients failed) keeps its entry and release. Both states count as installed for the checks below. The file is 0600 and encrypted when a master key exists. Each region has its own file, so plans of several regions can share the state directory.
 
 The list complements the comparison with the nodes themselves. Comparing a node with the plan only works for nodes the plan still names; the list also knows the nodes the plan no longer names. Before changing anything, `apply` checks:
 
@@ -32,6 +32,8 @@ Node Status (6):
   - norca-worker-02      10.8.0.21       client decommission
 ```
 
+A node recorded during a failed apply shows `installing v0.2.0 (its agent was never healthy)`.
+
 Clusters installed before the list existed get it on their next `apply`; nodes removed from those plans earlier are not known to it.
 
 ## Adding a node
@@ -39,7 +41,7 @@ Clusters installed before the list existed get it on their next `apply`; nodes r
 Add the node to `inventory.masters` or `inventory.clients` and run `apply`.
 
 - **Client:** only the new node is installed. Other nodes do not change and are not restarted.
-- **Server:** every server's configuration changes (join list, `bootstrap_expect`), so the existing servers restart one at a time with health, leader and peer checks. **Keep an odd number of servers and add them one plan change at a time.**
+- **Server:** the new server is started first; it joins the running servers through its join list and becomes a Raft peer. Every server's configuration changes (join list, `bootstrap_expect`), so the existing servers then restart one at a time with health, leader and peer checks. The clients' configuration lists the servers too, so every client restarts as well (in batches; allocations keep running). One `apply` is enough. **Keep an odd number of servers and add them one plan change at a time.**
 
 The new node gets a certificate from the existing CA, the existing gossip key and the same release.
 
@@ -55,7 +57,7 @@ inventory:
       purge_data: true            # also delete data, log and application directories
 ```
 
-An entry needs the hostname or host of a node in the installed list. For a node that is not in the list (installed before the list existed, or from another state directory), give `role` (`master` or `client`), `hostname` and the connection settings explicitly, like an inventory entry.
+An entry needs the hostname or host of a node in the installed list. It may give its own connection settings (another user or key); the rest of the node (hostname, platform, architecture, paths) still comes from the list, and so do the SSH port and the host key checking (with its `known_hosts_file`) when the entry does not set them. For a node that is not in the list (installed before the list existed, or from another state directory), give `role` (`master` or `client`), `hostname` and the connection settings explicitly, like an inventory entry.
 
 The removal runs in the post-cluster stage, after the remaining nodes were rolled out and after the ACL bootstrap; with ACLs the management token is required. Clients go first, then servers one at a time.
 
@@ -66,17 +68,33 @@ The removal runs in the post-cluster stage, after the remaining nodes were rolle
 4. The node is purged from the cluster (`/v1/node/<id>/purge`).
 
 **Server:**
-1. Before this stage, the remaining servers were already restarted one at a time without the leaving server in their configuration; the quorum was kept throughout.
-2. The agent on the leaving server is stopped and Norca is uninstalled.
-3. The server is removed from Raft (`/v1/operator/raft/peer`) and from Serf (`force-leave`).
-4. `apply` waits until the remaining servers report the new peer count.
+1. Before this stage, the remaining servers were already restarted one at a time without the leaving server in their configuration, under the checks of the rolling restart.
+2. Before the leaving server is touched, `apply` asks the leader about the other voting servers (`/v1/operator/autopilot/health`) and waits up to `upgrade.health_timeout` seconds until every one of them is healthy, or the healthy ones keep a majority of the configuration while the leaving server restarts. Otherwise the `apply` stops and the leaving server is left as it is: bring the servers that are down back first. A server that is gone for good is listed with `unreachable: true` before it.
+3. The leaving server leaves Raft while it still runs, so that the remaining servers keep their quorum: `leave_on_interrupt = true` is added to its `norca.hcl`, its agent is restarted to read it (Norca does not reload this setting) and waited for until it is healthy and sees a leader, then it is stopped with SIGINT (the stop signal of its service), and Norca's graceful leave takes it out of Raft. **From two servers to one** the cluster has no leader for the short time the leaving server restarts (one of two servers is no majority); the leave then commits with the remaining server alone.
+4. `apply` waits until the Raft configuration (`/v1/operator/raft/configuration`) no longer lists the server. A server that did not leave by itself is stopped and removed through the leader (`/v1/operator/raft/peer`) only when the healthy remaining servers are a majority of the configuration without it. Otherwise it is not stopped and the `apply` fails: if its agent is not running, start it again so that the cluster has its leader back, find out from its log why it did not leave, and apply again. A server marked `unreachable` is removed through the leader, which needs the quorum of the remaining servers.
+5. Only then is Norca uninstalled (with `purge_data` its data deleted), and the server is removed from Serf (`force-leave`).
+
+Several servers can leave in one `apply`; they leave one after the other.
 
 **Uninstall** removes the service, `norca.hcl`, the TLS files, the binary and `/var/lib/norca-deployer`; on Windows the service, the binary, the configuration and the TLS files. On Linux it also kills what the agent leaves running when it stops (the service keeps the task executors and log plugins over a restart of the agent) and, with cgroup v2, what still runs in the cgroups of its tasks. With `purge_data` the data directory (after unmounting allocation mounts), the log directory and the application directory are deleted too. **Host packages, CNI plugins, sysctl and firewall settings are left in place.**
 
-A machine that cannot be reached (for example, already deleted) is still removed from the cluster; `apply` prints a warning that Norca could not be uninstalled from it.
+The deployer connects to the leaving node before it changes anything for it. A node that cannot be reached, or whose uninstall fails, fails the `apply`: it is not purged or removed from Raft, it stays in the list of installed nodes, and the next `apply` tries again. A machine that is gone for good (deleted, its disk wiped) gets `unreachable: true`: it is taken out of the cluster without a connection (a client is drained and purged, a server is removed from Raft and Serf) and forgotten, and nothing is uninstalled. Do not use it for a machine that may come back: its agent would join the cluster again.
+
+```yaml
+inventory:
+  decommission:
+    - hostname: norca-worker-05
+      unreachable: true     # the machine is gone; nothing to uninstall
+```
 
 The entries can stay in the plan: a later `apply` reports them as decommissioned earlier and does nothing.
 
 ## Replacing a node
 
 To replace a machine under the same name, decommission the old node in one `apply`, then add the new machine in the next. To change a node's role, do the same: decommission it, then add it with the new role.
+
+**Replacing servers:** add the new servers first, then remove the old ones. Add the new servers to `masters` while the old ones are still there and apply: they join the running cluster. Then move the old ones to `inventory.decommission` and apply again. An `apply` that would replace all servers at once (no server of the plan runs, and `inventory.decommission` lists servers) is refused before any server is started: the new servers would bootstrap a second, empty cluster, and the decommission would then uninstall the servers that hold the cluster's state. Servers marked `unreachable: true` (gone for good) do not count.
+
+## Renaming a node
+
+A rename is not a removal. When the `hostname` of an installed node changes in the plan while its host stays, `apply` stops before anything changes and names the node as renamed; a decommission entry whose host is the host of a node of the plan is refused too, because it would uninstall Norca from the node that runs under the new name. An entry with `unreachable: true` is not refused: it uninstalls nothing and takes the old node out of the cluster by its name, so a machine that is gone for good can be decommissioned after a new node got its address. To rename a node, use two applies: take it out of `masters`/`clients` and list its old name under `inventory.decommission`, apply (Norca is uninstalled from it), then add it under the new name and apply again.

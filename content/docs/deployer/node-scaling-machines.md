@@ -77,12 +77,14 @@ The keys are in the [configuration reference](/docs/deployer/configuration#node_
 - The release and the CNI plugins must be downloadable: `release.source` `official`,
   `custom-url` or `host-package`, and `cni.source` not `local-path`. The plan check refuses
   `local-path` with `boot`.
-- An APT or dnf repository with `auth` is refused (apk repositories take no credentials at all): its password would travel in the user data of
+- An APT or dnf repository with `auth` that a scaled client gets is refused by the plan check (apk repositories take no credentials at all; a repository with `roles: [master]` is not in the script): its password would travel in the user data of
   every machine (`... has credentials: at boot they would travel in the user data of the machine;
   use node_scaling.machine.install: image`).
 - One region has one bootstrap Variable, so the script is for one architecture
   (`node_scaling.machine.arch`). Machines of another architecture need an image built with
-  `install-script --arch`.
+  `install-script --arch`. A `join_download.url` is the `norca-join` of `node_scaling.machine.arch`:
+  `install-script --arch` for another architecture refuses it (use `join_download.source: official`,
+  or a plan with that `arch` and the URL of its build).
 - The script travels in the user data, base64 encoded. A plan with repositories and their keys,
   and with several blocks (`apt`, `dnf`, `apk`), makes it larger: a cloud with a small user data
   limit (16 KB on some) may need `image`.
@@ -96,8 +98,12 @@ norca-deployer node-scaling install-script -c cluster.yaml --arch arm64 > norca-
 
 The script is the whole output on stdout. The deployer only resolves the URLs and the SHA-256
 digests of the files; the machine downloads them itself. The URLs are the same as for `apply`
-(`release.download_base_url`, `cni.download_base_url`). The digests are `release.checksum_sha256`
-and `cni.checksum_sha256`; without them the deployer downloads the checksum file of the release
+(`release.download_base_url`, `cni.download_base_url`). The digests are those of
+`release.checksums_sha256` and `cni.checksums_sha256` for the platform of each archive (`linux_amd64`,
+`linux_amd64_musl` for the Alpine family, `linux_arm64` with `--arch arm64`, ...). A script for
+several families needs several release archives (glibc and musl), so the single `release.checksum_sha256`
+is refused there with an error that names the map; it serves a script of one family and one
+architecture. Without a digest for a platform the deployer downloads the checksum file of the release
 (`norca_<version>_SHA256SUMS`, `cni-plugins-linux-<arch>-<version>.tgz.sha256`) and writes the
 digest into the script, so the machine checks the archive against a digest the deployer chose.
 `norca-join` of `join_download.source: official` is checked the same way, against
@@ -185,12 +191,16 @@ build) are functions of that family. In order:
      `scripts` of the plan, so the image build of an Alpine machine installs dnsmasq
      (`apk add dnsmasq`) and runs the script of
      [Alpine: dnsmasq](/docs/deployer/networking-and-tuning#alpine-dnsmasq) before the install script.
-3. **Directories** with the modes above, and `/var/lib/norca-deployer` (`0700`).
+3. **Directories** with the modes above, and `/var/lib/norca-deployer` (`0700`); the directories
+   of the host volumes of the client settings (`native_app_volumes`, and `custom_host_volumes`
+   with their `mode` and `owner`; without `mode` a new directory is `0755` and an existing one keeps
+   its mode), as `apply` makes them on an inventory client.
 4. **The norca binary**: download the release archive (on Alpine the `_musl` archive), check its
    SHA-256, extract `norca` and install it. A marker with the digests of the archive and of the binary skips the download on
    the next run, but a binary that was changed since is replaced.
    - `release.source: local-path`: the image build names the file in `NORCA_BINARY` (the binary,
-     or a `.tar.gz` release archive); with `release.checksum_sha256` it is checked.
+     or a `.tar.gz` release archive); with a digest for the platform of the family in
+     `release.checksums_sha256` (or `release.checksum_sha256` for a script of one family) it is checked.
    - `release.source: host-package`: the package installs it; the script only links it into the
      bin directory when it is elsewhere, and checks that it is executable.
 5. **The CNI plugins**: download, check, unpack into `cni_bin_dir`, with the same marker file as

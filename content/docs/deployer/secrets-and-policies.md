@@ -73,14 +73,15 @@ With ACLs the writes use the management token; without a token the entries are s
 | Form | Value |
 | --- | --- |
 | `plain text` | As written (avoid for real secrets: the plan is a file) |
-| `!enc:v1:aes-gcm:...` | Encrypted with the master key (`norca-deployer secret encrypt`) |
+| `!enc:v1:aes-gcm:...` | Encrypted with the master key (`norca-deployer secret encrypt`); in YAML every `!` form is quoted (`"!enc:..."`), an unquoted one is refused |
 | `@path` | Content of a file on the operator machine, relative to the plan |
+| `@@text` | The literal text with one `@` less: `@@dm1n` is the value `@dm1n` (a value that starts with `@` is a file otherwise) |
 | `!generate:<name>` | 32 random bytes, base64url (43 characters) |
 | `!generate:<name>:<bytes>` | The same with 16 to 512 random bytes |
 | `!nkey-seed:<name>` | Seed of a NATS user NKey pair (`SU...`) |
 | `!nkey-public:<name>` | Public key of that pair (`U...`) |
 
-Generated values are created on first use and kept in `.norca-deployer/generated/<name>` and `.norca-deployer/nkeys/<name>`, encrypted when a master key exists. Every apply and every entry that names the same `<name>` gets the same value, so one value can be used in several places (a server token and the client that presents it), and you can read it from the state directory to hand it to a client. The generated and NKey forms can also be used in the `values` of a GitOps binding; `@path` only in secret items.
+Generated values are created on first use and kept in `.norca-deployer/generated/<name>` and `.norca-deployer/nkeys/<name>`, encrypted when a master key exists. Every apply and every entry that names the same `<name>` gets the same value, so one value can be used in several places (a server token and the client that presents it), and you can read it from the state directory to hand it to a client. The generated and NKey forms can also be used in the `values` of a GitOps binding of the plan, not in its secrets (`auth_secret`, `webhook.secret_key`, ...), which are refused; `@path` only in secret items. Only `apply` makes them: `gitops run` and `gitops daemon` read the values `apply` made from the state directory of the plan (decrypted with the master key when they are encrypted) and never make one, so a value `apply` has not made yet is an error that says to run `apply` first. The watch block of a workbook (`norca-workbook.hcl`) has no plan and no state directory: it refuses these forms; give such a value with `!enc:` or `!file:` there.
 
 ## ACL policies
 

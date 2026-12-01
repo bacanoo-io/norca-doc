@@ -21,7 +21,7 @@ Complete examples: [single-node.yaml](/docs/deployer/examples/single-node), [clu
 | `inline: \|` block text | `inline = <<EOT ... EOT` heredoc |
 | `extra: \|` text of a content key | `extra { ... }` block, or `extra = <<EOT ... EOT` |
 
-An unknown key or a block repeated where only one is allowed is an error.
+An unknown key or a block repeated where only one is allowed is an error. A YAML plan is one document: a second one (after `---`) is an error.
 
 ## Content and reference keys
 
@@ -66,8 +66,8 @@ The body of the block is taken as it is written, one level of indentation less: 
 | `bus` | | Settings of the system bus of the servers |
 | `federation` | | Multi-region settings |
 | `consul` | | A Consul agent on every node; without it the agents do not use Consul |
-| `host_packages` | | Packages of the Linux nodes, one block per package manager (`apt`, `dnf`) |
-| `scripts` | | Bash scripts |
+| `host_packages` | | Packages of the Linux nodes, one block per package manager (`apt`, `dnf`, `apk`) |
+| `scripts` | | Scripts run on the nodes (bash or sh on Linux, PowerShell on Windows) |
 | `client_defaults` | | Client settings merged into every node that runs a client |
 | `node_pools` | | Node pool descriptions |
 | `namespaces` | | Namespaces created after the cluster is up; `norca-system` is always created |
@@ -83,18 +83,19 @@ The body of the block is taken as it is written, one level of indentation less: 
 | Key | Default | Description |
 | --- | --- | --- |
 | `name` | `norca-cluster` | Cluster name; the CN of a generated CA |
-| `region` | `global` | Region of every node in the plan |
-| `datacenter` | `dc1` | Default datacenter; `inventory.*.datacenter` overrides it |
+| `region` | `global` | Region of every node in the plan: letters, digits, `_`, `.` and `-` (not first) |
+| `datacenter` | `dc1` | Default datacenter; `inventory.*.datacenter` overrides it. Letters, digits, `_`, `.` and `-` (not first) |
 
 ## release
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `version` | `v0.1.0` | Release tag (`v1.2.3`) for `official` and `custom-url` |
+| `version` | `v0.1.0` | Release tag with its `v` (`v1.2.3`) for `official` and `custom-url` |
 | `source` | `official` | `official`: GitHub release archive verified with `SHA256SUMS` (Alpine nodes get the `_musl` archive). `custom-url`: same layout under `download_base_url`. `local-path`: binary or archive from the operator machine. `host-package`: the binary comes from a package installed by `host_packages` (apt, dnf or apk) |
-| `download_base_url` | GitHub releases of Norca | Base URL for `official` / `custom-url` |
+| `download_base_url` | GitHub releases of Norca (`official`) | Base URL for `official` / `custom-url`; required for `custom-url` |
 | `local_binary_path` | | File for `local-path`: a binary or a `.tar.gz` / `.zip` archive; `{os}` and `{arch}` are replaced, and `{musl}` is `_musl` for an Alpine node and empty for the others (`norca_{os}_{arch}{musl}`) |
-| `checksum_sha256` | | Optional digest the artifact must match. It names one file: with nodes of several architectures, or Alpine nodes next to others, leave it empty (the `SHA256SUMS` of the release has each archive) |
+| `checksum_sha256` | | Optional digest the artifact must match. It is the digest of one file, so it is valid only while the plan needs one file: the archive of one platform, or with `local-path` one local file that several platforms share (a static build for glibc and Alpine nodes). A second file (nodes of another architecture, Alpine nodes next to others, an install script with a glibc and an Alpine family) is an error that names `checksums_sha256`. Not together with `checksums_sha256` |
+| `checksums_sha256` | | Optional digest per platform, keyed by the platform part of the archive names: `linux_amd64`, `linux_arm64`, `linux_amd64_musl` (the Alpine build), `windows_amd64`, ... A platform without an entry is checked as without any digest: with the `SHA256SUMS` of the release (with `local-path`, not at all) |
 | `package` | `norca` | Package name for `host-package`; it must be installed on every node |
 
 ## cni
@@ -102,11 +103,12 @@ The body of the block is taken as it is written, one level of indentation less: 
 | Key | Default | Description |
 | --- | --- | --- |
 | `install` | `true` | Install the CNI reference plugins on Linux nodes that run a client |
-| `version` | `v1.9.1` | Plugins release |
+| `version` | `v1.9.1` | Plugins release, with its `v` |
 | `source` | `official` | `official`, `custom-url` or `local-path` |
-| `download_base_url` | GitHub releases of containernetworking/plugins | For `official` / `custom-url` |
+| `download_base_url` | GitHub releases of containernetworking/plugins (`official`) | For `official` / `custom-url`; required for `custom-url` |
 | `local_archive_path` | | Archive for `local-path`; `{arch}` is replaced |
-| `checksum_sha256` | | Optional digest |
+| `checksum_sha256` | | Optional digest of the archive; valid only while the plan needs the archive of one architecture, as `release.checksum_sha256` |
+| `checksums_sha256` | | Optional digest per architecture: `linux_amd64`, `linux_arm64`, ... (no `_musl`: the plugins serve every C library). A missing one is checked with the `.sha256` file next to the archive. Not together with `checksum_sha256` |
 
 ## upgrade
 
@@ -143,7 +145,7 @@ See [Networking and tuning](/docs/deployer/networking-and-tuning#firewall) for t
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `bind_address` | | Listen address; empty: the cluster address of each node (HTTP also `127.0.0.1`) |
+| `bind_address` | | Listen address: an IP address or a go-sockaddr template (`{{ GetPrivateIP }}`); empty: the cluster address of each node (HTTP also `127.0.0.1`) |
 | `dynamic_ports.min` / `dynamic_ports.max` | 20000 / 32000 | Allocation port range; the firewall opens the same range |
 | `ports.http` / `ports.rpc` / `ports.serf` | `4646` / `4647` / `4648` | Agent ports |
 | `ports.bus` / `ports.bus_cluster` | `4649` / `4650` | Ports of the system bus of the servers (NATS embedded in Norca): consumers, and the routes between the servers |
@@ -163,7 +165,7 @@ See [Networking and tuning](/docs/deployer/networking-and-tuning#firewall) for t
 | `verify_server_hostname` | `false` | Check role names on RPC |
 | `verify_https_client` | `false` | Require client certificates on the HTTP API; issues `certs/cli.pem` |
 | `gossip_encryption_key` | | `AUTO_GENERATE`, a base64 key (16/24/32 bytes), an `!enc:` secret, or empty |
-| `pki.ca_cert_path`, `pki.ca_key_path` | | Use an existing CA |
+| `pki.ca_cert_path`, `pki.ca_key_path` | | Use an existing CA; set both or neither |
 | `pki.generate_worker_pool_cert` | `false` | Issue `certs/client-pool.pem` |
 | `pki.server_additional_dns_sans` | | Extra DNS names in server certificates |
 | `pki.server_additional_ip_sans` | | Extra IP addresses in server certificates |
@@ -281,9 +283,9 @@ See [DNS of the hosts: the consul domain](/docs/deployer/networking-and-tuning#d
 | --- | --- | --- |
 | `update_cache` | `true` | Refresh the package index before installing (`apt-get update`; `dnf install --refresh`; `apk add -U`) |
 | `lock_timeout` | `300` | Wait for the lock of the package manager (apt, apk) or for the other dnf, yum and rpm processes (dnf) in seconds |
-| `apt.repositories[]` | | `name`, `uri`, `suite`, `components`, `architectures`, `key` or `key_file`, `roles`, `pin_priority`, `pin_packages`, `pin_release`, `auth.username`, `auth.password` |
+| `apt.repositories[]` | | `name`, `uri`, `suite`, `components`, `architectures`, `key` or `key_file`, `roles`, `pin_priority`, `pin_packages`, `pin_release`, `auth.username`, `auth.password` (an `https` `uri` only) |
 | `apt.install[]` | | `name`, `version` (Debian version), `hold`, `file` (`.deb`), `sha256`, `roles`, `hosts` |
-| `dnf.repositories[]` | | `name`, `baseurl` or `metalink`, `key` or `key_file` (ASCII-armored), `priority` (1-99), `include`, `exclude`, `auth.username`, `auth.password`, `roles` |
+| `dnf.repositories[]` | | `name`, `baseurl` or `metalink`, `key` or `key_file` (ASCII-armored), `priority` (1-99), `include`, `exclude`, `auth.username`, `auth.password` (an `https` location only), `roles` |
 | `dnf.install[]` | | `name`, `version` (`[epoch:]version-release`), `hold` (versionlock), `file` (`.rpm`), `sha256`, `roles`, `hosts` |
 | `apk.repositories[]` | | `name`, `url`, `key_file`, or `key` with `key_name` (an RSA public key, installed under that name; none for a repository signed by a key apk has), `tagged`, `roles`; no credentials (`auth` is refused) |
 | `apk.install[]` | | `name`, `version` (`version-rN`), `hold` (the version in `/etc/apk/world`), `repository` (a tagged repository), `file` (`.apk`), `sha256`, `roles`, `hosts` |
@@ -302,7 +304,7 @@ See [Host packages and scripts](/docs/deployer/host-packages-and-scripts).
 | `families` | all | Only on nodes of these families: `debian`, `rhel`, `alpine`, `windows`; they must fit the interpreter (`windows` only with `powershell` or none, Linux families only with `bash`, `sh` or none, not both without an interpreter) |
 | `path` / `inline` | | Script file (relative to the plan) or body; exactly one |
 | `roles` | all | `master`, `client` |
-| `hosts` | all | Host addresses or hostnames |
+| `hosts` | all | Host addresses or hostnames of nodes of the plan (another one is an error) |
 | `env` | | Environment variables; values may be `!enc:` secrets |
 | `timeout` | `600` | Seconds; then the script is stopped (on Windows with the processes it started) and the node fails |
 | `always` | `false` | Run on every apply |
@@ -339,7 +341,7 @@ See [Namespaces](/docs/deployer/secrets-and-policies#namespaces).
 | `prune` | `false` | Destroy the releases removed from the stack |
 | `run_on` | `server` | Where the program runs: `server`, `norca rigger` on the first server, on a copy of the stack; `local`, the `rigger` program on the operator machine |
 | `mode` | `embedded` | Who applies the stack: `embedded`, the servers, to which the program sends it (`-server`); `standalone`, the program |
-| `binary` | `rigger` | The rigger program of `run_on: local`; refused with `run_on: server` |
+| `binary` | `rigger` | The rigger program of `run_on: local`: a bare name is looked up on the `PATH`, a path (with a `/`) is relative to the plan file; refused with `run_on: server` |
 | `sync_registries` | | Rigger registries of the cluster that the servers sync before the stack is applied (`global` is the global registry); only with `mode: embedded` |
 | `gitops` | | GitOps bindings: stacks of repositories, see [gitops](#gitops). The section may hold them alone, without `stack` or `stack_dir` |
 
@@ -347,7 +349,7 @@ See [Namespaces](/docs/deployer/secrets-and-policies#namespaces).
 
 ## gitops
 
-Under `rigger.gitops` or the top-level `gitops`. A binding is an entry of `bindings` with a `name`, or in HCL a `binding "<name>"` block.
+Under `rigger.gitops` or the top-level `gitops`. A binding is an entry of `bindings` with a `name`, or in HCL a `binding "<name>"` block. When both blocks are there, the daemon runs the bindings and the notifications of the enabled ones and takes `debounce_duration` and `log_buffer_size` from the enabled block that sets them; two enabled blocks with different values, or a notification name in both, are an error.
 
 | Key | Default | Description |
 | --- | --- | --- |
@@ -368,14 +370,15 @@ Under `rigger.gitops` or the top-level `gitops`. A binding is an entry of `bindi
 | `bindings[].registry` | `global` | Registry of the published stack |
 | `bindings[].values_files` | | Values files (`*.vars.hcl`) of the fetched subpath, merged in their order; not of a workbook binding |
 | `bindings[].sync_registries` | | Registries the servers sync before the plan, in this order; a failed sync stops the run |
-| `bindings[].forgejo`, `gitea`, `github`, `gitlab` | | The repository, exactly one: `url`, `branch` or `ref`, `subpath` (the directory with the `stack.hcl`), `auth_secret`, `ssh_private_key`, `known_hosts`, `ca_cert_pem`, `insecure_skip_verify`; `api_url` (`github`), `project_path` (`gitlab`) |
+| `bindings[].forgejo`, `gitea`, `github`, `gitlab` | | The repository, exactly one: `url`, `branch` or `ref`, `subpath` (the directory with the `stack.hcl`), `auth_secret`, `ssh_private_key`, `known_hosts`, `ca_cert_pem`, `insecure_skip_verify`; `api_url` (`github`, `gitlab`), `project_path` (`gitlab`) |
+| `bindings[].provider` | the name of the repository block | The forge API of the binding (archive, status, webhook signature): `forgejo`, `gitea`, `github` or `gitlab`. Any provider goes with any repository block, which only gives the URL, the credentials and the other repository settings |
 | `bindings[].verify.public_keys` | | Armored PGP public keys: the stack needs a commit or tag signed with one of them |
 | `bindings[].verify.enabled` | `true` | `false` turns the check off and keeps the keys |
 | `bindings[].webhook.secret_key` | | Secret of the webhook of the provider; required with `webhook` |
-| `bindings[].webhook.events` | `push` | `push`, `release` |
+| `bindings[].webhook.events` | `push` | `push`, `release`; `release` needs `filter_tags` |
 | `bindings[].webhook.filter_branches` | the `branch` of the binding, else `main` | Patterns of the branches whose pushes run the binding |
 | `bindings[].webhook.filter_tags` | | Patterns of the tags that run the binding; without it no tag does |
-| `bindings[].policy.mode` | `apply` | `apply`: the servers apply the stack, which needs `verify`; `plan-only`: they plan it, and the plan is logged |
+| `bindings[].policy.mode` | `apply` | `apply`: the servers apply the stack, which needs `verify`; `plan-only`: they plan it, and the plan is logged; a `plan-only` binding that a webhook or the poll runs needs `verify` too |
 | `bindings[].policy.prune` | `false` | Uninstall the releases the stack owns and no longer has |
 | `bindings[].policy.poll_interval` | `60s` | How often the head of the branch or tag is looked at; at least `10s`, `off` never |
 | `bindings[].policy.max_failures` | `3` | Failed runs of a commit in a row before the binding is `Degraded`; `0` never |
@@ -471,15 +474,21 @@ node_scaling:
 ```
 
 With `official`, `url` and `checksum_sha256` are refused (the release gives both), and so is an
-`arch` the release has no build for (`arm`, `386`: use `url` with a build of your own).
+`arch` the release has no build for (`arm`, `386`: use `url` with a build of your own). A `url` is the build for
+`node_scaling.machine.arch`: `install-script --arch` for another architecture refuses it.
 
 The template is the configuration of a client of the plan without what belongs to one node: the
 name, datacenter, pool, class and meta come from the node group, and the agent takes its own
 private address (the address of a machine that does not exist yet is not known). The meta of
-`client_defaults` is not used: a scaled node gets its meta from its node group. Consul is not
-set up on a scaled node (its agent gets no `consul` block; `consul.dns_forwarding` is done by the
-install script of the machine). It needs `security.tls_enabled` and `metadata.region`. Without a
-node CA the bootstrap is not written and `apply` says so:
+`client_defaults` is not used: a scaled node gets its meta from its node group. The host volumes
+(`native_app_volumes`, `custom_host_volumes`) and, with `tuning.setup_logrotate`, the log file
+of the agent are those of an inventory client; the install script of the machine creates the
+volume directories. Consul is not set up on a scaled node (its agent gets a `consul` block that
+turns the Consul integration off: no advertising, no joining through Consul; `consul.dns_forwarding`
+is done by the install script of the machine). It needs `security.tls_enabled` and `metadata.region`. Without a
+node CA the bootstrap is not written and `apply` says so (a warning); any other error of the
+bootstrap Variable (an unreadable node CA key, a failed download for the install script of
+`install: boot`) fails the `apply`:
 
 ```shell
 norca-deployer pki issue-node-ca -c cluster.yaml --region eu
@@ -534,9 +543,10 @@ Nodes to take out of the cluster and uninstall; see [Adding and removing nodes](
 | --- | --- | --- |
 | `hostname` / `host` | | The node; for a node in the installed list one of them is enough |
 | `role` | from the installed list | `master` or `client`; required for a node not in the list |
-| `connection` and other node keys | from the installed list | Required for a node not in the list |
+| `connection` and other node keys | from the installed list | Required for a node not in the list. An entry with its own `connection` keeps the `ssh_port` and `host_key_checking` of the installed node when it does not set them; the node keys it does not set (`platform`, `arch`, paths) are the installed node's, and for a node not in the list the defaults of a node |
 | `drain_deadline` | `600` | Seconds a client's allocations have to move |
 | `purge_data` | `false` | Also delete `data_dir`, `log_dir` and `apps_dir` |
+| `unreachable` | `false` | The machine is gone for good: it is taken out of the cluster without a connection to it, nothing is uninstalled, and it is forgotten. Without it a node that cannot be reached fails the `apply`. Cannot be combined with `purge_data` |
 
 ### connection
 
@@ -551,7 +561,7 @@ Nodes to take out of the cluster and uninstall; see [Adding and removing nodes](
 | `ssh_password` | | Password (may be `!enc:`) |
 | `become` | `false` | Run the commands as root with `sudo` or `doas` (Linux only; nothing is needed when `ssh_user` is root) |
 | `become_method` | detected | `sudo` or `doas`; without it `sudo` when the node has it, else `doas` |
-| `become_password` | | sudo password (may be `!enc:`); not with `doas`, which does not read one |
+| `become_password` | | sudo password (may be `!enc:`), given to sudo on stdin and never to the command itself; not with `doas`, which does not read one |
 | `host_key_checking` | `tofu` | `tofu`, `strict` or `off` |
 | `known_hosts_file` | | Known hosts file for `strict` |
 
@@ -569,13 +579,13 @@ Nodes to take out of the cluster and uninstall; see [Adding and removing nodes](
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `drivers` | `[docker, exec]` | `driver.allowlist` |
+| `drivers` | `[docker, exec]` | `driver.allowlist`. A name that is no built-in driver of Norca (`docker`, `exec`, `exec2`, `java`, `qemu`, `raw_exec`) is a warning of `validate`: fine for a driver plugin |
 | `enable_raw_exec` | `false` | Enable the `raw_exec` plugin |
 | `raw_exec_allowed_devices` | | Devices `raw_exec` tasks may use beyond the default ones (cgroups v2 filters them): paths under `/dev`, e.g. `[/dev/fuse]` for FUSE mounts, or `["*"]`; written as `allowed_devices` of the `raw_exec` plugin |
 | `network_interface` | | Interface for allocation addresses |
 | `gc_disk_usage_threshold` | | Allocation GC threshold in percent |
 | `native_app_volumes.enable_defaults` | `false` | Native application host volumes under `apps_dir` |
-| `custom_host_volumes[]` | | `name`, `path`, `read_only`, `owner`, `mode` |
+| `custom_host_volumes[]` | | `name`, `path` (absolute), `read_only`, `owner`, `mode` |
 | `node_class` | | `${node.class}` |
 | `node_pool` | `default` | Node pool of the node |
 | `meta` | | Labels `${meta.<key>}` |
