@@ -115,6 +115,10 @@ In YAML, quote a value that starts with `!` (`"!enc:..."`, `"!file:..."`): unquo
 | `binding "<name>"` (YAML: `bindings[]` with `name`) | | The bindings; each name once |
 | `notification "<name>"` (YAML: `notifications[]`) | | Outgoing webhooks of the daemon, see [Notifications](/docs/gitops/daemon#notifications) |
 
+**Both blocks in one plan.** The daemon runs the bindings and the notifications of every enabled block, and
+takes `debounce_duration` and `log_buffer_size` from the enabled block that sets them. Two enabled blocks with
+different values, or a notification name in both, are an error. A disabled block counts for nothing.
+
 ## The keys of a binding
 
 | Key | Default | Description |
@@ -122,8 +126,8 @@ In YAML, quote a value that starts with `!` (`"!enc:..."`, `"!file:..."`): unquo
 | `namespace` | `default` | Namespace the stack is sent to: the one of the `rigger` block of its `stack.hcl` |
 | `region` | the region of the server asked | Region the stack is sent to: the one of its `rigger` block |
 | `forgejo`, `gitea`, `github`, `gitlab` | | The repository; exactly one of them ([below](#the-repository)) |
-| `provider` | the repository block's | `forgejo`, `gitea`, `github` or `gitlab`; it only needs to be set when it differs from the block |
-| `values` | | Values of the variables of the stack; they win over `values_files` per variable |
+| `provider` | the repository block's | `forgejo`, `gitea`, `github` or `gitlab`: the forge API of the binding (the archive of a fetch, the status, the webhook signature). **Any provider goes with any repository block**: the block only gives the URL, the credentials and the other repository settings. It only needs to be set when it differs from the block, such as a Gitea server in a `forgejo` block |
+| `values` | | Values of the variables of the stack; they win over `values_files` per variable. `!enc:` values are decrypted; generated values (`!generate:`, `!nkey-seed:`, `!nkey-public:`) are [made by `apply`](#generated-values) |
 | `values_files` | | Values files (`*.vars.hcl`) of the fetched subpath, merged in their order |
 | `sync_registries` | | Registries the servers sync before the plan, in this order; a failed sync stops the run |
 | `source`, `version`, `registry` | | A [published stack](#a-published-stack) instead of a repository |
@@ -140,24 +144,41 @@ the metrics and the notifications.
 
 ## The repository
 
-Each provider has a block with the same keys; `github` adds `api_url` and `gitlab` adds `project_path`.
+Each provider has a block with the same keys; `github` and `gitlab` add `api_url`, and `gitlab` adds
+`project_path`. These two are read from those blocks only, whatever the `provider`.
 
 | Key | Description |
 | --- | --- |
 | `url` | Repository URL, `http(s)` or SSH. Required. |
 | `branch` | The branch to fetch; by default `main` |
-| `ref` | Any revision to fetch, instead of a branch |
+| `ref` | One revision to fetch, instead of a branch: the binding is **pinned** to it. Not together with `branch` |
 | `subpath` | The directory of the stack (it has the `stack.hcl`); it may not leave the repository |
 | `auth_secret` | The token of the provider |
 | `ssh_private_key`, `known_hosts` | The deploy key of an SSH URL; without `known_hosts`, those of the user apply |
 | `ca_cert_pem`, `insecure_skip_verify` | The TLS of the Git host |
-| `api_url` (`github`) | API of a GitHub Enterprise Server; by default `https://<host>/api/v3` |
+| `api_url` (`github`, `gitlab`) | The API of a GitHub Enterprise Server, by default `https://<host>/api/v3`; of a GitLab, by default `https://<host>/api/v4` |
 | `project_path` (`gitlab`) | The project, when it differs from the path of the URL |
 
+- **Without `branch`, `ref` or a tag the binding follows `main`**, on every path: the fetch, the poll and the
+  webhook filter, whatever the default branch of the repository is. A repository without `main` is an error
+  that says to set `branch`.
+- **A `ref`** is a full reference name, a branch or a tag, in this order, and a commit only as a whole
+  40-digit ID: `ref = "2024"` is the tag or branch `2024`, never a commit whose ID starts so.
+- **A binding pinned with `ref`** takes no `webhook.filter_branches`: a push to a branch must not deploy that
+  branch in place of the pinned revision ([which pushes run it](/docs/gitops/daemon#webhooks)).
+- **A forge under a path prefix.** For a Forgejo or Gitea at `https://<host>/forgejo/<owner>/<repo>.git`, the
+  repository is the last two parts of the path and its API is found under the prefix. When the archive API
+  fails, the repository is cloned and the run says why (a `FETCH` entry of the log).
+- **SSH host keys.** With `known_hosts`, no known_hosts file of the machine is read, and the client asks for the
+  key types the lines have for the host. Hashed hosts (`ssh-keyscan -H`) are found, a key under `@revoked` is
+  refused, and a `@cert-authority` line trusts no host key (host certificates are not supported).
+- **Symbolic links** in the `subpath` are skipped, whether the stack is cloned or read from an archive.
+
 **Secrets in the plan.** `!enc:` values are decrypted with the master key of the plan (`--secret-key`,
-`--secret-key-file` or `NORCA_DEPLOYER_SECRET_KEY`), and a value that can't be decrypted is an error.
-`!file:` reads a file relative to the plan, for `ca_cert_pem`, `ssh_private_key`, `known_hosts`,
-`auth_secret` and `secret_key` (and the `public_keys` of `verify`).
+`--secret-key-file` or `NORCA_DEPLOYER_SECRET_KEY`), and a value that can't be decrypted is an error; a master
+key that is named but can't be used stops the command. `!file:` reads a file relative to the plan, for
+`ca_cert_pem`, `ssh_private_key`, `known_hosts`, `auth_secret` and `secret_key` (and the `public_keys` of
+`verify`). The line break at the end of an `auth_secret` or `secret_key` file is not part of the secret.
 
 {{< tabs >}}
 
@@ -232,6 +253,19 @@ forgejo {
 
 {{< /tabs >}}
 
+### Generated values
+
+The generated forms of the deployer (`!generate:<name>`, `!nkey-seed:<name>`, `!nkey-public:<name>`, see
+[item values](/docs/deployer/secrets-and-policies#item-values)) may be used in the `values` of a binding.
+
+- **Only `apply` makes them.** `gitops run` and `gitops daemon` read the values `apply` made from the state
+  directory of the plan (decrypted with the master key) and never make one: before the first `apply`, such a
+  binding fails with an error that says to run `apply` first.
+- **They are refused in the secrets of a binding** (`auth_secret`, `ssh_private_key`, `known_hosts`,
+  `ca_cert_pem`, `webhook.secret_key`, `verify.public_keys`): give those with `!enc:` or `!file:`.
+- The `watch` block of a workbook has no plan and no state directory: it refuses these forms
+  ([workbook watch](/docs/gitops/workbook-watch#workbook-watch)).
+
 ## Policy
 
 ```hcl
@@ -251,7 +285,7 @@ policy {
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `mode` | `apply` | `apply`: the servers apply the stack, which needs a `verify` block. `plan-only`: the run stops after the plan and logs it: the releases to install, upgrade and remove, the secrets and the generated values |
+| `mode` | `apply` | `apply`: the servers apply the stack, which needs a `verify` block. `plan-only`: the run stops after the plan and logs it: the releases to install, upgrade and remove, the secrets and the generated values; run by a webhook or the poll, it needs a `verify` block too |
 | `prune` | `false` | Uninstall the releases the stack owns and no longer has. Without it they stay and the plan says so; a stack that differs from the cluster only by such releases is in sync |
 | `poll_interval` | `60s` | How often the daemon looks at the head of the branch or tag; at least `10s`, `off` never |
 | `max_failures` | `3` | Failed runs of a commit in a row before the binding is `Degraded`; `0` never |
@@ -263,10 +297,13 @@ policy {
 | `cancel_on_shutdown` | `false` | Cancel the running operation of the binding when the daemon stops |
 | `auto_apply`, `heal` | | Keys of a [workbook binding](/docs/gitops/workbook-watch#workbook-bindings-of-the-gitops-daemon) only |
 
-**A binding with `mode = "apply"` needs a `verify` block.** The servers evaluate a stack in their own
-process: a stack that exhausts its memory ends the leader, and applying on every push would put that within
-reach of everyone who can push. So the servers are sent to apply only what a signed commit or tag vouches
-for. A binding with `plan-only` needs no `verify`. See [Security](/docs/gitops/security).
+**A binding with `mode = "apply"` needs a `verify` block, and so does a `plan-only` binding that a webhook
+or the poll runs.** The servers evaluate the code of a stack in their own process, to plan it as to apply it:
+a stack that exhausts its memory ends the leader, and running every push would put that within reach of
+everyone who can push. So the servers are sent only what a signed commit or tag vouches for. A `plan-only`
+binding without a webhook and with `poll_interval = "off"` runs only by hand (`apply`, `gitops run`) and needs
+no `verify`. The rule is lifted once the servers evaluate stacks in a child process of their own. See
+[Security](/docs/gitops/security).
 
 ## Values, values files and registries
 
@@ -283,7 +320,8 @@ binding "shop" {
   }
 
   policy {
-    mode = "plan-only"
+    mode          = "plan-only"
+    poll_interval = "off"                  # run by hand only (apply, gitops run): no verify block needed
   }
 }
 ```
@@ -334,7 +372,11 @@ See [Publishing and signing](/docs/rigger/publishing) for how a stack is publish
 ## Tokens
 
 The deployer reaches the cluster with `--server` or `NORCA_ADDR`, its token from `NORCA_TOKEN`
-(`--norca-token-env` names another variable), its CA from `--norca-ca-cert` or `NORCA_CACERT`.
+(`--norca-token-env` names another variable), its CA from `--norca-ca-cert` or `NORCA_CACERT`. A cluster that
+verifies its clients (`security.verify_https_client`) takes the client certificate of `--norca-client-cert`
+and `--norca-client-key`, or of `NORCA_CLIENT_CERT` and `NORCA_CLIENT_KEY`; for an operator, those are
+`certs/cli.pem` and `certs/cli-key.pem` of the plan directory. The same flags serve `gitops daemon` and the
+other `gitops` commands that reach the cluster.
 
 | A binding that | needs in the namespace of the stack |
 | --- | --- |
@@ -360,12 +402,15 @@ norca-deployer gitops run \
   --namespace platform --var replicas=5
 ```
 
-Without `--url` it runs a binding of the plan (`--binding`, by default the first), and the flags override it.
+Without `--url` it runs a binding of the plan (`--binding`, by default the first), and the flags override it;
+a `--binding` the plan does not have is an error. With `--url` and without `--provider`, the provider comes from
+the host of the URL: `github.com` is `github`, a host with `gitlab` or `gitea` in its name is that one, any other
+`forgejo`.
 
 | Flag | Description |
 | --- | --- |
 | `--binding NAME` | The binding of the plan to run (default: the first) |
-| `--provider` | `forgejo`, `gitea`, `github`, `gitlab` |
+| `--provider` | `forgejo`, `gitea`, `github`, `gitlab` (default with `--url`: from its host) |
 | `--url` | The repository URL |
 | `--branch`, `--tag`, `--ref`, `--commit` | What to fetch (default: the branch `main`) |
 | `--subpath` | The directory of the stack within the repository |
@@ -382,6 +427,7 @@ Without `--url` it runs a binding of the plan (`--binding`, by default the first
 | `--adopt` | Take over releases another stack or package manager owns, for this run only |
 | `--workbook-config FILE` | A startup configuration of the workbook commands: its placement and proxies are used, and a workbook binding reads its values and limits from it |
 | `--server`, `--norca-token-env`, `--norca-ca-cert`, `--norca-insecure-skip-tls-verify` | The cluster |
+| `--norca-client-cert`, `--norca-client-key` | The client certificate the cluster asks for (default `NORCA_CLIENT_CERT`, `NORCA_CLIENT_KEY`); both or neither |
 
 - A run that applies needs `--verify-key-file`, or the `verify` block of its binding.
 - `--adopt` exists for the first takeover of releases installed by hand. A binding never adopts by itself:

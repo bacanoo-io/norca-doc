@@ -501,7 +501,9 @@ shop-env/
 
 ### Plan only, with a read token
 
-The binding starts with `mode = "plan-only"` and a token that can only read; it needs no `verify` block yet.
+The binding starts with `mode = "plan-only"` and a token that can only read. The daemon runs it on pushes and
+polls, and the servers evaluate the code of the stack to plan it, so it needs a `verify` block from the start:
+export the public keys of the people who may change the shop into the plan's directory.
 
 ```hcl
 rigger {
@@ -518,6 +520,10 @@ rigger {
         branch      = "main"
         subpath     = "deploy"
         auth_secret = "!enc:v1:aes-gcm:..."
+      }
+
+      verify {
+        public_keys = ["!file:keys/shop-team.asc"]
       }
 
       webhook {
@@ -543,16 +549,11 @@ content type `application/json`, the secret of the binding, the push event.
 
 **Check:** `gitops status` shows `OutOfSync` after a commit with changes, and `gitops logs shop` the plan.
 
-### Sign and apply
+### Apply
 
-Export the public keys of the people who may change the shop into the plan's directory, give the binding a
-token that may write the releases of the namespace `shop`, and switch to `apply`:
+Give the binding a token that may write the releases of the namespace `shop`, and switch to `apply`:
 
 ```hcl
-      verify {
-        public_keys = ["!file:keys/shop-team.asc"]
-      }
-
       policy {
         mode         = "apply"
         max_failures = 3

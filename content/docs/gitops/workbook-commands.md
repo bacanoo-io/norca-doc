@@ -43,7 +43,7 @@ Every workbook command that reads a workbook takes:
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-d`, `--dir` | `cluster-config` | The root of the workbook |
-| `--config` | `NORCA_DEPLOYER_PLATFORM_CONFIG`, then `./norca-workbook.hcl` if there | The [startup configuration](/docs/gitops/platform-workbook#the-startup-configuration) |
+| `--config` | `NORCA_DEPLOYER_WORKBOOK_CONFIG`, then `./norca-workbook.hcl` if there | The [startup configuration](/docs/gitops/platform-workbook#the-startup-configuration) |
 | `--region` | the only region of the startup configuration | The region the stacks go to |
 | `--key-file` | `values.key_file` | The key of the workbook's encrypted values; never the master key of the node plan |
 | `--values-dir` | `values.dir` | The directory `@path` values are read from |

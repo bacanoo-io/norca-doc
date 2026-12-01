@@ -57,9 +57,9 @@ sequenceDiagram
 ```
 
 1. **Fetch.** The directory of the binding (`subpath`) is read into memory, through the archive API of
-   the provider or, failing that, with an in-memory clone. Nothing is written to disk. A binding with a
-   `verify` block always clones, because an archive carries no signatures; that takes longer and more
-   memory.
+   the provider or, failing that, with an in-memory clone; a clone after a failed archive API says why in
+   the log. Nothing is written to disk. A binding with a `verify` block always clones, because an archive
+   carries no signatures; that takes longer and more memory.
 2. **Verify.** With a `verify` block, the commit (or the annotated tag) must be signed with one of its
    PGP keys. A failure stops the run. See [Security](/docs/gitops/security#signed-commits-and-tags).
 3. **Plan.** The files of the directory go to the servers with `PUT /v1/rigger/stack/plan`. The servers
@@ -166,6 +166,8 @@ flowchart TD
 - **A poll** looks at the head of the branch or tag the way `git ls-remote` does, with the credentials of
   the binding. A head that is not the last good commit starts a run, as a push would; a lost webhook is
   caught up this way.
+- **A webhook** is a trigger only: the run reads the head of the branch or tag the same way when it starts,
+  never the commit of the payload, so a replayed old push changes nothing.
 - **`gitops sync`** runs a `Degraded` binding too, and applies outside the change window: a person asked for
   it. It does not run a paused binding.
 - `gitops run` and `apply` run the binding at once, without the daemon and without its status checks.

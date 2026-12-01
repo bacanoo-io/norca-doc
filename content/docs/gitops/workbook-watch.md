@@ -189,7 +189,11 @@ watch {
   binding's `region`, else `--region`, else the only `region` block; the endpoint and the tokens are those of
   the region block, with its `scoped_token` blocks per stack.
 - `!file:` paths and `tls_cert`/`tls_key` are relative to the startup configuration; `!enc:` values are
-  decrypted with the master key (`--secret-key-file`).
+  decrypted with the master key (`--secret-key-file`). The generated forms (`!generate:`, `!nkey-seed:`,
+  `!nkey-public:`) are refused in the binding's `values` and its secrets: they are kept in the state directory of
+  a plan, and the `watch` block has none. Give such a value with `!enc:` or `!file:`.
+- The binding needs a `verify` block as a [stack binding](/docs/gitops/stack-bindings#policy) does: when it
+  applies, and in `plan-only` too unless it has no webhook and `poll_interval = "off"`.
 - `values` and `limits` of the same file hold for the runs, as for `workbook apply`.
 
 ### Running it
@@ -200,7 +204,7 @@ norca-deployer workbook watch --config norca-workbook.hcl --mode plan-only
 
 | Flag | Description |
 | --- | --- |
-| `--config` | The startup configuration with the `watch` block (default `NORCA_DEPLOYER_PLATFORM_CONFIG`, then `./norca-workbook.hcl`) |
+| `--config` | The startup configuration with the `watch` block (default `NORCA_DEPLOYER_WORKBOOK_CONFIG`, then `./norca-workbook.hcl`) |
 | `--mode apply\|plan-only` | Wins over the policy's mode: the first run of a new watcher should only plan |
 | `--listen` | The address of the API (default `watch.listen`, then `:9096`) |
 | `--no-poll` | Run on webhooks only |

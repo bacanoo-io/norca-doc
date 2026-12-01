@@ -22,15 +22,44 @@ state against the files.
 
 These are errors of `norca-deployer validate`, and of every command that reads the plan.
 
-**`gitops binding <name>: mode apply needs a verify block with public_keys: the servers evaluate a stack in their own process, so they are sent to apply only what a signed commit or tag vouches for; mode plan-only needs none`**
+**`gitops binding <name>: mode apply needs a verify block with public_keys: the servers evaluate the code of a stack in their own process, so they are sent only what a signed commit or tag vouches for; ...`**
 : A binding that applies has no `verify` block. Add one with the keys of the people who may change the
-  cluster ([signed commits](/docs/gitops/security#signed-commits-and-tags)), or set `policy.mode = "plan-only"`.
+  cluster ([signed commits](/docs/gitops/security#signed-commits-and-tags)), or set `policy.mode = "plan-only"`
+  and run it by hand only.
+
+**`gitops binding <name>: a plan-only binding that a webhook or the poll runs needs a verify block with public_keys: ...`**
+: A plan is an evaluation of the stack on the servers too. Add a `verify` block, or run the binding by hand
+  only: no `webhook` block and `policy.poll_interval = "off"` (then `apply` and `gitops run` run it).
 
 **`gitops binding <name>: needs exactly one of forgejo, gitea, github and gitlab`**
 : The binding has no repository block, or two. A published stack has `source` and none.
 
 **`gitops binding <name>: the webhook needs a secret_key`**
 : A `webhook` block without its secret. Give the secret of the provider's webhook, as `!enc:` or `!file:`.
+
+**`gitops binding <name>: the release event needs filter_tags: ...`**, **`gitops binding <name>: webhook event "<event>" is not push or release`**
+: These settings would never run the binding. A release runs it only for the tags `filter_tags` matches; the
+  daemon knows only `push` and `release`.
+
+**`gitops binding <name>: branch and ref exclude each other: ...`**, **`gitops binding <name>: a binding pinned with ref takes no webhook.filter_branches: ...`**
+: `ref` pins the binding to one revision, `branch` follows a branch. Keep one of them; a pinned binding runs on
+  a push to the branch its `ref` names or of the tag it names, without branch filters.
+
+**`gitops binding <name>: <setting>: "!generate:<name>": a generated value or NKey is made by apply for the values of a binding only: give this secret with !enc: or !file:`**
+: A generated form in `auth_secret`, `ssh_private_key`, `known_hosts`, `ca_cert_pem`, `webhook.secret_key` or
+  `verify.public_keys`. Give the secret with `!enc:` or `!file:`. In the `watch` block of a workbook they are refused
+  in `values` too ([generated values](/docs/gitops/stack-bindings#generated-values)).
+
+**`gitops: debounce_duration is <a> in rigger.gitops and <b> in gitops: the daemon has one`** (also `log_buffer_size`, and `gitops notification <name>: the name is given in rigger.gitops and in gitops`)
+: Both blocks are enabled and set the same thing differently. Set it in one block only.
+
+**`master key: ...`**
+: A master key was named (`--secret-key`, `--secret-key-file`, `NORCA_DEPLOYER_SECRET_KEY`, or the default key
+  file) but can't be used: a file that can't be read, or a key that does not parse. The command stops rather than
+  run without the key.
+
+**`binding "<name>" is not in the plan <file>`**
+: `gitops run --binding` names a binding the plan does not have. Check the name with `gitops status`.
 
 **`gitops binding <name>: policy poll_interval "5s": a duration of at least 10s, or "off"`**, **`policy drift_interval ...: a duration of at least 1m0s, or "off"`**
 : The interval is too short. Polls and drift checks have lower bounds so that a binding can't hammer the Git
@@ -66,11 +95,28 @@ These are errors of `norca-deployer validate`, and of every command that reads t
   branch that does not exist, a CA the deployer does not trust (`ca_cert_pem`), a proxy (`git.proxy` of the
   [startup configuration](/docs/gitops/placement-and-proxies)). A host that can't be reached is retried.
 
+**`the repository has no branch main, which a binding without branch, ref or tag follows: set branch`**
+: A binding that names no branch follows `main`, whatever the default branch of the repository is. Set `branch`
+  (for example `branch = "master"`).
+
+**`not generated yet: run apply first, which makes it`**
+: A `values` entry of the binding is a generated form (`!generate:`, `!nkey-*`) that `apply` has not made yet.
+  `gitops run` and the daemon only read generated values; run `apply` of the plan once.
+
+**A `FETCH` entry: `the archive API of the host was not used (...): the repository was cloned`**
+: The archive API failed, and the run went on with a clone. The cause names the problem: a token without the
+  right, a wrong `api_url`, a forge under a path prefix the URL does not show.
+
 **`no stack.hcl in "<subpath>" of the repository: ...`**
 : The `subpath` is not the directory of the stack (for a workbook binding: of the workbook, its `workbook.hcl`).
 
 **`host key of <host> is not in known_hosts`**, **`known_hosts: no host keys`**
-: An SSH URL needs the host key of the Git host in `known_hosts` of the binding (or the user's).
+: An SSH URL needs the host key of the Git host in `known_hosts` of the binding (or the user's). Hashed lines
+  (`ssh-keyscan -H`) are found; a `@cert-authority` line trusts no host key, as host certificates are not
+  supported: add the host key itself.
+
+**`host key of <host> is revoked in known_hosts`**
+: The key is under a `@revoked` line, which holds for every host. Check the host key of the Git host.
 
 **`the stack directory has more than 4096 files`**, **`the stack directory is larger than 64 MiB`**, **`the archive of the stack is ... bytes compressed, more than ...`**
 : Only the `subpath` is sent; keep large files out of it. Files starting with a dot are not sent.
@@ -90,8 +136,12 @@ These are errors of `norca-deployer validate`, and of every command that reads t
 : The secret of the webhook is not the `secret_key` of any binding. Set the same secret on both sides.
 
 **`... a github signature for the forgejo binding <name>`**
-: The signature's provider does not fit the binding's. Configure the webhook as the provider of the binding
-  (Forgejo also sends the Gitea header, which fits).
+: The signature's provider does not fit the binding's. Configure the webhook as the provider of the binding.
+  Forgejo and Gitea signatures fit a binding of either.
+
+**`Webhook verification failed from <addr>: ... (<n> more refused since <time>, not logged)`**
+: Refused requests are logged at most once a minute; the count says how many came in between. Many of them
+  from one address are a wrong secret at the provider, or someone probing the URL.
 
 **`missing or unrecognized webhook signature headers`**
 : The webhook has no secret configured at the provider, or a proxy strips the headers.
@@ -99,10 +149,12 @@ These are errors of `norca-deployer validate`, and of every command that reads t
 **`200` with `"matched_bindings":0`**
 : Verified but ignored: the branch is not in `filter_branches` (or the binding's `branch`), a tag has no
   `filter_tags`, the event is not in `events`, or the repository of the event is not the binding's `url`. A
-  `*` does not match a `/`.
+  `*` does not match a `/`. A binding pinned by `ref` ignores pushes to other branches. An event that names no
+  repository runs nothing and logs a `WARN` entry (`A push event that names no repository was ignored`).
 
-**`404 Unknown binding`**
-: `?binding=` names a binding the daemon does not have.
+**`401` for a request whose secret is right**
+: `?binding=` names a binding the daemon does not have: an unknown name is answered as a wrong signature.
+  Check the name in the URL of the webhook.
 
 **No webhook reaches the daemon at all**
 : The daemon runs behind NAT or a firewall. Rely on polling (`placement.inbound = "none"`), or give the Git host
@@ -277,6 +329,13 @@ These are `SKIPPED` entries of the log.
 **`401 Unauthorized`**
 : The client sends no token, or another one: `Authorization: Bearer <token>`, or the same variable for the CLI
   (`--api-token-env`).
+
+**`[...] <n> entries were dropped from the log of the daemon before they were read (log_buffer_size)`** from `gitops logs -f`
+: More entries were logged between two reads than the log keeps (`log_buffer_size`, shared by the bindings).
+  Raise `log_buffer_size`.
+
+**`[...] the daemon restarted: its log starts again`** from `gitops logs -f`
+: The daemon was restarted; its log is new. `-f` goes on with it.
 
 **`the daemon answered HTTP ...`** from `gitops logs` or `gitops sync`
 : `--addr` points at another address than the daemon's `--addr` (default `:9095`; `workbook watch` listens on

@@ -25,6 +25,7 @@ norca-deployer -c cluster-deploy.hcl gitops daemon --addr :9095 \
 | `--no-poll` | `false` | Do not poll the Git hosts: run on webhooks only |
 | `--workbook-config FILE` | | A startup configuration of the workbook commands: its placement and proxies, and the values and limits of [workbook bindings](/docs/gitops/workbook-watch#workbook-bindings-of-the-gitops-daemon) |
 | `--server`, `--norca-token-env`, `--norca-ca-cert`, `--norca-insecure-skip-tls-verify` | | The cluster (default `NORCA_ADDR`, `NORCA_TOKEN`, `NORCA_CACERT`) |
+| `--norca-client-cert`, `--norca-client-key` | `NORCA_CLIENT_CERT`, `NORCA_CLIENT_KEY` | The client certificate of a cluster that verifies its clients (`security.verify_https_client`); both or neither |
 | `-c`, `--secret-key`, `--secret-key-file` | | The plan with the bindings, and the master key of its `!enc:` values |
 
 On `SIGINT` or `SIGTERM` the daemon stops: it waits for the notifications under way, and leaves a
@@ -42,17 +43,18 @@ sequenceDiagram
     G->>D: POST /v1/gitops/webhook (payload, signature)
     D->>D: find the bindings whose secret_key signed it
     alt no binding verifies
-        D-->>G: 401 Unauthorized, logged as FAILED
+        D-->>G: 401 Unauthorized, logged at most once a minute
     else signed
         D->>D: parse the event, match repository, events, branches, tags
         D-->>G: 200 accepted (or ignored)
         D->>D: wait debounce_duration for more pushes
-        D->>R: one run of the latest commit
+        D->>R: one run of the head the branch or tag has now
     end
 ```
 
 - **Authentication.** Each binding has its `webhook.secret_key`, and the kind of the signature must fit the
-  provider of the binding. The secrets never leave the memory of the daemon.
+  provider of the binding; Forgejo and Gitea signatures fit a binding of either. The secrets never leave the
+  memory of the daemon.
 
   | Provider | Header | Check |
   | --- | --- | --- |
@@ -62,16 +64,23 @@ sequenceDiagram
   | GitLab | `X-Gitlab-Token` | the secret token, compared in constant time |
 
 - **A shared URL** finds the bindings by their secret: one webhook can serve several bindings of the same
-  repository. `?binding=<name>` names one binding; an unknown name answers `404`.
+  repository. `?binding=<name>` names one binding; a name that is not a binding answers `401`, as a wrong
+  signature does, so that the names can't be probed without a secret.
 - **Filters.**
-  - `events` defaults to `push`; `release` counts published releases.
+  - `events` defaults to `push`; `release` counts published releases and needs `filter_tags`. Any other event
+    is refused when the plan is loaded.
   - A branch push needs `filter_branches`, or the `branch` of the binding (by default `main`).
   - A tag needs `filter_tags`: without it no tag runs the binding.
   - Patterns are those of `path.Match`: `*` stops at a `/` (`release/*` matches `release/1.2`, not
     `release/1.2/fix`).
-  - The repository of the event must have the path of the binding's `url`; pings and deleted refs run
-    nothing.
-- **What runs** is the pushed commit, or the tag.
+  - The repository of the event must have the path of the binding's `url` (a GitLab event that names it under
+    `project`, as a release hook does, counts). An event that names no repository runs nothing and is logged
+    (`WARN`), so one secret may serve the webhooks of several repositories; pings and deleted refs run nothing.
+  - **A binding pinned by `ref`** follows no branch: only a push to the branch its `ref` names, or of the tag
+    it names, runs it (`filter_tags` need not name that tag).
+- **What runs.** An event is a trigger only: the run takes the head its branch, or its tag, has on the Git host
+  when the run starts (as the poll reads it), never the commit named in the payload. A replayed or redelivered
+  old push runs the current head, which is usually already in sync.
 - **Limits.** A body may have 25 MiB. Too many webhook requests at once answer `503`;
   the poll catches up a push that was lost this way.
 
@@ -79,8 +88,7 @@ sequenceDiagram
 | --- | --- |
 | `200` `{"status":"accepted","matched_bindings":N,...}` | Verified; `N` bindings matched and are scheduled (`0` means ignored by the filters) |
 | `400` | The payload could not be read as an event of the provider |
-| `401` | No binding's secret verifies the signature, or the provider of the signature does not fit |
-| `404` | `?binding=` names no binding |
+| `401` | No binding's secret verifies the signature, the provider of the signature does not fit, or `?binding=` names no binding |
 | `413` | The body is larger than 25 MiB |
 | `503` | Too many webhook requests at once |
 
@@ -101,7 +109,7 @@ webhook {
 | Key | Default | Description |
 | --- | --- | --- |
 | `secret_key` | | The secret of the provider's webhook; required |
-| `events` | `push` | `push`, `release` |
+| `events` | `push` | `push`, `release`; `release` needs `filter_tags` |
 | `filter_branches` | the `branch` of the binding, else `main` | Patterns of the branches whose pushes run the binding |
 | `filter_tags` | | Patterns of the tags that run the binding; without it no tag does |
 
@@ -135,6 +143,7 @@ instead.
 | `GET /healthz` | none | Liveness, for a health check or a watchdog |
 | `GET /v1/gitops/status` | API token | The configuration of each binding with its binding status |
 | `GET /v1/gitops/logs?tail=N&binding=NAME` | API token | The last entries of the log (default 50), as JSON |
+| `GET /v1/gitops/logs?after=log-<n>` | API token | Every entry after that one (what `gitops logs -f` reads); [headers below](#logs) |
 | `POST /v1/gitops/sync/<binding>` | API token | A run of the binding now (`202`) |
 | `GET /metrics` | API token | Prometheus metrics |
 
@@ -149,7 +158,7 @@ The commands that talk to a running daemon:
 
 ```shell
 norca-deployer gitops logs platform --tail 50          # --addr :9095, --api-token-env
-norca-deployer gitops logs platform -f                 # follow
+norca-deployer gitops logs platform -f                 # follow: every new entry
 norca-deployer gitops sync platform                    # POST /v1/gitops/sync/platform
 ```
 
@@ -177,6 +186,16 @@ the run knows them, the stack and the operation. A run's entries go through thes
 The log is in memory (`log_buffer_size` entries, shared by the bindings) and is lost when the daemon
 stops; the binding status is in the cluster and stays. Secrets are removed from every entry
 ([redaction](/docs/gitops/security#what-never-appears-in-a-log)).
+
+- **`gitops logs -f`** prints every entry logged after the ones shown, however many came in between. It reads
+  `GET /v1/gitops/logs?after=log-<n>`, which answers with the newest ID in the header `X-Gitops-Log-Last`.
+- **Dropped entries.** When the log dropped entries before they were read (more than `log_buffer_size` in
+  between), `-f` says how many (`X-Gitops-Log-Missed`).
+- **A restarted daemon** numbers its entries from `log-1` again: `-f` says that the daemon restarted and prints
+  the new log from its start (`X-Gitops-Log-Restarted`).
+- **Refused webhook requests** (a wrong signature, an unknown `?binding=`) are logged at most once a minute,
+  with the count of those refused in between, so that they can't push the runs out of the log. The metric
+  `norca_deployer_gitops_webhook_deliveries_total{result="unauthorized"}` counts each.
 
 ## Metrics
 

@@ -38,7 +38,7 @@ Binding:   platform
   Stack:   platform (Namespace: platform, Region: eu-1)
   Policy:  mode: apply, prune: false, verify: true
   Repo:    https://forgejo.internal/acme/platform-env.git (forgejo, branch: main)
-  Webhook: events: [push], branches: [main]
+  Webhook: events: [push], branches: [main], tags: []
   Status:  Failed
     Seen:     9b1e47c0d2aa
     Applied:  51c0aa3e9f10
@@ -51,9 +51,10 @@ Binding:   platform
 
 `gitops status` reads the plan for the bindings and the cluster for their status (`--server`,
 `NORCA_ADDR`, `NORCA_TOKEN`); `--releases` also lists the releases the stacks of each binding own, with
-their revision and phase. Other lines appear when they apply: `Paused:`, `Poll:` (the last poll failed),
-`Frozen:`, `Window:` (outside the change window, applies when it opens at ...), `Stack:` (each stack of a
-workbook binding) and `Drifted:`.
+their revision and phase. The `Webhook:` line appears for every binding with a webhook: its events (`[push]`
+when none are set), branch filters and tag filters. Other lines appear when they apply: `Paused:`, `Poll:`
+(the last poll failed), `Frozen:`, `Window:` (outside the change window, applies when it opens at ...),
+`Stack:` (each stack of a workbook binding) and `Drifted:`.
 
 ## Phases
 
@@ -252,8 +253,9 @@ norca-deployer gitops images platform --delete registry.example/acme/api
 | `gitops rollback <binding> [--commit C] [--workbook-config F]` | the cluster and Git | Apply an earlier commit, pause until a new one |
 | `gitops destroy <binding> [--yes]` | the cluster | Uninstall the releases of its stacks, pause |
 | `gitops images <binding> [--delete IMAGE]` | the cluster | The pending image updates |
-| `gitops logs [binding] [--tail N] [-f] [--addr A]` | the daemon | The in-memory log |
+| `gitops logs [binding] [--tail N] [-f] [--addr A]` | the daemon | The in-memory log; `-f` prints every new entry ([logs](/docs/gitops/daemon#logs)) |
 
-The commands that talk to the cluster take `--server`, `--norca-token-env`, `--norca-ca-cert` and
-`--norca-insecure-skip-tls-verify`; those that talk to the daemon take `--addr` (default `:9095`) and
+The commands that talk to the cluster take `--server`, `--norca-token-env`, `--norca-ca-cert`,
+`--norca-insecure-skip-tls-verify`, and `--norca-client-cert` with `--norca-client-key` for a cluster that verifies
+its clients; those that talk to the daemon take `--addr` (default `:9095`) and
 `--api-token-env` (default `NORCA_GITOPS_API_TOKEN`). All read the bindings from the plan (`-c`).

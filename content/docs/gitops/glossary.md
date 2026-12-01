@@ -106,8 +106,18 @@ description: "The terms of GitOps in Norca (binding, run, stack binding, workboo
   leader is the operator form of the controller, which is not available yet.
 
 **Why does a binding that applies need signed commits?**
-: The servers evaluate a stack in their own process. Applying every push would put the leader within reach of
-  everyone who can push; a signature limits that to the holders of the keys. See [Security](/docs/gitops/security).
+: The servers evaluate a stack in their own process, to plan it as to apply it. Running every push would put the
+  leader within reach of everyone who can push; a signature limits that to the holders of the keys. So a
+  `plan-only` binding that a webhook or the poll runs needs signed commits too; one run only by hand does not.
+  See [Security](/docs/gitops/security).
+
+**Which branch does a binding follow?**
+: Its `branch`, `ref` or tag; without any of them `main`, whatever the default branch of the repository is. A
+  binding pinned by `ref` ignores pushes to other branches.
+
+**What does a replayed or redelivered webhook do?**
+: Nothing new. An event only triggers a run, and the run takes the head the branch or tag has on the Git host
+  at that moment, never the commit named in the payload.
 
 **What happens to a commit that is pushed while a run is under way?**
 : It waits for the run and runs next; several pushes in the debounce window become one run of the latest.

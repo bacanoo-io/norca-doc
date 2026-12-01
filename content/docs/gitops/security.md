@@ -10,8 +10,8 @@ who can reach the controller, and what its tokens may do. Norca's answers, from 
 
 | Who | What stops them |
 | --- | --- |
-| Someone who can push to the repository but holds no signing key | A binding that applies runs only signed commits and tags |
-| Someone who can reach the daemon's webhook URL | The HMAC of each binding's `secret_key`; at worst a run of the head, which is what a poll does anyway |
+| Someone who can push to the repository but holds no signing key | A binding that applies, or that a webhook or the poll runs, runs only signed commits and tags |
+| Someone who can reach the daemon's webhook URL | The HMAC of each binding's `secret_key`; at worst a run of the head, which is what a poll does anyway (a replayed old push runs the head too) |
 | Someone who can reach the daemon's API | The API token; without one, only programs on the same machine |
 | A commit that tries to widen what the controller may do | What it may do (tokens, limits, value settings) is outside the repository |
 | A token of the controller | It holds only the rights of its bindings; per stack with scoped tokens |
@@ -52,11 +52,13 @@ flowchart LR
     Plan --> Record["Operation records<br/>repository, ref, commit, signer"]
 ```
 
-**A binding with `mode = "apply"` needs a `verify` block.** The servers evaluate a stack in their own
-process: a stack that exhausts its memory ends the leader, and applying on every push would put that within
-reach of everyone who can push. So the servers are sent to apply only what a signed commit or tag vouches for.
-A `plan-only` binding needs no `verify`. A [published stack](/docs/gitops/stack-bindings#a-published-stack) needs
-none either: the servers check its signatures against the trusted keys of its registry.
+**A binding with `mode = "apply"` needs a `verify` block, and so does a `plan-only` binding that a webhook or
+the poll runs.** The servers evaluate the code of a stack in their own process, to plan it as to apply it: a
+stack that exhausts its memory ends the leader, and running every push would put that within reach of everyone
+who can push. So the servers are sent only what a signed commit or tag vouches for. A `plan-only` binding that
+runs only by hand (no webhook, `poll_interval = "off"`) needs no `verify`; the rule is lifted once the servers
+evaluate stacks in a child process of their own. A [published stack](/docs/gitops/stack-bindings#a-published-stack)
+needs none either: the servers check its signatures against the trusted keys of its registry.
 
 `gitops run` takes `--verify-key-file` (repeatable), and `--no-verify` to skip the check of a binding once,
 which only `--mode plan-only` allows.
@@ -128,11 +130,16 @@ See [Permissions of Rigger](/docs/rigger/permissions) for the rights of each res
 - Each binding has its own `webhook.secret_key`. Forgejo, Gitea and GitHub sign the body with HMAC-SHA256;
   GitLab sends the secret token, compared in constant time.
 - The kind of the signature must fit the provider of the binding: a GitHub signature does not run a GitLab
-  binding.
+  binding. Forgejo and Gitea signatures fit a binding of either.
 - A secret never leaves the memory of the daemon. Give it as `!enc:` or `!file:`, never in plain text in a
-  committed plan.
-- A verified webhook only **schedules** a run of the binding; the run fetches the repository itself, and checks
-  the signature of what it fetched. A forged event can at most cause a run of the head.
+  committed plan; a generated form (`!generate:`, `!nkey-*`) is refused there. A `!file:` secret ends without the
+  line break of its file.
+- `?binding=<name>` with a name that is not a binding answers `401`, as a wrong signature does: the names of the
+  bindings can't be probed without a secret. Refused requests are logged at most once a minute, so that they
+  can't push the runs out of the log; the metrics count each.
+- A verified webhook only **schedules** a run of the binding; the run fetches the repository itself, takes the
+  head the branch or tag has at that moment (never the commit of the payload), and checks the signature of what
+  it fetched. A forged or replayed event can at most cause a run of the head.
 
 ## The daemon's API
 
@@ -149,7 +156,9 @@ See [Permissions of Rigger](/docs/rigger/permissions) for the rights of each res
 
 - **The plan's secrets** (`auth_secret`, `ssh_private_key`, `secret_key`, a notification `url`) are `!enc:`
   values decrypted with the master key of the plan, or `!file:` files relative to the plan. A value that can't
-  be decrypted is an error.
+  be decrypted is an error, and a master key that is named but can't be used stops the command. Generated forms
+  are refused in them: `apply` makes generated values for the `values` of a binding only
+  ([generated values](/docs/gitops/stack-bindings#generated-values)).
 - **The startup configuration of a workbook** lives **outside the workbook**, so that a commit can never widen what the
   program may do: its tokens, its limits, which environment variables and files the value forms may read.
   `workbook init` writes it with mode `0600`; a configuration inside the workbook, or one that others may read, is
@@ -167,9 +176,12 @@ See [Permissions of Rigger](/docs/rigger/permissions) for the rights of each res
 - **Resolved secret values** of a workbook travel only in the values of the request, as sensitive variables. They
   are never written to the files of a stack, and they are removed from the plans, the outputs and the errors the
   servers answer (`<redacted>`). A saved plan holds no secret value.
-- **The log and the status of the daemon** replace tokens, passwords, secrets and keys that follow a word such as
-  `token`, `password`, `secret`, `key` or `bearer`, `Authorization: Basic` headers, and the user part of URLs
-  (`https://[REDACTED]@host`).
+- **The log, the status and the notifications of the daemon** replace secrets whole: the value after a word
+  such as `token`, `password`, `secret` or `key` and `:` or `=` (quoted values to their quote), `bearer <value>`,
+  the value of a JSON key such as `"token":"..."` (the JSON stays JSON), the secret headers of the providers
+  (`X-Gitlab-Token`, `PRIVATE-TOKEN`, `X-Hub-Signature-256`, `X-Gitea-Signature`, `X-Forgejo-Signature`), the
+  value of an `Authorization` header of the Basic, Bearer or token scheme (the scheme stays), and the user part
+  of URLs (`https://[REDACTED]@host`). Ordinary messages such as `ACL token not found` stay as they are.
 - **The repository URL** is recorded in the operation without credentials, and `gitops status` shows it
   sanitized.
 - **The URL of a notification** is never logged: a delivery that failed is logged with the name of the
@@ -178,8 +190,8 @@ See [Permissions of Rigger](/docs/rigger/permissions) for the rights of each res
 
 ## A checklist
 
-- [ ] Every binding that applies has a `verify` block, and the keys are of people or jobs that may change the
-      cluster.
+- [ ] Every binding that applies, or that a webhook or the poll runs, has a `verify` block, and the keys are of
+      people or jobs that may change the cluster.
 - [ ] The first daemon or watcher runs `plan-only` with a read token.
 - [ ] Each binding has its own token; workbook namespaces have scoped tokens; the management token is only for
       `workbook-global`.

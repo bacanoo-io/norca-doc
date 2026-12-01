@@ -15,10 +15,10 @@ flowchart TD
     S0["0. Cluster<br/>norca-deployer apply"] --> S1["1. Tokens<br/>scoped per stack"]
     S1 --> S2["2. Workbook<br/>init, import, validate, plan"]
     S2 --> S3["3. Pull requests<br/>validate and plan in CI"]
-    S3 --> S4["4. Daemon, read only<br/>plan-only"]
+    S3 --> S4["4. Daemon, read only<br/>plan-only, signed commits"]
     S4 --> S5["5. First apply<br/>workbook-global by hand"]
     S5 --> S6["6. Workloads<br/>namespace by namespace"]
-    S6 --> S7["7. Let the daemon apply<br/>signed commits, auto_apply step by step"]
+    S6 --> S7["7. Let the daemon apply<br/>auto_apply step by step"]
     S7 --> S8["8. Prune"]
     S8 --> S9["9. Heal drift"]
 ```
@@ -98,7 +98,9 @@ a plan the cluster or the workbook no longer matches (exit code 3). A `CODEOWNER
 
 ## 4. The daemon, read only
 
-A workbook binding with `mode = "plan-only"` ([workbook bindings](/docs/gitops/workbook-watch#workbook-bindings-of-the-gitops-daemon)):
+A workbook binding with `mode = "plan-only"` ([workbook bindings](/docs/gitops/workbook-watch#workbook-bindings-of-the-gitops-daemon)).
+The daemon runs it on polls, and the servers evaluate the stacks to plan them, so commits must be signed from
+this step on: the binding has a `verify` block ([Security](/docs/gitops/security#signed-commits-and-tags)).
 
 ```hcl
 rigger {
@@ -115,6 +117,10 @@ rigger {
       }
 
       workbook {}
+
+      verify {
+        public_keys = ["!file:keys/ops.asc"]
+      }
 
       policy {
         mode          = "plan-only"
@@ -156,9 +162,10 @@ revision.
 
 ## 7. Let the daemon apply
 
-Commits must be signed for `mode = "apply"` (a `verify` block, see [Security](/docs/gitops/security#signed-commits-and-tags)).
-Then raise `auto_apply` step by step: one non-sensitive kind first (`job`), then more; `acl` and `quota` stay
-for a person unless the team decides otherwise. A stack that changes a kind outside `auto_apply` is held for
+Set `mode = "apply"`; the `verify` block of step 4 stays, and its keys are those of the people who may change
+the cluster ([Security](/docs/gitops/security#signed-commits-and-tags)). Then raise `auto_apply` step by step:
+one non-sensitive kind first (`job`), then more; `acl` and `quota` stay for a person unless the team decides
+otherwise. A stack that changes a kind outside `auto_apply` is held for
 `workbook apply`, and the stacks after it too.
 
 **Check:** each step runs a few days before the next; any surprise returns the binding to `plan-only`, or
