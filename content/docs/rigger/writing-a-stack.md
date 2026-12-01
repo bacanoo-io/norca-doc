@@ -34,8 +34,9 @@ platform/
 
 A stack may have `stack.hcl`, `variables.hcl`, `locals.hcl`, `outputs.hcl`, `secrets.hcl`,
 `metadata.hcl` and `rigger.lock.hcl`, and the directories `modules/`, `values/`, `keys/`,
-`examples/` and `files/`. Any other `.hcl` file or directory is an error. Files and directories whose
-name starts with a dot (`.git`, `.env`) are no part of the stack.
+`examples/` and `files/`, and its documentation (`README.md` and other `*.md`, `CHANGELOG.md`,
+`LICENSE`, `NOTICE`, `icon.png`). Any other file or directory is an error, and so is a symbolic link.
+Files and directories whose name starts with a dot (`.git`, `.env`) are no part of the stack.
 
 ## The rigger block
 
@@ -126,7 +127,7 @@ module "nats" {
 
 | Attribute | Meaning |
 | --- | --- |
-| `source` | Where the module comes from: `<registry>/<name>`, `<namespace>/<name>` of the global registry, a git address, `builtin/<name>`, `oci://...`, or `./modules/<name>` of the stack. |
+| `source` | Where the module comes from: `<registry>/<name>`, `<namespace>/<name>` of the global registry, a git address, `oci://...`, or `./modules/<name>` of the stack. |
 | `version` | A [version constraint](/docs/rigger/versions#constraints); not allowed for `./` sources. |
 | `values` | An object, one attribute per variable of the module. May read `var.*`, `local.*`, `module.*` and `stack.*`. |
 | `namespace` | The namespace of the release; default the stack's. |
@@ -229,7 +230,8 @@ bus_servers = ["10.0.0.11:4652", "10.0.0.12:4652", "10.0.0.13:4652"]
 The value of a variable is, from the weakest: its default; the files of `-f` (`--values`), a later
 file over an earlier one; `RIGGER_VAR_<name>`; `--var name=value`. A `--var` of a string, number or
 bool is the text as it is; a list or an object is written in HCL: `--var 'tags=["a", "b"]'`.
-`rigger stack validate` without `-f` evaluates the stack with each file of `values/` in turn.
+`rigger stack validate` without `-f` evaluates the stack with each file of `values/` in turn (and of a
+published stack, with each `examples/*.vars.hcl`).
 
 ## Secrets and generated values
 
@@ -253,6 +255,9 @@ A string `"!generate:<name>"`, in a secret or in the values of a module, is a ra
 letters and digits that the stack generates at its first apply and keeps in the secret store
 (`rigger/stacks/<stack>/generated`); the next apply uses the same value. A generated value is
 sensitive: a module can put it only into an item of a Variable.
+
+A secret belongs to the stack that created it: a stack that finds a secret of another stack at its
+path fails its plan ("Secret of another stack").
 
 ## Outputs of the stack
 
@@ -296,19 +301,23 @@ Every other command installs exactly what the lock file names, on every machine 
 
 ```shell
 rigger stack validate -f values/prod.vars.hcl      # evaluate without a cluster
-rigger stack plan -f values/prod.vars.hcl          # what would change; exit code 2 when something would
+rigger stack plan -f values/prod.vars.hcl          # what would change; exit code 2 when something would, 1 when refused
 rigger stack apply -f values/prod.vars.hcl         # install or upgrade, release after release
 rigger stack status                                # the releases, their revision, their drift
 ```
 
 - **The plan compares the digest** of what each release would apply with the deployed revision:
   `install`, `upgrade`, `unchanged`, `remove` (with `--prune`), or `disabled`. An unchanged release is
-  not touched.
+  not touched, unless its resources drifted: then it is an `upgrade (drifted)`, and the apply writes it
+  again.
+- **A plan the servers would refuse** (a `refused:` line under a change) exits with 1, and
+  `stack apply` of it applies nothing.
 - **The apply stops at the first failure.** The next apply goes on where it stopped, because its plan
   skips what is done.
 - **`--prune`** uninstalls the releases the stack owns and no longer has.
-- **`--adopt`** takes over a release that another stack owns or another manager applied; without it
-  such an apply is refused.
+- **`--adopt`** takes over a release that another stack owns or another manager applied, and a
+  resource another release owns (the job of a release renamed in the stack); without it such an
+  apply is refused and nothing is applied.
 - **`--server`** sends the stack to the servers, which fetch, evaluate and apply it as an operation;
   see [lifecycle](/docs/rigger/lifecycle#the-program-or-the-servers).
 
@@ -347,8 +356,10 @@ ui {
 - **Its modules come from registries by source, or from its own `modules/` directory**; it carries
   its lock file, which must pin every module of a source.
 - `rigger stack publish stacks/data-platform --key acme.key` validates it with its lock file (with
-  the values of `-f` and `--var`, or each file of `values/`; a variable without a default needs
-  `-f`), signs it, commits the signature and tags `data-platform/v1.2.0`.
+  the values of `-f` and `--var`, or each of its value files), then the commit of HEAD with its
+  committed `examples/*.vars.hcl`, as the global registry will; signs it, commits the signature and
+  tags `data-platform/v1.2.0`. `-f` and `--var` are not published: a variable without a default needs
+  a value file under `examples/` that gives it.
 
 Apply it by its source, with your own values:
 
@@ -356,6 +367,10 @@ Apply it by its source, with your own values:
 rigger stack plan acme/data-platform --version "~> 1.2" -f shop.vars.hcl
 rigger stack apply acme/data-platform --version "~> 1.2" -f shop.vars.hcl --namespace shop
 ```
+
+A stack run by its source has no lock file on your side: **`--version` is the pin**, and an exact
+version (`--version 1.2.0`) runs that version each time. A version of a git repository that no key
+signed is taken with a warning.
 
 Or take it as a **part** of a stack of your own, with a `stack` block:
 
@@ -381,5 +396,7 @@ module "shop" {
 
 The releases of a part are named `<part>-<release>` (`data-postgres`, `data-nats`); the modules of the
 stack read its outputs as `stack.<part>.<output>` and are installed after its releases. A part's
-generated values are named `<part>-<name>`. Parts are one level deep: a published stack has no parts
-of its own. The lock file pins a part with a `stack` block.
+generated values are named `<part>-<name>`; a name the stack generates too is an error ("Generated
+value used twice"). A part that names a namespace of its own keeps its secrets and generated values
+there (see [parts](/docs/rigger/stack-language#stack-blocks-parts)). Parts are one level deep: a
+published stack has no parts of its own. The lock file pins a part with a `stack` block.

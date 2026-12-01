@@ -52,7 +52,8 @@ description: "The terms of Rigger (module, stack, release, revision, registry, i
 
 **Drift**
 : A resource of a release that was changed or deleted outside the release. Detected, reported (the
-  `Drifted` condition), never corrected on its own.
+  `Drifted` condition), never corrected on its own: a plan of the stack shows the release as an upgrade,
+  and its apply writes it again.
 
 **Atomic**
 : An install or upgrade that restores what it changed when a step fails. On by `atomic = true`, or in a
@@ -64,7 +65,7 @@ description: "The terms of Rigger (module, stack, release, revision, registry, i
 
 **Source**
 : Where a module or stack comes from, as written in a stack: `<namespace>/<name>`, `<registry>/<name>`, a
-  git address, `oci://...`, `builtin/<name>`, `./modules/<name>`. See [registries and sources](/docs/rigger/registries).
+  git address, `oci://...`, `./modules/<name>`. See [registries and sources](/docs/rigger/registries).
 
 **Registry**
 : A place that lists versions of modules and stacks: the global registry (an index), or a registry
@@ -91,9 +92,6 @@ description: "The terms of Rigger (module, stack, release, revision, registry, i
 **Norca registry**
 : [bacanoo-io/norca-registry](https://github.com/bacanoo-io/norca-registry), the registry repository of
   the operations modules of a Norca cluster, listed as `norca/<name>`. See [Norca registry](/docs/rigger/norca-registry).
-
-**Built-in module**
-: A module shipped inside Rigger, `builtin/<name>`, of one version (`builtin/redis`).
 
 **Version, tag**
 : A strict semver version; in git, the tag `<name>/v<version>` (or `v<version>`), never moved.
@@ -181,7 +179,7 @@ description: "The terms of Rigger (module, stack, release, revision, registry, i
   credentials, and sync it.
 
 **Can I use Rigger without Internet access?**
-: Yes: bundles, a mirror of the global registry, a checkout of a registry, or built-in modules. See
+: Yes: bundles, a mirror of the global registry, or a checkout of a registry. See
   [offline use](/docs/rigger/troubleshooting#offline-use).
 
 **Is a release installed in every region?**

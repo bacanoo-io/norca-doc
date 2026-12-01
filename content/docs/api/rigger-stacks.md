@@ -23,13 +23,14 @@ releases are applied through the [release API](/docs/api/releases) with the call
 | `Files` | A local stack sent as files instead (base64 in JSON): the archive the `rigger` program makes of a stack directory (`Stack.Archive` of the Go library). |
 | `Values`, `ValuesJSON` | The values of the variables: a values file (HCL), or the same as one JSON object, a member per variable, as a form sends them (`"ValuesJSON": {"count": 2}`). Both give the same values, so the same release. One of them at most. |
 | `Prune` | An apply uninstalls the releases the stack no longer has: those it owns whose block is gone. A release that is written with `enabled = false` is still of the stack: if it was installed before, it **stays installed** and is not pruned. The plan shows it once, as `disabled` with the revision that stays, and warns when the stack has another version of its module than the one installed. |
-| `Adopt` | An apply takes over the releases that its plan shows as taken over: those another manager applied or another stack owns. A release that became another's after the plan is refused (409), not taken over. |
+| `Adopt` | An apply takes over the releases that its plan shows as taken over: those another manager applied or another stack owns, and the resources another release owns (the `owner` of a change). A release that became another's after the plan is refused (409), not taken over. |
 | `Origin` | Where a stack sent as files came from; only with `Files`. See [the origin](#the-origin-of-a-stack-sent-as-files). |
 
 The token needs object `read` on `rigger.norca.io/Release` in the namespace for `plan` and `status`, and
 object `write` for `apply` and `destroy`. A plan writes nothing and reads with the caller's token what it
 compares (`read-job` for jobs, `read` on the paths of Variables, `read-secret` for the stack's secrets and
-its generated values at `rigger/stacks/<stack>/generated`); see the
+its generated values at `rigger/stacks/<stack>/generated`, and in the namespace of a part that names its
+own); see the
 [plan of a release](/docs/api/releases#plan-release). For a published stack, and
 for a stack sent as files that takes anything from a registry or a bundle, it also needs:
 
@@ -39,7 +40,7 @@ for a stack sent as files that takes anything from a registry or a bundle, it al
 
 | Method | Path | Answers |
 | --- | --- | --- |
-| `PUT`, `POST` | `/v1/rigger/stack/plan` | the plan: the action of each release (`install`, `upgrade`, `unchanged`, `remove`), the values an apply generates, the secrets, the warnings |
+| `PUT`, `POST` | `/v1/rigger/stack/plan` | the plan: the action of each release (`install`, `upgrade`, `unchanged`, `remove`) with its `drift`, `warnings` and `changes` (each with its `namespace`, its `owner` when another release owns it, and the `error` of a change the servers would refuse), the values an apply generates, the secrets with their `namespace` |
 | `PUT`, `POST` | `/v1/rigger/stack/status` | the releases the stack owns, their current revision and their drift |
 | `PUT`, `POST` | `/v1/rigger/stack/apply` | the operation of the apply, started |
 | `PUT`, `POST` | `/v1/rigger/stack/destroy` | the operation of the uninstall of the releases of the stack, started |
@@ -99,7 +100,6 @@ for a status and a destroy, which load the stack:
 
 | Source | What the servers read |
 | --- | --- |
-| `builtin/<name>` | The modules built into Rigger. |
 | `<namespace>/<name>` | The global registry at its last good sync. |
 | A git repository, also `<registry>/<name>` | A registry of the type `git` with that source, at the commit of its last good sync. Its `trustedKeys` hold beside the `trust` of the stack; a repository registered twice is under the keys of both. |
 | `./modules/...` of a stack sent as files | The files sent. |
@@ -118,7 +118,10 @@ of a module, so a module can't read it and it can't be the source of a module.
   version, or by one installed in the namespace. A requirement with `when` counts only when that
   variable turns it on.
 - **The owner of each release.** A stack is the owner by its namespace and name. A plan shows a release
-  it would take over (`takes_over`); an apply without `Adopt` is then refused (409) before it starts.
+  it would take over (`takes_over`), and a resource another release owns (the `owner` of the change);
+  an apply without `Adopt` is then refused (409) before it starts.
+- **The drift of each unchanged release.** A release that drifted is planned as an `upgrade`, with its
+  `drift`, and the apply writes it again.
 
 ## Read a version of a published stack
 
@@ -279,7 +282,12 @@ error.
 - A stack in a directory is sent as files, in its own namespace and region; a published stack names
   its namespace with `-namespace`. The values of `-f` and `-var` are sent as a values file.
 - **An apply or a destroy follows the log of its operation** as it comes, then writes what it did.
-  Where the log can't be read it says so and follows the phase.
+  Where the log can't be read it says so and follows the phase. A read that fails (an election of the
+  leader, a 5xx of a proxy) is tried again for up to 2 minutes; then the command ends with
+  `lost the operation <name>` and the command that follows it again.
+- **`stack apply --json`** writes one document after the operation: `{"operation", "plan",
+  "outcomes"}`. A destroy writes `remove <namespace>/<name>: done` for each release.
+- **A plan the servers would refuse exits with 1**, as a plan of the program does.
 - **Ctrl-C cancels the operation** before its next release and waits for its end; **a second Ctrl-C
   leaves it running**. `rigger operation follow <name>`, `cancel` and `status` reach it again.
 

@@ -33,8 +33,9 @@ of the interval) the daemon asks the servers for the drift of every release the 
 ## Healing: back to the deployed revision
 
 A heal **rolls each drifted release back to its deployed revision**, once per new drift. The rollback
-writes the resources of that revision again, which ends the drift. Applying the commit again would not:
-the servers skip a release whose input is unchanged, and the input of a drifted release has not changed.
+writes the resources of that revision again, which ends the drift. A plan of the stack shows a drifted
+release as an upgrade too, so an apply of the same commit writes it again as well; the heal needs no new
+commit.
 
 ```mermaid
 sequenceDiagram

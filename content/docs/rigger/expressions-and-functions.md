@@ -55,6 +55,8 @@ Notes:
 - `file("files/backup.sh")` returns the content of a file of the module; `templatefile("files/x.tftpl",
   { ... })` renders a file in HCL's template syntax with the variables given. A template can't call
   `templatefile` itself. The path is inside the module; a hidden file is never read.
+- `file()`, `templatefile()` and `jsondecode()` refuse a text that holds the characters U+E000 or
+  U+E001, which Rigger uses to mark [runtime values](#runtime-values-are-not-read).
 - `image_ref("ghcr.io/example/web:1.4.2", "sha256:...")` is `ghcr.io/example/web@sha256:...`; with an
   empty digest the image as it is.
 - In a stack, `file()` reads the stack's own files (`file("keys/example-registry.pub")`).
@@ -108,7 +110,10 @@ configuration.
   write a value. A `null` attribute is left out by `natsconf`. `yamlencode` quotes every string, so
   that no value reads as another type.
 - **A runtime reference in the data is quoted for where it sits**: a whole string by the template, a
-  part of a string escaped inside the quotes the encoder writes.
+  part of a string escaped inside the quotes the encoder writes. The escapes are those of the format:
+  a certificate with line breaks from `variable_ref()` is a valid JSON, YAML, TOML or NATS string. An
+  encoder inside another (`yamlencode({ x = jsonencode({ ... }) })`) escapes the value for both, and a
+  runtime value as a key of JSON, YAML or TOML is quoted too.
 - `service_addresses()` in a list is written as the last items of the list, one per instance of the
   service when the task starts.
 
@@ -120,7 +125,10 @@ are **sensitive**. A sensitive value:
 - is shown as `(sensitive)` in a plan and never stored in a revision of a release;
 - may only become an item of a Variable resource, where it is a secret item; anywhere else the
   evaluation fails with "A sensitive value can't be used in ...";
-- can't be a meta-argument (`enabled`, `count`, `for_each`) or a hook setting.
+- can't be a meta-argument (`enabled`, `count`, `for_each`) or a hook setting, nor the `enabled` or
+  `namespace` of a release of a stack.
+
+An index by a sensitive key gives a sensitive value: `local.table[var.token]` is sensitive.
 
 `issensitive(value)` tells whether a value is sensitive.
 
@@ -144,13 +152,50 @@ return a placeholder that the job decoder writes for where it lands:
 
 Options:
 
-- `quote = "conf"` writes the value as a double-quoted string with `\` and `"` escaped; `quote = "sql"`
-  as a single-quoted SQL string with `'` doubled; `quote = false` as it is. Without `quote` the place
-  decides: as it is in a plain template, quoted for the format inside an encoder.
+- `quote = "conf"` writes the value as a double-quoted string with `\`, `"`, line breaks and tabs
+  escaped; `quote = "sql"` as a single-quoted SQL string with `'` doubled; `quote = false` as it is.
+  Without `quote` the place decides: as it is in a plain template, quoted for the format inside an
+  encoder.
 - `trim = true` trims white space around the value of a secret or a Variable.
+
+- **`variable_ref()` of an item the Variable does not have fails the template**, so the task does not
+  start with an empty token or certificate. **`secret_ref()` of an item that is there and empty
+  renders it empty**; an item the secret does not have fails the template.
+- The path and the item of `secret_ref()` and `variable_ref()` are known at install time: a runtime
+  value there is an error.
+- A task template with its own delimiters (`left_delimiter = "[["`) gets the references written with
+  them.
 
 A reference that only a template can resolve, written outside one, is an error of the job ("can be
 used only in the data of a task template").
+
+### Runtime values are not read
+
+A runtime value is not known at install time, so **the language does not read one**. It moves as it is:
+
+- into a string, a list, a map or an object;
+- through `concat`, `merge`, `lookup` (the map and the default), `join`, `replace` and
+  `regex_replace` (the replacement), `templatefile` (the vars), the conversions (`tostring`,
+  `tolist`, `toset`, `tomap`), the encoders, `try` and `can`, and the other functions that only move
+  the elements of a collection (`element`, `flatten`, `slice`, `keys`, `values`, ...).
+
+Every other use reads it and is an error that names the value and the reader:
+
+```plaintext
+runtime_env("NORCA_DC") is known only when the task runs, so == can't read it at install time; it can go as it is into a string, a list, a map or an encoder
+```
+
+- `==` and `!=` are refused when their answer depends on a runtime value
+  (`runtime_env("NORCA_DC") == "dc1"`); the same reference on both sides is equal, and an object that
+  holds one compared with `null` is false.
+- The string functions (`upper`, `substr`, `format`, `regex`, ...), `coalesce`, `contains`, and
+  `length` of a string refuse one.
+- A secret item can't hold one ("a secret item is known at install time").
+- The values a revision of a release records leave runtime values out, as they leave sensitive ones
+  out.
+- The assertions of a [test](/docs/rigger/module-language#tests) read what the module rendered, where
+  a runtime value is a known text: they may compare it and pass it to any function. The module they
+  test is still held to these rules.
 
 ```hcl
 constraint {

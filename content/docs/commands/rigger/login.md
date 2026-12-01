@@ -15,10 +15,12 @@ norca rigger login <host> [--username name]
 norca rigger logout <host>
 ```
 
-The password (a token) is the first line of standard input.
+The password (a token) is the first line of standard input. On a terminal it is asked for and not
+shown as it is typed.
 
 The credentials are kept in `rigger/credentials.json` of the configuration directory of the user,
-readable by the user only; `RIGGER_CREDENTIALS_FILE` names another file. They come before the
+readable by the user only; `RIGGER_CREDENTIALS_FILE` names another file. A login or a logout holds the
+lock file `credentials.json.lock` beside it, so two at once keep both changes. They come before the
 credentials of the environment (`RIGGER_GIT_*`, `RIGGER_OCI_*`; see
 [`rigger`](/docs/commands/rigger#environment)).
 
@@ -30,5 +32,6 @@ credentials of the environment (`RIGGER_GIT_*`, `RIGGER_OCI_*`; see
 
 ```shell
 $ echo "$TOKEN" | norca rigger login git.example.com --username robot
+$ norca rigger login registry.example.com --username ci        # asks for the password
 $ norca rigger logout git.example.com
 ```

@@ -18,8 +18,8 @@ norca rigger bundle import <file> [--server]
 
 | Command | What it does |
 | --- | --- |
-| `bundle create` | Writes the bundle of a stack. |
-| `bundle inspect` | Shows what a bundle holds. |
+| `bundle create` | Writes the bundle of a stack. A stack with a module of an OCI registry (`oci://`) is refused, naming its releases: a bundle does not carry them. |
+| `bundle inspect` | Shows the stack a bundle was made of and the modules it holds, with their versions and digests. It reads only the manifest of the bundle. |
 | `bundle import` | Puts a bundle into the cache of the machine, for an install without a network. With `--server`, puts it into the cluster, for its servers; see [bundles for a cluster without a network](/docs/api/rigger-stacks#bundles-for-a-cluster-without-a-network). |
 
 ## Bundle Options

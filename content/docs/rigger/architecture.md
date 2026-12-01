@@ -28,8 +28,9 @@ for every form):
   the operations modules of a Norca cluster, listed in the global registry as `norca/<name>`. A
   repository of your own works the same way, listed in the global registry or not.
 - **Other sources:** `oci://<host>/<repository>` (an OCI registry, tagged by version), a directory,
-  `builtin/<name>` (a module built into Rigger), and **bundles**, archives that carry the modules
-  of a stack into a network that can't reach their repositories.
+  and **bundles**, archives that carry the modules of a stack into a network that can't reach their
+  repositories. Rigger has no built-in modules: `redis`, for example, is `norca/redis` of the global
+  registry.
 
 ## Who fetches, verifies and evaluates
 
@@ -40,7 +41,7 @@ happens in one of two places:
 | | The `rigger` program, `norca rigger` | Rigger on the servers |
 | --- | --- | --- |
 | When | By default | `--server` (or `RIGGER_SERVER=1`), the [install API](/docs/api/rigger-install), the [stacks API](/docs/api/rigger-stacks), the catalog of the web UI, the deployer's `mode: embedded` |
-| Reads | Every kind of source, on the machine it runs on | Only registered sources: the [registries of the cluster](/docs/api/rigger-registries) at their last sync (`global` among them), built-in modules, imported bundles, and the files the program sends |
+| Reads | Every kind of source, on the machine it runs on | Only registered sources: the [registries of the cluster](/docs/api/rigger-registries) at their last sync (`global` among them), imported bundles, and the files the program sends |
 | Credentials | Its own user's: [`rigger login`](/docs/commands/rigger/login), `RIGGER_GIT_*`, `RIGGER_OCI_*`, the ssh agent | The Variable that the `authSecret` of a registry names, used only for a caller who may read it |
 | Cache | `RIGGER_CACHE_DIR`, else `rigger` in the user's cache directory | `<data_dir>/server/rigger/cache` of each server, bounded by the [`rigger` block](/docs/configuration/rigger) |
 | A stack apply | Release after release, the program waits for each | An [operation](/docs/api/rigger-stacks#operations) on the leader, with its log on the system bus |

@@ -32,8 +32,8 @@ stack that owns the release).
 
 ## Release Options
 
-- `--namespace`: The namespace of the release. Defaults to `default`. `list` takes `*` for all
-  namespaces.
+- `--namespace`: The namespace of the release. Defaults to `NORCA_NAMESPACE`, else `default`. `list`
+  takes `*` for all namespaces.
 
 - `--region`: The region to talk to.
 

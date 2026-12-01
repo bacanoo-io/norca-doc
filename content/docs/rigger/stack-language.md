@@ -19,11 +19,14 @@ A stack is a directory with a `stack.hcl`. Walk-through: [writing a stack](/docs
 | `modules/` | The stack's own modules (`source = "./modules/<name>"`). |
 | `values/*.vars.hcl` | Values per environment. |
 | `keys/` | Public keys for `trust`. |
-| `examples/`, `files/` | Example values, files read with `file()`. |
+| `examples/`, `files/` | Example values (`examples/*.vars.hcl`) and any other file; files read with `file()`. |
 
-Any other `.hcl` file or directory is an error; other files (a `README.md`, an icon) are allowed.
-Files and directories whose name starts with a dot are not part of the stack, and are never sent to
-the servers.
+**Beside these, a stack has only its documentation**: `README.md` and any other `*.md`,
+`CHANGELOG.md`, `LICENSE`, `NOTICE` and `icon.png`, at its top and in `values/`. `values/` holds only
+`*.vars.hcl` and documentation. Any other file or directory is an error ("Unknown file", "Unknown
+directory"): it would be in the digest of the stack, which no reader looks at. A symbolic link is
+refused ("not a regular file or directory"). Files and directories whose name starts with a dot are
+not part of the stack, and are never sent to the servers.
 
 ## The rigger block
 
@@ -80,9 +83,9 @@ depends_on, atomic, wait, timeout and max_history").
 | --- | --- | --- |
 | `source` | constant string | See [sources](#sources). |
 | `version` | constant string | A [version constraint](/docs/rigger/versions#constraints). A `./` source has none ("Version of a local source"). |
-| `namespace` | expression | The namespace of the release. |
+| `namespace` | expression | The namespace of the release. Not a sensitive value. |
 | `values` | expression | An object, one attribute per variable of the module. May read `var.*`, `local.*`, `module.*`, `stack.*` and contain `"!generate:<name>"`. |
-| `enabled` | expression | `false` leaves the release out: it is not installed, its outputs are `null`, and **a release installed before stays installed** (shown as `disabled` by a plan, never pruned). |
+| `enabled` | expression | Not a sensitive value. `false` leaves the release out: it is not installed, its outputs are `null`, and **a release installed before stays installed** (shown as `disabled` by a plan, never pruned). |
 | `depends_on` | list | `module.<name>` and `stack.<part>` the release is installed after. |
 | `atomic` | constant bool | Atomic install and upgrade. Without it the namespace decides (production namespaces are atomic). |
 | `wait` | constant bool | Wait until the release is ready (deployments healthy) before the next. |
@@ -107,9 +110,14 @@ stack "data" {
 ```
 
 - A part takes `source`, `version`, `values` and `depends_on`.
-- **The releases of a part are named `<part>-<release>`**, in the region of the stack; its generated
-  values are named `<part>-<name>`. A release of the stack and one of a part of the same name are an
-  error ("Duplicate release").
+- **The releases of a part are named `<part>-<release>`**, in the region of the stack. A release of
+  the stack and one of a part of the same name are an error ("Duplicate release").
+- **A part keeps its secrets and generated values in its own namespace**, when its `rigger` block
+  names one; otherwise in the namespace of the stack. See [secrets.hcl](#secretshcl) and
+  [generated values](#generated-values).
+- The generated values of a part are named `<part>-<name>` in the stack. A name that the stack
+  generates itself, or that two parts make, is an error ("Generated value used twice"): the stack
+  generating `data-pw` and the part `data` generating `pw`.
 - The stack reads the outputs of a part as `stack.<part>.<output>`, and its modules are installed after
   the part's releases.
 - A part has no parts of its own: a published stack has no `stack` blocks.
@@ -123,7 +131,6 @@ stack "data" {
 | `<namespace>/<name>` | A module of the global registry (when no registry of the stack has that name). |
 | `github.com/acme/modules//modules/web`, `https://...`, `ssh://...`, `git@host:path`, `file://...` | A git repository; after `//` the directory of the module, tagged `<last element of the directory>/v<version>` (`web/v1.0.0`); without `//`, a repository of one module, tagged `v<version>`. |
 | `oci://<host>/<repository>` | An OCI repository, tagged by version. Read by the program only. |
-| `builtin/<name>` | A module built into Rigger (`builtin/redis`), of the one version it ships. |
 | `dir://<path>` | A directory on the machine. Read by the program only. |
 
 **An address carries no credentials**: a user or a password in an https address and a password in an
@@ -152,9 +159,15 @@ secret "postgres/apps/shop" {
 ```
 
 - The label is the path of a secret in the cluster's built-in secret store, in the namespace of the
-  stack. The stack creates it **once**, before any release, and leaves it as it is on a later apply,
-  unless `overwrite = true` (then its items are written at every apply).
+  stack (a part's: in the namespace of the part). The stack creates it **once**, before any release,
+  and leaves it as it is on a later apply, unless `overwrite = true` (then its items are written at an
+  apply that changes them; a secret whose items are those of the store already is not written again).
 - `items` is an object of strings. It may read `var.*` and `local.*`.
+- **A secret belongs to the stack that created it** (the label `rigger.stack` of the secret in the
+  store). A stack does not keep or write the secret of another: its plan fails with "Secret of
+  another stack", which names the owner, and `--adopt` does not take a secret over. Rename the
+  secret, run the stack or its part in another namespace, or hand the secret over by setting its
+  `rigger.stack` label to the new owner. A secret without the label is used as before.
 
 ## Generated values
 
@@ -163,11 +176,20 @@ of 32 letters and digits (about 190 bits). The stack generates it at its first a
 secret `rigger/stacks/<stack>/generated` of the secret store, and uses the same value on every later
 apply. `<name>` is letters, digits, `-` and `_`, at most 128. A generated value is sensitive.
 
+The generated values of a part with a namespace of its own are kept in that namespace, in
+`rigger/stacks/<stack namespace>/<stack>/generated`, so two stacks of one name in two namespaces
+never share them. A value a part generated before it was kept there is read from the stack's own
+secret and carried over at the next apply, so it keeps its value.
+
 ## Values files
 
 `values/<env>.vars.hcl` sets the stack's variables (`-f values/prod.vars.hcl`). The precedence, from
 the weakest: the default, the files of `-f` in order, `RIGGER_VAR_<name>`, `--var`. `rigger stack
-validate` without `-f` evaluates the stack with each file of `values/`.
+validate` without `-f` evaluates the stack with each of its value files: `values/*.vars.hcl`, and
+`examples/*.vars.hcl` of a published stack.
+
+A value from outside the stack (a value file, `--var`, `RIGGER_VAR_<name>`, a request to the servers)
+may not hold the characters U+E000 and U+E001, which Rigger uses to mark runtime values.
 
 ## metadata.hcl of a published stack
 
@@ -192,7 +214,9 @@ ui {
 ```
 
 A published stack carries its own modules in `modules/` and a lock file that pins every module of a
-source; `rigger stack publish` signs and tags it. The global registry lists a stack only when every
+source; `rigger stack publish` signs and tags it. Its example values are `examples/*.vars.hcl`: publish,
+the global registry and `rigger stack validate` validate the stack with each of them, so a variable
+without a default needs a value in every one. The global registry lists a stack only when every
 registry module it uses is listed there too, at the version its lock file pins.
 
 ## The lock file
@@ -226,5 +250,7 @@ stack "acme/data-platform" {         # a part
 | `signers` | The key IDs of the trust of the stack that signed it; absent without a `trust` block. |
 
 A module of `./modules` has no entry, nor has a child module: the digest of the module that calls it
-covers its files. See [versions and lock files](/docs/rigger/versions#the-lock-file) for what is
+covers its files. Two entries of one source are an error. A source that several releases use is
+resolved once, by all their constraints (`"~> 1.0"` and `"1.2.0"` take 1.2.0); "Constraints differ"
+when no version meets them all. See [versions and lock files](/docs/rigger/versions#the-lock-file) for what is
 checked against it.

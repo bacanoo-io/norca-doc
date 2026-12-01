@@ -17,8 +17,12 @@ norca rigger index check [--dir registry] [--base revision] [--replace url=path]
 
 | Command | What it does |
 | --- | --- |
-| `index update` | Lists, in the entries of the registry, the versions that the repositories of its namespaces have tagged, signed and checked. |
+| `index update` | Lists, in the entries of the registry, the versions that the repositories of its namespaces have tagged, signed and checked. A namespace that fails does not stop the others; the command then exits with 1 and names each failed namespace, and a version of it is reported as not written. |
 | `index check` | Checks the files of the registry. With `--base`, also that a change only adds, and the added versions against their sources. |
+
+Both read the files strictly: a field they do not know is an error, while the program and the servers
+ignore it (see [the global registry](/docs/rigger/registries#the-global-registry)). The repositories of
+a namespace are read over https.
 
 ## Index Options
 

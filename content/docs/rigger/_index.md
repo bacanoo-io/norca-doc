@@ -52,7 +52,7 @@ norca rigger stack apply ./platform -f values/prod.vars.hcl
 | **Module** | A directory of HCL files named after what they hold: `metadata.hcl`, `variables.hcl`, `<name>.norca.hcl` (a job), `<name>.acl.hcl` (an ACL policy), ..., `outputs.hcl`, `tests/`. | [Writing a module](/docs/rigger/writing-a-module), [module language](/docs/rigger/module-language) |
 | **Stack** | A directory with `stack.hcl`: the modules of a region with their values, references between them, a lock file. | [Writing a stack](/docs/rigger/writing-a-stack), [stack language](/docs/rigger/stack-language) |
 | **Release** | One install of a module: a `rigger.norca.io/Release` object with revisions, applied by the servers. | [Lifecycle](/docs/rigger/lifecycle), [releases on the servers](/docs/rigger/releases) |
-| **Registry** | Where versions come from: the global registry (an index), git registry repositories such as the [Norca registry](/docs/rigger/norca-registry), OCI repositories, directories, built-in modules, bundles. | [Registries and sources](/docs/rigger/registries) |
+| **Registry** | Where versions come from: the global registry (an index), git registry repositories such as the [Norca registry](/docs/rigger/norca-registry), OCI repositories, directories, bundles. | [Registries and sources](/docs/rigger/registries) |
 | **Lock file** | `rigger.lock.hcl` of a stack: the version, commit, tree digest and signers of each module. | [Versions and lock files](/docs/rigger/versions) |
 | **Keys and signatures** | Cosign-format keys; a signature of the tree digest of a version in `.rigger-signatures/`; the `trust` of a stack. | [Publishing and signing](/docs/rigger/publishing) |
 

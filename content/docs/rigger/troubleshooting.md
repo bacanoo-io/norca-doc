@@ -22,7 +22,7 @@ for a machine. An apply on the servers keeps its full log with its operation:
   registry of the cluster (an object of `rigger.norca.io/Registry`, type `git`) and sync it, import a
   bundle of the stack, or apply without `--server`.
 
-**`the servers fetch modules only from the registries of the cluster they have synced (rigger registry sync <name>) and their built-in modules: install a module of a registered repository with --registry <name>, or install without --server`**
+**`the servers fetch modules only from the registries of the cluster they have synced (rigger registry sync <name>): install a module of a registered repository with --registry <name>, or install without --server`**
 : `rigger install <git or oci address> --server`. Use `--registry <name>` with the name of the module
   in a registered repository, or install without `--server`.
 
@@ -39,8 +39,32 @@ for a machine. An apply on the servers keeps its full log with its operation:
 
 **`the tree of the commit is past a limit of the fetcher`**
 : A commit is larger than the fetch limits (on a server: the [`rigger` block](/docs/configuration/rigger)).
-  The error names the limit. Raise it on every server and restart them, or keep large files out of the
-  repository of modules.
+  The error names the limit and the setting that raises it. Raise it on every server and restart them,
+  or keep large files out of the repository of modules.
+
+**`the tree has a file of a name the file system of this machine can't hold (Windows: ...)`**
+: On Windows, a file of the repository is named `aux` or `con.txt`, holds `:`, `?`, `*`, `<`, `>`,
+  `|`, `"` or `\`, or ends with a dot or a space. Only the module that has the file fails, and the
+  error names it; the other modules of the repository load. Rename the file in the repository, or run
+  Rigger on Linux or macOS.
+
+**`a registry leads to an address nearer to this machine than its own`**, **`a redirect leads from https to http`**
+: An OCI registry on the internet sent the program (its token service, a redirect or an upload) to a
+  private, link-local or loopback address, or from https to http. The program refuses it, so that a
+  registry can't reach the services of your network or a metadata service. A registry that is itself on
+  a private address may send you to the private network.
+
+**`no ssh credentials: the host gives a key or the ssh agent for it`**
+: An ssh repository read without credentials. On the servers, give the registry an `authSecret` with
+  `ssh_private_key` and `known_hosts`; the servers use no ssh agent and no `~/.ssh/config`.
+
+**`left out of the search, this rigger can't read it: ...`** (a warning of `rigger search`)
+: An entry of the global registry is of a newer format, or in the wrong place. The other entries are
+  searched. Update Rigger to read the newer format.
+
+**`invalid source "my_ns/web": a namespace and a name of the global registry are lower case letters, digits and dashes`**
+: Names of the global registry have no `_` or capitals. The `source` of a `registry` block of a stack
+  is a repository, never an address with `//<dir>`.
 
 ## Lock files and verification
 
@@ -76,8 +100,9 @@ for a machine. An apply on the servers keeps its full log with its operation:
 : The version was taken out of the global registry (malicious code, exposed secrets, a compromised key,
   a legal requirement). Change the constraint to a version that is not blocked and sync.
 
-**`builtin/redis is version 0.4.2 in this program, not 0.4.1: a lock file that records 0.4.1 is written again with rigger stack sync --upgrade`**
-: The program (or the servers) ship another version of a built-in module than the lock file records.
+**`invalid source "builtin/redis": rigger has no built-in modules: a module comes from a registry (redis is norca/redis of the global registry), git, OCI, a bundle or a directory`**
+: Rigger has no built-in modules. Write `norca/redis` (or the module of another source) in the stack,
+  run `rigger stack sync`, and apply.
 
 ## Releases and stacks
 
@@ -118,12 +143,43 @@ for a machine. An apply on the servers keeps its full log with its operation:
 **`the generated values of the stack were written by another run since the plan; plan again`**
 : Two applies of the same stack ran at once. Run the apply again.
 
+**`release apps/app takes over job web of release apps/old: it is taken over only when asked to (adopt; the flag --adopt)`**
+: A resource of the release belongs to another release, mostly a release renamed in the stack whose
+  job keeps its ID. The plan marks it `taken over from release apps/old, with --adopt`. Apply with
+  `--adopt`, or give the job another ID. Nothing was applied.
+
+**`the servers would refuse a change of the plan (the lines refused: above)`** (exit code 1)
+: A change of the plan carries a `refused:` line: a job with policies the token does not hold, a
+  resource the servers reject. `stack apply` applies nothing of such a plan. Fix the resource or the
+  token and plan again.
+
+**Secret of another stack: `The secret data/admin is of the stack default/site: a stack does not write or keep the secret of another, ...`**
+: Two stacks (or the parts of two stacks) use one secret path in one namespace. Rename the secret, run
+  the stack or its part in another namespace, or hand the secret over by setting its label
+  `rigger.stack` to the new owner.
+
+**"Generated value used twice"**
+: The stack generates a value of the name `<part>-<name>` that a part generates too (or two parts make
+  one name). Rename the generated value of the stack, or the part.
+
+**"Duplicate job ID": `The jobs web[0] and web[1] of the release have the ID "web" ...`**
+: Copies of a job made by `count` or `for_each`, or two files, give one job ID; the second would replace
+  the first. Give each copy its own `id` (`id = "web-${count.index}"`).
+
+**`lost the operation <name>: ...`**
+: The log of an operation of the servers could not be read for 2 minutes, or was refused. The operation
+  runs on: follow it again with the command printed under the error
+  (`rigger operation follow <name> --namespace <ns>`).
+
 **A release shows `Drifted`**
 : Something changed or deleted one of its resources outside the release. `rigger release status <name>`
-  lists them. Upgrade or roll back to apply the release again; drift is never corrected on its own.
+  lists them. `rigger stack plan` shows the release as `upgrade (drifted)` and `rigger stack apply`
+  writes it again; or roll it back. Drift is never corrected on its own.
 
 **`rigger stack plan` exits with 2**
-: There are changes. 0 is no change, 1 an error. A CI job that checks for drift tests for 2.
+: There are changes: an install, an upgrade (a drifted release among them), or a removal with
+  `--prune`. 0 is no change, 1 a plan the servers would refuse or an error. A CI job that checks for drift
+  tests for 2.
 
 ## Modules and values
 
@@ -146,6 +202,45 @@ for a machine. An apply on the servers keeps its full log with its operation:
 : `secret_ref`, `variable_ref`, `service_address` or `service_addresses` outside a template. Move it into
   the `data` of a `template` block.
 
+**`runtime_env("X") is known only when the task runs, so == can't read it at install time; ...`**
+: The module compares a runtime value, or gives it to a function that reads its text. It can only go
+  as it is into a string, a list, a map or an encoder. See
+  [runtime values are not read](/docs/rigger/expressions-and-functions#runtime-values-are-not-read).
+
+**`... it holds U+E000 or U+E001, characters Rigger keeps for the references of run time`**
+: A value given from outside (a value file, `--var`, a file read with `file()`, `jsondecode()`) holds
+  one of the two characters Rigger marks runtime values with. Remove them.
+
+**"Resource not taken by the host"**
+: A resource that the release API would refuse (an unknown attribute, a copy without a name of its
+  own). `module validate`, `render` and `test` find it, before any plan.
+
+**`it took more than 1000000 steps, the limit of the engine`**
+: An evaluation counts its steps (calls of functions, items of `for` expressions and splats). A real
+  module stays far below; look for a `for` expression over a very large collection. On the servers the
+  bound is `rigger.evaluation_max_steps`.
+
+**"Not a constant"**
+: A `for` expression where a constant is read: the default of a variable, a file of values,
+  `metadata.hcl` or a `show_if`. Write the value out, or compute it in `locals.hcl`.
+
+**`... the number has more than 1000 digits, the limit of the engine`**
+: A number of more than 1000 digits was written or computed (`"1e3000000"`).
+
+**`... not a regular file or directory: a symbolic link is not read, it may lead outside`**
+: A module or stack on disk holds a symbolic link. Copy the file in instead.
+
+**`The files of the modules together have more than N tokens to parse, the limit of the engine.`**, **"Load stopped"**
+: The modules of one load are bounded in tokens (one per 16 bytes of the module bound), and a load
+  stops when its time ends or it is cancelled. Split a very large module.
+
+**"Invalid requirement"**
+: `requires { module "<name>" { version, when } }` of `metadata.hcl` has a `version` that is no
+  constraint, or a `when` that names no variable of the module.
+
+**"Duplicate output", "Duplicate check"**, two entries of one source in `rigger.lock.hcl`
+: A name is declared twice; remove one. Write a lock file again with `rigger stack sync`.
+
 **"Unknown file", "Unknown directory", "One resource per file", "Label and file name differ"**
 : The files of a module are named after what they hold; see the
   [module language](/docs/rigger/module-language). Plain files go under `files/`.
@@ -164,6 +259,9 @@ for a machine. An apply on the servers keeps its full log with its operation:
 | `the module has changes that are not committed` | Commit first: the commit of `HEAD` is what is signed and tagged. |
 | `the version is tagged already; a tag is never moved, publish a new version` | Raise the version in `metadata.hcl`. |
 | `module publish without --to tags the module in its git repository; it is in none` | `git init` the registry, or publish `--to oci://...`. |
+| `module publish and stack publish without --to run the git program, which is not on the PATH` | Install git, or publish `--to oci://...`. |
+| `--key signs a version that is tagged in git; a publish to OCI (--to) signs nothing: ...` | Sign the module with `rigger key sign`, commit the signature, and publish `--to` without `--key`. |
+| `... it holds <name> <version> with the digest ...: the version is tagged already; a tag is never moved, publish a new version` | The OCI repository holds the version with other content. Raise the version. |
 | `RIGGER_KEY_PASSWORD holds the password of the private key; set it (an empty value is a key without a password)` | Set `RIGGER_KEY_PASSWORD`. |
 | `a module is published with the version of its metadata; it has none` | Add `version` to the `module` block. |
 
@@ -195,4 +293,3 @@ Other ways:
   `RIGGER_GLOBAL_REGISTRY` of the program. Mirror the repositories of the modules too, and register them.
 - **A checkout of a registry**: `rigger install ./norca-registry/modules/rustfs --name rustfs` installs a
   module by its path, without any registry.
-- **Built-in modules** (`builtin/<name>`) need no network at all.

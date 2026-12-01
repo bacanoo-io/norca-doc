@@ -26,20 +26,21 @@ revisions are custom objects of the group `rigger.norca.io`, so their rights are
 | `registry list`, `registry status`, `registry search`, a module or stack detail, an icon | object `read` on `rigger.norca.io/Registry` (namespace `*`); for a registry with an `authSecret`, also read on that Variable (but for listing and reading the object) |
 | `registry sync`, `select`, `unselect`, writing a registry | object `write` on `rigger.norca.io/Registry`, and read on the Variable of its `authSecret` |
 | `install --server` of a registry module | Release `write`, Registry `read`, and read on the Variable of the registry's `authSecret` |
-| `install --server` of `builtin/<name>` or of files | Release `write` only |
+| `install --server` of files | Release `write` only |
 | `stack plan/status --server` | Release `read`; for a published stack, or one that takes anything from a registry or a bundle, also Registry `read` and read on the `authSecret` Variable of every private registry it uses |
 | `stack apply/destroy --server` | Release `write`; for a published stack, or one that takes anything from a registry or a bundle, also Registry `read` and read on the `authSecret` Variable of every private registry it uses |
 | `operation cancel` | object `write` on `rigger.norca.io/Release` in the namespace of the stack |
 | `operation follow`, the log of an operation | object `read` on `rigger.norca.io/Operation` in the namespace |
 | `bundle import --server`, deleting a bundle | object `write` on `rigger.norca.io/Registry` |
 | Listing bundles | object `read` on `rigger.norca.io/Registry` |
-| A stack's `secrets.hcl` and generated values | `read-secret` and `write-secret` in the namespace of the stack: the secrets of `secrets.hcl` and `rigger/stacks/<stack>/generated` are created in its secret store. A plan only reads them (`read-secret`) |
+| A stack's `secrets.hcl` and generated values | `read-secret` and `write-secret` in the namespace of the stack: the secrets of `secrets.hcl` and `rigger/stacks/<stack>/generated` are created in its secret store. A part that names a namespace of its own keeps its secrets and generated values there, so the token needs the same rights in that namespace. A plan only reads them (`read-secret`) |
 
 **A plan needs only the right to read.** It writes nothing, and it compares only the resources the token may
 read: a resource it may not read is shown as `update` with `Permission denied`, and nothing about it is
-answered. A resource it may read but not write is compared, and its change carries `Permission denied`:
-an apply with that token would be refused. A job it may read but not submit is compared by its diff, without
-the placements of the scheduler. An object it may not write is not compared (the dry run of an object
+answered. A resource it may read but not write is compared, and its change carries
+`not checked: the token may not write <kind>`: an apply with that token would be refused, but the plan
+is no refusal, so it exits with 2 when it has changes, as the plan of a token that may write does. A job
+it may read but not submit is compared by its diff, without the placements of the scheduler. An object it may not write is not compared (the dry run of an object
 applies the defaults and webhooks of its kind and needs `write`): it shows as `create` or `update` with
 `not compared`. So a plan in a pull request, or a [GitOps binding](/docs/gitops/stack-bindings) that only plans, works with a token that
 can't apply.

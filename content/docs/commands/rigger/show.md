@@ -17,7 +17,6 @@ norca rigger show <source> [--version constraint] [--kind module|stack] [--readm
 **The source** is that of an install:
 
 - `<namespace>/<name>`: a module or stack of the global registry, such as `norca/redis`;
-- `builtin/<name>`: a module built into the program;
 - a git address: `<repository>//modules/<name>` or `<repository>//stacks/<name>` in a registry
   repository;
 - `oci://<host>/<repository>`.
@@ -28,7 +27,6 @@ Of the source, the newest version that meets `--version` is fetched and verified
   by a key of its namespace. Its advisories are shown as warnings.
 - **An unsigned git or OCI version** is shown with a warning. A version with signatures that no key
   trusted here verifies is shown with the warning that its signature is not verified.
-- **A built-in module** is of the version the program ships; `--version` is checked against it.
 
 A name of the global registry is a module, unless the registry lists only a stack of that name.
 The directory `stacks/<name>` of a git address is a stack. `--kind` decides when needed.
@@ -67,7 +65,7 @@ Warnings are written to standard error.
 ```shell
 $ norca rigger show norca/redis
 $ norca rigger show norca/nats --version "~> 2.0" --readme
-$ norca rigger show builtin/redis --json
+$ norca rigger show norca/redis --json
 $ norca rigger show acme/data-platform --kind stack
 $ norca rigger show github.com/acme/rigger-modules//modules/web
 ```

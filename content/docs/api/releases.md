@@ -298,7 +298,9 @@ anything.
 | `NO`             | object `read` on `rigger.norca.io/Release` |
 
 The body and the response are those of [install or upgrade](#install-or-upgrade-release); the
-`Changes` carry the job diffs.
+`Changes` carry the job diffs. An ACL policy is validated as its apply validates it (its name, its
+rules, a `job_acl` with a job and no namespace): what the apply would refuse is the `Error` of its
+change.
 
 A plan compares only the resources the token may read: one it may not read is `update` with the `Error`
 `Permission denied`, and nothing about it is answered. One it may read but not write is compared, and its

@@ -61,10 +61,22 @@ rigger stack destroy                    # uninstall every release of the stack
 
 - **The stack owns its releases** (by its namespace and name, recorded in `spec.owner` of each).
   `apply` installs and upgrades them in the order of their references, waiting for each; a release
-  whose digest did not change is left alone.
+  whose digest did not change and whose resources did not drift is left alone.
+- **A drifted release is an upgrade.** The plan asks the servers for the drift of each unchanged
+  release; one that drifted is shown as `upgrade (drifted)` with what drifted, and the apply writes it
+  again.
+- **The digest of a release** covers the module, the values converted to the types of the variables
+  (`--var size=1` and `size = 1` are the same), the rendered resources, and `atomic` and
+  `max_history`; not `wait` and `timeout`. The values a revision records are typed the same way. A new
+  version of Rigger that renders a resource otherwise upgrades its release once.
 - **`--prune`** uninstalls the releases the stack owns whose `module` block is gone. A block with
-  `enabled = false` is not gone: its release stays installed.
-- **`destroy`** uninstalls every release of the stack, in the reverse order of an apply.
+  `enabled = false` is not gone: its release stays installed. A release to remove is a change of the
+  plan only with `--prune`.
+- **`destroy`** uninstalls every release of the stack, in the reverse order of an apply, and prints
+  `remove <namespace>/<name>: done` for each. A release that is gone already counts as done, for a
+  prune too.
+- **Ctrl-C** stops an apply or a destroy of the program before its next release; the release being
+  written finishes (up to its timeout and one more minute). A second Ctrl-C ends the program at once.
 - **Rollback is per release:** `rigger release rollback <name>` rolls back one release of a stack;
   the next `stack apply` brings it to what the stack says again.
 
@@ -81,6 +93,15 @@ release apps/web belongs to the stack apps/other: it is taken over only when ask
 release** in the web UI) takes it over. An apply takes over only what its plan showed; a release that
 became another's after the plan is refused.
 
+**A resource has one owner too.** A release renamed in a stack keeps the ID of its job, which the
+release of the old name still owns. The plan shows such a change as
+`job web: update (taken over from release apps/old, with --adopt)`; `stack apply --adopt` and
+`install --adopt` take the resource over, and without the flag nothing is applied:
+
+```plaintext
+release apps/app takes over job web of release apps/old: it is taken over only when asked to (adopt; the flag --adopt)
+```
+
 ## Tests
 
 The `test` hooks of a release (batch jobs with `hook { on = ["test"] }`) run on request: from the page
@@ -92,8 +113,9 @@ release (`status.lastTest`) and its event log. See [hooks and tests](/docs/rigge
 After every apply the servers record a hash of the content of each resource. `rigger release status`,
 `rigger stack status` and a check on the leader every 5 minutes compare the live resources with it:
 a resource that was changed or deleted outside the release sets the condition `Drifted` and publishes
-a `ReleaseDrifted` event. **Drift is never corrected on its own**: upgrade or roll back to apply the
-release again. The web UI shows the drift on the page of each release and stack.
+a `ReleaseDrifted` event. **Drift is never corrected on its own**: `rigger stack plan` shows a
+drifted release as an upgrade and `rigger stack apply` writes it again, or roll it back. The web UI
+shows the drift on the page of each release and stack.
 
 ## The program or the servers
 
@@ -103,7 +125,7 @@ Both send the same resources through the release API with the caller's token.
 | | The program (default) | The servers (`--server`, `RIGGER_SERVER=1`) |
 | --- | --- | --- |
 | Commands | all | `install`, `stack plan`, `apply`, `status`, `destroy`, `bundle import` |
-| Sources | every kind, with the credentials of the machine | registered sources only: registries of the cluster at their last sync, built-in modules, bundles, the files sent |
+| Sources | every kind, with the credentials of the machine | registered sources only: registries of the cluster at their last sync, bundles, the files sent |
 | A directory | read on the machine | sent as files (`./modules/...` of a stack too) |
 | A stack apply | the program applies release after release and must keep running | an operation on the leader; the program follows its log; Ctrl-C cancels before the next release, a second Ctrl-C leaves it running |
 | Admission sees | `serverRendered = false` | `serverRendered = true` (unless only a bundle vouches for the content) |
@@ -129,7 +151,7 @@ norca rigger operation cancel platform-20261122-140938-a847
 ```
 
 With `--server`, `install` takes `<namespace>/<name>` of the global registry, `<name> --registry <registry>`
-of another registry of the cluster, `builtin/<name>`, or a directory (sent as files). A git or `oci://`
+of another registry of the cluster, or a directory (sent as files). A git or `oci://`
 address is refused in this mode: register its repository as a registry, or install without `--server`.
 
 ## Atomic installs

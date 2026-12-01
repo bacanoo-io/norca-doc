@@ -369,6 +369,13 @@ What to look for:
   ```
 
   See [runtime references](/docs/rigger/expressions-and-functions#runtime-references).
+- **A runtime value is not known at install time, so the module can't read it**: it can't be compared
+  (`runtime_env("NORCA_DC") == "dc1"` is an error) or given to a function that reads its text
+  (`upper`, `coalesce`, `contains`, ...). It goes as it is into a string, a list, a map or an encoder.
+  The values a revision records leave runtime values out. See
+  [runtime values are not read](/docs/rigger/expressions-and-functions#runtime-values-are-not-read).
+- A task template with delimiters of its own (`left_delimiter = "[["`) gets its runtime references
+  written with them.
 
 ## 6. A Variable with a secret item
 
@@ -573,7 +580,9 @@ rigger install github.com/acme/my-registry//modules/web --version "~> 0.1" --nam
 
 A stack names the repository as a registry and the module as `<registry>/web`; see
 [writing a stack](/docs/rigger/writing-a-stack). An OCI registry is the other way to publish:
-`rigger module publish modules/web --to oci://registry.example.com/acme/web`.
+`rigger module publish modules/web --to oci://registry.example.com/acme/web` validates the module and
+pushes the commit of `HEAD` (sign it with `rigger key sign` first; `--key` is refused with `--to`). See
+[publishing to an OCI registry](/docs/rigger/publishing#publishing-a-module-to-an-oci-registry).
 
 ## 13. Get it listed in the global registry
 

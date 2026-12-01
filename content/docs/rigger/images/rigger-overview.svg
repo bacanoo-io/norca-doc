@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1000" width="1200" height="1000" role="img" aria-labelledby="t1 d1">
   <title id="t1">How the parts of Rigger build on each other</title>
-  <desc id="d1">Four layers: the sources of modules and stacks (the global registry, the Norca registry, git registries, OCI, directories, built-in modules and bundles); who fetches and evaluates them (the rigger program or norca rigger, and Rigger on the servers); what is installed (modules, stacks, releases through the release API); and the objects a release applies in a fixed order.</desc>
+  <desc id="d1">Four layers: the sources of modules and stacks (the global registry, the Norca registry, git registries, OCI, directories and bundles); who fetches and evaluates them (the rigger program or norca rigger, and Rigger on the servers); what is installed (modules, stacks, releases through the release API); and the objects a release applies in a fixed order.</desc>
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#8a887f"/>
@@ -59,7 +59,7 @@
   <text class="b" x="908" y="154">Other sources</text>
   <text class="m" x="908" y="180">oci://host/repository</text>
   <text class="s" x="908" y="206">directories, <tspan class="m">./modules/x</tspan></text>
-  <text class="m" x="908" y="230">builtin/&lt;name&gt;</text>
+  <text class="m" x="908" y="230">dir:///path</text>
   <text class="s" x="908" y="254">bundles <tspan class="m">.riggerbundle</tspan></text>
   <text class="s" x="908" y="278">for a closed network</text>
 
@@ -85,7 +85,7 @@
   <text class="s" x="678" y="456">--server, the install API, the web UI catalog</text>
   <text class="s" x="678" y="482">registries of the cluster, synced on request:</text>
   <text class="m" x="678" y="506">rigger.norca.io/Registry, global</text>
-  <text class="s" x="678" y="532">built-in modules, imported bundles, files sent</text>
+  <text class="s" x="678" y="532">imported bundles, files sent</text>
   <text class="s" x="678" y="562">a stack apply runs as an Operation</text>
 
   <!-- 3 Installed -->

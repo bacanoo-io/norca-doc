@@ -2,7 +2,7 @@
 title: "Registries and sources"
 linkTitle: "Registries and sources"
 weight: 10
-description: "Where Rigger takes modules and stacks from: the global registry and its entries, registry repositories, git, OCI, directories and built-in modules, credentials, the registries of a cluster and their sync, searching, the cache, and bundles for a network without access to the sources."
+description: "Where Rigger takes modules and stacks from: the global registry and its entries, registry repositories, git, OCI and directories, credentials, the registries of a cluster and their sync, searching, the cache, and bundles for a network without access to the sources."
 ---
 
 ## The global registry
@@ -57,6 +57,15 @@ An entry lists, for each version, where its source is and what it must be:
   fixes it.
 - The global registry fails closed: when its index is reached and can't be read, nothing of it is
   installed.
+- **The files of the index carry their `format`**, a field left out for format 1. A reader (the
+  program, the servers) ignores a field it does not know, and refuses a file of a newer format, file by
+  file: `rigger search` leaves such an entry out with a warning, the servers log it, and only an install
+  of that entry fails. `rigger index update` and `index check`, which write and check the files, refuse
+  unknown fields.
+- **A namespace names its repositories by https** (`http://` only on this machine), and each version
+  names one of them.
+- A name of the global registry is lower case letters, digits and dashes: `my_ns/web` is no address of
+  it.
 - **`RIGGER_GLOBAL_REGISTRY`** points the program to another registry of this shape: a git address
   (a mirror) or a directory (a checkout). The servers read the source of their registry `global`.
 
@@ -74,6 +83,7 @@ stacks/<name>/          a published stack; tag <name>/v<version>
 
 - A stack names it with a `registry` block and its modules as `<registry>/<name>`; without a stack, a
   module of it is `<repository>//modules/<name>` (`rigger show github.com/acme/modules//modules/web`).
+  The `source` of a `registry` block is the repository itself: an address with `//<dir>` is refused.
 - **Its versions are its tags.** A version is read at the commit of its tag, and a child module
   (`../lib/placement`) at the same commit.
 - Signed or not: the program installs an unsigned version with a warning; a `trust` block of a stack
@@ -92,7 +102,6 @@ from.
 | A git repository | `github.com/acme/modules//modules/web`, `https://git.example.com/acme/modules//modules/web` | yes | the same: only a registered repository |
 | An OCI repository | `oci://registry.example.com/acme/web` | yes | no |
 | A directory | `./modules/web` of a stack, `rigger install ./web`, `dir:///srv/modules/web` | yes | only as files sent with the stack or the install |
-| A built-in module | `builtin/redis` | yes | yes |
 | A bundle | imported with `rigger bundle import` | yes, from the cache | yes, imported into the cluster |
 
 When the servers can't read a source, the request is refused with what to do:
@@ -105,16 +114,23 @@ register it (norca object apply of a rigger.norca.io/Registry of the type git wi
 
 ## Git, OCI and credentials in the program
 
-- **Git repositories are read without the `git` program**, so the credential helpers and
-  `~/.ssh/config` of git do not apply. An `ssh://` or `user@host:path` repository authenticates with
-  the keys of the ssh agent and the known hosts of the user (`SSH_KNOWN_HOSTS`, else
-  `~/.ssh/known_hosts`); an https repository with the credentials of its host, else anonymously. A
-  repository on the local file system (`file://` or an absolute path) is read where it is.
-- **OCI repositories** hold a module as one layer (at most 256 MiB), tagged with its version;
-  `rigger module publish --to oci://...` pushes one.
-- **An address carries no credentials**: `https://user:token@host/...` is refused, in a stack, a lock
-  file, an index entry and a registry of the cluster alike. Addresses are written into lock files and
-  release records and shown in errors.
+- **Git repositories are read without the `git` program**, so the credential helpers of git do not
+  apply. An `ssh://` or `user@host:path` repository authenticates with the keys of the ssh agent and
+  the known hosts of the user (`SSH_KNOWN_HOSTS`, else `~/.ssh/known_hosts`). `~/.ssh/config` gives
+  the host name and the port of a host alias (`Hostname`, `Port`), nothing else of it applies. An
+  https repository uses the credentials of its host, else it is read anonymously. A repository on the
+  local file system (`file://` or an absolute path) is read where it is.
+- **The servers use none of the ssh configuration of their process**: no `~/.ssh/config`, no agent.
+  They read an ssh repository only with the credentials of a registry; one without them is refused.
+- **OCI repositories** hold a module as one layer, tagged with its version, bounded as a fetched
+  commit is; `rigger module publish --to oci://...` pushes one.
+- **The OCI client goes nowhere nearer to this machine than the registry**: a token service, a
+  redirect or an upload at a private, link-local or loopback address is refused, unless the registry
+  itself is on such an address (a registry of the local network may send you to the local network).
+  The token request follows no redirect, and a redirect from https to http is refused.
+- **An address carries no credentials**: `https://user:token@host/...` and an address with a query
+  (`?token=...`) are refused, in a stack, a lock file, an index entry and a registry of the cluster
+  alike. Addresses are written into lock files and release records and shown in errors.
 - **A credential goes to its host only, over https** (http on localhost). The program has two places
   for them; the first wins:
 
@@ -183,7 +199,6 @@ The object, its status and the API are described in [Rigger Registries](/docs/ap
 rigger search                                   # the global registry
 rigger search nats --kind module
 rigger search --category database --json
-rigger search --registry builtin                 # the modules built into the program
 rigger search --registry github.com/acme/rigger-modules
 rigger show norca/nats --version "~> 2.0" --readme
 ```
@@ -194,10 +209,32 @@ servers synced, use `rigger registry search <registry>`.
 
 ## The cache
 
-The program keeps fetched repositories, trees and registries in `RIGGER_CACHE_DIR`, else `rigger` in
-the user's cache directory (`~/.cache/rigger` on Linux). **The cache serves a version the lock file
-pins when its source can't be reached**, checked against the same digest; it is never used to get
-round a refusal. Each server keeps its own cache in `<data_dir>/server/rigger/cache`.
+The program keeps what it fetches in `RIGGER_CACHE_DIR`, else `rigger` in the user's cache directory
+(`~/.cache/rigger` on Linux): mirrors of repositories, the trees of the commits and the OCI layers it
+used, the index of the global registry, imported bundles. Each server keeps its own cache in
+`<data_dir>/server/rigger/cache`.
+
+- **The cache serves a version the lock file pins when its source can't be reached**, checked against
+  the same digest; it is never used to get round a refusal.
+- **A tree is checked on use**: its digest is recorded when it is extracted and compared the first
+  time a run uses it. A tree that changed is extracted again (or, without the source, not served).
+  This protects against corruption and a copy cut short; the digests of the lock file and the
+  signatures protect against a writer of the cache.
+- **The program cleans on its own** only the trees of the index it no longer uses (unused for an hour)
+  and what a killed run left (temporary entries of a day ago).
+- **`rigger cache clean`** also removes the trees of commits and the OCI layers, which are extracted
+  again when they are needed, and keeps the mirrors and the bundles. **`--all`** removes everything:
+  every repository is cloned again, every bundle has to be imported again. A run that uses the cache
+  while it is cleaned may fail.
+
+```shell
+rigger cache clean          # keeps the mirrors and the bundles
+rigger cache clean --all    # everything
+```
+
+- **On Windows**, a file whose name Windows can't hold (`aux`, `a:b`, a name ending with a dot) is
+  left out of the tree; the module that has it fails and names the file, the other modules of the
+  repository load.
 
 ## Bundles
 
@@ -218,6 +255,9 @@ rigger bundle import shop.riggerbundle --server          # into the cluster, for
   digest its manifest names), kept in an object store of the system bus (within
   `bus.rigger_bundles_max_bytes`), and unpacked by the leader before it plans. At most 64 MiB, 1000
   modules, 512 MiB unpacked.
+- **A bundle carries git sources and the global registry only**: `bundle create` refuses a stack with a
+  module of an OCI registry (`oci://`), naming its releases.
+- `rigger bundle inspect` reads only the manifest; `bundle import` unpacks the bundle as it reads it.
 - **A module of the global registry installs from a bundle without the index.** The keys of its
   namespace come with the index, so then the digest of the lock file and the `trust` of the stack are
   what is checked; the release is admitted as a client's (`serverRendered` is false).

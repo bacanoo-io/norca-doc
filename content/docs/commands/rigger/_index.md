@@ -16,7 +16,8 @@ Usage: `norca rigger <command> [arguments] [flags]`
 
 **A flag is written `--name`; the one-dash form `-name` is read the same**, and flags may come before or
 after the arguments of a command. The short flags are `-f` (`--values`, a file of values) and `-o`
-(`--output`).
+(`--output`). **An argument too many, or a flag the command does not use, is an error** (`--prune
+does nothing for stack sync`), never ignored.
 
 `norca rigger help` prints the commands, grouped by what they are for, under a header with the version.
 The following commands are available:
@@ -40,6 +41,8 @@ The following commands are available:
   flags and examples (also `rigger <command> --help` or `-h`, and the same under `norca rigger`).
 - `rigger help environment` - Print the variables of the environment the commands read
 - `rigger completion` - Write the shell completion script (the `rigger` program only; see below)
+- `rigger cache clean` - Remove from the cache what is extracted again when it is needed; `--all`
+  removes everything in it. See [the cache](/docs/rigger/registries#the-cache).
 
 The `rigger` program also has two generators, which `norca rigger` does not have:
 
@@ -67,7 +70,7 @@ These flags may be given anywhere:
 
 The standalone `rigger` program writes a completion script for bash, zsh, fish and PowerShell. It
 completes the commands and the flags, and the values of `--kind` (`module`, `stack`), of `--registry`
-of `search` (`global`, `builtin`), of `--category`, `--log-level` and `--log-format`, and the
+of `search` (`global`), of `--category`, `--log-level` and `--log-format`, and the
 `module|stack` word of `registry select` and `registry unselect`. `norca rigger` has no completion.
 
 ```shell
@@ -94,10 +97,12 @@ A stack names the source of each module:
 - `<namespace>/<name>` that names no registry of the stack is a module of the global registry,
   `github.com/bacanoo-io/norca-global-registry`, or of `RIGGER_GLOBAL_REGISTRY` (a git address or a
   directory).
-- Git repositories are read without the `git` program, so the credential helpers and `~/.ssh/config`
-  of git do not apply. An `ssh://` or `user@host:path` repository authenticates with the keys of the
-  ssh agent and the known hosts of the user (`SSH_KNOWN_HOSTS`, else `~/.ssh/known_hosts`); an https
-  repository with the credentials of its host, else anonymously.
+- Git repositories are read without the `git` program, so the credential helpers of git do not
+  apply. An `ssh://` or `user@host:path` repository authenticates with the keys of the ssh agent and
+  the known hosts of the user (`SSH_KNOWN_HOSTS`, else `~/.ssh/known_hosts`); `~/.ssh/config` gives
+  only the host name and the port of a host alias. An https repository uses the credentials of its
+  host, else it is read anonymously.
+- Rigger has no built-in modules: `builtin/<name>` is refused.
 - **A credential goes to its host only, over https**: those of [`rigger login`](/docs/commands/rigger/login),
   else the ones of the environment below.
 
@@ -106,8 +111,8 @@ A stack names the source of each module:
 | Variable | Meaning |
 | --- | --- |
 | `NORCA_ADDR`, `NORCA_TOKEN` | The cluster and the ACL token. |
-| `NORCA_NAMESPACE` | The default of `--namespace` of the stack commands. |
-| `RIGGER_SERVER` | `1` sends the commands that have `--server` to the servers. |
+| `NORCA_NAMESPACE` | The default of `--namespace` of every command that has it. |
+| `RIGGER_SERVER` | `1` (or `true`) sends the commands that have `--server` to the servers. A value that is neither true nor false (`1`, `true`, `0`, `false`) is an error. |
 | `RIGGER_VAR_<name>` | The value of a variable, as `--var name=value` gives it; a `--var` wins over it. A name that is no variable is a warning. |
 | `RIGGER_GIT_HOST`, `RIGGER_GIT_USERNAME`, `RIGGER_GIT_PASSWORD` | The credentials of the git sources of one host. |
 | `RIGGER_OCI_HOST`, `RIGGER_OCI_USERNAME`, `RIGGER_OCI_PASSWORD` | The credentials of the OCI sources of one host. |
@@ -122,7 +127,7 @@ A password in the environment without its `_HOST` is an error.
 
 ```shell
 $ norca rigger install ./my-module --name web
-$ norca rigger install builtin/redis --name cache
+$ norca rigger install norca/redis --name cache
 $ norca rigger release status web
 $ norca rigger search redis
 $ norca rigger show norca/redis

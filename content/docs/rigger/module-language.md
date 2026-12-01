@@ -8,7 +8,8 @@ description: "Every file, block and attribute of a Rigger module: metadata.hcl w
 A module is a directory. **Every file is named after what it holds**, and a file or a directory that
 is not in the table below is an error ("Unknown file", "Unknown directory"). Files and directories
 whose name starts with a dot are not part of the module: the tree digest leaves them out and nothing
-of the language reads them (`.rigger-signatures/` holds the signatures for that reason).
+of the language reads them (`.rigger-signatures/` holds the signatures for that reason). A symbolic
+link is refused ("not a regular file or directory: a symbolic link is not read, it may lead outside").
 
 | File | Holds |
 | --- | --- |
@@ -19,8 +20,8 @@ of the language reads them (`.rigger-signatures/` holds the signatures for that 
 | `outputs.hcl` | `output` blocks. |
 | `<name>.<kind>.hcl` | One resource (table below). |
 | `files/...` | Data files, read with `file()`; `*.tftpl` files are templates for `templatefile()`. Any depth. |
-| `examples/*.vars.hcl` | Values of variables, evaluated by `rigger module validate`. |
-| `tests/*.riggertest.hcl` | `test` blocks, run by `rigger module test`. |
+| `examples/*.vars.hcl` | Values of variables, evaluated by `rigger module validate`. Any other file of `examples/`, at any depth, is kept and not read. |
+| `tests/*.riggertest.hcl` | `test` blocks, run by `rigger module test`. Any other file of `tests/`, at any depth, is kept and not read. |
 | `README.md`, `CHANGELOG.md`, `LICENSE`, `NOTICE` | Documentation. `rigger show --readme` and the catalog show the README. |
 | `icon.png` | The icon of the catalog: a PNG of 64 by 64 pixels, at most 32 KiB. |
 
@@ -98,7 +99,9 @@ ui {
   servers: a release of the stack, or one deployed in the namespace, must be of that module (by its
   name, or by `source`) at a version that meets `version`. `when` names a variable (`backup.enabled`
   or `var.backup.enabled`); the requirement counts only when it is not `false`, `null` or `""`.
-  Otherwise: "Required module missing".
+  Otherwise: "Required module missing". The `version` and the `when` are checked when the module
+  loads: a `version` that is no constraint, or a `when` that names no variable of the module, is
+  "Invalid requirement".
 - **`ui.tab`** blocks are the tabs of the install form, in order: `label` and `icon`. Variables name
   their tab in their own `ui` block.
 
@@ -154,8 +157,8 @@ Every attribute is optional; all that are given must hold.
 | `min_items`, `max_items` | list, set, map | the number of items is within the bounds |
 | `unique` | list | `true`: the items differ |
 | `unique_by` | list of objects | the attribute of that name differs between the objects |
-| `one_of` | any | the value is one of the list |
-| `item_of` | list | every item is one of the list |
+| `one_of` | any | the value is one of the list; a list, set or map value matches a candidate of its type |
+| `item_of` | list | every item is one of the list (lists, sets and maps among the items too) |
 | `key_pattern` | map | every key matches the regular expression |
 | `attribute "<name>" { ... }` | object, list of objects | the attribute of the object (of each object) meets the nested rules |
 | `item { ... }` | list, set, map | every item meets the nested rules |
@@ -261,12 +264,21 @@ The body of a resource block is the object as Norca reads it, with Rigger's expr
   only here, as an item.
 - **`kind`** and **`object`**: an object kind and a custom object, decoded by the same parser as
   `norca object-kind apply` and `norca object apply`.
-- **`namespace`**, **`quota`**, **`admission`**, **`external`**: the fields of the namespace, the quota
-  specification, the admission policy and the external service, as their own files of Norca have
-  them.
+- **`quota`** and **`external`**: a quota specification and an external service in Norca's own file
+  formats, those of `norca quota init` and `norca service apply`, decoded by Norca's parsers. The text
+  of a quota can't hold `${` or `%{` (its parser has no escapes for them).
+- **`namespace`**, **`admission`**: the fields of the namespace and the admission policy, as their own
+  files of Norca have them. Where a kind has one nested block (`job_acl` of a policy), a `dynamic`
+  block of one item works as well, so the block can be written under a condition.
 
 A `name` (`path` for a Variable, `id` for a job) left out is the label of the block; a `namespace` left
-out is the namespace of the release.
+out is the namespace of the release. A `job_acl` that names a job and no namespace binds the job in the
+namespace of the release.
+
+**Every evaluation checks each resource as the host takes it into a release**: `rigger module
+validate`, `render`, `test`, `stack validate`, publishing and the index refuse a resource that a plan
+would refuse ("Resource not taken by the host"), such as an unknown attribute of a Variable. ACL
+policies are checked by the plan of a release as by its apply.
 
 ### Meta-arguments
 
@@ -281,8 +293,9 @@ Every resource block takes these, which Rigger removes before the object is deco
 
 `count` and `for_each` exclude each other. The value of a meta-argument must be known at install time
 and not sensitive. **A copy of `count` or `for_each` sets its own name** (`name`, `path` or `id`),
-since the label is the same for all. In tests and outputs a resource with `count` is a list, one with
-`for_each` an object by key.
+since the label is the same for all. Two jobs of a release with one ID in one namespace are an error
+("Duplicate job ID"): give each copy of a job its own `id`. In tests and outputs a resource with
+`count` is a list, one with `for_each` an object by key.
 
 ### hook
 
@@ -301,9 +314,9 @@ job "smoke-test" {
 ```
 
 `on` takes `pre-install`, `post-install`, `pre-upgrade`, `post-upgrade`, `pre-delete`, `post-delete` and
-`test`. A hook is a batch or sysbatch job; a `hook` block on another resource is an error. Rigger
-writes the block into the job's meta (`pack.hook`, `pack.hook_weight`, `pack.hook_timeout`,
-`pack.hook_delete`), which the servers read. See [hooks and tests](/docs/rigger/releases#hooks-and-tests).
+`test`. `timeout` is a duration above zero. A hook is a batch or sysbatch job; a `hook` block on another
+resource is an error. Rigger writes the block into the job's meta (`pack.hook`, `pack.hook_weight`,
+`pack.hook_timeout`, `pack.hook_delete`), which the servers read. See [hooks and tests](/docs/rigger/releases#hooks-and-tests).
 
 ## outputs.hcl
 
@@ -314,6 +327,9 @@ output "service" {
   sensitive   = false
 }
 ```
+
+Two `output` blocks of one name are an error ("Duplicate output"), and so are two `check` blocks of
+`locals.hcl`.
 
 Outputs are read by a stack (`module.<release>.<output>`), by a parent module, by tests
 (`output.<name>`), and printed by `rigger module render`.
@@ -354,8 +370,11 @@ test "<name>" {
 
 An assertion reads `var.*`, `rigger.*`, `resource.<block>.<name>` (the block as written: `job`,
 `policy`, `variable`, `kind`, ...; a job as Norca decodes it) and `output.<name>`, and may call the
-functions of a module. `rigger module test` runs every test of `tests/` without a cluster and names
-each failed assertion with its message.
+functions of a module. It reads what the module rendered, so a runtime value is a known text there: an
+assertion may compare it (`contains(resource.job.web.group.web.task.web.config.args, "-leader")`)
+although the module itself may not. `expect_error` is a text that one of the errors must hold; an empty
+one is an error (leave it out to expect none). `rigger module test` runs every test of `tests/` without a
+cluster and names each failed assertion with its message.
 
 ## Limits of a module
 
@@ -367,4 +386,6 @@ each failed assertion with its message.
 | Nesting of child modules | 8 |
 | Modules of one module or stack, children counted each time they are called | 1000 |
 | Time of one evaluation | 30 seconds |
+| Steps of one evaluation | 1,000,000 |
+| Digits of a number | 1000 |
 | Signature files of a module | 64, at most 64 KiB each |

@@ -15,13 +15,16 @@ norca rigger install <source> --name <release> [--version constraint] [--namespa
 norca rigger install <module> --registry <registry> --server --name <release> [--version constraint] ...
 ```
 
-**The first argument is a directory or a source.** A path that exists, or one that starts with `.` or
-is absolute, is a directory; without an argument it is the current directory. Anything else is the
-source of a module:
+**The first argument is a directory or a source.** A path that exists, or one that starts with `./`,
+`../` or `/`, or is absolute, is a directory; without an argument it is the current directory.
+Anything else that reads as a source is the source of a module, even when a directory of its first
+part is here: `./norca/redis` is the directory, `norca/redis` the module.
 
 - `<namespace>/<name>`: a module of the global registry, such as `norca/redis`;
-- `builtin/<name>`: a module built into the program, such as `builtin/redis`;
 - a git address, or `oci://<host>/<repository>`.
+
+Rigger has no built-in modules: `builtin/<name>` is refused (`redis` is `norca/redis` of the global
+registry).
 
 Of a source, the newest version that meets `--version` is installed and verified as the modules of a
 [stack](/docs/commands/rigger/stack) are:
@@ -29,13 +32,11 @@ Of a source, the newest version that meets `--version` is installed and verified
 - **A version of the global registry** is taken only with the tree digest its index lists and signed
   by a key of its namespace. Its advisories are shown as warnings.
 - **An unsigned git or OCI version** installs with a warning.
-- **A built-in module** is of the version the program ships; `--version` is checked against it.
 
 **With `--server` the servers fetch the module themselves**, only from what they have:
 
 - `<namespace>/<name>` from the global registry;
-- `<name> --registry <registry>` from another [registry of the cluster](/docs/commands/rigger/registry);
-- `builtin/<name>` from their own built-in modules.
+- `<name> --registry <registry>` from another [registry of the cluster](/docs/commands/rigger/registry).
 
 A registry must have been synced first (`norca rigger registry sync <name>`; the global registry is
 `global`), otherwise the servers refuse the install and say so. A git or `oci://` address is refused
@@ -46,9 +47,11 @@ to the servers as files.
 
 - `--name`: The name of the release.
 
-- `--namespace`: The namespace of the release. Defaults to `default`.
+- `--namespace`: The namespace of the release. Defaults to `NORCA_NAMESPACE`, else `default`.
 
-- `--region`: The region of the release. Defaults to the region of the cluster.
+- `--region`: The region of the release. Defaults to the region of the cluster; when the cluster
+  can't tell its region, the install fails and asks for `--region` (the region is part of the release,
+  so it is never guessed).
 
 - `--version`: A version constraint (`"~> 1.2"`) for a module given by its source. Defaults to the
   newest version. Not allowed with a directory.
@@ -81,6 +84,6 @@ $ norca rigger release status test-app --namespace apps
 
 ```shell
 $ norca rigger install norca/nats --version "~> 2.0" --name nats --namespace apps
-$ norca rigger install builtin/redis --name cache --server
+$ norca rigger install norca/redis --name cache --var memory=512
 $ norca rigger install web --registry acme --name shop --server
 ```

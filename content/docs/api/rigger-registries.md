@@ -41,7 +41,7 @@ spec {
 | Field | Meaning |
 | --- | --- |
 | `type` | `global` (only the registry named `global`) or `git` (a registry repository). |
-| `source` | The git address of the registry. `ssh://` and `user@host:path` are read over ssh, as that user unless the credentials name one; `host/path` over https. **An address carries no credentials**: a user or a password in an https address (`https://user:token@host/path`, `user@host/path`) and a password in an ssh address are refused, when the registry is written and when it is fetched. The address is stored in the object, in lock files and in release records, and is shown in errors; credentials go into the Variable of `authSecret`. |
+| `source` | The git address of the registry. `ssh://` and `user@host:path` are read over ssh, as that user unless the credentials name one, only with the credentials of `authSecret` (the servers use no ssh agent and no `~/.ssh/config`); `host/path` over https. **An address carries no credentials**: a user or a password in an https address (`https://user:token@host/path`, `user@host/path`) and a password in an ssh address are refused, when the registry is written and when it is fetched. The address is stored in the object, in lock files and in release records, and is shown in errors; credentials go into the Variable of `authSecret`. |
 | `trustedKeys` | Public keys that the signatures of its versions are checked with at an install. |
 | `authSecret` | The Variable with the credentials of a private source: `username` and `password` (or `token`) for https; `ssh_private_key` and `known_hosts` (and optionally `ssh_user`, `ssh_key_passphrase`) for ssh. **Whoever writes the registry, or uses what it serves, must be able to read the Variable**: a change of a registry that has an `authSecret`, and every sync, search, read and install from it. So nobody can send the credentials of others to a source of their choosing, or read with them. |
 | `display` | How the web UI shows the registry: `catalog` (default) shows every module and stack; `selected` shows only those in `selected`. |
@@ -78,8 +78,10 @@ it is not synced until someone asks for it. Point its `source` at a mirror for a
 | --- | --- |
 | `NO` | object `write` on `rigger.norca.io/Registry`, and read on the Variable of its `authSecret` |
 
-The sync runs on the leader: it fetches the source now, checks the index (an invalid entry of the global
-registry fails the sync and names its file), resolves the selection and writes the status. A failed sync
+The sync runs on the leader: it fetches the source now, checks the index, resolves the selection and
+writes the status. An entry of the global registry the server can't read (a newer format of the index,
+a file in the wrong place) is left out of the catalog and logged with its file; the other entries are
+offered. Advisories that can't be read fail the sync, so that no blocked version is offered. A failed sync
 is an error of the call and is recorded in the status and in the event log of the object
 (`SyncFailed`); a good one is recorded as `Synced`.
 

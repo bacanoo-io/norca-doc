@@ -50,7 +50,8 @@ git push origin main web/v0.2.0
 
 **Nothing is pushed**: push the branch and the tag together. Without `--key` the version is tagged
 unsigned, with a warning: the global registry lists only signed versions. Publishing runs the `git`
-program, which must be on the `PATH` with a user name and e-mail.
+program, which must be on the `PATH` with a user name and e-mail; without it the command says so
+("module publish and stack publish without --to run the git program, which is not on the PATH").
 
 ## Publishing a module to an OCI registry
 
@@ -62,6 +63,19 @@ rigger module publish modules/web --to oci://registry.example.com/acme/web
 The module is pushed with its child modules and signatures, tagged with its version. Installs read
 it as `source = "oci://registry.example.com/acme/web"`, on the machine of the program only: the
 servers read no OCI source.
+
+- **The module is validated first**, as a publish to git validates it.
+- **Inside a git repository the commit of `HEAD` is pushed**, as a publish to git tags it; changes
+  that are not committed are refused. Outside a repository the files on disk are pushed, and so
+  without the `git` program (inside a repository without the `git` program, the files on disk too,
+  with a warning).
+- **A tag is never moved.** A version the repository holds with other content is refused ("the
+  version is tagged already; a tag is never moved, publish a new version"); the same module again
+  pushes nothing and prints `web 1.0.0 is published at oci://...:1.0.0 already`.
+- **`--key` is refused with `--to`**: sign the module before with `rigger key sign`, commit the
+  signature, and it is pushed with the module.
+- The layer leaves out every file and directory whose name starts with a dot (`.git`, `.env`), as the
+  tree digest does, but keeps `.rigger-signatures/`.
 
 ## Publishing a stack
 
@@ -75,8 +89,10 @@ git push origin main data-platform/v1.2.0
 ```
 
 `stack publish` validates the stack with its lock file (which must pin every module of a source),
-with the values of `-f` and `--var` or each file of `values/` (a variable without a default needs
-`-f`), then signs, commits and tags it.
+with the values of `-f` and `--var` or each of its value files, then **the commit of `HEAD` as a
+registry validates it**: with the committed value files only, `examples/*.vars.hcl`, since `-f` and
+`--var` are not published. A variable without a default needs a value file under `examples/` that
+gives it. Then it signs, commits and tags the stack.
 
 ## Trusting keys
 
@@ -153,11 +169,18 @@ rigger index check --dir . --base origin/main     # the files, and that a change
 
 - `index update` reads the repositories of each namespace (`namespaces/<namespace>.json`), and adds to
   the entries the versions that are tagged, signed by a key of the namespace and pass the checks.
-  `--today` sets the date they are listed on.
+  `--today` sets the date they are listed on. A namespace that fails does not stop the others: the
+  command lists what it can and exits with 1, naming each namespace that failed. A version of a
+  namespace that failed is reported as not written, never as listed. A version is listed once,
+  however its tag writes it (`1.0.0` and `1.0.0+b1` are one version).
+- **The repositories of a namespace are read over https**: a host and a path, with or without
+  `https://` (`http://` only for this machine), no user, query or fragment. A version names one of the
+  repositories of its namespace.
 - `index check` checks every file and key, that every entry belongs to a namespace, and with `--base`
   that the change since that revision only adds; the added versions (or, without `--base`, all) are
   checked against their sources: the tag, the commit, the digest, the metadata and the signatures.
 - `--replace url=path` reads a repository from a local clone.
 
 Point the program at it with `RIGGER_GLOBAL_REGISTRY=<git address or directory>`, and the servers by
-setting the `source` of their registry `global` to it.
+setting the `source` of their registry `global` to it. The format of the files is described in
+[the global registry](/docs/rigger/registries#the-global-registry).

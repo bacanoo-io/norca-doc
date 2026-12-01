@@ -13,8 +13,8 @@ their versions in the lock file `rigger.lock.hcl`. See [the stack language](/doc
 ```plaintext
 norca rigger stack sync [dir] [--upgrade]
 norca rigger stack validate [dir] [-f values] [--var name=value]
-norca rigger stack plan [dir] [-f values] [--var name=value] [--json]
-norca rigger stack apply [dir] [-f values] [--var name=value] [--prune] [--adopt]
+norca rigger stack plan [dir] [-f values] [--var name=value] [--prune] [--adopt] [--json]
+norca rigger stack apply [dir] [-f values] [--var name=value] [--prune] [--adopt] [--json]
 norca rigger stack status [dir] [--json]
 norca rigger stack destroy [dir]
 norca rigger stack publish [dir] [-f values] [--var name=value] [--key name.key]
@@ -24,23 +24,57 @@ norca rigger stack publish [dir] [-f values] [--var name=value] [--key name.key]
 | --- | --- |
 | `stack sync` | Resolves the versions of the modules of the stack, fetches and verifies them, and writes `rigger.lock.hcl`. |
 | `stack validate` | Evaluates the stack without a cluster, with each file of `values/` when none is given. |
-| `stack plan` | Shows what an apply would change. **The exit code is 2 when there are changes.** |
+| `stack plan` | Shows what an apply would change. **The exit code is 2 when there are changes, 1 when the servers would refuse a change**, 0 when there are none. |
 | `stack apply` | Plans and applies, release after release. |
 | `stack status` | Shows the releases of the stack, their revision and their drift. |
 | `stack destroy` | Uninstalls the releases of the stack. |
-| `stack publish` | Validates a stack with `metadata.hcl` and its lock file (with the values of `-f` and `--var`, or each file of `values/`), signs it, commits the signature and tags the version in its git repository. The tag is not pushed. A stack with a variable without a default is published with `-f`. |
+| `stack publish` | Validates a stack with `metadata.hcl` and its lock file (with the values of `-f` and `--var`, or each of its value files), then the commit of HEAD as a registry validates it: with the committed value files only, `examples/*.vars.hcl` of a published stack. Signs it, commits the signature and tags the version in its git repository with the `git` program. The tag is not pushed. A stack with a variable without a default needs a value file under `examples/` that gives it: `-f` and `--var` are not published. |
 
 **What a plan shows.** For each release its action (`install`, `upgrade`, `unchanged`, `remove`), and for
 an install or an upgrade the servers' dry run of it: each resource that would be created, updated or
-deleted. A change the servers would refuse carries a `refused:` line with their reason (a resource the
-token may not write, a job with policies the token does not hold, a resource they reject), so a bad
-resource is found before any release of the stack is applied. A job that changes shows the fields that
-change (`group web: Count: "1" -> "3"`); the values of its `Env` and `Template` are not shown. A new
-release whose namespace does not exist yet (the stack creates it, or a stack applied before it does) is
-shown as created, without checks, with a warning.
+deleted, with `in <namespace>` when it is not in the namespace of the release. A change the servers
+would refuse carries a `refused:` line with their reason (a job with policies the token does not hold,
+a resource they reject), so a bad resource is found before any release of the stack is applied. A job
+that changes shows the fields that change (`group web: Count: "1" -> "3"`); the values of its `Env` and
+`Template` are not shown. What the servers say of a release comes as `warning:` lines: a new release
+whose namespace does not exist yet (the stack creates it, or a stack applied before it does) is shown as
+created, without checks, with such a warning.
+
+```plaintext
+stack platform, region eu
+  ~ db     data  upgrade (drifted)  postgres 1.4.0
+      drifted job db: modified
+  ~ web    shop  upgrade            web 2.1.0
+      job web: update (taken over from release shop/old-web, with --adopt)
+        group web: Count: "1" -> "3"
+  secret admin  data  create
+```
+
+- **A drifted release is an upgrade**: a release whose digest did not change but whose resources
+  drifted is shown as `upgrade (drifted)` with what drifted, and the apply writes it again.
+- **A resource another release owns** (a release renamed in the stack keeps the ID of its job) is
+  shown as `taken over from release <namespace>/<name>, with --adopt`.
+- **A release to remove** is a change only with `--prune`; without it the line says `(with --prune)`.
+- **Secrets** are shown with their namespace and what the apply does with them (`create`, `keep`,
+  `overwrite`); a secret with `overwrite` whose items are those of the store is kept, not written again.
+
+**Exit codes of a plan:** 0 when nothing would change, 2 when something would, and 1 when the servers
+would refuse a change (a `refused:` line) or on an error. **`stack apply` of a plan the servers would
+refuse applies nothing.** A change the token may read but not write is no refusal: it shows
+`not checked: the token may not write <kind>`, and the plan exits with 2 (see
+[permissions](/docs/rigger/permissions)).
 
 Every command but `sync` and `publish` takes, instead of a directory, a **published stack**:
-`<namespace>/<name>` of the global registry or a git address, with `--version`.
+`<namespace>/<name>` of the global registry or a git address, with `--version`. Nothing records the
+version a run took: **`--version` is the pin**, and an exact version (`"1.2.3"`) runs that version each
+time. A version of the global registry is taken only listed and signed by a key of its namespace; a
+version of a git repository that no key signed is taken with a warning.
+
+An argument is a directory when it is there or starts with `./`, `../` or `/`; else one that reads as a
+source is a published stack (`./acme/data-platform` is the directory, `acme/data-platform` the stack).
+
+**Ctrl-C** stops an apply or a destroy of the program before its next release: the release being written
+finishes (up to its timeout and one more minute). A second Ctrl-C ends the program.
 
 With `--server` (or `RIGGER_SERVER=1`), `plan`, `apply`, `status` and `destroy` go to the servers of the
 cluster, which fetch and evaluate. An apply or a destroy runs there as an operation whose log the
@@ -57,17 +91,23 @@ running.** See [`rigger operation`](/docs/commands/rigger/operation) and
   `'tags=["a", "b"]'`. An environment variable `RIGGER_VAR_<name>` gives a value the same way; a
   `--var` wins over it.
 
-- `--json`: `plan` and `status`: write the plan or the status as JSON.
+- `--json`: `plan` and `status`: write the plan or the status as JSON. Each release of a plan has its
+  `warnings`, `drift` and `changes` (with the `namespace` and the `owner` of a resource), and each
+  secret its `namespace`. `apply`: write one document after the apply, `{"plan", "outcomes"}`, with
+  `--server` `{"operation", "plan", "outcomes"}`; a plan the servers would refuse is written with no
+  outcomes.
 
-- `--prune`: `apply`: uninstall the releases the stack owns and no longer has.
+- `--prune`: `apply`: uninstall the releases the stack owns and no longer has. `plan`: count such a
+  release as a change.
 
-- `--adopt`: `apply`: take over releases that another manager applied or another stack owns. Without
-  it such an apply is refused.
+- `--adopt`: `apply`: take over releases that another manager applied or another stack owns, and the
+  resources of a release that another release owns. Without it such an apply is refused and nothing
+  is applied.
 
 - `--upgrade`: `sync`: take the newest version that meets each constraint, not the locked one.
 
 - `--version`: A published stack: the version constraint (`"~> 1.2"`). Without it the newest version
-  is taken.
+  is taken. It is the pin of the run: an exact version runs that version each time.
 
 - `--key`: `publish`: the private key the version is signed with. Its password is read from
   `RIGGER_KEY_PASSWORD`.

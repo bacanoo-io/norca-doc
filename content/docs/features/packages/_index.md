@@ -160,7 +160,7 @@ The complete command list is in the [`norca rigger` reference](/docs/commands/ri
 - **A registry is synced only when someone asks for it** (`norca rigger registry sync`, **Sync** in
   the web UI). A newer version is not offered until the next sync.
 - **`norca rigger install` takes a directory or a source.** With `--server` the servers install a
-  module of a registry of the cluster they synced, or a built-in module.
+  module of a registry of the cluster they synced. Rigger has no built-in modules.
 - **A release is installed in one region.** For several regions, sync the registry and install in
   each.
 - The servers fetch only from registered sources and bundles, and read no `oci://` and no directory

@@ -18,21 +18,22 @@ The commands that talk to a cluster use the settings of the `norca` command: `NO
 
 | Flag | Meaning |
 | --- | --- |
-| `--namespace` | The namespace of a release (default `default`; for stack commands `NORCA_NAMESPACE`). A stack in a directory names its own. |
-| `--region` | The region to talk to. A stack is applied in the region of its `rigger` block. |
+| `--namespace` | The namespace of a release (default `NORCA_NAMESPACE`, else `default`, for every command that has the flag). A stack in a directory names its own. |
+| `--region` | The region to talk to. A stack is applied in the region of its `rigger` block. `install` without `--region` takes the region of the cluster, and fails when the cluster can't tell it. |
 | `--server` | Send `install`, `stack plan`, `apply`, `status`, `destroy` and `bundle import` to the servers. Default `RIGGER_SERVER`. |
 | `--log-level` | `debug`, `info`, `warn`, `error` (default `info`). |
 | `--log-format` | `text` (a tree of operations) or `json`. The log goes to standard error. |
 
 A flag is written `--name`; the one-dash form `-name` is read the same, and flags may come before or
-after the arguments. `rigger help <command>` (or `--help`) shows the flags and examples of a command,
-`rigger help environment` the environment below.
+after the arguments. An argument too many, or a flag the command does not use, is an error.
+`rigger help <command>` (or `--help`) shows the flags and examples of a command, `rigger help
+environment` the environment below.
 
 ### Environment
 
 | Variable | Meaning |
 | --- | --- |
-| `RIGGER_SERVER` | `1`: the commands that take `--server` go to the servers. |
+| `RIGGER_SERVER` | `1` or `true`: the commands that take `--server` go to the servers. A value that is neither true nor false (`1`, `true`, `0`, `false`) is an error of those commands. |
 | `RIGGER_VAR_<name>` | The value of the variable `<name>` of a module or stack: over the files of `-f`, under `--var`. A name that is no variable is a warning. Not read for a module the servers fetch. |
 | `RIGGER_GLOBAL_REGISTRY` | The global registry: a git address or a directory (default `github.com/bacanoo-io/norca-global-registry`). |
 | `RIGGER_CACHE_DIR` | The cache of fetched repositories, modules and registries (default `rigger` in the user's cache directory). |
@@ -40,14 +41,14 @@ after the arguments. `rigger help <command>` (or `--help`) shows the flags and e
 | `RIGGER_GIT_HOST`, `RIGGER_GIT_USERNAME`, `RIGGER_GIT_PASSWORD` | Credentials of the git sources of one host, when `rigger login` has none for it. |
 | `RIGGER_OCI_HOST`, `RIGGER_OCI_USERNAME`, `RIGGER_OCI_PASSWORD` | Credentials of the OCI sources of one host, likewise. |
 | `RIGGER_KEY_PASSWORD` | The password of a private key, for `key generate`, `key sign`, `module publish` and `stack publish`; empty for a key without a password. |
-| `SSH_AUTH_SOCK`, `SSH_KNOWN_HOSTS` | The ssh agent and known hosts for `ssh://` and `user@host:path` repositories (default `~/.ssh/known_hosts`). |
+| `SSH_AUTH_SOCK`, `SSH_KNOWN_HOSTS` | The ssh agent and known hosts for `ssh://` and `user@host:path` repositories (default `~/.ssh/known_hosts`). `~/.ssh/config` gives the host name and the port of a host alias (`Hostname`, `Port`), nothing else. |
 
 ### Files
 
 | File | Written by | Holds |
 | --- | --- | --- |
-| `~/.config/rigger/credentials.json` (the user's configuration directory) | `rigger login`, `rigger logout` | Credentials per host, readable by the user only. |
-| `~/.cache/rigger/` (the user's cache directory) | every fetch | Mirrors of repositories, trees of commits, registries, imported bundles. Safe to delete. |
+| `~/.config/rigger/credentials.json` (the user's configuration directory) | `rigger login`, `rigger logout` | Credentials per host, readable by the user only. A login or logout holds the lock file `credentials.json.lock` beside it, so two at once keep both changes. |
+| `~/.cache/rigger/` (the user's cache directory) | every fetch | Mirrors of repositories, trees of commits and OCI layers, the index of the global registry, imported bundles. Cleaned with [`rigger cache clean`](/docs/rigger/registries#the-cache). |
 | `<name>.key`, `<name>.pub` | `rigger key generate` | A key pair; the private key encrypted with `RIGGER_KEY_PASSWORD`. |
 | `.rigger-signatures/<key ID>.json` | `rigger key sign`, `module publish` | A signature of a module or stack. |
 | `rigger.lock.hcl` | `rigger stack sync` | The lock file of a stack. |
@@ -123,12 +124,15 @@ The Go client is `client.Releases()` and `client.Rigger()` of `github.com/bacano
 | Resources of one release | 256 | the servers |
 | Nesting of child modules | 8 | the engine |
 | Modules of a module or stack (children counted each call) | 1000 | the engine |
-| One evaluation | 30 seconds | the engine |
+| One evaluation | 30 seconds, looked at with each step | the engine |
+| Steps of one evaluation | 1,000,000 | the engine; on the servers `rigger.evaluation_max_steps` |
+| Tokens parsed in one load | one per 16 bytes of the module bound (1,048,576) | the engine |
+| A number computed or written | at most 1000 digits | the engine |
 | Signature files of a module | 64, each at most 64 KiB | the engine |
 | The icon of a module | PNG, 64 by 64 pixels, 32 KiB | the engine |
-| One fetched commit, the program | 4 GiB, 1 GiB a file, 1,000,000 files | the program |
+| One fetched commit or OCI layer, the program | 4 GiB, 1 GiB a file, 1,000,000 files | the program |
 | One fetched commit, a server | 1 GiB, 128 MiB a file, 100,000 files | [`rigger` block](/docs/configuration/rigger) |
-| A layer of an OCI source | 256 MiB | fixed |
+| What one clone or fetch writes into a mirror | 4 GiB in the program, 1 GiB on a server | the program; `rigger.fetch_mirror_max_bytes` |
 | A bundle unpacked by the program | 4 GiB | fixed |
 | A bundle imported into the cluster | 64 MiB, 1000 modules, 512 MiB unpacked | the servers |
 | The bundles of a cluster | `bus.rigger_bundles_max_bytes` (1 GiB) | the servers |
@@ -138,3 +142,20 @@ The Go client is `client.Releases()` and `client.Rigger()` of `github.com/bacano
 | One install by the servers | 10 minutes | the servers |
 | Operations kept per stack | the last 10 | the servers |
 | A search page | 50 by default, at most 500 | `--limit` |
+
+**What the limits of an evaluation count:**
+
+- **A step** is a call of a function, an item that a function returns or that a `for` expression or a
+  splat iterates over; `setproduct`, `format`, `formatlist` and `indent` are counted for what they would
+  make, before they make it. The time of the evaluation is looked at with each step, inside one
+  expression too. An evaluation past its steps fails with "it took more than 1000000 steps, the limit of
+  the engine".
+- **A `for` expression is refused where a constant is read** ("Not a constant"): in the default of a
+  variable, a file of values, `metadata.hcl` and a `show_if`. No limit of an evaluation would bound it
+  there.
+- **A number of more than 1000 digits** is an error where it is computed or given ("the number has more
+  than 1000 digits").
+- **A load parses at most one token per 16 bytes of the module bound**, so a small file can't hold a
+  very long parse ("more than N tokens to parse").
+- The steps do not bound the work inside one step over a large value, the length of strings, or the
+  memory of the process.

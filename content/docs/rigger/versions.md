@@ -23,7 +23,6 @@ written without a `v` (`1.2.0`, not `v1.2.0` or `1.2`).
 - **The global registry lists a version once and never changes it.** A faulty version gets a warning
   or, in four cases (malicious code, exposed secrets, a compromised key, a legal requirement), is
   blocked; it is answered by a newer version.
-- A built-in module (`builtin/<name>`) has the one version the program or the servers ship.
 
 ## Constraints
 
@@ -98,7 +97,6 @@ What is checked against it, and the error when it does not hold:
 | The tag still points to the locked commit. | `the tag points to another commit than the lock file records` |
 | The content has the locked tree digest. | `the content of <source> <version> is not what the lock file records (<locked>, now <digest>)` |
 | A locked signer still verifies. | `<source> <version>: the lock file records a signature of <key ID>, which no longer verifies; run rigger stack sync` |
-| A built-in module is still of the locked version. | `builtin/redis is version 0.4.2 in this program, not 0.4.1: a lock file that records 0.4.1 is written again with rigger stack sync --upgrade` |
 
 **A moved tag or other content is refused, never taken.** A version that the lock file pins is
 fetched at its commit; when its source can't be reached, the copy in the cache (or a
