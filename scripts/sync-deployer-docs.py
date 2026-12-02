@@ -101,6 +101,7 @@ GITOPS_ANCHORS = {
     ('gitops.md', 'gitops-daemon'): 'daemon',
     ('gitops.md', 'status-retries-and-pause'): 'status-and-lifecycle',
     ('gitops.md', 'signed-commits-and-tags'): 'security#signed-commits-and-tags',
+    ('gitops.md', 'unsigned-stacks'): 'stack-bindings#unsigned-stacks',
     ('workbook.md', 'a-workbook-binding-of-the-gitops-daemon'): 'workbook-watch#workbook-bindings-of-the-gitops-daemon',
     ('workbook.md', 'placement-and-proxies'): 'placement-and-proxies',
 }

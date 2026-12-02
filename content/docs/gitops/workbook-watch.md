@@ -192,8 +192,12 @@ watch {
   decrypted with the master key (`--secret-key-file`). The generated forms (`!generate:`, `!nkey-seed:`,
   `!nkey-public:`) are refused in the binding's `values` and its secrets: they are kept in the state directory of
   a plan, and the `watch` block has none. Give such a value with `!enc:` or `!file:`.
-- The binding needs a `verify` block as a [stack binding](/docs/gitops/stack-bindings#policy) does: when it
-  applies, and in `plan-only` too unless it has no webhook and `poll_interval = "off"`.
+- The binding follows the rule of a [stack binding](/docs/gitops/stack-bindings#unsigned-stacks): without a
+  `verify` block the watcher sends the stacks of a commit, to apply them or to plan what a push or the poll
+  brought, only to servers that evaluate stacks in a process of their own. It asks them
+  ([`GET /v1/rigger/info`](/docs/api/rigger-info)) before the first stack of a run, and the startup
+  configuration warns of the rule (`[WARN] watch: gitops binding ...`). A `workbook sync` of a `plan-only`
+  binding is a run by hand and asks nothing.
 - `values` and `limits` of the same file hold for the runs, as for `workbook apply`.
 
 ### Running it

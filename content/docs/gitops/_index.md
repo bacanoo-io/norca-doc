@@ -95,9 +95,11 @@ norca-deployer workbook watch --config norca-workbook.hcl --mode plan-only
 
 ## The guarantees
 
-- **Nothing is applied from an unsigned commit.** A binding that applies needs a `verify` block: the
-  commit or tag must carry a PGP signature of one of its keys. So does a binding that only plans when a
-  webhook or the poll runs it; one run only by hand needs none. See [Security](/docs/gitops/security).
+- **An unsigned commit reaches only servers that evaluate stacks in a process of their own.** With a
+  `verify` block the commit or tag must carry a PGP signature of one of its keys. Without one, a binding
+  that applies, or that only plans when a webhook or the poll runs it, asks the servers first and sends the
+  stack only when they evaluate it in a process of their own, which a stack past its limits ends instead
+  of the servers; one run only by hand asks nothing. See [Security](/docs/gitops/security).
 - **The servers decide what is in sync**, by comparing the stack with the releases of the cluster. The
   same commit applied twice changes nothing.
 - **One operation per stack at a time**, on the servers and in the controller.

@@ -285,7 +285,7 @@ policy {
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `mode` | `apply` | `apply`: the servers apply the stack, which needs a `verify` block. `plan-only`: the run stops after the plan and logs it: the releases to install, upgrade and remove, the secrets and the generated values; run by a webhook or the poll, it needs a `verify` block too |
+| `mode` | `apply` | `apply`: the servers apply the stack. `plan-only`: the run stops after the plan and logs it: the releases to install, upgrade and remove, the secrets and the generated values. Without a `verify` block, `apply`, and `plan-only` run by a webhook or the poll, need servers that evaluate stacks in a process of their own ([unsigned stacks](#unsigned-stacks)) |
 | `prune` | `false` | Uninstall the releases the stack owns and no longer has. Without it they stay and the plan says so; a stack that differs from the cluster only by such releases is in sync |
 | `poll_interval` | `60s` | How often the daemon looks at the head of the branch or tag; at least `10s`, `off` never |
 | `max_failures` | `3` | Failed runs of a commit in a row before the binding is `Degraded`; `0` never |
@@ -297,13 +297,33 @@ policy {
 | `cancel_on_shutdown` | `false` | Cancel the running operation of the binding when the daemon stops |
 | `auto_apply`, `heal` | | Keys of a [workbook binding](/docs/gitops/workbook-watch#workbook-bindings-of-the-gitops-daemon) only |
 
-**A binding with `mode = "apply"` needs a `verify` block, and so does a `plan-only` binding that a webhook
-or the poll runs.** The servers evaluate the code of a stack in their own process, to plan it as to apply it:
-a stack that exhausts its memory ends the leader, and running every push would put that within reach of
-everyone who can push. So the servers are sent only what a signed commit or tag vouches for. A `plan-only`
-binding without a webhook and with `poll_interval = "off"` runs only by hand (`apply`, `gitops run`) and needs
-no `verify`. The rule is lifted once the servers evaluate stacks in a child process of their own. See
-[Security](/docs/gitops/security).
+### Unsigned stacks
+
+**A binding with `mode = "apply"`, and a `plan-only` binding that a webhook or the poll runs, need a `verify`
+block unless the servers evaluate stacks in a process of their own.** Servers that evaluate the code of a
+stack in their own process, to plan it as to apply it, end when a stack exhausts their memory or overflows its
+call stack, and running every push would put that within reach of everyone who can push: they are sent only
+what a signed commit or tag vouches for. Norca servers that evaluate the modules and stacks of Rigger in
+[a process of their own](/docs/rigger/architecture#the-process-of-the-evaluations), with memory and time
+limits, lose only that process, and are sent an unsigned stack too.
+
+- **Validation can't know the servers**: `validate` takes such a binding and warns of the rule
+  (`[WARN] gitops binding <name>: mode apply needs a verify block with public_keys unless the servers evaluate
+  stacks in a process of their own (...), checked when the binding runs`).
+- **A run asks the servers of the region** [`GET /v1/rigger/info`](/docs/api/rigger-info), with the token and
+  the namespace of the stack, before it sends the stack, and sends it only when they report the evaluation
+  mode `process`.
+- **Anything else refuses the run, with the reason, and nothing is sent**: servers without that endpoint
+  (Norca before the evaluation in a process of its own: HTTP 404), another mode, or a question that fails (no
+  answer, no right to read releases in the namespace). The daemon records the reason as the last error of
+  the binding, which fails as any run does.
+- **The servers of a region are asked once per run**: `apply` asks once for all its bindings, a workbook
+  binding once for all its stacks, the daemon once per run of a binding.
+- **A run by hand of a `plan-only` binding** (`apply`, `gitops run`, `gitops sync` of the daemon) asks
+  nothing: a person chose the commit. A binding with a `verify` block, and a binding of a
+  [published stack](#a-published-stack) (its registry signs it), ask nothing either.
+
+See [Security](/docs/gitops/security#signed-commits-and-tags).
 
 ## Values, values files and registries
 
@@ -321,7 +341,7 @@ binding "shop" {
 
   policy {
     mode          = "plan-only"
-    poll_interval = "off"                  # run by hand only (apply, gitops run): no verify block needed
+    poll_interval = "off"                  # run by hand only (apply, gitops run): asks the servers nothing
   }
 }
 ```
@@ -388,6 +408,9 @@ other `gitops` commands that reach the cluster.
 | reports drift / heals it | `read` on the releases / `write` on them |
 
 A plan-only token can't apply: it is the safe token for a first daemon, and for the plans of pull requests.
+A binding without a `verify` block that applies, or that a webhook or the poll runs, also asks
+[`GET /v1/rigger/info`](/docs/api/rigger-info), which needs object `read` on `rigger.norca.io/Release` in the
+namespace.
 See [Permissions of Rigger](/docs/rigger/permissions#what-each-operation-needs).
 
 ## gitops run
@@ -423,13 +446,14 @@ the host of the URL: `github.com` is `github`, a host with `gitlab` or `gitea` i
 | `--prune` | Uninstall the releases the stack owns and no longer has |
 | `--var name=value` | A variable of the stack as text (repeatable); the servers convert it to the type of the variable |
 | `--verify-key-file FILE` | An armored PGP public key the commit or tag must be signed with (repeatable) |
-| `--no-verify` | Skip the signature check of the binding once; only with `--mode plan-only` |
+| `--no-verify` | Skip the signature check of the binding once: the run then applies only on servers that evaluate stacks in a process of their own ([unsigned stacks](#unsigned-stacks)); `--mode plan-only` plans on any |
 | `--adopt` | Take over releases another stack or package manager owns, for this run only |
 | `--workbook-config FILE` | A startup configuration of the workbook commands: its placement and proxies are used, and a workbook binding reads its values and limits from it |
 | `--server`, `--norca-token-env`, `--norca-ca-cert`, `--norca-insecure-skip-tls-verify` | The cluster |
 | `--norca-client-cert`, `--norca-client-key` | The client certificate the cluster asks for (default `NORCA_CLIENT_CERT`, `NORCA_CLIENT_KEY`); both or neither |
 
-- A run that applies needs `--verify-key-file`, or the `verify` block of its binding.
+- A run that applies needs `--verify-key-file`, or the `verify` block of its binding, unless the servers
+  evaluate stacks in a process of their own ([unsigned stacks](#unsigned-stacks)).
 - `--adopt` exists for the first takeover of releases installed by hand. A binding never adopts by itself:
   a push must not take over releases.
 

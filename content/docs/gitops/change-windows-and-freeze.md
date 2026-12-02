@@ -103,7 +103,7 @@ access to the daemon or a token of the cluster. `gitops pause` is the way withou
 
 - The file must be in the commit the run fetches: on the branch of the binding, inside its `subpath`.
 - A person's `workbook apply` stops for neither a window nor a freeze; it warns about a `freeze` file.
-- A binding that applies needs signed commits, so the freezing commit is signed as any other; a
+- A binding with a `verify` block needs signed commits, so the freezing commit is signed as any other; a
   `plan-only` binding plans anyway.
 
 ## Combining them

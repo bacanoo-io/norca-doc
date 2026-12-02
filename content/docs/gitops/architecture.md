@@ -39,6 +39,10 @@ sequenceDiagram
     D->>V: phase Applying
     D->>G: fetch the directory into memory (archive API, else an in-memory clone)
     D->>D: check the PGP signature of the commit or tag (verify block)
+    opt no verify block, and an apply or an unattended plan
+        D->>S: GET /v1/rigger/info (once per run and region)
+        S-->>D: evaluation mode process, else the run is refused
+    end
     D->>S: PUT /v1/rigger/stack/plan with the files and values
     S-->>D: what an apply would do to each release
     alt nothing to do
@@ -62,6 +66,9 @@ sequenceDiagram
    carries no signatures; that takes longer and more memory.
 2. **Verify.** With a `verify` block, the commit (or the annotated tag) must be signed with one of its
    PGP keys. A failure stops the run. See [Security](/docs/gitops/security#signed-commits-and-tags).
+   Without one, a run that applies or that nobody started by hand first asks the servers
+   (`GET /v1/rigger/info`) whether they evaluate stacks in a process of their own, and stops when they do
+   not ([unsigned stacks](/docs/gitops/stack-bindings#unsigned-stacks)).
 3. **Plan.** The files of the directory go to the servers with `PUT /v1/rigger/stack/plan`. The servers
    evaluate the stack, fetch the modules of registries from the registries they have synced, and answer
    what an apply would do to each release.

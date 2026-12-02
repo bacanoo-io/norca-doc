@@ -10,7 +10,7 @@ who can reach the controller, and what its tokens may do. Norca's answers, from 
 
 | Who | What stops them |
 | --- | --- |
-| Someone who can push to the repository but holds no signing key | A binding that applies, or that a webhook or the poll runs, runs only signed commits and tags |
+| Someone who can push to the repository but holds no signing key | A binding with a `verify` block runs only signed commits and tags; one without it applies, or plans what a push brings, only on servers that evaluate stacks in a process of their own |
 | Someone who can reach the daemon's webhook URL | The HMAC of each binding's `secret_key`; at worst a run of the head, which is what a poll does anyway (a replayed old push runs the head too) |
 | Someone who can reach the daemon's API | The API token; without one, only programs on the same machine |
 | A commit that tries to widen what the controller may do | What it may do (tokens, limits, value settings) is outside the repository |
@@ -52,16 +52,28 @@ flowchart LR
     Plan --> Record["Operation records<br/>repository, ref, commit, signer"]
 ```
 
-**A binding with `mode = "apply"` needs a `verify` block, and so does a `plan-only` binding that a webhook or
-the poll runs.** The servers evaluate the code of a stack in their own process, to plan it as to apply it: a
-stack that exhausts its memory ends the leader, and running every push would put that within reach of everyone
-who can push. So the servers are sent only what a signed commit or tag vouches for. A `plan-only` binding that
-runs only by hand (no webhook, `poll_interval = "off"`) needs no `verify`; the rule is lifted once the servers
-evaluate stacks in a child process of their own. A [published stack](/docs/gitops/stack-bindings#a-published-stack)
-needs none either: the servers check its signatures against the trusted keys of its registry.
+**A binding with `mode = "apply"`, and a `plan-only` binding that a webhook or the poll runs, need a `verify`
+block unless the servers evaluate stacks in a process of their own.** Servers that evaluate the code of a stack
+in their own process, to plan it as to apply it, end when a stack exhausts their memory or overflows its call
+stack, and running every push would put that within reach of everyone who can push: they are sent only what a
+signed commit or tag vouches for. Norca servers that evaluate stacks in
+[a process of their own](/docs/rigger/architecture#the-process-of-the-evaluations), bounded in memory and time,
+lose only that process when a stack goes past a limit; the operation fails, the leader goes on.
 
-`gitops run` takes `--verify-key-file` (repeatable), and `--no-verify` to skip the check of a binding once,
-which only `--mode plan-only` allows.
+- **The run asks the servers**, not `validate`: before it sends an unsigned stack it reads
+  [`GET /v1/rigger/info`](/docs/api/rigger-info) of the region, and sends the stack only when the mode is
+  `process`. Older servers (404), another mode or a failed question refuse the run, and nothing is sent. See
+  [unsigned stacks](/docs/gitops/stack-bindings#unsigned-stacks).
+- A `plan-only` binding that runs only by hand (no webhook, `poll_interval = "off"`) asks nothing.
+- A [published stack](/docs/gitops/stack-bindings#a-published-stack) needs no `verify` block either: the
+  servers check its signatures against the trusted keys of its registry.
+- **A signature is still the way to say who may change the cluster.** Without a `verify` block, everyone who
+  can push to the branch can apply through the binding's token; the process of the evaluations only keeps a
+  stack from ending the servers. Keep the `verify` block where that matters.
+
+`gitops run` takes `--verify-key-file` (repeatable), and `--no-verify` to skip the check of a binding once: the
+run then applies only on servers that evaluate stacks in a process of their own, and `--mode plan-only` plans on
+any.
 
 ### Signing with Git
 
@@ -191,7 +203,8 @@ See [Permissions of Rigger](/docs/rigger/permissions) for the rights of each res
 ## A checklist
 
 - [ ] Every binding that applies, or that a webhook or the poll runs, has a `verify` block, and the keys are of
-      people or jobs that may change the cluster.
+      people or jobs that may change the cluster; a binding without one runs only on servers that evaluate
+      stacks in a process of their own, and lets everyone who can push apply.
 - [ ] The first daemon or watcher runs `plan-only` with a read token.
 - [ ] Each binding has its own token; workbook namespaces have scoped tokens; the management token is only for
       `workbook-global`.

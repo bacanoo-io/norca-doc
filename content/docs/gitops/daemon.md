@@ -31,6 +31,13 @@ norca-deployer -c cluster-deploy.hcl gitops daemon --addr :9095 \
 On `SIGINT` or `SIGTERM` the daemon stops: it waits for the notifications under way, and leaves a
 running operation of the servers running unless the binding's `policy.cancel_on_shutdown` is set.
 
+**The daemon's runs are unattended.** A binding without a `verify` block that applies, or that a push or the
+poll runs to plan, first asks the servers of its region [`GET /v1/rigger/info`](/docs/api/rigger-info), once
+per run, and sends its stack only when they evaluate stacks in a process of their own. Otherwise the run fails
+with the reason, which is the last error of the binding in `gitops status`; nothing is sent. A `gitops sync`
+of a `plan-only` binding is a run by hand and asks nothing. See
+[unsigned stacks](/docs/gitops/stack-bindings#unsigned-stacks).
+
 ## Webhooks
 
 Point the webhook of the provider at `POST /v1/gitops/webhook` (`POST /webhook` works too).

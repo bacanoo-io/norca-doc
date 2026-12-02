@@ -20,16 +20,20 @@ state against the files.
 
 ## Configuration of a binding
 
-These are errors of `norca-deployer validate`, and of every command that reads the plan.
+These are errors of `norca-deployer validate`, and of every command that reads the plan; `[WARN]` lines are
+warnings of `validate` that refuse nothing.
 
-**`gitops binding <name>: mode apply needs a verify block with public_keys: the servers evaluate the code of a stack in their own process, so they are sent only what a signed commit or tag vouches for; ...`**
-: A binding that applies has no `verify` block. Add one with the keys of the people who may change the
-  cluster ([signed commits](/docs/gitops/security#signed-commits-and-tags)), or set `policy.mode = "plan-only"`
-  and run it by hand only.
+**`[WARN] gitops binding <name>: mode apply needs a verify block with public_keys unless the servers evaluate stacks in a process of their own (GET /v1/rigger/info reports the evaluation mode "process"), checked when the binding runs`**
+: A warning, not an error: the binding that applies has no `verify` block, and only its runs can ask the
+  servers. On servers that evaluate stacks in a process of their own it runs; on others each run is refused
+  ([below](#runs-that-fail)). Add a `verify` block with the keys of the people who may change the cluster
+  ([signed commits](/docs/gitops/security#signed-commits-and-tags)) to run it on any servers, and to keep
+  those who can push without a key from applying.
 
-**`gitops binding <name>: a plan-only binding that a webhook or the poll runs needs a verify block with public_keys: ...`**
-: A plan is an evaluation of the stack on the servers too. Add a `verify` block, or run the binding by hand
-  only: no `webhook` block and `policy.poll_interval = "off"` (then `apply` and `gitops run` run it).
+**`[WARN] gitops binding <name>: a plan-only binding that a webhook or the poll runs needs a verify block with public_keys unless ...`**
+: The same for a plan that a push or the poll starts: a plan is an evaluation of the stack on the servers
+  too. Add a `verify` block, or run the binding by hand only: no `webhook` block and
+  `policy.poll_interval = "off"` (then `apply` and `gitops run` run it and ask nothing).
 
 **`gitops binding <name>: needs exactly one of forgejo, gitea, github and gitlab`**
 : The binding has no repository block, or two. A published stack has `source` and none.
@@ -183,6 +187,20 @@ These are `SKIPPED` entries of the log.
   sync` applies outside the window; a freeze ends with a commit that removes the file.
 
 ## Runs that fail
+
+**`... do not say how they evaluate stacks (GET /v1/rigger/info: HTTP 404, Norca before the evaluation in a process of their own): a stack that no signature vouches for (no verify keys) is sent to apply, or to plan unattended, only to servers that evaluate stacks in a process of their own: give the binding a verify block with public_keys`**
+: A binding without a `verify` block ran against servers that evaluate stacks in their own process. Nothing
+  was sent. Add a `verify` block and sign the commits, or upgrade the servers. `gitops run` adds
+  `(flags: --verify-key-file, or --mode plan-only)`. See [unsigned stacks](/docs/gitops/stack-bindings#unsigned-stacks).
+
+**`... evaluate stacks in the mode "<mode>", not in a process of their own (GET /v1/rigger/info): ...`**
+: The servers answered with another evaluation mode. The same as above: a `verify` block, or servers that
+  report `process`.
+
+**`... were not asked how they evaluate stacks (GET /v1/rigger/info: ...): ...`**
+: The question failed: the servers did not answer, or the token may not read releases in the namespace of
+  the stack (`403`). The question needs object `read` on `rigger.norca.io/Release` in the namespace; give
+  it to the binding's token, or add a `verify` block.
 
 **`another operation of the stack still runs after 10m0s: ...`**
 : Another apply of the same stack (by a person, another binding, the web UI) held the stack for 10 minutes.

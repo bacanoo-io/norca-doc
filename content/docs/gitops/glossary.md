@@ -25,6 +25,11 @@ description: "The terms of GitOps in Norca (binding, run, stack binding, workboo
   it. Started by `gitops run`, `apply`, a push, a poll, `gitops sync`, the opening of a change window, or a drift to
   heal.
 
+**Unsigned stack**
+: A stack that no signature vouches for: a binding without a `verify` block. It is sent to apply, or to plan what a
+  push or the poll brought, only to servers that evaluate stacks in a process of their own, which the run asks
+  them with `GET /v1/rigger/info`. See [unsigned stacks](/docs/gitops/stack-bindings#unsigned-stacks).
+
 **Operation**
 : An apply of a stack on the servers, an object of the kind `rigger.norca.io/Operation` with a log. A run follows
   it until it ends `Succeeded`, `Failed`, `Cancelled` or `Interrupted`. See [Rigger stacks API](/docs/api/rigger-stacks).
@@ -105,11 +110,14 @@ description: "The terms of GitOps in Norca (binding, run, stack binding, workboo
 : Not both applying: they would both apply. A second one is safe when it is `plan-only`. High availability with a
   leader is the operator form of the controller, which is not available yet.
 
-**Why does a binding that applies need signed commits?**
-: The servers evaluate a stack in their own process, to plan it as to apply it. Running every push would put the
-  leader within reach of everyone who can push; a signature limits that to the holders of the keys. So a
-  `plan-only` binding that a webhook or the poll runs needs signed commits too; one run only by hand does not.
-  See [Security](/docs/gitops/security).
+**When does a binding need signed commits?**
+: When the servers evaluate stacks in their own process: a stack that exhausts the memory would end the leader,
+  and running every push would put that within reach of everyone who can push; a signature limits that to the
+  holders of the keys. So a binding that applies, or a `plan-only` binding that a webhook or the poll runs, needs
+  a `verify` block there; one run only by hand does not. Servers that evaluate stacks in a process of their own
+  lose only that process, so such a binding runs there without signatures: the run asks them
+  ([unsigned stacks](/docs/gitops/stack-bindings#unsigned-stacks)). A signature still decides who may change the
+  cluster. See [Security](/docs/gitops/security).
 
 **Which branch does a binding follow?**
 : Its `branch`, `ref` or tag; without any of them `main`, whatever the default branch of the repository is. A

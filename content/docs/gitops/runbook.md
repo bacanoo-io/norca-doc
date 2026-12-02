@@ -100,7 +100,9 @@ a plan the cluster or the workbook no longer matches (exit code 3). A `CODEOWNER
 
 A workbook binding with `mode = "plan-only"` ([workbook bindings](/docs/gitops/workbook-watch#workbook-bindings-of-the-gitops-daemon)).
 The daemon runs it on polls, and the servers evaluate the stacks to plan them, so commits must be signed from
-this step on: the binding has a `verify` block ([Security](/docs/gitops/security#signed-commits-and-tags)).
+this step on: the binding has a `verify` block ([Security](/docs/gitops/security#signed-commits-and-tags)),
+unless the servers evaluate stacks in a process of their own, which the watcher asks them
+([unsigned stacks](/docs/gitops/stack-bindings#unsigned-stacks)).
 
 ```hcl
 rigger {
@@ -163,7 +165,8 @@ revision.
 ## 7. Let the daemon apply
 
 Set `mode = "apply"`; the `verify` block of step 4 stays, and its keys are those of the people who may change
-the cluster ([Security](/docs/gitops/security#signed-commits-and-tags)). Then raise `auto_apply` step by step:
+the cluster ([Security](/docs/gitops/security#signed-commits-and-tags)). Without one the daemon applies only on
+servers that evaluate stacks in a process of their own, and everyone who can push applies. Then raise `auto_apply` step by step:
 one non-sensitive kind first (`job`), then more; `acl` and `quota` stay for a person unless the team decides
 otherwise. A stack that changes a kind outside `auto_apply` is held for
 `workbook apply`, and the stacks after it too.

@@ -502,8 +502,10 @@ shop-env/
 ### Plan only, with a read token
 
 The binding starts with `mode = "plan-only"` and a token that can only read. The daemon runs it on pushes and
-polls, and the servers evaluate the code of the stack to plan it, so it needs a `verify` block from the start:
-export the public keys of the people who may change the shop into the plan's directory.
+polls, and the servers evaluate the code of the stack to plan it, so it gets a `verify` block from the start
+(on servers that evaluate stacks in a process of their own it would run without one, see
+[unsigned stacks](/docs/gitops/stack-bindings#unsigned-stacks), but then everyone who can push would apply
+once it applies): export the public keys of the people who may change the shop into the plan's directory.
 
 ```hcl
 rigger {
