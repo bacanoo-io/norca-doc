@@ -15,6 +15,11 @@ Every request is in the namespace of the stack (the `namespace` query parameter 
 region**: a stack of another region is refused (400), and a stack without a region is of `global`. The
 releases are applied through the [release API](/docs/api/releases) with the caller's token.
 
+**The servers evaluate the stack in a process of their own**, one per plan, status, apply or destroy,
+bounded by the [`rigger` block](/docs/configuration/rigger#the-process-of-the-evaluations). An evaluation
+past its memory or its time fails that call or operation with `the evaluation process ended: ...`, not the
+server; [`GET /v1/rigger/info`](/docs/api/rigger-info) reports the limits.
+
 ## The request
 
 | Field | Meaning |

@@ -29,6 +29,7 @@ revisions are custom objects of the group `rigger.norca.io`, so their rights are
 | `install --server` of files | Release `write` only |
 | `stack plan/status --server` | Release `read`; for a published stack, or one that takes anything from a registry or a bundle, also Registry `read` and read on the `authSecret` Variable of every private registry it uses |
 | `stack apply/destroy --server` | Release `write`; for a published stack, or one that takes anything from a registry or a bundle, also Registry `read` and read on the `authSecret` Variable of every private registry it uses |
+| [`GET /v1/rigger/info`](/docs/api/rigger-info), how the servers evaluate | object `read` on `rigger.norca.io/Release` in the namespace of the request |
 | `operation cancel` | object `write` on `rigger.norca.io/Release` in the namespace of the stack |
 | `operation follow`, the log of an operation | object `read` on `rigger.norca.io/Operation` in the namespace |
 | `bundle import --server`, deleting a bundle | object `write` on `rigger.norca.io/Registry` |

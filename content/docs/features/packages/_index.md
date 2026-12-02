@@ -149,7 +149,7 @@ against a real cluster.
 | Registries of the cluster | [`norca rigger registry`](/docs/commands/rigger/registry) (`list`, `status`, `sync`, `search`, `select`, `unselect`) |
 | Authoring | [`norca rigger module`](/docs/commands/rigger/module) (`validate`, `test`, `render`, `publish`), [`norca rigger fmt`](/docs/commands/rigger/fmt) |
 | Supply chain | [`norca rigger key`](/docs/commands/rigger/key), [`norca rigger bundle`](/docs/commands/rigger/bundle), [`norca rigger login`](/docs/commands/rigger/login), [`norca rigger index`](/docs/commands/rigger/registry-index) |
-| Installs, stacks and registries on the servers | Web UI **Packages**; [Rigger Installs](/docs/api/rigger-install), [Rigger Stacks](/docs/api/rigger-stacks) and [Rigger Registries](/docs/api/rigger-registries) HTTP APIs |
+| Installs, stacks and registries on the servers | Web UI **Packages**; [Rigger Installs](/docs/api/rigger-install), [Rigger Stacks](/docs/api/rigger-stacks), [Rigger Registries](/docs/api/rigger-registries) and [Rigger Info](/docs/api/rigger-info) HTTP APIs |
 | Releases | [Releases HTTP API](/docs/api/releases) (`/v1/releases`, `/v1/release/:name`) |
 | Server settings | [`rigger` block](/docs/configuration/rigger) of the server |
 

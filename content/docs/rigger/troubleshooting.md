@@ -253,6 +253,42 @@ for a machine. An apply on the servers keeps its full log with its operation:
 : A `../` source leaves the directory the stack or module was loaded from. With the deployer's
   `run_on: server` only the stack directory is copied; keep the modules inside it.
 
+## The process of the evaluations
+
+The servers evaluate the modules and stacks of an operation (a plan, apply, destroy or status of a stack,
+an install) in [a process of their own](/docs/rigger/architecture#the-process-of-the-evaluations). When
+that process ends before it answers, the operation fails with `the evaluation process ended:` and the
+cause; the server goes on, and the next operation starts a new process. The limits are in the
+[`rigger` block](/docs/configuration/rigger#the-process-of-the-evaluations) of the servers, and
+[`GET /v1/rigger/info`](/docs/api/rigger-info) shows those in force.
+
+**`the evaluation process ended: it was killed after the time limit of 1m0s (rigger.evaluation_max_time of the server configuration)`**
+: One evaluation took longer than `rigger.evaluation_max_time`. The engine stops an evaluation after 30
+  seconds by itself, so this is work it could not stop: usually a function over a very large value inside
+  one step. Make the module smaller or simpler; raising the setting gives such work more time.
+
+**`the evaluation process ended: out of memory: the evaluation needed more than 1.0 GiB (rigger.evaluation_max_memory of the server configuration)`**
+: The evaluation allocated more than `rigger.evaluation_max_memory` (Linux). Look for strings or
+  collections that grow in each of many locals, such as a string doubled again and again. Raise the setting
+  only for a module that really needs it. Another `out of memory: ...` names what the runtime reported, on
+  a system where the setting is not enforced, for example.
+
+**`the evaluation process ended: a stack overflow: the evaluation went deeper than a stack of 128 MiB`**
+: The evaluation recursed deeper than the stack of the process: an eighth of
+  `rigger.evaluation_max_memory`, at least 8 MiB and at most 256 MiB. The language bounds the nesting of a
+  text and of child modules, so a real module does not get here.
+
+**`the evaluation process ended: it ended with exit status 2: ...`**, **`the evaluation process ended: it ended without an answer`**
+: The process ended for another reason, named after the exit status (the first line it wrote, such as a
+  `fatal error`), or it ended cleanly before it answered. `it ended with signal: killed` is a process that
+  something outside the server killed, such as the out-of-memory killer of the host. Retry the operation;
+  if it repeats, look at the server's log and report it.
+
+**`starting the evaluation process: ...`**
+: The server could not start the `norca` binary again for the evaluation (for example `finding the norca
+  binary: ...` after the binary was replaced or removed under a running server). Nothing was evaluated; the
+  server never evaluates in its own process instead. Restart the server with its binary in place.
+
 ## Publishing
 
 | Message | What to do |

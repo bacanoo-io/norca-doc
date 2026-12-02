@@ -13,7 +13,8 @@ the modules and stacks of an [install](/docs/api/rigger-install) or a
 (`[data_dir]/server/rigger/cache`). A tree is small in a repository and may be large on the disk: a
 file of zeros of many gigabytes packs into kilobytes, and a tree may name millions of files. The block
 bounds **one fetched commit**, what one clone or fetch writes into **the mirror of a repository**,
-and **the steps of one evaluation** of a module or a stack.
+**the steps of one evaluation** of a module or a stack, and **the memory and the time of the process** a
+server evaluates the modules and stacks of an operation in.
 
 ```hcl
 server {
@@ -25,6 +26,8 @@ server {
     fetch_tree_max_files   = 100000
     fetch_mirror_max_bytes = "1GiB"
     evaluation_max_steps   = 1000000
+    evaluation_max_memory  = "1GiB"
+    evaluation_max_time    = "60s"
   }
 }
 ```
@@ -47,9 +50,44 @@ server {
   setting rigger.evaluation_max_steps of the server configuration)". The time limit of an evaluation
   (30 seconds) holds besides.
 
-The three sizes are strings with a unit (`"512MiB"`, `"2GiB"`) or a plain number of bytes. A setting that
-is left out or is `0` uses its default. A negative value, or a size that does not parse, is a
+- `evaluation_max_memory` `(string: "1GiB")` - The memory of the process that evaluates the modules and
+  stacks of an operation ([below](#the-process-of-the-evaluations)), **on Linux only**. An evaluation past
+  it ends the process, and the operation fails with "the evaluation process ended: out of memory: the
+  evaluation needed more than 1.0 GiB (rigger.evaluation_max_memory of the server configuration)". An
+  eighth of it, at least 8 MiB and at most 256 MiB, is the stack of the process, on every system.
+
+- `evaluation_max_time` `(string: "60s")` - How long one evaluation in that process may take before the
+  server kills the process. The operation fails with "the evaluation process ended: it was killed after the
+  time limit of 1m0s (rigger.evaluation_max_time of the server configuration)".
+
+The four sizes are strings with a unit (`"512MiB"`, `"2GiB"`) or a plain number of bytes;
+`evaluation_max_time` is a duration with a unit (`"90s"`, `"2m"`). A setting that is left out or is `0`
+uses its default. A negative value, a size that does not parse, or a duration without a unit is a
 configuration error: the agent does not start, and `norca config validate` reports the same error.
+
+## The process of the evaluations
+
+**A server evaluates the modules and stacks of an operation in a process of its own**: the `norca` binary
+run again as a hidden command, which is not for users. The operations are a plan, an apply, a destroy and
+the status of a stack, and an install (with or without its plan). One process serves one operation and
+ends with it; the next operation starts a new one.
+
+- **A stack overflow, or an allocation past the memory, ends that process, not the server.** The
+  operation fails and names the cause; the leader, its Raft term and the other operations go on.
+- **On Linux the process bounds its memory itself** before it reads its first request: `GOMEMLIMIT` is
+  `evaluation_max_memory`, and its address space (`RLIMIT_AS`) is what it has when it starts plus
+  `evaluation_max_memory`, because a Go binary reserves address space it does not use. On other systems
+  the memory is not bounded; the time and the stack are. `GET /v1/rigger/info` reports which
+  ([`MemoryEnforced`](/docs/api/rigger-info)).
+- **The time runs per evaluation**, from the request to the first byte of its answer: a process that waits
+  for the next evaluation of its operation is not killed. The engine of Rigger stops an evaluation after
+  30 seconds by itself, so with the defaults that limit comes first; `evaluation_max_time` holds for what
+  the engine can't stop, such as the work inside one step.
+- **A process that can't be started fails the operation.** The server never evaluates in its own process
+  instead.
+- The validations, tests and forms the servers evaluate outside these operations (reading a version of a
+  module or a stack for an install form, for example) stay in the server's process. The `rigger` program,
+  without `--server`, evaluates on the machine it runs on.
 
 ## What happens at a limit
 
@@ -63,7 +101,8 @@ and keeps what its last good sync found.
   1,000,000 files). The program fetches what its own user names, into the cache of that user. A server
   fetches what other people name, into the data directory that also holds the state of the cluster,
   and runs several fetches at a time.
-- **Each server has its own cache**, so set the block on every server.
+- **Each server has its own cache**, so set the block on every server. Any server may become the leader,
+  which runs the operations, so set the evaluation limits on every server too.
 - **A change needs a restart of the servers.** The servers read the block when they start; a reload
   (`SIGHUP`) does not apply it.
 - **The fetch limits are for git sources**: the servers read no OCI source.

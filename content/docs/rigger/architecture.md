@@ -44,6 +44,7 @@ happens in one of two places:
 | Reads | Every kind of source, on the machine it runs on | Only registered sources: the [registries of the cluster](/docs/api/rigger-registries) at their last sync (`global` among them), imported bundles, and the files the program sends |
 | Credentials | Its own user's: [`rigger login`](/docs/commands/rigger/login), `RIGGER_GIT_*`, `RIGGER_OCI_*`, the ssh agent | The Variable that the `authSecret` of a registry names, used only for a caller who may read it |
 | Cache | `RIGGER_CACHE_DIR`, else `rigger` in the user's cache directory | `<data_dir>/server/rigger/cache` of each server, bounded by the [`rigger` block](/docs/configuration/rigger) |
+| Evaluates in | The process of the program | A [process of its own](#the-process-of-the-evaluations) per operation, bounded in memory and time |
 | A stack apply | Release after release, the program waits for each | An [operation](/docs/api/rigger-stacks#operations) on the leader, with its log on the system bus |
 | The release is admitted as | rendered by a client | rendered by the servers (`serverRendered`), unless only a bundle vouches for its content |
 
@@ -54,6 +55,38 @@ Rigger never writes a job or a policy behind the release API's back.
 `norca rigger` and the `rigger` program are one command tree: `norca rigger stack apply` and
 `rigger stack apply` do the same. The program also has `rigger generate examples`,
 `rigger operator init` and `rigger completion`, which `norca rigger` does not have.
+
+### The process of the evaluations
+
+**The servers evaluate the modules and stacks of other people, so they do it in a process of their own.**
+The server that runs an operation (the leader) starts the `norca` binary again as a hidden command for it,
+sends it every evaluation of the operation, and ends it with the operation. The operations are a plan, an
+apply, a destroy and the status of a stack, and an install. What the language can't bound, the stack and
+the memory of a process, is bounded by that process:
+
+```mermaid
+flowchart LR
+    Op["Operation on the leader<br/>(stack plan, apply, destroy, status; install)"] -->|"each evaluation"| Child["Process of the evaluations<br/>stack: 1/8 of the memory, 8 to 256 MiB<br/>memory: rigger.evaluation_max_memory (Linux)"]
+    Child -->|"resources, values"| Op
+    Op -->|"after rigger.evaluation_max_time"| Kill["kill the process"]
+    Child -.->|"stack overflow, out of memory"| End["the process ends:<br/>the operation fails, the server goes on"]
+```
+
+- **A stack overflow, an allocation past the memory, or an evaluation past the time ends the process, and
+  the operation fails with the cause** (`the evaluation process ended: ...`, see
+  [troubleshooting](/docs/rigger/troubleshooting#the-process-of-the-evaluations)). The leader keeps its
+  leadership, and the next operation starts a new process.
+- **The limits** are `rigger.evaluation_max_memory` (1 GiB, enforced on Linux) and
+  `rigger.evaluation_max_time` (60 seconds per evaluation) of the
+  [`rigger` block](/docs/configuration/rigger#the-process-of-the-evaluations); the steps
+  (`rigger.evaluation_max_steps`) and the 30 seconds of the engine hold inside the process as everywhere.
+- **The process refuses what the server refuses**: it has the same decoders of resources, the same check of
+  the resources the cluster takes, and the same kinds.
+- **A client can ask** how the servers evaluate: [`GET /v1/rigger/info`](/docs/api/rigger-info) reports the
+  mode `process` and the limits. The GitOps controller of `norca-deployer` sends an unsigned stack only to
+  such servers.
+- The validations, tests and forms the servers evaluate outside these operations stay in the server's
+  process.
 
 ## What is installed
 

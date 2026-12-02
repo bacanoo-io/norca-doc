@@ -63,18 +63,21 @@ source <(rigger completion bash)                                # also zsh, fish
 
 ## The servers
 
-Rigger on the servers needs no setting to work; the leader of each region runs it. Three settings
-bound what it keeps:
+Rigger on the servers needs no setting to work; the leader of each region runs it. Two blocks bound
+what it fetches, evaluates and keeps:
 
 ```hcl
 server {
   enabled = true
 
-  # What a server writes into its cache for one fetched commit of a git repository.
+  # What a server writes into its cache for one fetched commit of a git repository,
+  # and the process it evaluates the modules and stacks of an operation in.
   rigger {
-    fetch_tree_max_bytes = "1GiB"
-    fetch_file_max_bytes = "128MiB"
-    fetch_tree_max_files = 100000
+    fetch_tree_max_bytes  = "1GiB"
+    fetch_file_max_bytes  = "128MiB"
+    fetch_tree_max_files  = 100000
+    evaluation_max_memory = "1GiB"
+    evaluation_max_time   = "60s"
   }
 
   # The logs of stack operations and the bundles, on the system bus.
@@ -90,6 +93,10 @@ server {
   stack. A commit past a limit is not written; the sync or install fails with "the tree of the commit is
   past a limit of the fetcher". Each server has its own cache (`<data_dir>/server/rigger/cache`), so set
   it on every server; a change needs a restart.
+- The same block bounds **the process of the evaluations**: a server evaluates the modules and stacks of an
+  operation in a process of its own, with `evaluation_max_memory` of memory (on Linux) and
+  `evaluation_max_time` per evaluation. An evaluation past either fails its operation, not the server. See
+  [the process of the evaluations](/docs/rigger/architecture#the-process-of-the-evaluations).
 - The [`bus` block](/docs/configuration/bus) keeps the full log of every stack operation
   (`rigger_logs_*`) and the imported bundles (`rigger_bundles_max_bytes`). A server without the bus
   keeps operation logs only in its own log.
@@ -110,6 +117,7 @@ server {
 | `PUT /v1/rigger/stack/plan`, `/status`, `/apply`, `/destroy` | The servers run a stack | [Rigger Stacks](/docs/api/rigger-stacks) |
 | `PUT /v1/rigger/operation/:name/cancel`, `GET .../log` | An operation of a stack | [Rigger Stacks](/docs/api/rigger-stacks#operations) |
 | `PUT /v1/rigger/bundle`, `GET /v1/rigger/bundles`, `DELETE /v1/rigger/bundle/:name` | Bundles of the cluster | [Rigger Stacks](/docs/api/rigger-stacks#bundles-for-a-cluster-without-a-network) |
+| `GET /v1/rigger/info` | How the servers evaluate, and their limits | [Rigger Info](/docs/api/rigger-info) |
 | `/v1/objects/rigger.norca.io/<Kind>` | Read releases, revisions, registries and operations as objects | [Custom Objects](/docs/api/objects) |
 
 The Go client is `client.Releases()` and `client.Rigger()` of `github.com/bacanoo-io/norca/norca/api`.
@@ -126,6 +134,9 @@ The Go client is `client.Releases()` and `client.Rigger()` of `github.com/bacano
 | Modules of a module or stack (children counted each call) | 1000 | the engine |
 | One evaluation | 30 seconds, looked at with each step | the engine |
 | Steps of one evaluation | 1,000,000 | the engine; on the servers `rigger.evaluation_max_steps` |
+| Memory of the process of the evaluations of an operation, a server | 1 GiB, on Linux | `rigger.evaluation_max_memory` |
+| One evaluation in that process | 60 seconds, then the process is killed | `rigger.evaluation_max_time` |
+| Stack of that process | an eighth of its memory, at least 8 MiB, at most 256 MiB | follows `rigger.evaluation_max_memory` |
 | Tokens parsed in one load | one per 16 bytes of the module bound (1,048,576) | the engine |
 | A number computed or written | at most 1000 digits | the engine |
 | Signature files of a module | 64, each at most 64 KiB | the engine |
@@ -158,4 +169,7 @@ The Go client is `client.Releases()` and `client.Rigger()` of `github.com/bacano
 - **A load parses at most one token per 16 bytes of the module bound**, so a small file can't hold a
   very long parse ("more than N tokens to parse").
 - The steps do not bound the work inside one step over a large value, the length of strings, or the
-  memory of the process.
+  memory and the stack of the process. **On the servers the process of the evaluations bounds them**: an
+  evaluation past its memory, its stack or `rigger.evaluation_max_time` ends that process and fails its
+  operation; the server goes on. The `rigger` program runs on the machine of its user and has no such
+  bound.

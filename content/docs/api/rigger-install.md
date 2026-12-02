@@ -10,6 +10,11 @@ applied through the [release API](/docs/api/releases) with the caller's token, s
 release write holds (ACL, admission, the release lock). The Go client is `client.Rigger()` in
 `github.com/bacanoo-io/norca/norca/api`.
 
+**The servers evaluate the module in a process of their own**, one per install, bounded by the
+[`rigger` block](/docs/configuration/rigger#the-process-of-the-evaluations). An evaluation past its memory
+or its time fails the install with `the evaluation process ended: ...`, not the server;
+[`GET /v1/rigger/info`](/docs/api/rigger-info) reports the limits.
+
 ## Install a module
 
 | Method | Path | Produces |
