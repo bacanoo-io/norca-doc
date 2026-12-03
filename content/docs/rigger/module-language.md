@@ -30,17 +30,18 @@ The resource files:
 | File | Block | Object | Applied |
 | --- | --- | --- | --- |
 | `<name>.quota.hcl` | `quota "<name>"` | Quota | 1st |
-| `<name>.namespace.hcl` | `namespace "<name>"` | Namespace | 2nd |
-| `<name>.acl.hcl` | `policy "<name>"` | ACL policy | 3rd |
-| `<name>.role.hcl` | `role "<name>"` | ACL role | 4th |
-| `<name>.auth.hcl` | `auth_method "<name>"` | ACL auth method | 5th |
-| `<name>.binding.hcl` | `binding_rule "<name>"` | ACL binding rule | 6th |
-| `<name>.var.hcl` | `variable "<name>"` | Variable | 7th |
-| `<name>.kind.hcl` | `kind "<name>"` | Object kind | 8th |
-| `<name>.admission.hcl` | `admission "<name>"` | Admission policy | 9th |
-| `<name>.external.hcl` | `external "<name>"` | External service | 10th |
-| `<name>.object.hcl` | `object "<name>"` | Custom object | 11th |
-| `<name>.norca.hcl` | `job "<name>"` | Job | 12th |
+| `<name>.pool.hcl` | `node_pool "<name>"` | Node pool | 2nd |
+| `<name>.namespace.hcl` | `namespace "<name>"` | Namespace | 3rd |
+| `<name>.acl.hcl` | `policy "<name>"` | ACL policy | 4th |
+| `<name>.role.hcl` | `role "<name>"` | ACL role | 5th |
+| `<name>.auth.hcl` | `auth_method "<name>"` | ACL auth method | 6th |
+| `<name>.binding.hcl` | `binding_rule "<name>"` | ACL binding rule | 7th |
+| `<name>.var.hcl` | `variable "<name>"` | Variable | 8th |
+| `<name>.kind.hcl` | `kind "<name>"` | Object kind | 9th |
+| `<name>.admission.hcl` | `admission "<name>"` | Admission policy | 10th |
+| `<name>.external.hcl` | `external "<name>"` | External service | 11th |
+| `<name>.object.hcl` | `object "<name>"` | Custom object | 12th |
+| `<name>.norca.hcl` | `job "<name>"` | Job | 13th |
 
 `<name>` is lower case letters, digits, `-` and `_`, starting with a letter or digit, at most 63. A
 resource file holds **one** block, labelled with the name of the file ("One resource per file",
@@ -281,6 +282,11 @@ The body of a resource block is the object as Norca reads it, with Rigger's expr
   only here, as an item, and as the `oidc_client_secret` of an auth method.
 - **`kind`** and **`object`**: an object kind and a custom object, decoded by the same parser as
   `norca object-kind apply` and `norca object apply`.
+- **`node_pool`**: a node pool in the file format of `norca node pool apply`: `description` and
+  `meta`; the name is the label (or `name`). The servers refuse `scheduler_config` ("node pool
+  scheduler_config is not supported"), and a plan shows that refusal.
+  The built-in pools `all` and `default` can't be in a release, and the servers delete a pool only
+  when no node and no job is in it, so a pool leaves a release after its nodes and jobs.
 - **`quota`** and **`external`**: a quota specification and an external service in Norca's own file
   formats, those of `norca quota init` and `norca service apply`, decoded by Norca's parsers. The text
   of a quota can't hold `${` or `%{` (its parser has no escapes for them).

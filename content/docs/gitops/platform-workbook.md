@@ -34,6 +34,7 @@ cluster-config/
 ├── global/                       # cluster-wide objects: the stack workbook-global
 │   ├── namespaces/apps.namespace.hcl
 │   ├── quotas/apps.quota.hcl
+│   ├── node-pools/gpu.pool.hcl
 │   ├── acl/policies/developer.acl.hcl
 │   ├── acl/roles/developer.role.hcl
 │   ├── acl/auth-methods/sso.auth.hcl
@@ -64,7 +65,10 @@ cluster-config/
 - **The paths are checked before any file is read:** no symbolic link, no two paths that differ only by
   case, no character or name Windows refuses (`<>:"|?*`, a trailing dot or space, `CON`, `NUL`, ...), at
   most 240 characters. A workbook checked out on Windows, macOS or Linux is the same workbook.
-- **Not supported yet, and refused rather than ignored:** node pools, network policies, service intentions, CSI volumes, Consul KV (`kv/`), the `layers` of the
+- **A node pool** is in the format of `norca node pool apply`. It leaves the workbook only after its nodes and
+  jobs have left it (the servers refuse to delete a pool in use); the built-in pools `all` and `default` can't
+  be in a workbook.
+- **Not supported yet, and refused rather than ignored:** network policies, service intentions, CSI volumes, Consul KV (`kv/`), the `layers` of the
   manifest and the file `_ignore.hcl`. Each comes when Rigger has a resource kind for it.
 
 ### Kinds and groups
@@ -73,6 +77,7 @@ cluster-config/
 | --- | --- | --- | --- |
 | `namespace` | `.namespace.hcl` | `global/` | `foundation`, `all` |
 | `quota` | `.quota.hcl` | `global/` | `foundation`, `all` |
+| `node-pool` | `.pool.hcl` | `global/` | `foundation`, `all` |
 | `acl-policy` | `.acl.hcl` | `global/` | `acl`, `foundation`, `all` |
 | `acl-role` | `.role.hcl` | `global/` | `acl`, `foundation`, `all` |
 | `acl-auth-method` | `.auth.hcl` | `global/` | `acl`, `foundation`, `all` |

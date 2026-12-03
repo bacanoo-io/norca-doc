@@ -229,7 +229,7 @@ These are `SKIPPED` entries of the log.
 ## Platform workbook
 
 **`<path>: the extension names no kind (.norca.hcl, .namespace.hcl, ...)`**, **`<path>: a <kind> does not belong in <dir>/`**
-: The extension decides the kind; `global/` takes namespaces, quotas, the ACL kinds (policies, roles, auth
+: The extension decides the kind; `global/` takes namespaces, quotas, node pools, the ACL kinds (policies, roles, auth
   methods, binding rules), admission policies and object kinds, `namespaces/<ns>/` the rest. See [the layout](/docs/gitops/platform-workbook#the-layout).
 
 **`<path>: namespace "<Name>": lower case letters, digits and -, at most 51, so that its stack workbook-ns-<name> is a stack name`**
@@ -239,7 +239,7 @@ These are `SKIPPED` entries of the log.
 : The workbook must be the same on every system. Remove the link, rename one of the files, shorten the path.
 
 **`<path>: <dir>/ is not supported yet`**, **`layers are not supported yet`**
-: A kind Rigger does not register yet (node pools, network policies, Consul KV, ...). Keep it out of the workbook; the
+: A kind Rigger does not register yet (network policies, service intentions, Consul KV, ...). Keep it out of the workbook; the
   deployer refuses it rather than ignoring it.
 
 **`no workbook.hcl at the root of the workbook`**, **`workbook.version is missing: add version = "norca.io/workbook/v1alpha1"`**

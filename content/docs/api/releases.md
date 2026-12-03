@@ -191,10 +191,10 @@ and uninstall endpoints:
 
 - `Resources` `(array: <required>)` - The rendered resources. Each has
 
-  - `Type` (`namespace`, `quota`, `acl-policy`, `acl-role`, `acl-auth-method`, `acl-binding-rule`,
+  - `Type` (`namespace`, `quota`, `node-pool`, `acl-policy`, `acl-role`, `acl-auth-method`, `acl-binding-rule`,
     `variable`, `object-kind`, `admission-policy`, `external-service`, `object` or `job`),
   - `Source` (the file of the package it came from), and
-  - the resource in the field of its type: `Namespace`, `Quota`, `ACLPolicy`, `ACLRole`,
+  - the resource in the field of its type: `Namespace`, `Quota`, `NodePool`, `ACLPolicy`, `ACLRole`,
     `ACLAuthMethod`, `ACLBindingRule`, `Variable`, `ObjectKind`, `AdmissionPolicy`, `ExternalService`,
     `Object`, or `Job` (API form) with an optional `Submission`.
 

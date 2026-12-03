@@ -13,7 +13,8 @@ The files on this page are the examples of the `norca-deployer` repository
 A small workbook for `norca-deployer workbook`:
 
 - `cluster-config/global/`: the namespaces `apps` and `web`, an ACL policy, an ACL role, an OIDC auth method and
-  a binding rule, a quota, an admission policy and an object kind, applied as the stack `workbook-global`;
+  a binding rule, a quota, a node pool, an admission policy and an object kind, applied as the stack
+  `workbook-global`;
 - `cluster-config/namespaces/apps/`: a job, a Variable, a secret, an object of the kind and an external
   service, applied as the stack `workbook-ns-apps`;
 - `cluster-config/stacks/web-settings/`: a Rigger stack written by hand, which uses the shared module
@@ -34,6 +35,7 @@ examples/workbook/
 │   │   ├── admission-policies/apps-baseline.admission.hcl
 │   │   ├── namespaces/apps.namespace.hcl
 │   │   ├── namespaces/web.namespace.hcl
+│   │   ├── node-pools/apps.pool.hcl
 │   │   ├── object-kinds/database-example-com.kind.hcl
 │   │   └── quotas/apps-quota.quota.hcl
 │   ├── namespaces/apps/
@@ -190,6 +192,25 @@ quota "apps-quota" {
       cpu    = 4000
       memory = 4096
     }
+  }
+}
+```
+
+{{< /tab >}}
+{{< tab name="node pool" >}}
+
+`global/node-pools/apps.pool.hcl`:
+
+```hcl
+# The clients that run the jobs of the namespace apps join this pool
+# (node_pool = "apps" in their client block). A pool is removed from the
+# workbook only after its nodes and jobs have left it: the servers refuse
+# to delete a pool in use.
+node_pool "apps" {
+  description = "Clients of the namespace apps"
+
+  meta {
+    team = "apps"
   }
 }
 ```

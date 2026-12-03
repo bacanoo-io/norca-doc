@@ -71,21 +71,22 @@ order:
 | File of a module | Resource | Order |
 | --- | --- | --- |
 | `<name>.quota.hcl` | Quota | 1 |
-| `<name>.namespace.hcl` | Namespace | 2 |
-| `<name>.acl.hcl` | ACL policy | 3 |
-| `<name>.role.hcl` | ACL role | 4 |
-| `<name>.auth.hcl` | ACL auth method | 5 |
-| `<name>.binding.hcl` | ACL binding rule | 6 |
-| `<name>.var.hcl` | Variables entry | 7 |
-| `<name>.kind.hcl` | Object kind | 8 |
-| `<name>.admission.hcl` | Admission policy | 9 |
-| `<name>.external.hcl` | External service | 10 |
-| `<name>.object.hcl` | Custom object | 11 |
-| `<name>.norca.hcl` | Job | 12 |
+| `<name>.pool.hcl` | Node pool | 2 |
+| `<name>.namespace.hcl` | Namespace | 3 |
+| `<name>.acl.hcl` | ACL policy | 4 |
+| `<name>.role.hcl` | ACL role | 5 |
+| `<name>.auth.hcl` | ACL auth method | 6 |
+| `<name>.binding.hcl` | ACL binding rule | 7 |
+| `<name>.var.hcl` | Variables entry | 8 |
+| `<name>.kind.hcl` | Object kind | 9 |
+| `<name>.admission.hcl` | Admission policy | 10 |
+| `<name>.external.hcl` | External service | 11 |
+| `<name>.object.hcl` | Custom object | 12 |
+| `<name>.norca.hcl` | Job | 13 |
 
 Deletion uses the reverse order. A quota is applied before the namespaces, so a namespace that
 references a quota of the same release is written once, with the quota, and never exists without it;
-and a namespace is deleted before its quota. A release has at most 256 resources.
+and a namespace is deleted before its quota. A node pool is applied before the jobs that run in it. A release has at most 256 resources.
 
 **External services:** the release registers an external service before its jobs start, so the
 built-in DNS name exists when they do, and deregisters it on uninstall or when an upgrade drops it.
