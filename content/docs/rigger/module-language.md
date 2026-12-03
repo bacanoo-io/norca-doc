@@ -36,12 +36,15 @@ The resource files:
 | `<name>.role.hcl` | `role "<name>"` | ACL role | 5th |
 | `<name>.auth.hcl` | `auth_method "<name>"` | ACL auth method | 6th |
 | `<name>.binding.hcl` | `binding_rule "<name>"` | ACL binding rule | 7th |
-| `<name>.var.hcl` | `variable "<name>"` | Variable | 8th |
-| `<name>.kind.hcl` | `kind "<name>"` | Object kind | 9th |
-| `<name>.admission.hcl` | `admission "<name>"` | Admission policy | 10th |
-| `<name>.external.hcl` | `external "<name>"` | External service | 11th |
-| `<name>.object.hcl` | `object "<name>"` | Custom object | 12th |
-| `<name>.norca.hcl` | `job "<name>"` | Job | 13th |
+| `<name>.admin-network.hcl` | `admin_network_policy "<name>"` | Admin network policy | 8th |
+| `<name>.network.hcl` | `network_policy "<name>"` | Network policy | 9th |
+| `<name>.intention.hcl` | `intention "<name>"` | Service intention | 10th |
+| `<name>.var.hcl` | `variable "<name>"` | Variable | 11th |
+| `<name>.kind.hcl` | `kind "<name>"` | Object kind | 12th |
+| `<name>.admission.hcl` | `admission "<name>"` | Admission policy | 13th |
+| `<name>.external.hcl` | `external "<name>"` | External service | 14th |
+| `<name>.object.hcl` | `object "<name>"` | Custom object | 15th |
+| `<name>.norca.hcl` | `job "<name>"` | Job | 16th |
 
 `<name>` is lower case letters, digits, `-` and `_`, starting with a letter or digit, at most 63. A
 resource file holds **one** block, labelled with the name of the file ("One resource per file",
@@ -278,6 +281,15 @@ The body of a resource block is the object as Norca reads it, with Rigger's expr
   `bind_name`. A binding rule has no name in Norca, so **its content is its identity**: auth method,
   bind type, bind name and selector. A change of one of them makes a new rule, created before the old
   one is deleted, so a login always finds a rule; the description changes in place.
+- **`network_policy`** and **`admin_network_policy`**: a network policy of a namespace and an admin
+  network policy of the cluster, in the file format of `norca network-policy apply` (and its `-admin`),
+  decoded by the same parser; the name is the label (or `name`), and a network policy without
+  `namespace` is in the namespace of the release. Both are stored per region.
+- **`intention`**: a service intention: `source`, `source_namespace` (default: the namespace),
+  `destination`, `action` (`allow` or `deny`), `description`, `namespace`. An intention has no name in
+  Norca, so **its namespace, source namespace, source and destination are its identity**: a change of
+  one of them makes a new intention, created before the old one is deleted; the action and the
+  description change in place.
 - **`variable`**: a Norca Variable: `path`, `namespace`, `items { ... }`. A sensitive value is allowed
   only here, as an item, and as the `oidc_client_secret` of an auth method.
 - **`kind`** and **`object`**: an object kind and a custom object, decoded by the same parser as

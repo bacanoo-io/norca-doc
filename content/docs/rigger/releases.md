@@ -77,12 +77,15 @@ order:
 | `<name>.role.hcl` | ACL role | 5 |
 | `<name>.auth.hcl` | ACL auth method | 6 |
 | `<name>.binding.hcl` | ACL binding rule | 7 |
-| `<name>.var.hcl` | Variables entry | 8 |
-| `<name>.kind.hcl` | Object kind | 9 |
-| `<name>.admission.hcl` | Admission policy | 10 |
-| `<name>.external.hcl` | External service | 11 |
-| `<name>.object.hcl` | Custom object | 12 |
-| `<name>.norca.hcl` | Job | 13 |
+| `<name>.admin-network.hcl` | Admin network policy | 8 |
+| `<name>.network.hcl` | Network policy | 9 |
+| `<name>.intention.hcl` | Service intention | 10 |
+| `<name>.var.hcl` | Variables entry | 11 |
+| `<name>.kind.hcl` | Object kind | 12 |
+| `<name>.admission.hcl` | Admission policy | 13 |
+| `<name>.external.hcl` | External service | 14 |
+| `<name>.object.hcl` | Custom object | 15 |
+| `<name>.norca.hcl` | Job | 16 |
 
 Deletion uses the reverse order. A quota is applied before the namespaces, so a namespace that
 references a quota of the same release is written once, with the quota, and never exists without it;

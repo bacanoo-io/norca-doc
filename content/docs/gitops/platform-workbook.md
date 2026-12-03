@@ -35,6 +35,7 @@ cluster-config/
 │   ├── namespaces/apps.namespace.hcl
 │   ├── quotas/apps.quota.hcl
 │   ├── node-pools/gpu.pool.hcl
+│   ├── network-policies/no-metadata.admin-network.hcl
 │   ├── acl/policies/developer.acl.hcl
 │   ├── acl/roles/developer.role.hcl
 │   ├── acl/auth-methods/sso.auth.hcl
@@ -47,6 +48,8 @@ cluster-config/
 │       ├── variables/api-config.var.hcl
 │       ├── services/billing.external.hcl
 │       ├── objects/orders-db.object.hcl
+│       ├── network-policies/api-ingress.network.hcl
+│       ├── intentions/web-to-api.intention.hcl
 │       └── secrets/api/db.hcl    # a secret of the stack: items, never in plain text
 ├── stacks/                       # Rigger stacks written by hand
 │   └── data/
@@ -68,7 +71,11 @@ cluster-config/
 - **A node pool** is in the format of `norca node pool apply`. It leaves the workbook only after its nodes and
   jobs have left it (the servers refuse to delete a pool in use); the built-in pools `all` and `default` can't
   be in a workbook.
-- **Not supported yet, and refused rather than ignored:** network policies, service intentions, CSI volumes, Consul KV (`kv/`), the `layers` of the
+- **Network policies** are in the format of `norca network-policy apply` (`-admin` for the admin ones) and are
+  stored per region. **An intention** has no name in Norca: the release knows it by its namespace, source
+  namespace, source and destination, so a change of one of them creates a new intention and then deletes the
+  old one; its action and description change in place.
+- **Not supported yet, and refused rather than ignored:** CSI volumes, Consul KV (`kv/`), the `layers` of the
   manifest and the file `_ignore.hcl`. Each comes when Rigger has a resource kind for it.
 
 ### Kinds and groups
@@ -78,6 +85,7 @@ cluster-config/
 | `namespace` | `.namespace.hcl` | `global/` | `foundation`, `all` |
 | `quota` | `.quota.hcl` | `global/` | `foundation`, `all` |
 | `node-pool` | `.pool.hcl` | `global/` | `foundation`, `all` |
+| `admin-network-policy` | `.admin-network.hcl` | `global/` | `network`, `foundation`, `all` |
 | `acl-policy` | `.acl.hcl` | `global/` | `acl`, `foundation`, `all` |
 | `acl-role` | `.role.hcl` | `global/` | `acl`, `foundation`, `all` |
 | `acl-auth-method` | `.auth.hcl` | `global/` | `acl`, `foundation`, `all` |
@@ -88,6 +96,8 @@ cluster-config/
 | `variable` | `.var.hcl` | `namespaces/<ns>/` | `data`, `foundation`, `all` |
 | `external-service` | `.external.hcl` | `namespaces/<ns>/` | `foundation`, `all` |
 | `custom-object` | `.object.hcl` | `namespaces/<ns>/` | `all` |
+| `network-policy` | `.network.hcl` | `namespaces/<ns>/` | `network`, `foundation`, `all` |
+| `service-intention` | `.intention.hcl` | `namespaces/<ns>/` | `foundation`, `all` |
 | `secret` | `<path>.hcl` below `namespaces/<ns>/secrets/` | `namespaces/<ns>/` | `data`, `foundation`, `all` |
 
 The kind identifiers and groups are the words of `limits.kinds`, `--kind`, and the `auto_apply` and `heal` of a

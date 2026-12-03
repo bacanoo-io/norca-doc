@@ -109,9 +109,8 @@ flowchart TD
 ```
 
 - A drift is healed when **every** drifted resource is of a kind `heal` names. The kinds are the kind
-  identifiers of the workbook (`namespace`, `quota`, `acl-policy`, `admission-policy`, `object-kind`,
-  `variable`, `secret`, `external-service`, `job`, `custom-object`) and the groups `acl`, `data`,
-  `foundation` and `all` ([kinds](/docs/gitops/platform-workbook#kinds-and-groups)).
+  identifiers of the workbook and the groups `acl`, `network`, `data`, `foundation` and `all`
+  ([kinds and groups](/docs/gitops/platform-workbook#kinds-and-groups)).
 - The heal uses the daemon's token, not the scoped tokens of the stacks.
 - **Jobs are not healed unless named**, so an operator's emergency `job scale` or `job stop` is not undone.
 - A drift of the [watcher's own job](/docs/gitops/workbook-watch#the-watchers-own-job) is reported, never healed.

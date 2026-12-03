@@ -114,12 +114,15 @@ A release applies its resources in a fixed order and deletes them in the reverse
 | 5 | `<name>.role.hcl` | ACL role |
 | 6 | `<name>.auth.hcl` | ACL auth method |
 | 7 | `<name>.binding.hcl` | ACL binding rule |
-| 8 | `<name>.var.hcl` | Variable |
-| 9 | `<name>.kind.hcl` | Object kind |
-| 10 | `<name>.admission.hcl` | Admission policy |
-| 11 | `<name>.external.hcl` | External service |
-| 12 | `<name>.object.hcl` | Custom object |
-| 13 | `<name>.norca.hcl` | Job (hook jobs too, at their phase) |
+| 8 | `<name>.admin-network.hcl` | Admin network policy |
+| 9 | `<name>.network.hcl` | Network policy |
+| 10 | `<name>.intention.hcl` | Service intention |
+| 11 | `<name>.var.hcl` | Variable |
+| 12 | `<name>.kind.hcl` | Object kind |
+| 13 | `<name>.admission.hcl` | Admission policy |
+| 14 | `<name>.external.hcl` | External service |
+| 15 | `<name>.object.hcl` | Custom object |
+| 16 | `<name>.norca.hcl` | Job (hook jobs too, at their phase) |
 
 Jobs carry the marks of their release (`pack.release`, `pack.release_namespace`), custom objects an
 owner reference to it; a release deletes what it owns itself. One module can therefore install an

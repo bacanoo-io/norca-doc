@@ -192,10 +192,10 @@ and uninstall endpoints:
 - `Resources` `(array: <required>)` - The rendered resources. Each has
 
   - `Type` (`namespace`, `quota`, `node-pool`, `acl-policy`, `acl-role`, `acl-auth-method`, `acl-binding-rule`,
-    `variable`, `object-kind`, `admission-policy`, `external-service`, `object` or `job`),
+    `admin-network-policy`, `network-policy`, `service-intention`, `variable`, `object-kind`, `admission-policy`, `external-service`, `object` or `job`),
   - `Source` (the file of the package it came from), and
   - the resource in the field of its type: `Namespace`, `Quota`, `NodePool`, `ACLPolicy`, `ACLRole`,
-    `ACLAuthMethod`, `ACLBindingRule`, `Variable`, `ObjectKind`, `AdmissionPolicy`, `ExternalService`,
+    `ACLAuthMethod`, `ACLBindingRule`, `AdminNetworkPolicy`, `NetworkPolicy`, `ServiceIntention`, `Variable`, `ObjectKind`, `AdmissionPolicy`, `ExternalService`,
     `Object`, or `Job` (API form) with an optional `Submission`.
 
   The ACL kinds are cluster-wide and need a management token. A role is known by its name, an auth

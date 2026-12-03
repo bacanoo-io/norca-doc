@@ -13,10 +13,10 @@ The files on this page are the examples of the `norca-deployer` repository
 A small workbook for `norca-deployer workbook`:
 
 - `cluster-config/global/`: the namespaces `apps` and `web`, an ACL policy, an ACL role, an OIDC auth method and
-  a binding rule, a quota, a node pool, an admission policy and an object kind, applied as the stack
-  `workbook-global`;
-- `cluster-config/namespaces/apps/`: a job, a Variable, a secret, an object of the kind and an external
-  service, applied as the stack `workbook-ns-apps`;
+  a binding rule, a quota, a node pool, an admin network policy, an admission policy and an object kind,
+  applied as the stack `workbook-global`;
+- `cluster-config/namespaces/apps/`: a job, a Variable, a secret, an object of the kind, an external service, a
+  network policy and an intention, applied as the stack `workbook-ns-apps`;
 - `cluster-config/stacks/web-settings/`: a Rigger stack written by hand, which uses the shared module
   `cluster-config/modules/settings/` and takes `replicas` from the startup configuration;
 - `norca-workbook.hcl`: the startup configuration, outside the workbook;
@@ -34,12 +34,15 @@ examples/workbook/
 │   │   ├── acl/roles/apps-developer.role.hcl
 │   │   ├── admission-policies/apps-baseline.admission.hcl
 │   │   ├── namespaces/apps.namespace.hcl
+│   │   ├── network-policies/no-metadata.admin-network.hcl
 │   │   ├── namespaces/web.namespace.hcl
 │   │   ├── node-pools/apps.pool.hcl
 │   │   ├── object-kinds/database-example-com.kind.hcl
 │   │   └── quotas/apps-quota.quota.hcl
 │   ├── namespaces/apps/
+│   │   ├── intentions/web-to-api.intention.hcl
 │   │   ├── jobs/api.norca.hcl
+│   │   ├── network-policies/api-ingress.network.hcl
 │   │   ├── objects/orders-db.object.hcl
 │   │   ├── secrets/api/db.hcl
 │   │   ├── services/billing.external.hcl
@@ -307,6 +310,31 @@ binding_rule "apps-developers" {
 ```
 
 {{< /tab >}}
+{{< tab name="admin network policy" >}}
+
+`global/network-policies/no-metadata.admin-network.hcl`:
+
+```hcl
+# No workload of any namespace reaches the metadata service of the cloud,
+# in the format of norca network-policy apply -admin. Admin policies are
+# stored per region.
+admin_network_policy "no-metadata" {
+  description = "No workload reaches the metadata service"
+  priority    = 10
+  namespaces  = ["*"]
+
+  egress {
+    name   = "metadata"
+    action = "deny"
+
+    to {
+      cidr = ["169.254.169.254/32"]
+    }
+  }
+}
+```
+
+{{< /tab >}}
 {{< tab name="admission policy" >}}
 
 `global/admission-policies/apps-baseline.admission.hcl`:
@@ -387,6 +415,11 @@ job "api" {
   type        = "service"
   datacenters = ["*"]
 
+  # The selector of the network policy api-ingress.
+  meta {
+    app = "api"
+  }
+
   group "api" {
     count = 1
 
@@ -451,6 +484,52 @@ external "billing" {
   address = "10.0.0.5"
   port    = 8443
   tags    = ["billing", "https"]
+}
+```
+
+{{< /tab >}}
+{{< tab name="network policy" >}}
+
+`namespaces/apps/network-policies/api-ingress.network.hcl`:
+
+```hcl
+# The allocations of the api take connections only on their HTTP port, in
+# the format of norca network-policy apply. The selector matches the meta
+# of the job and of its group; the namespace is the directory's.
+network_policy "api-ingress" {
+  description = "Connections to the api only on its HTTP port"
+
+  selector {
+    app = "api"
+  }
+
+  ingress {
+    from {
+      cidr = ["10.0.0.0/8"]
+    }
+
+    ports = ["8080/tcp"]
+  }
+}
+```
+
+{{< /tab >}}
+{{< tab name="intention" >}}
+
+`namespaces/apps/intentions/web-to-api.intention.hcl`:
+
+```hcl
+# The service site of the namespace web may call the service api of this
+# namespace through the mesh. An intention has no name in Norca: the release
+# knows it by its namespace, source namespace, source and destination, so a
+# change of one of them makes a new intention (the old one is deleted after
+# it); the action and the description change in place.
+intention "web-to-api" {
+  description      = "The site calls the api"
+  source_namespace = "web"
+  source           = "site"
+  destination      = "api"
+  action           = "allow"
 }
 ```
 
