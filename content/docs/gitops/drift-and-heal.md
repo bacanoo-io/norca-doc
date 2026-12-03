@@ -84,6 +84,11 @@ policy {
 With `drift = "heal"`, a binding that applies heals every drift of its releases. A `plan-only` binding
 only reports. `drift = "report"` (the default) only reports.
 
+A release whose drift includes the secrets of a CSI volume or the client secret of an auth method is **not
+rolled back**: the rollback would keep the changed secret and the servers would record it, hiding the drift. It
+stays drifted, and the log and a `drifted` notification say why (`not healed: the secrets of <type> <name>
+changed; ...`); the binding's other drifted releases are rolled back.
+
 ## Workbook bindings: heal by kind
 
 A workbook binding names **the kinds whose drift is healed** instead (`policy.drift` is a key of stack bindings
@@ -105,7 +110,9 @@ flowchart TD
     Kinds -- "no" --> Report
     Kinds -- "yes" --> Allowed{"Inside the change window<br/>and not frozen?"}
     Allowed -- "no" --> Pending["healPending: the next check heals it"]
-    Allowed -- "yes" --> Heal["Roll each drifted release back<br/>to its deployed revision"]
+    Allowed -- "yes" --> Secrets{"Did a secret of a volume<br/>or an auth method drift?"}
+    Secrets -- "no" --> Heal["Roll each drifted release back<br/>to its deployed revision"]
+    Secrets -- "yes" --> Reapply["Apply the stack that owns it again<br/>from the last good commit"]
 ```
 
 - A drift is healed when **every** drifted resource is of a kind `heal` names. The kinds are the kind
@@ -116,9 +123,14 @@ flowchart TD
 - A drift of the [watcher's own job](/docs/gitops/workbook-watch#the-watchers-own-job) is reported, never healed.
 - Of the scheduler and the autopilot configuration, only the fields the workbook's file sets can drift; a change
   of another field is no drift.
-- A changed secret of a CSI volume, or client secret of an auth method, is drift, but the heal does not undo
-  it: a revision holds no secrets, so the rollback keeps the ones the servers have. The next `workbook apply`
-  sends the workbook's secrets again.
+- A changed secret of a CSI volume, or client secret of an auth method, is drift, and a rollback can't undo it:
+  a revision holds no secrets. **Such a release is healed by applying the stack that owns it again from the
+  binding's last good commit**, which resolves the value forms of its secrets and sends them. Only those stacks
+  are planned and applied, with the daemon's token, and `auto_apply` does not hold them. Their plans must apply
+  exactly the drifted releases again with their deployed content: a plan that installs, upgrades to other
+  content or removes a release, writes a secret, generates a value or changes the watcher's own job heals
+  nothing (the heal fails), and the guards of a run (prune, `limits.kinds`, `max_changes`) block it as they block
+  a run. After the apply the next drift check is clean.
 - Without `heal`, a workbook binding only reports.
 
 ## Without the daemon
