@@ -67,6 +67,8 @@ release that an operator installed with such resources as long as it leaves them
 | Admission policy | `admission { policy = "write" }` |
 | External service | `register-external-service` in its namespace; `operator:write` for a static one; `node` write for one with `checked_by` |
 | Custom object | object `write` on its kind in its namespace (`namespace "*"` for cluster-scoped kinds) |
+| CSI volume | `csi-write-volume` in its namespace and `plugin { policy = "read" }`; a plan needs `csi-read-volume` |
+| Scheduler or autopilot configuration | `operator { policy = "write" }`; a plan needs `operator` read |
 | Job | `submit-job` in its namespace |
 
 **A job with ACL policies bound to it** (the `job_acl` of a policy) needs more than `submit-job` when

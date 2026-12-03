@@ -36,8 +36,11 @@ A [stack](/docs/rigger/writing-a-stack) installs several releases together and o
 - **A release** is an object of the kind `rigger.norca.io/Release` in the namespace of the install;
   its revisions are objects of `rigger.norca.io/ReleaseRevision` named `<release>.<n>`. Only the
   release API writes them.
-- **Order:** quotas, namespaces, ACL policies, Variables, object kinds, admission policies, external
-  services, custom objects, jobs; deletion in reverse. A release has at most 256 resources.
+- **Order:** the scheduler and the autopilot configuration (the fields a release sets), quotas, node
+  pools, namespaces, ACL policies, roles, auth methods and binding rules, admin network policies,
+  network policies, service intentions, Variables, CSI volumes (registered, never created), object
+  kinds, admission policies, external services, custom objects, jobs; deletion in reverse. A release
+  has at most 256 resources. See [resources and their order](/docs/rigger/releases#resources-and-their-order).
 - **Requirements:** `requires { norca, features }` of a module are checked by the servers, also in a
   plan.
 - **Install, upgrade, rollback, uninstall** run on the leader, one operation per release at a time,

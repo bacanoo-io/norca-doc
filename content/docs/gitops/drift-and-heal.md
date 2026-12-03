@@ -114,6 +114,11 @@ flowchart TD
 - The heal uses the daemon's token, not the scoped tokens of the stacks.
 - **Jobs are not healed unless named**, so an operator's emergency `job scale` or `job stop` is not undone.
 - A drift of the [watcher's own job](/docs/gitops/workbook-watch#the-watchers-own-job) is reported, never healed.
+- Of the scheduler and the autopilot configuration, only the fields the workbook's file sets can drift; a change
+  of another field is no drift.
+- A changed secret of a CSI volume, or client secret of an auth method, is drift, but the heal does not undo
+  it: a revision holds no secrets, so the rollback keeps the ones the servers have. The next `workbook apply`
+  sends the workbook's secrets again.
 - Without `heal`, a workbook binding only reports.
 
 ## Without the daemon

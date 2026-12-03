@@ -6,8 +6,9 @@ description: "What a module and a stack of Rigger are made of: the files named a
 ---
 
 A **module** is a package: a directory of HCL files with its variables, its jobs and other resources
-(namespaces, quotas, ACL policies, Variables, object kinds, admission policies, external services,
-custom objects), its outputs and its tests. A **stack** names several modules with their values,
+(namespaces, quotas, node pools, the ACL kinds, network policies and intentions, Variables, CSI volumes,
+object kinds, admission policies, external services, custom objects, the scheduler and autopilot
+configuration), its outputs and its tests. A **stack** names several modules with their values,
 wires them through their outputs and pins their versions in a lock file; Rigger installs each module
 as a [release](/docs/features/packages/releases).
 

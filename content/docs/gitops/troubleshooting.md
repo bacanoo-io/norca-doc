@@ -230,8 +230,8 @@ These are `SKIPPED` entries of the log.
 
 **`<path>: the extension names no kind (.norca.hcl, .namespace.hcl, ...)`**, **`<path>: a <kind> does not belong in <dir>/`**
 : The extension decides the kind; `global/` takes namespaces, quotas, node pools, the ACL kinds (policies, roles, auth
-  methods, binding rules), admin network policies, admission policies and object kinds, `namespaces/<ns>/` the
-  rest. The error lists every extension the workbook takes. See [the layout](/docs/gitops/platform-workbook#the-layout).
+  methods, binding rules), admin network policies, admission policies, object kinds and the scheduler and autopilot
+  configuration, `namespaces/<ns>/` the rest (jobs, Variables, CSI volumes, ...). The error lists every extension the workbook takes. See [the layout](/docs/gitops/platform-workbook#the-layout).
 
 **`<path>: namespace "<Name>": lower case letters, digits and -, at most 51, so that its stack workbook-ns-<name> is a stack name`**
 : Rename the namespace directory.
@@ -240,7 +240,7 @@ These are `SKIPPED` entries of the log.
 : The workbook must be the same on every system. Remove the link, rename one of the files, shorten the path.
 
 **`<path>: <dir>/ is not supported yet`**, **`layers are not supported yet`**
-: A kind Rigger does not register yet (CSI volumes, Consul KV). Keep it out of the workbook; the
+: A kind Rigger does not register yet (Consul KV, `kv/`). Keep it out of the workbook; the
   deployer refuses it rather than ignoring it.
 
 **`no workbook.hcl at the root of the workbook`**, **`workbook.version is missing: add version = "norca.io/workbook/v1alpha1"`**
@@ -271,6 +271,16 @@ These are `SKIPPED` entries of the log.
 **`<path>: the oidc_client_secret is in plain text in the workbook; ...`** (a warning)
 : The secret is in the Git history of the workbook. Rotate it at the provider and give the new one as a value form.
 
+**`<path>: secrets.<key>: the servers can't generate the secrets.<key> of a CSI volume`**
+: `!generate:` does not work for the secrets of a volume: give them as `!env:`, `@path` or `!enc:`.
+
+**`<path>: secrets.<key>: write the secrets of a CSI volume as a block (secrets { <key> = ... }) to give a value form`**
+: The secrets are written as an attribute (`secrets = { ... }`), which takes only plain text. Write a `secrets`
+  block.
+
+**`<path>: the secrets.<key> is in plain text in the workbook; ...`** (a warning)
+: As for a client secret: rotate it in the storage system and give the new one as a value form.
+
 **`an encrypted value needs the master key (...)`**, **`decrypting a value: ...`**
 : An `!enc:` value of the workbook needs the workbook's key (`values.key_file`, `--key-file`), which is not the master
   key of the node plan: a value encrypted for the plan does not decrypt in the workbook. Encrypt it again with the
@@ -298,7 +308,7 @@ These are `SKIPPED` entries of the log.
 : A file was removed. Give `--prune` when the delete is meant, or restore the file.
 
 **`... purges the job: it needs --prune-jobs`**, **`... needs --prune-data`**
-: Deletes of jobs and Variables need their own flag on top of `--prune`.
+: Deletes of jobs, Variables and CSI volumes need their own flag on top of `--prune`.
 
 **`the <kind> <name> of the release ... is never deleted by a workbook`**
 : The namespace `default` and the ACL policy `anonymous` are never deleted.
@@ -328,6 +338,38 @@ These are `SKIPPED` entries of the log.
 **A namespace delete is refused with `contains at least one custom object`**
 : The ended operations of the namespace's stack are still there. Removing a namespace with a workbook needs a Norca
   build that deletes the ended operations of Rigger with their namespace.
+
+### CSI volumes and the operator configuration
+
+**`the CSI plugin "<plugin>" of the volume "<id>" is not registered: a release registers a volume only with a running plugin, so the job of the plugin must run before, in another release`**
+: The plan of a volume needs its plugin registered. Run the plugin job first, in another stack applied before
+  (`stack_order`) or in the cluster's own setup, then plan again.
+
+**`the volume "<id>" has no external_id: a release only registers a volume that exists in its storage already, it never creates one`**
+: Create the volume in its storage system and set `external_id` to its ID there.
+
+**The apply of a removed volume fails with `volume in use: <id>`**
+: Allocations still claim the volume, and a workbook never deregisters one by force. Stop the jobs that use it,
+  wait until their allocations have stopped and released the volume (`norca volume status <id>`), then apply
+  again. Until then the release keeps the volume.
+
+**`... cannot be updated`**, **`can not update mount options while volume is in use`**
+: The servers merge a registered volume with its new file and refuse what can't change: its name, plugin,
+  external ID and parameters, and its mount options while it is in use. Put the old value back, or deregister the
+  volume and register it again.
+
+**`scheduler-config "region" belongs to release "<release>"`**, **`autopilot-config "region" belongs to release "<release>"`**
+: Another release of the region owns the configuration, for example a second workbook against the same region.
+  Each configuration has one owner per region: keep its file in one workbook.
+
+**`autopilot options are not supported: ...`**
+: `enable_redundancy_zones`, `disable_upgrade_migration` and `enable_custom_upgrades` are not supported by the
+  autopilot of Norca: remove them from the file.
+
+**A removed scheduler or autopilot file changed nothing**
+: Working as designed: the plan warns `... leaves the release: nothing is written, its values stay as they are`.
+  Set the values by hand (`norca operator scheduler set-config`, `norca operator autopilot set-config`) if they
+  should change.
 
 ## workbook watch
 

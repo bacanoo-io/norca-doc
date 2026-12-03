@@ -61,7 +61,7 @@ The commands that talk to the cluster (`plan`, `apply`, `status`, `diff`, `runs`
 | `--placement`, `--proxy` | How the region is reached, for this run ([placement](/docs/gitops/placement-and-proxies)) |
 | `--stack S`, `--namespace NS` | Only these stacks, or the stacks of these namespace directories (`workbook-ns-<ns>`); whole stacks, in the order of the workbook |
 | `--kind K` | Only stacks whose plans change these kinds (identifiers and groups); others are blocked |
-| `--prune`, `--prune-jobs`, `--prune-data` | Allow deletes, and the deletes of jobs (purged) and Variables |
+| `--prune`, `--prune-jobs`, `--prune-data` | Allow deletes, and the deletes of jobs (purged) and of Variables and CSI volumes (deregistered) |
 | `--on-failure rollback\|stop`, `--rollback-scope release\|run` | The failure policy ([when a stack fails](/docs/gitops/platform-workbook#when-a-stack-fails)); they change what is sent |
 | `--format text\|json` | The output |
 
@@ -280,9 +280,11 @@ norca-deployer workbook destroy -d cluster-config --stack old-stack --stack-name
 ```shell
 norca-deployer workbook import -d cluster-config
 norca-deployer workbook import -d cluster-config --kind variable
+norca-deployer workbook import -d cluster-config --kind scheduler-config,autopilot-config
 ```
 
-Writes the live objects of the region as the files of the workbook; see
+Writes the live objects of the region as the files of the workbook: Variables and the scheduler and autopilot
+configuration only when `--kind` names them; see
 [Taking over an existing platform](/docs/gitops/platform-workbook#taking-over-an-existing-platform).
 
 ## connect test

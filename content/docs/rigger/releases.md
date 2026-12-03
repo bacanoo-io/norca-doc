@@ -70,26 +70,50 @@ order:
 
 | File of a module | Resource | Order |
 | --- | --- | --- |
-| `<name>.quota.hcl` | Quota | 1 |
-| `<name>.pool.hcl` | Node pool | 2 |
-| `<name>.namespace.hcl` | Namespace | 3 |
-| `<name>.acl.hcl` | ACL policy | 4 |
-| `<name>.role.hcl` | ACL role | 5 |
-| `<name>.auth.hcl` | ACL auth method | 6 |
-| `<name>.binding.hcl` | ACL binding rule | 7 |
-| `<name>.admin-network.hcl` | Admin network policy | 8 |
-| `<name>.network.hcl` | Network policy | 9 |
-| `<name>.intention.hcl` | Service intention | 10 |
-| `<name>.var.hcl` | Variables entry | 11 |
-| `<name>.kind.hcl` | Object kind | 12 |
-| `<name>.admission.hcl` | Admission policy | 13 |
-| `<name>.external.hcl` | External service | 14 |
-| `<name>.object.hcl` | Custom object | 15 |
-| `<name>.norca.hcl` | Job | 16 |
+| `<name>.scheduler.hcl` | Scheduler configuration of the region | 1 |
+| `<name>.autopilot.hcl` | Autopilot configuration of the region | 2 |
+| `<name>.quota.hcl` | Quota | 3 |
+| `<name>.pool.hcl` | Node pool | 4 |
+| `<name>.namespace.hcl` | Namespace | 5 |
+| `<name>.acl.hcl` | ACL policy | 6 |
+| `<name>.role.hcl` | ACL role | 7 |
+| `<name>.auth.hcl` | ACL auth method | 8 |
+| `<name>.binding.hcl` | ACL binding rule | 9 |
+| `<name>.admin-network.hcl` | Admin network policy | 10 |
+| `<name>.network.hcl` | Network policy | 11 |
+| `<name>.intention.hcl` | Service intention | 12 |
+| `<name>.var.hcl` | Variables entry | 13 |
+| `<name>.volume.hcl` | CSI volume | 14 |
+| `<name>.kind.hcl` | Object kind | 15 |
+| `<name>.admission.hcl` | Admission policy | 16 |
+| `<name>.external.hcl` | External service | 17 |
+| `<name>.object.hcl` | Custom object | 18 |
+| `<name>.norca.hcl` | Job | 19 |
 
 Deletion uses the reverse order. A quota is applied before the namespaces, so a namespace that
 references a quota of the same release is written once, with the quota, and never exists without it;
 and a namespace is deleted before its quota. A node pool is applied before the jobs that run in it. A release has at most 256 resources.
+
+**The scheduler and the autopilot configuration** come first, so the jobs of the release are placed
+under them. Each exists once in a region and is known by the name `region`, so at most one release of
+a region owns it. A release owns only the fields its file sets: an apply reads the live
+configuration, sets those fields and writes it with the check-and-set of the operator endpoint (a
+failed check is "changed since the release read it"); the other fields keep their values, and only
+the owned ones are compared and drift (`Fields` of the resource in `status.resources`). A
+configuration no release owns becomes the release's like anything that exists. **When one leaves the
+release, nothing is written**: the operation warns
+`scheduler-config "region" leaves the release: nothing is written, its values stay as they are`, also
+on an uninstall. Writing them needs `operator` write, planning them `operator` read.
+
+**CSI volumes** are registered after the Variables and before the jobs that claim them, and
+**never created**: a volume without `external_id` is refused, and so is one whose plugin is not
+registered (`the CSI plugin "<plugin>" of the volume "<id>" is not registered: a release registers a
+volume only with a running plugin, so the job of the plugin must run before, in another release`).
+An upgrade registers the volume again, which the servers merge, refusing what can't change. A
+volume that leaves the release is deregistered, **never forced**: while allocations claim it, the
+servers refuse (`volume in use: <id>`), the operation fails and the release keeps the volume. The data
+in the storage is never touched. Writing a volume needs `csi-write-volume` in its namespace and
+plugin read, planning it `csi-read-volume`.
 
 **External services:** the release registers an external service before its jobs start, so the
 built-in DNS name exists when they do, and deregisters it on uninstall or when an upgrade drops it.
@@ -98,13 +122,19 @@ them, and the token that applies the release needs `node` write for it. Without 
 service is registered in the namespace of the release.
 
 **Secrets:** a sensitive value of a module goes only into an item of a Variable, where it becomes a
-secret item. Its value is written to the Variable but **never stored in the release**; an upgrade or
-a rollback that sends no value for a secret item keeps the stored one. **A release writes a Variable
+secret item, or into one of the write-only secrets below. Its value is written to the Variable but
+**never stored in the release**; an upgrade or a rollback that sends no value for a secret item keeps
+the stored one. **A release writes a Variable
 only in the state it read** (check-and-set, also for a Variable that did not exist): if somebody else
 changed it in between, for example rotated a password, nothing is written and the apply of that
 resource fails with "changed since the release read it", like any failed step
 ([atomic mode](#atomic-mode-and-production-namespaces) restores what the operation applied before,
 and leaves the changed Variable as it is).
+
+The `oidc_client_secret` of an auth method and the `secrets` of a CSI volume are **write-only** the
+same way: they are sent next to the resource, applied, and never stored in a revision, a plan, the
+status or an error. An upgrade or a rollback without them keeps the secrets the servers have; the
+status records a keyed hash of the resource with them, so a change of them is drift.
 
 Jobs without `namespace` or `region` belong to the namespace and region of the release. All resources
 of a release must be in its region; jobs with a `multiregion` block use the

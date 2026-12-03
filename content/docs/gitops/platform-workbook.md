@@ -8,8 +8,9 @@ description: "norca-deployer workbook keeps the objects of a running platform in
 ---
 
 `norca-deployer workbook` manages the objects of a running Norca platform from a **workbook**, a directory usually in a
-Git repository: namespaces, quotas, ACL policies, admission policies, object kinds, jobs, Variables,
-secrets, external services, objects, and Rigger stacks written by hand. The workbook is applied as
+Git repository: namespaces, quotas, node pools, the ACL kinds, network policies and intentions, admission
+policies, object kinds, jobs, Variables, CSI volumes, secrets, external services, objects, the scheduler and
+autopilot configuration of the region, and Rigger stacks written by hand. The workbook is applied as
 [Rigger](/docs/rigger) stacks: the deployer turns each part of the workbook into a stack and sends it to the
 servers, and the release engine of the servers applies it, **owns what it created, and finds drift**. The
 deployer keeps no state.
@@ -41,7 +42,9 @@ cluster-config/
 │   ├── acl/auth-methods/sso.auth.hcl
 │   ├── acl/binding-rules/developers.binding.hcl
 │   ├── admission-policies/no-latest.admission.hcl
-│   └── object-kinds/database.kind.hcl
+│   ├── object-kinds/database.kind.hcl
+│   ├── operator/default.scheduler.hcl
+│   └── operator/default.autopilot.hcl
 ├── namespaces/                   # one directory per namespace: the stack workbook-ns-<ns>
 │   └── apps/
 │       ├── jobs/api.norca.hcl
@@ -50,6 +53,7 @@ cluster-config/
 │       ├── objects/orders-db.object.hcl
 │       ├── network-policies/api-ingress.network.hcl
 │       ├── intentions/web-to-api.intention.hcl
+│       ├── volumes/data.volume.hcl
 │       └── secrets/api/db.hcl    # a secret of the stack: items, never in plain text
 ├── stacks/                       # Rigger stacks written by hand
 │   └── data/
@@ -75,8 +79,22 @@ cluster-config/
   stored per region. **An intention** has no name in Norca: the release knows it by its namespace, source
   namespace, source and destination, so a change of one of them creates a new intention and then deletes the
   old one; its action and description change in place.
-- **Not supported yet, and refused rather than ignored:** CSI volumes, Consul KV (`kv/`), the `layers` of the
-  manifest and the file `_ignore.hcl`. Each comes when Rigger has a resource kind for it.
+- **A CSI volume** is a `volume "<name>"` block holding what `norca volume register` reads (named by its `id`,
+  else the label). It is **registered, never created**: the storage exists already (`external_id`), and its
+  plugin must be running when the stack is applied, so the plugin job belongs to another stack applied before
+  (`stack_order`) or to the cluster's own setup; a plan of a volume whose plugin is not registered fails.
+  **Removing the file deregisters the volume and leaves the data in the storage**; it needs `--prune-data`, as a
+  Variable does, and the servers refuse it while allocations use the volume (never forced). The values of its
+  `secrets` block may be [value forms](#the-secrets-of-a-csi-volume).
+- **The scheduler and the autopilot configuration** (`operator/<name>.scheduler.hcl` with a `scheduler_config`
+  block, `operator/<name>.autopilot.hcl` with an `autopilot_config` block, both without a label, the fields of
+  `norca operator scheduler` and `norca operator autopilot`) exist once per region. **The workbook owns the fields
+  its file sets**; the others keep their values and are not compared. One workbook at most may hold each (the
+  servers refuse a second owner in the region); **removing the file leaves the values as they are**, and the plan
+  says so with a warning. The autopilot configuration holds the standby settings (`target_voters`,
+  `standby_failover_after`, `standby_cooldown`), so a change of it changes how the servers fail over.
+- **Not supported yet, and refused rather than ignored:** Consul KV (`kv/`), the `layers` of the manifest and the
+  file `_ignore.hcl`. Each comes when Rigger has a resource kind for it.
 
 ### Kinds and groups
 
@@ -92,8 +110,11 @@ cluster-config/
 | `acl-binding-rule` | `.binding.hcl` | `global/` | `acl`, `foundation`, `all` |
 | `admission-policy` | `.admission.hcl` | `global/` | `foundation`, `all` |
 | `object-kind` | `.kind.hcl` | `global/` | `foundation`, `all` |
+| `scheduler-config` | `.scheduler.hcl` | `global/` | `foundation`, `all` |
+| `autopilot-config` | `.autopilot.hcl` | `global/` | `foundation`, `all` |
 | `job` | `.norca.hcl` | `namespaces/<ns>/` | `all` |
 | `variable` | `.var.hcl` | `namespaces/<ns>/` | `data`, `foundation`, `all` |
+| `volume` | `.volume.hcl` | `namespaces/<ns>/` | `data`, `foundation`, `all` |
 | `external-service` | `.external.hcl` | `namespaces/<ns>/` | `foundation`, `all` |
 | `custom-object` | `.object.hcl` | `namespaces/<ns>/` | `all` |
 | `network-policy` | `.network.hcl` | `namespaces/<ns>/` | `network`, `foundation`, `all` |
@@ -281,6 +302,36 @@ auth_method "sso" {
   selector. A change of one of them creates a new rule and then deletes the old one, so a login always finds a
   rule; a change of the description is made in place.
 
+### The secrets of a CSI volume
+
+The values of the `secrets` block of a volume take the same forms:
+
+```hcl
+# namespaces/apps/volumes/data.volume.hcl
+volume "data" {
+  type        = "csi"
+  plugin_id   = "nfs"
+  external_id = "share-01"
+
+  capability {
+    access_mode     = "multi-node-multi-writer"
+    attachment_mode = "file-system"
+  }
+
+  secrets {
+    password = "!env:APP_NFS_PASSWORD"
+  }
+}
+```
+
+- The deployer resolves them and hands them to the module as sensitive values, like the client secret of an auth
+  method. The servers apply them and **keep them out of the revisions of the release**; an apply without them
+  keeps the secrets the volume has.
+- A value in plain text is taken with a warning; `!generate:` is refused, as the servers can't make the secret of
+  a storage system.
+- Written as an attribute (`secrets = { ... }`), the secrets are taken only in plain text, with a warning; a value
+  form there is an error that asks for the block.
+
 ## How the workbook is applied
 
 | Part of the workbook | Becomes | Namespace of the stack | Releases |
@@ -341,7 +392,7 @@ flowchart LR
 - **A namespace directory removed altogether** leaves its release behind: the plan shows it as `remove`, and an
   apply with `--prune` uninstalls it.
 - **A namespace removed** (its file in `global/namespaces/` and its directory below `namespaces/`) goes in one
-  apply with `--prune` (and `--prune-jobs`, `--prune-data` for its jobs and Variables): the stack of the
+  apply with `--prune` (and `--prune-jobs`, `--prune-data` for its jobs, Variables and CSI volumes): the stack of the
   directory is uninstalled first, before `workbook-global`, which then deletes the namespace. The ended operations
   of the stack go with the namespace; a running one keeps it.
 - **A written stack directory removed** leaves its releases installed: the servers do not know that the stack
@@ -354,7 +405,8 @@ flowchart LR
 **Every stack is planned before any is applied.** Nothing is applied when the run is **blocked**:
 
 - the delete of a resource needs `--prune`; the delete of a job (which purges it) also `--prune-jobs`, and of
-  a Variable also `--prune-data`. This holds for the resources of a release that is removed as a whole;
+  a Variable or a CSI volume (deregistered, its data left in the storage) also `--prune-data`. This holds for
+  the resources of a release that is removed as a whole;
 - the namespace `default` and the ACL policy `anonymous` are never deleted by a workbook;
 - a stack whose plan changes a kind outside `limits.kinds` or `--kind` (kind identifiers or groups);
 - more changes than `limits.max_changes` (default 50), unless `--yes-really`;
@@ -364,7 +416,7 @@ flowchart LR
 flowchart TD
     Plans["Plans of every stack"] --> Del{"A delete?"}
     Del -- "without --prune" --> Block["Blocked, exit code 3"]
-    Del -- "a job without --prune-jobs,<br/>a Variable without --prune-data" --> Block
+    Del -- "a job without --prune-jobs,<br/>a Variable or a volume without --prune-data" --> Block
     Del -- "default namespace or<br/>anonymous policy" --> Block
     Del -- "no, or allowed" --> Kinds{"Only kinds of<br/>limits.kinds and --kind?"}
     Kinds -- "no" --> Block
@@ -376,9 +428,13 @@ flowchart TD
 
 The plan the apply of each stack is made of passes the same guards again.
 
+**The warnings of the servers** are shown under their release in the plan (`warning: ...`) and carried as
+`warnings` in its JSON: for example `scheduler-config "region" leaves the release: nothing is written, its values
+stay as they are`, or a quota still in use.
+
 **The size of a namespace.** A namespace directory is one release (`workbook-<ns>`), and Norca takes **at most 256
 resources in one release**: a namespace directory holds at most 256 objects (one per file: jobs, Variables,
-external services, objects; the secret manifests of `secrets/` are not counted, they are secrets of the
+CSI volumes, external services, objects, network policies, intentions; the secret manifests of `secrets/` are not counted, they are secrets of the
 stack). The compressed content of a release revision is also bounded, by about 224 KiB, which very large job
 files can reach before the count. `validate`, `build`, `plan` and `apply` refuse a larger namespace before
 anything is sent:
@@ -431,15 +487,16 @@ Before the plans, the deployer reads the agent of the endpoint and the servers o
 
 ```shell
 norca-deployer workbook init -d cluster-config
-norca-deployer workbook import -d cluster-config                   # everything but Variables
+norca-deployer workbook import -d cluster-config                   # everything but Variables and the operator configurations
 norca-deployer workbook import -d cluster-config --kind variable   # Variables, on request
+norca-deployer workbook import -d cluster-config --kind scheduler-config,autopilot-config
 norca-deployer workbook plan -d cluster-config
 norca-deployer workbook apply -d cluster-config
 ```
 
 - Namespaces, quotas, node pools, ACL policies, roles, auth methods and binding rules, admin network policies,
-  network policies, service intentions, admission policies, object kinds, external services and objects are
-  written from the API, in the form a module of Rigger takes them; jobs from the HCL source the servers keep of
+  network policies, service intentions, admission policies, object kinds, CSI volumes, external services and
+  objects are written from the API, in the form a module of Rigger takes them; jobs from the HCL source the servers keep of
   them (a job submitted as JSON, or through the API without its source, is listed and left for you to write).
 - A quota is written in the file format of `norca quota init`, an external service in the one of `norca service
   apply`, a node pool in the one of `norca node pool apply` and the two network policy kinds in the one of
@@ -456,6 +513,14 @@ norca-deployer workbook apply -d cluster-config
   name of the method in upper case, other characters `_`), and the import warns with the name of the variable.
   Set it where the deployer runs and allow it in `values.env` of the startup configuration
   (`env = ["NORCA_AUTH_*"]`), or the apply refuses the value.
+- **Nor are the secrets of a CSI volume**: each key of its `secrets` block reads
+  `!env:NORCA_VOLUME_<NAMESPACE>_<ID>_<KEY>`, with a warning (`env = ["NORCA_VOLUME_*"]`). A volume is written as
+  `namespaces/<ns>/volumes/<id>.volume.hcl`, a `volume "<id>"` block with what `norca volume register` reads, its
+  capacity in binary units (`10GiB`).
+- **The scheduler and the autopilot configuration** are written (`global/operator/default.scheduler.hcl` and
+  `default.autopilot.hcl`) only with `--kind scheduler-config` or `autopilot-config`, with every field (the autopilot options Norca refuses left out),
+  because a file of them makes the workbook own each field it sets. Remove the fields the workbook should leave
+  alone before the first apply.
 - An object kind is written as `global/object-kinds/<kind>-<group>.kind.hcl` with `name = "<Kind>"`; one with
   webhooks is left for you to write (its URLs and certificates). The kinds of Norca and its operators
   (`norca.io`, `*.norca.io`) and their objects are never written. An object is written as
@@ -497,7 +562,7 @@ workbook {
 | `region` | `metadata.region` | The region of the stacks |
 | `mode` | `apply` | `plan-only` plans the stacks and applies nothing |
 | `prune` | `false` | Allow deletes |
-| `prune_jobs`, `prune_data` | `false` | Also allow the deletes of jobs (purged) and of Variables, with `prune` |
+| `prune_jobs`, `prune_data` | `false` | Also allow the deletes of jobs (purged) and of Variables and CSI volumes, with `prune` |
 
 The same checks run there, before anything is sent.
 

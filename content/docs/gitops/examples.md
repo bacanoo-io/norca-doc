@@ -13,10 +13,11 @@ The files on this page are the examples of the `norca-deployer` repository
 A small workbook for `norca-deployer workbook`:
 
 - `cluster-config/global/`: the namespaces `apps` and `web`, an ACL policy, an ACL role, an OIDC auth method and
-  a binding rule, a quota, a node pool, an admin network policy, an admission policy and an object kind,
-  applied as the stack `workbook-global`;
+  a binding rule, a quota, a node pool, an admin network policy, an admission policy, an object kind, and a part
+  of the scheduler and of the autopilot configuration of the region, applied as the stack `workbook-global`;
 - `cluster-config/namespaces/apps/`: a job, a Variable, a secret, an object of the kind, an external service, a
-  network policy and an intention, applied as the stack `workbook-ns-apps`;
+  network policy and an intention, applied as the stack `workbook-ns-apps`. It has no CSI volume: a volume is
+  registered only with a running CSI plugin and storage that exists, which a development agent does not have;
 - `cluster-config/stacks/web-settings/`: a Rigger stack written by hand, which uses the shared module
   `cluster-config/modules/settings/` and takes `replicas` from the startup configuration;
 - `norca-workbook.hcl`: the startup configuration, outside the workbook;
@@ -38,6 +39,8 @@ examples/workbook/
 │   │   ├── namespaces/web.namespace.hcl
 │   │   ├── node-pools/apps.pool.hcl
 │   │   ├── object-kinds/database-example-com.kind.hcl
+│   │   ├── operator/default.autopilot.hcl
+│   │   ├── operator/default.scheduler.hcl
 │   │   └── quotas/apps-quota.quota.hcl
 │   ├── namespaces/apps/
 │   │   ├── intentions/web-to-api.intention.hcl
@@ -98,8 +101,9 @@ $ norca-deployer workbook graph -d cluster-config
 - Without ACLs the servers refuse the ACL kinds (`ACL support disabled`), and `workbook-global` is rolled back.
 - The job uses the Docker driver and an image of a private registry: replace the image, or expect the release
   `workbook-apps` to wait for a deployment that never becomes healthy.
-- `workbook-global` comes first: it creates the namespaces and registers the object kind that the object of
-  `namespaces/apps/` needs. `stack_order` puts `workbook-ns-apps` right after it; the written stack `web-settings`
+- `workbook-global` comes first: it sets the fields of the scheduler and the autopilot configuration that its
+  files name, creates the namespaces and registers the object kind that the object of `namespaces/apps/`
+  needs. `stack_order` puts `workbook-ns-apps` right after it; the written stack `web-settings`
   follows.
 - The written stack takes `color` from its `values/default.vars.hcl` and `replicas = 3` from the region block
   of `norca-workbook.hcl`, which wins over the file's `replicas = 1`.
@@ -113,6 +117,10 @@ rm cluster-config/namespaces/apps/services/billing.external.hcl
 norca-deployer workbook plan -d cluster-config                       # blocked: the delete needs --prune
 norca-deployer workbook apply -d cluster-config --prune
 ```
+
+Removing `global/operator/default.scheduler.hcl` and applying with `--prune` writes nothing: the plan shows the
+delete with the warning `scheduler-config "region" leaves the release: nothing is written, its values stay as
+they are`, and the scheduler keeps the `spread` algorithm.
 
 ### The manifest and the startup configuration
 
@@ -396,6 +404,39 @@ kind "database-example-com" {
       path = "spec.engine"
     }
   }
+}
+```
+
+{{< /tab >}}
+{{< tab name="scheduler configuration" >}}
+
+`global/operator/default.scheduler.hcl`:
+
+```hcl
+# The scheduler configuration of the region, in part: the workbook owns the
+# fields set here, the others keep their values and are never compared.
+# Removing the file leaves the values as they are.
+scheduler_config {
+  scheduler_algorithm = "spread"
+
+  preemption_config {
+    service_scheduler_enabled = true
+  }
+}
+```
+
+{{< /tab >}}
+{{< tab name="autopilot configuration" >}}
+
+`global/operator/default.autopilot.hcl`:
+
+```hcl
+# The autopilot configuration of the region, in part. It also holds the
+# standby settings (target_voters, standby_failover_after): a change of them
+# changes how the servers fail over.
+autopilot_config {
+  cleanup_dead_servers   = true
+  last_contact_threshold = "500ms"
 }
 ```
 

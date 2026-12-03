@@ -110,7 +110,8 @@ This endpoint reads a release.
 - `Status.Revision` - The deployed revision.
 
 - `Status.Resources` - The owned resources: `Type`, `Namespace`, `Name`, `Hook`, `ModifyIndex`,
-  `Version`, `Hash`.
+  `Version`, `Hash`, and for the scheduler and the autopilot configuration `Fields`, the fields the
+  release owns.
 
 - `Status.Conditions` - `Ready`, `HooksSucceeded` and `Drifted`, each with `Type`, `Status`
   (`True`, `False`, `Unknown`), `Reason`, `Message`, `LastTransitionTime`.
@@ -191,16 +192,38 @@ and uninstall endpoints:
 
 - `Resources` `(array: <required>)` - The rendered resources. Each has
 
-  - `Type` (`namespace`, `quota`, `node-pool`, `acl-policy`, `acl-role`, `acl-auth-method`, `acl-binding-rule`,
-    `admin-network-policy`, `network-policy`, `service-intention`, `variable`, `object-kind`, `admission-policy`, `external-service`, `object` or `job`),
+  - `Type` (`scheduler-config`, `autopilot-config`, `namespace`, `quota`, `node-pool`, `acl-policy`, `acl-role`,
+    `acl-auth-method`, `acl-binding-rule`, `admin-network-policy`, `network-policy`, `service-intention`, `variable`,
+    `volume`, `object-kind`, `admission-policy`, `external-service`, `object` or `job`),
   - `Source` (the file of the package it came from), and
-  - the resource in the field of its type: `Namespace`, `Quota`, `NodePool`, `ACLPolicy`, `ACLRole`,
-    `ACLAuthMethod`, `ACLBindingRule`, `AdminNetworkPolicy`, `NetworkPolicy`, `ServiceIntention`, `Variable`, `ObjectKind`, `AdmissionPolicy`, `ExternalService`,
+  - the resource in the field of its type: `SchedulerConfig`, `AutopilotConfig`, `Namespace`, `Quota`, `NodePool`,
+    `ACLPolicy`, `ACLRole`, `ACLAuthMethod`, `ACLBindingRule`, `AdminNetworkPolicy`, `NetworkPolicy`,
+    `ServiceIntention`, `Variable`, `Volume` (a CSI volume), `ObjectKind`, `AdmissionPolicy`, `ExternalService`,
     `Object`, or `Job` (API form) with an optional `Submission`.
+
+  The servers apply them in the order scheduler-config, autopilot-config, quota, node-pool, namespace,
+  acl-policy, acl-role, acl-auth-method, acl-binding-rule, admin-network-policy, network-policy,
+  service-intention, variable, volume, object-kind, admission-policy, external-service, object, job, and
+  delete them in the reverse order.
 
   The ACL kinds are cluster-wide and need a management token. A role is known by its name, an auth
   method by its name, and a binding rule, which has no name, by its auth method, bind type, bind name
   and selector: a change of one of these is a new rule, created before the old one is deleted.
+
+  `SchedulerConfig` and `AutopilotConfig` are the part of the configuration of the region that the
+  release owns: `Fields`, the names of the fields it owns as a module writes them
+  (`scheduler_algorithm`, `preemption_config.service_scheduler_enabled`, `target_voters`, ...), and
+  `Config`, their values (a `SchedulerConfiguration`; for autopilot the fields of the autopilot
+  configuration, whose durations are nanoseconds or texts such as `"10s"`). Each is known by the name
+  `region`, so at most one release of a region owns it. The release writes and compares only those
+  fields, with the check-and-set of the operator endpoint, and writes nothing when one leaves the
+  release (a warning says so). They need `operator` write (`read` for a plan).
+
+  A `Volume` is registered through the CSI volume endpoint, never created: it needs an `ExternalID`
+  and a registered plugin, or the plan and the apply fail. It is known by its namespace and ID. A volume
+  that leaves the release is deregistered, never forced, so one that allocations claim fails the
+  operation (`volume in use: <id>`) and stays the release's. It needs `csi-write-volume` in its
+  namespace and plugin `read` (`csi-read-volume` for a plan).
 
   A Variables resource lists its secret item names in `SecretKeys`. **At most 256
   resources.** A Variable is written only in the state the operation read it in (check-and-set): one
@@ -215,6 +238,13 @@ and uninstall endpoints:
   (`Name`, `OIDCClientSecret`), applied but **never stored in the release**. A secret given in the
   `ACLAuthMethod` itself is taken out the same way. An auth method without one keeps the secret it
   has; a secret for an auth method that is not in `Resources` is a `400`.
+
+- `VolumeSecrets` `(array: nil)` - The secrets of the CSI volumes of `Resources` (`Namespace`, the
+  namespace of the release when empty, `ID`, `Secrets`), applied but **never stored in the release**,
+  nor in a plan, the status or an error. `Secrets` given in the `Volume` itself are taken out the same
+  way. A volume without them keeps the secrets it has, on an upgrade and on a rollback; the status
+  records a keyed hash of the volume with them, so a change of them is drift. Secrets for a volume that
+  is not in `Resources` are a `400`.
 
 - `Atomic` `(bool: <optional>)` - Restore the previous state on failure; if unset, the namespace
   decides (production namespaces are atomic). The restore puts back only what is still as the
@@ -256,7 +286,8 @@ and uninstall endpoints:
   `unchanged`, `hook`, `adopt`), `Hook`, `Owner`, `JobDiff` (plans), `Error` (the change failed). A resource the upgrade dropped and did not delete because
   it is no longer the release's is a `delete` with `Error` `not deleted: <why>`
   ([install, upgrade, rollback, uninstall](/docs/rigger/releases#install-upgrade-rollback-uninstall)).
-- `Warnings` - Warnings, for example of admission policies with `action = "warn"`.
+- `Warnings` - Warnings, for example of admission policies with `action = "warn"`, or of a scheduler
+  or autopilot configuration that leaves the release and keeps its values.
 
 ### One manager per release
 

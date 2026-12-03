@@ -29,26 +29,30 @@ The resource files:
 
 | File | Block | Object | Applied |
 | --- | --- | --- | --- |
-| `<name>.quota.hcl` | `quota "<name>"` | Quota | 1st |
-| `<name>.pool.hcl` | `node_pool "<name>"` | Node pool | 2nd |
-| `<name>.namespace.hcl` | `namespace "<name>"` | Namespace | 3rd |
-| `<name>.acl.hcl` | `policy "<name>"` | ACL policy | 4th |
-| `<name>.role.hcl` | `role "<name>"` | ACL role | 5th |
-| `<name>.auth.hcl` | `auth_method "<name>"` | ACL auth method | 6th |
-| `<name>.binding.hcl` | `binding_rule "<name>"` | ACL binding rule | 7th |
-| `<name>.admin-network.hcl` | `admin_network_policy "<name>"` | Admin network policy | 8th |
-| `<name>.network.hcl` | `network_policy "<name>"` | Network policy | 9th |
-| `<name>.intention.hcl` | `intention "<name>"` | Service intention | 10th |
-| `<name>.var.hcl` | `variable "<name>"` | Variable | 11th |
-| `<name>.kind.hcl` | `kind "<name>"` | Object kind | 12th |
-| `<name>.admission.hcl` | `admission "<name>"` | Admission policy | 13th |
-| `<name>.external.hcl` | `external "<name>"` | External service | 14th |
-| `<name>.object.hcl` | `object "<name>"` | Custom object | 15th |
-| `<name>.norca.hcl` | `job "<name>"` | Job | 16th |
+| `<name>.scheduler.hcl` | `scheduler_config` (no label) | Scheduler configuration of the region | 1st |
+| `<name>.autopilot.hcl` | `autopilot_config` (no label) | Autopilot configuration of the region | 2nd |
+| `<name>.quota.hcl` | `quota "<name>"` | Quota | 3rd |
+| `<name>.pool.hcl` | `node_pool "<name>"` | Node pool | 4th |
+| `<name>.namespace.hcl` | `namespace "<name>"` | Namespace | 5th |
+| `<name>.acl.hcl` | `policy "<name>"` | ACL policy | 6th |
+| `<name>.role.hcl` | `role "<name>"` | ACL role | 7th |
+| `<name>.auth.hcl` | `auth_method "<name>"` | ACL auth method | 8th |
+| `<name>.binding.hcl` | `binding_rule "<name>"` | ACL binding rule | 9th |
+| `<name>.admin-network.hcl` | `admin_network_policy "<name>"` | Admin network policy | 10th |
+| `<name>.network.hcl` | `network_policy "<name>"` | Network policy | 11th |
+| `<name>.intention.hcl` | `intention "<name>"` | Service intention | 12th |
+| `<name>.var.hcl` | `variable "<name>"` | Variable | 13th |
+| `<name>.volume.hcl` | `volume "<name>"` | CSI volume | 14th |
+| `<name>.kind.hcl` | `kind "<name>"` | Object kind | 15th |
+| `<name>.admission.hcl` | `admission "<name>"` | Admission policy | 16th |
+| `<name>.external.hcl` | `external "<name>"` | External service | 17th |
+| `<name>.object.hcl` | `object "<name>"` | Custom object | 18th |
+| `<name>.norca.hcl` | `job "<name>"` | Job | 19th |
 
 `<name>` is lower case letters, digits, `-` and `_`, starting with a letter or digit, at most 63. A
 resource file holds **one** block, labelled with the name of the file ("One resource per file",
-"Label and file name differ").
+"Label and file name differ"). The scheduler and the autopilot configuration exist once in a region:
+their blocks have no label, and the file name alone names them in the module.
 
 ## metadata.hcl
 
@@ -144,8 +148,8 @@ the type. Values are converted to the type: a value that can't be is refused wit
 "`var.<name> must be a <type>`".
 
 **`sensitive = true`** marks the value: it is shown as `(sensitive)`, it can only become an item of a
-Variable resource (where it is a secret item, never stored in a revision), and the form shows a
-password field. The default of a sensitive variable is never shown by `rigger show`.
+Variable resource (where it is a secret item, never stored in a revision), the `oidc_client_secret` of
+an auth method or a value of the `secrets` of a CSI volume, and the form shows a password field. The default of a sensitive variable is never shown by `rigger show`.
 
 **`secret { path, item }`** says that the job reads the value from the secret store at run time.
 It is a hint of the install form: the form takes no value for the variable and lists where the
@@ -291,7 +295,51 @@ The body of a resource block is the object as Norca reads it, with Rigger's expr
   one of them makes a new intention, created before the old one is deleted; the action and the
   description change in place.
 - **`variable`**: a Norca Variable: `path`, `namespace`, `items { ... }`. A sensitive value is allowed
-  only here, as an item, and as the `oidc_client_secret` of an auth method.
+  only here, as an item, as the `oidc_client_secret` of an auth method, and in the `secrets` of a CSI
+  volume.
+- **`volume`**: a CSI volume in the file format of `norca volume register` (`id`, `name`, `namespace`,
+  `type = "csi"`, `plugin_id`, `external_id`, `capacity_min`, `capacity_max`, `capability`,
+  `mount_options`, `topology_request`, `parameters`, `context`, `secrets`), decoded by a parser of
+  Norca that reads the file as the command does; an attribute or block the command does not read is
+  refused, and so is a text with `${` (the format is HCL 1, as for a quota). The volume is named by its
+  `id`, else the label (a copy of `count` or `for_each` needs an `id`), in the namespace of the release
+  unless it names one.
+  - **It is registered, never created**: the storage exists already, and a volume without
+    `external_id` is an error of the plan. An upgrade registers it again, and the servers refuse what
+    can't change with their message: the name, the plugin, the external ID and the parameters, the
+    topology request of a volume that has a topology, and the mount options and the capability in use
+    while allocations use it.
+  - **Its plugin must run first.** A plan of a volume whose CSI plugin is not registered is an error
+    that says so; the plugin job belongs to another release applied before (a release applies its
+    jobs after its volumes).
+  - **Leaving the release deregisters it, never forced**: the servers refuse a volume that
+    allocations claim, the operation fails with their message (`volume in use: <id>`) and the release
+    keeps the volume. The data in the storage is never touched.
+  - **`secrets` are always secrets of the release**, sensitive or not, as the client secret of an
+    auth method: a block or an object of texts (`var.NAME` of a sensitive variable, or a plain value).
+    They are sent next to the volume, never stored in a revision or shown in a plan or an error, and an
+    upgrade without them keeps the secrets the volume has; a change of them is drift. A sensitive value
+    anywhere else in a volume is refused.
+- **`scheduler_config`** and **`autopilot_config`**: the scheduler and the autopilot configuration of
+  the region, blocks without a label, with the fields of the operator API in snake case.
+  `scheduler_config`: `scheduler_algorithm`, `memory_oversubscription_enabled`,
+  `reject_job_registration`, `pause_eval_broker`, `preemption_config { system_scheduler_enabled,
+  sysbatch_scheduler_enabled, batch_scheduler_enabled, service_scheduler_enabled }`.
+  `autopilot_config`: `cleanup_dead_servers`, `last_contact_threshold` and `server_stabilization_time`
+  (durations as `"200ms"`), `max_trailing_logs`, `min_quorum`, and the standby settings
+  `target_voters`, `standby_failover_after`, `standby_cooldown`; the options the autopilot of Norca
+  does not support (`enable_redundancy_zones`, `disable_upgrade_migration`, `enable_custom_upgrades`)
+  are refused when set.
+  - **A release owns the fields its block sets, no others.** An apply reads the live configuration,
+    sets those fields and writes it with a check-and-set; the other fields keep their values and are no
+    drift. A null attribute is not set.
+  - Each is known by the name `region`: at most one release of a region owns it, and a second one is
+    the ownership conflict of any resource. A configuration no release owns becomes the release's
+    without `-adopt`.
+  - **Leaving the release writes nothing**: the plan shows the deletion with a warning, and the values
+    stay as they are, after an uninstall too.
+  - A plan checks the values as the servers do, over the live configuration (the scheduler algorithm,
+    the standby rules).
 - **`kind`** and **`object`**: an object kind and a custom object, decoded by the same parser as
   `norca object-kind apply` and `norca object apply`.
 - **`node_pool`**: a node pool in the file format of `norca node pool apply`: `description` and
@@ -306,7 +354,38 @@ The body of a resource block is the object as Norca reads it, with Rigger's expr
   files of Norca have them. Where a kind has one nested block (`job_acl` of a policy), a `dynamic`
   block of one item works as well, so the block can be written under a condition.
 
-A `name` (`path` for a Variable, `id` for a job) left out is the label of the block; a `namespace` left
+A CSI volume whose secret comes from a sensitive variable, and the part of the scheduler configuration a
+module owns:
+
+```hcl {filename="data.volume.hcl"}
+volume "data" {
+  id          = "data-${rigger.release}"
+  type        = "csi"
+  plugin_id   = "hostpath"
+  external_id = "vol-0123"   # the storage exists already
+
+  capability {
+    access_mode     = "single-node-writer"
+    attachment_mode = "file-system"
+  }
+
+  secrets {
+    token = var.storage_token   # sent with the apply, never stored in the release
+  }
+}
+```
+
+```hcl {filename="cluster.scheduler.hcl"}
+scheduler_config {
+  scheduler_algorithm = "spread"
+
+  preemption_config {
+    service_scheduler_enabled = true
+  }
+}
+```
+
+A `name` (`path` for a Variable, `id` for a job or a CSI volume) left out is the label of the block; a `namespace` left
 out is the namespace of the release. A `job_acl` that names a job and no namespace binds the job in the
 namespace of the release.
 

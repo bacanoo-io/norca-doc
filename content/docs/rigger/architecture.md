@@ -107,27 +107,35 @@ A release applies its resources in a fixed order and deletes them in the reverse
 
 | Order | File of a module | Object |
 | --- | --- | --- |
-| 1 | `<name>.quota.hcl` | Quota |
-| 2 | `<name>.pool.hcl` | Node pool |
-| 3 | `<name>.namespace.hcl` | Namespace |
-| 4 | `<name>.acl.hcl` | ACL policy |
-| 5 | `<name>.role.hcl` | ACL role |
-| 6 | `<name>.auth.hcl` | ACL auth method |
-| 7 | `<name>.binding.hcl` | ACL binding rule |
-| 8 | `<name>.admin-network.hcl` | Admin network policy |
-| 9 | `<name>.network.hcl` | Network policy |
-| 10 | `<name>.intention.hcl` | Service intention |
-| 11 | `<name>.var.hcl` | Variable |
-| 12 | `<name>.kind.hcl` | Object kind |
-| 13 | `<name>.admission.hcl` | Admission policy |
-| 14 | `<name>.external.hcl` | External service |
-| 15 | `<name>.object.hcl` | Custom object |
-| 16 | `<name>.norca.hcl` | Job (hook jobs too, at their phase) |
+| 1 | `<name>.scheduler.hcl` | Scheduler configuration of the region (the fields it sets) |
+| 2 | `<name>.autopilot.hcl` | Autopilot configuration of the region (the fields it sets) |
+| 3 | `<name>.quota.hcl` | Quota |
+| 4 | `<name>.pool.hcl` | Node pool |
+| 5 | `<name>.namespace.hcl` | Namespace |
+| 6 | `<name>.acl.hcl` | ACL policy |
+| 7 | `<name>.role.hcl` | ACL role |
+| 8 | `<name>.auth.hcl` | ACL auth method |
+| 9 | `<name>.binding.hcl` | ACL binding rule |
+| 10 | `<name>.admin-network.hcl` | Admin network policy |
+| 11 | `<name>.network.hcl` | Network policy |
+| 12 | `<name>.intention.hcl` | Service intention |
+| 13 | `<name>.var.hcl` | Variable |
+| 14 | `<name>.volume.hcl` | CSI volume (registered, never created) |
+| 15 | `<name>.kind.hcl` | Object kind |
+| 16 | `<name>.admission.hcl` | Admission policy |
+| 17 | `<name>.external.hcl` | External service |
+| 18 | `<name>.object.hcl` | Custom object |
+| 19 | `<name>.norca.hcl` | Job (hook jobs too, at their phase) |
 
 Jobs carry the marks of their release (`pack.release`, `pack.release_namespace`), custom objects an
 owner reference to it; a release deletes what it owns itself. One module can therefore install an
 application with its namespace and policies, or an operator with its object kind, its controller
 and the ACL policy bound to it.
+
+Two kinds differ from the others. **The scheduler and the autopilot configuration** exist once in a
+region: a release owns only the fields its file sets, and nothing is written when one leaves the
+release. **A CSI volume** is registered, never created: the storage exists already, and its plugin
+runs before, from another release. See [resource files](/docs/rigger/module-language#resource-files).
 
 ## Two paths through the same stack
 
