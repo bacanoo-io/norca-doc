@@ -239,9 +239,8 @@ These are `SKIPPED` entries of the log.
 **`<path>: a symbolic link (the workbook has none)`**, **`<a> and <b> differ only by case`**, **`<path>: the path is <n> characters long, at most 240`**
 : The workbook must be the same on every system. Remove the link, rename one of the files, shorten the path.
 
-**`<path>: <dir>/ is not supported yet`**, **`layers are not supported yet`**
-: A kind Rigger does not register yet (Consul KV, `kv/`). Keep it out of the workbook; the
-  deployer refuses it rather than ignoring it.
+**`layers are not supported yet`**, **`<path>: _ignore.hcl is reserved and not supported yet`**
+: Not supported yet. Keep them out of the workbook; the deployer refuses them rather than ignoring them.
 
 **`no workbook.hcl at the root of the workbook`**, **`workbook.version is missing: add version = "norca.io/workbook/v1alpha1"`**
 : `-d` is not the root of a workbook, or the manifest has no format version.
@@ -308,7 +307,7 @@ These are `SKIPPED` entries of the log.
 : A file was removed. Give `--prune` when the delete is meant, or restore the file.
 
 **`... purges the job: it needs --prune-jobs`**, **`... needs --prune-data`**
-: Deletes of jobs, Variables and CSI volumes need their own flag on top of `--prune`.
+: Deletes of jobs, Variables, CSI volumes and keys of the Consul KV need their own flag on top of `--prune`.
 
 **`the <kind> <name> of the release ... is never deleted by a workbook`**
 : The namespace `default` and the ACL policy `anonymous` are never deleted.
@@ -370,6 +369,38 @@ These are `SKIPPED` entries of the log.
 : Working as designed: the plan warns `... leaves the release: nothing is written, its values stay as they are`.
   Set the values by hand (`norca operator scheduler set-config`, `norca operator autopilot set-config`) if they
   should change.
+
+### Consul KV
+
+**`kv/: the keys of kv/ need kv/_kv.hcl, which names their key space and prefixes`**
+: Add `kv/_kv.hcl` with at least one `prefix` block ([Consul KV](/docs/gitops/platform-workbook#consul-kv)).
+
+**`kv/<key>: the key <key> is under no prefix of kv/_kv.hcl`**
+: Every key needs a declared prefix, so a stray file never becomes a key. Add the prefix, or move the file.
+
+**`... backend "nats": auto, bus or variables (only the built-in Consul KV of Norca is managed)`**
+: A workbook manages the built-in KV of the servers only, not an external NATS or a real Consul.
+
+**`... the value of <key> has <n> bytes, the variables backend takes at most 65536`**, **`... has flags, which the bus backend does not keep`**
+: Shorten the value, or name the other backend when the clients use it. Flags are kept by `variables` only.
+
+**`kv-entry "<path>/<key>" (namespace "<ns>") is kept by the bus backend, the release now writes it to the variables backend: ...`**
+: The resolved backend of a key changed since the workbook wrote it (for example `auto` after the servers got or
+  lost a system bus, or a changed `backend`). The release never moves a key: take it out of `kv/` and apply with
+  `--prune --prune-data` (which deletes it), then add it again; or copy the keys over
+  ([`operator consul-kv migrate`](/docs/commands/operator/consul-kv/migrate)) and keep the backend.
+
+**`a key of the Consul KV and its Variable can't both be resources: ...`**
+: On `variables` a key is the Variable `<path>/<key>`; the workbook, or another release, also has that Variable
+  as a `.var.hcl`. Keep one of them.
+
+**`the Consul KV of the system bus is not available: the servers run no system bus`** (`503`)
+: The backend is `bus`, but the servers of the region run no system bus. Use `auto` or `variables`, or enable
+  the bus.
+
+**`the key "<key>" (path "<path>", namespace "<ns>") changed since the release read it`**
+: An application wrote the key between the plan and the apply. Plan again; for a key the applications own, use a
+  `create-only` prefix.
 
 ## workbook watch
 

@@ -123,6 +123,9 @@ flowchart TD
 - A drift of the [watcher's own job](/docs/gitops/workbook-watch#the-watchers-own-job) is reported, never healed.
 - Of the scheduler and the autopilot configuration, only the fields the workbook's file sets can drift; a change
   of another field is no drift.
+- A key of the Consul KV of a `sync` prefix drifts when its value or flags change or it is gone, and a heal writes
+  the value of the deployed revision again. **A key of a `create-only` prefix never drifts**: changed or deleted, it
+  belongs to the application (the next apply creates a deleted one again).
 - A changed secret of a CSI volume, or client secret of an auth method, is drift, and a rollback can't undo it:
   a revision holds no secrets. **Such a release is healed by applying the stack that owns it again from the
   binding's last good commit**, which resolves the value forms of its secrets and sends them. Only those stacks

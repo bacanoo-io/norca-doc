@@ -75,7 +75,8 @@ norca-deployer workbook plan -d cluster-config
 `workbook import` writes namespaces, quotas, node pools, the ACL kinds, network policies and intentions, admission
 policies, object kinds, CSI volumes, external services, objects and jobs (from the HCL source the servers keep);
 Variables only with `--kind variable`, the scheduler and autopilot configuration only with `--kind
-scheduler-config,autopilot-config`. The first apply
+scheduler-config,autopilot-config`, the keys of the built-in Consul KV only with `--kind kv-entry` (and the key
+space in `--kv-namespace`, `--kv-path`). The first apply
 takes the imported objects over as they are: a release takes an object no release owns.
 
 When a node plan still has `security.acl.policies` or `secrets.bootstrap`, give it with `--deploy-plan`: an

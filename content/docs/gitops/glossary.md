@@ -40,8 +40,8 @@ description: "The terms of GitOps in Norca (binding, run, stack binding, workboo
 
 **Platform workbook**
 : A directory of plain object files (namespaces, quotas, node pools, policies, intentions, object kinds, jobs,
-  Variables, CSI volumes, secrets, external services, objects, the scheduler and autopilot configuration) and
-  written stacks, applied as Rigger stacks. See [platform workbook](/docs/gitops/platform-workbook).
+  Variables, CSI volumes, secrets, external services, objects, the scheduler and autopilot configuration, keys of
+  the built-in Consul KV) and written stacks, applied as Rigger stacks. See [platform workbook](/docs/gitops/platform-workbook).
 
 **Generated stack**
 : A stack the deployer builds from a part of the workbook: `workbook-global` from `global/`, `workbook-ns-<ns>` from
@@ -148,7 +148,7 @@ description: "The terms of GitOps in Norca (binding, run, stack binding, workboo
   commit in Git, sign and push.
 
 **Does deleting a file delete the object?**
-: In a workbook, only with `--prune` (and `--prune-jobs` for jobs, `--prune-data` for Variables and CSI volumes), or `policy.prune` for
+: In a workbook, only with `--prune` (and `--prune-jobs` for jobs, `--prune-data` for Variables, CSI volumes and Consul KV keys), or `policy.prune` for
   a binding. Secrets are never deleted. In a stack binding, a release the stack no longer has is uninstalled only
   with `policy.prune`.
 

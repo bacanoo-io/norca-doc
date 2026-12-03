@@ -22,7 +22,7 @@ a pause) is kept in the cluster.
 
 | | Stack bindings | Platform workbook |
 | --- | --- | --- |
-| **What is in Git** | One [Rigger stack](/docs/rigger/writing-a-stack) per binding: a directory with `stack.hcl`, its own modules and a lock file | A workbook: a directory of plain object files: namespaces, quotas, node pools, ACL, network and admission policies, object kinds, jobs, Variables, CSI volumes, secrets, external services, objects, the scheduler and autopilot configuration, and stacks written by hand |
+| **What is in Git** | One [Rigger stack](/docs/rigger/writing-a-stack) per binding: a directory with `stack.hcl`, its own modules and a lock file | A workbook: a directory of plain object files: namespaces, quotas, node pools, ACL, network and admission policies, object kinds, jobs, Variables, CSI volumes, secrets, external services, objects, the scheduler and autopilot configuration, keys of the built-in Consul KV, and stacks written by hand |
 | **Who writes it** | A team that packages its application as Rigger modules | A platform team that keeps the objects of a running platform, with one directory per namespace |
 | **How it is applied** | The stack as it is | The deployer builds the workbook into stacks (`workbook-global`, `workbook-ns-<ns>`, and the written ones) and applies them in order |
 | **By hand** | `norca-deployer gitops run` | `norca-deployer workbook plan`, `workbook apply` |
@@ -148,7 +148,8 @@ From the v0.1.0 release of `norca-deployer`:
 
 - the **operator form** of the GitOps controller: bindings as objects of the cluster, leader election and
   high availability. Today the daemon and the watcher are processes you run, one instance each;
-- Consul KV entries, a kind Rigger does not register yet, which a workbook refuses (`kv/`) rather than
-  ignores. ACL roles, auth methods and binding rules, node pools, network policies, service intentions, CSI
-  volumes and the scheduler and autopilot configuration came after v0.1.0, with the Norca servers whose Rigger
-  has these kinds ([kinds and groups](/docs/gitops/platform-workbook#kinds-and-groups)).
+- the `layers` of the manifest and the file `_ignore.hcl`, which a workbook refuses rather than ignores.
+
+ACL roles, auth methods and binding rules, node pools, network policies, service intentions, CSI volumes, the
+scheduler and autopilot configuration and the keys of the built-in Consul KV (`kv/`) came after v0.1.0, with the
+Norca servers whose Rigger has these kinds ([kinds and groups](/docs/gitops/platform-workbook#kinds-and-groups)).

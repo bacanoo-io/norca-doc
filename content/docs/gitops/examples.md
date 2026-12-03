@@ -15,6 +15,8 @@ A small workbook for `norca-deployer workbook`:
 - `cluster-config/global/`: the namespaces `apps` and `web`, an ACL policy, an ACL role, an OIDC auth method and
   a binding rule, a quota, a node pool, an admin network policy, an admission policy, an object kind, and a part
   of the scheduler and of the autopilot configuration of the region, applied as the stack `workbook-global`;
+- `cluster-config/kv/`: keys of the built-in Consul KV (a `sync` prefix with a JSON file, a `create-only` prefix
+  with an inline entry), applied with `workbook-global`;
 - `cluster-config/namespaces/apps/`: a job, a Variable, a secret, an object of the kind, an external service, a
   network policy and an intention, applied as the stack `workbook-ns-apps`. It has no CSI volume: a volume is
   registered only with a running CSI plugin and storage that exists, which a development agent does not have;
@@ -42,6 +44,9 @@ examples/workbook/
 │   │   ├── operator/default.autopilot.hcl
 │   │   ├── operator/default.scheduler.hcl
 │   │   └── quotas/apps-quota.quota.hcl
+│   ├── kv/
+│   │   ├── _kv.hcl
+│   │   └── app/db.json
 │   ├── namespaces/apps/
 │   │   ├── intentions/web-to-api.intention.hcl
 │   │   ├── jobs/api.norca.hcl
@@ -102,8 +107,9 @@ $ norca-deployer workbook graph -d cluster-config
 - The job uses the Docker driver and an image of a private registry: replace the image, or expect the release
   `workbook-apps` to wait for a deployment that never becomes healthy.
 - `workbook-global` comes first: it sets the fields of the scheduler and the autopilot configuration that its
-  files name, creates the namespaces and registers the object kind that the object of `namespaces/apps/`
-  needs. `stack_order` puts `workbook-ns-apps` right after it; the written stack `web-settings`
+  files name, creates the namespaces, registers the object kind that the object of `namespaces/apps/`
+  needs, and writes the keys `app/db.json` and `feature/dark-mode` of `kv/` (backend `auto`: the bucket of the
+  system bus when the agent runs one, else Variables below `consul/kv`). `stack_order` puts `workbook-ns-apps` right after it; the written stack `web-settings`
   follows.
 - The written stack takes `color` from its `values/default.vars.hcl` and `replicas = 3` from the region block
   of `norca-workbook.hcl`, which wins over the file's `replicas = 1`.
@@ -442,6 +448,52 @@ autopilot_config {
 
 {{< /tab >}}
 {{< /tabs >}}
+
+### kv/
+
+{{< tabs >}}
+{{< tab name="_kv.hcl" >}}
+
+`kv/_kv.hcl`:
+
+```hcl
+# The keys of the built-in Consul KV the workbook manages (the stack
+# workbook-global): the key space of the clients' kv block, and the prefixes.
+namespace = "default"
+path      = "consul/kv"
+
+prefix "app/" {
+  mode = "sync"
+}
+
+prefix "feature/" {
+  mode = "create-only"
+}
+
+entry "feature/dark-mode" {
+  value = "false"
+}
+```
+
+{{< /tab >}}
+{{< tab name="app/db.json" >}}
+
+`kv/app/db.json`, the value of the key `app/db.json`:
+
+```json
+{
+  "pool_size": 10,
+  "timeout": "5s"
+}
+```
+
+{{< /tab >}}
+{{< /tabs >}}
+
+A change of `app/db.json` by hand is drift, which the next apply writes back; `feature/dark-mode` is created once
+and then left to the application. Read the keys with `curl http://127.0.0.1:8500/v1/kv/app/db.json?raw` on a
+client with [`consul_compat`](/docs/configuration/consul_compat), or from the servers with
+[`GET /v1/consul-kv`](/docs/api/consul-kv).
 
 ### namespaces/apps/
 

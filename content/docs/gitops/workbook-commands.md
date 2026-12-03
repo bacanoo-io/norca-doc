@@ -61,7 +61,7 @@ The commands that talk to the cluster (`plan`, `apply`, `status`, `diff`, `runs`
 | `--placement`, `--proxy` | How the region is reached, for this run ([placement](/docs/gitops/placement-and-proxies)) |
 | `--stack S`, `--namespace NS` | Only these stacks, or the stacks of these namespace directories (`workbook-ns-<ns>`); whole stacks, in the order of the workbook |
 | `--kind K` | Only stacks whose plans change these kinds (identifiers and groups); others are blocked |
-| `--prune`, `--prune-jobs`, `--prune-data` | Allow deletes, and the deletes of jobs (purged) and of Variables and CSI volumes (deregistered) |
+| `--prune`, `--prune-jobs`, `--prune-data` | Allow deletes, and the deletes of jobs (purged) and of Variables, CSI volumes (deregistered) and keys of the Consul KV |
 | `--on-failure rollback\|stop`, `--rollback-scope release\|run` | The failure policy ([when a stack fails](/docs/gitops/platform-workbook#when-a-stack-fails)); they change what is sent |
 | `--format text\|json` | The output |
 
@@ -281,10 +281,18 @@ norca-deployer workbook destroy -d cluster-config --stack old-stack --stack-name
 norca-deployer workbook import -d cluster-config
 norca-deployer workbook import -d cluster-config --kind variable
 norca-deployer workbook import -d cluster-config --kind scheduler-config,autopilot-config
+norca-deployer workbook import -d cluster-config --kind kv-entry --kv-namespace default --kv-path consul/kv
 ```
 
-Writes the live objects of the region as the files of the workbook: Variables and the scheduler and autopilot
-configuration only when `--kind` names them; see
+| Flag | Meaning |
+| --- | --- |
+| `--kind K` | Only these kinds; Variables, the scheduler and autopilot configuration and `kv-entry` only when named |
+| `--kv-namespace NS` | The namespace of the Consul KV key space `--kind kv-entry` imports (default `default`) |
+| `--kv-path P` | Its Variables path (default `consul/kv`) |
+| `--kv-backend B` | Its backend: `auto` (default), `bus` or `variables` |
+
+Writes the live objects of the region as the files of the workbook: Variables, the scheduler and autopilot
+configuration and the keys of the Consul KV only when `--kind` names them; see
 [Taking over an existing platform](/docs/gitops/platform-workbook#taking-over-an-existing-platform).
 
 ## connect test
