@@ -7,8 +7,8 @@ weight: 9
 
 **Rigger** is the package manager of Norca. It installs **modules**, packages written in typed HCL
 that hold jobs together with the namespaces, quotas, node pools, ACL kinds, network policies,
-Variables, CSI volumes, object kinds, admission policies, external services, custom objects and
-operator configuration that belong to them, and **stacks**,
+Variables, keys of the Consul KV, CSI volumes, object kinds, admission policies, external services,
+custom objects and operator configuration that belong to them, and **stacks**,
 the modules of a region with their values, wired together through their outputs and pinned in a
 lock file. Every install is a **release**: the servers apply its resources in a fixed order,
 record a revision, and can upgrade, roll back, test, check for drift and uninstall it.

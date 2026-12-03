@@ -31,7 +31,7 @@ Each region has three streams:
 
 | Stream | Content | Who receives it |
 | --- | --- | --- |
-| `NORCA_EVENTS_<region>` | the events of the namespaces: jobs, evaluations, allocations, deployments, services, Variables and secret metadata, CSI volumes, scaling, custom objects, ... | tokens and workloads by their `cdc` rule |
+| `NORCA_EVENTS_<region>` | the events of the namespaces: jobs, evaluations, allocations, deployments, services, Variables and secret metadata, CSI volumes, scaling, custom objects, the changes of the Consul KV on the bus (`ConsulKV`, never the value), ... | tokens and workloads by their `cdc` rule |
 | `NORCA_ADMIN_EVENTS_<region>` | ACL objects, node pools, nodes, quotas, admission policies, admin network policies, the audit of the secret store, server roles, backups | live: each topic with the right the event stream API asks for it; through a JetStream consumer: management tokens only |
 | `NORCA_KV_CHANGES_<region>` | the [Consul KV notices](/docs/features/system-bus#consul-kv-notices): the key and the type (`KeySet`, `KeyDeleted`) of each write or delete, **never the value** | by the `cdc` rule |
 
@@ -380,8 +380,10 @@ A reader keeps its consumer and resumes it after a restart.
   ([details](/docs/features/system-bus#job-events-without-secrets)). A reader
   that needs the whole job reads it from the API with `read-job`. Service
   events leave out the outputs of the checks.
-- **Values of the Consul KV.** A notice says which key changed; the value is
-  read through the Consul-compatible API with the Variables rights of the
+- **Values of the Consul KV.** A notice, or an event of the `ConsulKV` topic
+  (with the Variables path and the revision of the key), says which key
+  changed; the value is read through the Consul-compatible API or
+  [`GET /v1/consul-kv`](/docs/api/consul-kv) with the Variables rights of the
   key.
 - **Admin topics without the right.** A token without management, node,
   quota, admission, operator or backup read gets none of the admin events

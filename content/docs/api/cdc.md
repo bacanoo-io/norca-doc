@@ -16,7 +16,7 @@ are forwarded to the leader and need ACLs.
 
 | Stream | Bus stream | Content |
 | --- | --- | --- |
-| `events` | `NORCA_EVENTS_<region>` | the events of the namespaces |
+| `events` | `NORCA_EVENTS_<region>` | the events of the namespaces, the `ConsulKV` events of the Consul KV on the bus among them |
 | `kv` | `NORCA_KV_CHANGES_<region>` | the Consul KV notices |
 | `admin` | `NORCA_ADMIN_EVENTS_<region>` | the admin events; management tokens only |
 

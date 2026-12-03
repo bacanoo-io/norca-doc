@@ -72,7 +72,10 @@ ports {
   the [Consul KV of the Consul-compatible API](/docs/api/consul-compatible) on the bus; an
   eighth of `max_storage` when that is less. **A write beyond it fails**
   ("the Consul KV of the system bus is full"); no key is dropped. Raise the
-  limit, or delete keys.
+  limit, or delete keys. The keys that releases own (kind `kv-entry`) are in
+  the same bucket. Every write and deletion is also an event of the
+  [`ConsulKV` topic](/docs/api/events#additional-event-types), published
+  into `NORCA_EVENTS_<region>` unless `events.topics` leaves it out.
 
 - `rigger_logs_max_bytes` `(string: "256MiB")` - The size limit of the stream
   of the logs of the [stack operations of Rigger](/docs/api/rigger-stacks); a

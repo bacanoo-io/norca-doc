@@ -110,6 +110,7 @@ Variables list API.
 | `Namespace` | `NamespaceUpserted`, `NamespaceDeleted` | any capability in the namespace, or a management token |
 | `SchedulerConfig` | `SchedulerConfigUpdated` | operator read |
 | `AutopilotConfig` | `AutopilotConfigUpdated` | operator read |
+| `ConsulKV` | `KeySet`, `KeyDeleted` (a key of the [Consul KV](/docs/features/service-discovery/consul-compatible-api) on the system bus, never its value) | a Variables rule in the namespace; each event Variables `read` on the path of its key |
 
 The keys of `Variables` and `Secret` events are paths, and the keys of
 `CustomObject` events are `group/Kind` or `group/Kind/name` references; for these
@@ -127,7 +128,22 @@ features are described on their pages:
 > `Scaling`, `JobAdmissionDenied` and `VariableAdmissionDenied` events are not
 > written to Raft: they are published by the leader, which runs the autoscaler and
 > the admission chain, so **only subscriptions served by the leader receive them,
-> and they cannot be resumed after a leader change.**
+> and they cannot be resumed after a leader change.** The `ConsulKV` events of the
+> keys on the system bus are not written to Raft either; a subscription that asks
+> for them is served by the leader.
+
+### Consul KV topic
+
+Every write and deletion of a key of the Consul KV kept on the
+[system bus](/docs/features/system-bus) (backend `bus`), through the
+Consul-compatible API, a [release](/docs/rigger/releases), a migration or a
+restore, publishes a `KeySet` or `KeyDeleted` event. The key of the event is the
+key of the KV, the filter key the Variables path of its key space
+(`consul/kv` by default), and the payload `ConsulKV` holds the namespace, path,
+key and revision, **never the value**. A token sees the events of the keys it may
+read through the Consul-compatible API. A service that only needs to know that a
+setting changed follows the topic and reads the key; the keys kept in Variables
+publish `Variables` events. See [`ConsulKV`](/docs/api/events#additional-event-types).
 
 ### Tokens
 
@@ -216,8 +232,8 @@ Query parameters of [`GET /v1/event/stream`](/docs/api/events): `topic`
 - The buffer is in memory and per server: a subscription can only resume from
   events that are still in the buffer of the server serving it, so choose
   `event_buffer_size` for the time a controller may be disconnected.
-- Leader-published events (`Scaling` and the admission denials) are not
-  delivered by followers and are lost on a leader change.
+- Leader-published events (`Scaling`, the admission denials, `SecretAccess`
+  and `ConsulKV`) are not delivered by followers and are lost on a leader change.
 - The memory needed per event depends on its payload; job and allocation events
   are much larger than Variables events.
 

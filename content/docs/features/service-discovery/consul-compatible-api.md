@@ -77,6 +77,20 @@ the `ModifyIndex`, no `flags`), with the ACL rules checked by the servers, which
 > Sessions and locks (`?acquire`, `?release`) and transactions (`/v1/txn`) are not served (`501`), and **a
 > recursive delete removes the keys one by one, not atomically.**
 
+**The built-in KV beyond the clients.** The keys of the `bus` and `variables` backends, which the
+servers keep, are also:
+
+- **owned by releases**: a Rigger module declares a key in a `<name>.kv.hcl` file
+  ([`kv_entry`](/docs/rigger/module-language#resource-files)), and a
+  [platform workbook](/docs/gitops/platform-workbook#consul-kv) in `kv/`. The release writes the key
+  with check-and-set, reports drift and deletes it when it leaves the release;
+- **read from the servers** with [`GET /v1/consul-kv`](/docs/api/consul-kv), without a client;
+- **events**: a write or deletion on `bus` publishes `KeySet` or `KeyDeleted` on the
+  [`ConsulKV` topic](/docs/api/events#additional-event-types) of the event stream, never the value;
+  the keys on `variables` publish `Variables` events.
+
+The keys of an external NATS (`nats`) are none of these.
+
 **Every other path answers `501 Not Implemented`** with a message that names the path, so a missing feature
 shows up instead of failing silently. The full list with parameters is on the
 [Consul-compatible API reference](/docs/api/consul-compatible).

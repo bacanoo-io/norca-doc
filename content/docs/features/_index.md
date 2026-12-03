@@ -55,7 +55,7 @@ supports them ([version gate](/docs/introduction/compatibility#version-gate-of-t
 | New web UI | Available (phases 1–4) | [Web UI](/docs/features/web-ui) |
 | Deployer: clusters on your own machines from a declarative plan (`norca-deployer`, a separate tool) | Available | [Deployer](/docs/features/deployer) |
 | Deployer GitOps: Rigger stacks applied from Forgejo, Gitea, GitHub and GitLab repositories, on demand, on `apply` and on webhooks, from signed commits and tags | Available | [GitOps](/docs/gitops) |
-| Platform workbook: the objects of a running platform (namespaces, quotas, node pools, ACL kinds, network and admission policies, intentions, object kinds, jobs, Variables, CSI volumes, secrets, external services, objects, the scheduler and autopilot configuration) kept in a directory of files and applied as Rigger stacks, by hand or by the `workbook watch` watcher | Available | [Platform workbook](/docs/gitops/platform-workbook) |
+| Platform workbook: the objects of a running platform (namespaces, quotas, node pools, ACL kinds, network and admission policies, intentions, object kinds, jobs, Variables, Consul KV keys, CSI volumes, secrets, external services, objects, the scheduler and autopilot configuration) kept in a directory of files and applied as Rigger stacks, by hand or by the `workbook watch` watcher | Available | [Platform workbook](/docs/gitops/platform-workbook) |
 
 ## Kubernetes-inspired features
 

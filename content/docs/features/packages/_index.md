@@ -18,8 +18,8 @@ has the same commands. It installs:
 
 - **Modules.** A module is a package written in typed HCL: a directory with its variables, its jobs
   and other resources (namespaces, quotas, node pools, the ACL kinds, network policies and intentions,
-  Variables, CSI volumes, object kinds, admission policies, external services, custom objects, the scheduler
-  and autopilot configuration), and its tests. One module can therefore install an
+  Variables, keys of the Consul KV, CSI volumes, object kinds, admission policies, external services, custom
+  objects, the scheduler and autopilot configuration), and its tests. One module can therefore install an
   application with its namespace and policies, or an operator with its object kind and controller.
 - **Stacks.** A stack names the modules of a region with their values, wires them through their
   outputs, and pins their versions in a lock file.

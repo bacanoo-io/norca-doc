@@ -120,22 +120,26 @@ A release applies its resources in a fixed order and deletes them in the reverse
 | 11 | `<name>.network.hcl` | Network policy |
 | 12 | `<name>.intention.hcl` | Service intention |
 | 13 | `<name>.var.hcl` | Variable |
-| 14 | `<name>.volume.hcl` | CSI volume (registered, never created) |
-| 15 | `<name>.kind.hcl` | Object kind |
-| 16 | `<name>.admission.hcl` | Admission policy |
-| 17 | `<name>.external.hcl` | External service |
-| 18 | `<name>.object.hcl` | Custom object |
-| 19 | `<name>.norca.hcl` | Job (hook jobs too, at their phase) |
+| 14 | `<name>.kv.hcl` | Key of the built-in Consul KV |
+| 15 | `<name>.volume.hcl` | CSI volume (registered, never created) |
+| 16 | `<name>.kind.hcl` | Object kind |
+| 17 | `<name>.admission.hcl` | Admission policy |
+| 18 | `<name>.external.hcl` | External service |
+| 19 | `<name>.object.hcl` | Custom object |
+| 20 | `<name>.norca.hcl` | Job (hook jobs too, at their phase) |
 
 Jobs carry the marks of their release (`pack.release`, `pack.release_namespace`), custom objects an
 owner reference to it; a release deletes what it owns itself. One module can therefore install an
 application with its namespace and policies, or an operator with its object kind, its controller
 and the ACL policy bound to it.
 
-Two kinds differ from the others. **The scheduler and the autopilot configuration** exist once in a
+A few kinds differ from the others. **The scheduler and the autopilot configuration** exist once in a
 region: a release owns only the fields its file sets, and nothing is written when one leaves the
-release. **A CSI volume** is registered, never created: the storage exists already, and its plugin
-runs before, from another release. See [resource files](/docs/rigger/module-language#resource-files).
+release. **A key of the Consul KV** is a key of the built-in KV that the Consul-compatible API of the
+clients serves, labelled with the key rather than the file name; it keeps the backend it was written
+to, and one created only is left to the application after it exists. **A CSI volume** is registered,
+never created: the storage exists already, and its plugin runs before, from another release. See
+[resource files](/docs/rigger/module-language#resource-files).
 
 ## Two paths through the same stack
 

@@ -23,6 +23,8 @@ Norca's own traffic:
   region gets its second server, the bus restarts clustered and the server carries the keys of
   its standalone store over; keys kept in Variables move with
   [`norca operator consul-kv migrate`](/docs/commands/operator/consul-kv/migrate).
+  [Releases](/docs/rigger/releases) can own keys of the bucket, the servers serve them at
+  [`GET /v1/consul-kv`](/docs/api/consul-kv), and every write is an event of the `ConsulKV` topic.
 - **The logs and the bundles of Rigger.** The full log of an apply or a destroy of a stack that the
   servers run is kept in a stream, a subject per operation, and the bundles imported into the cluster
   in an object store; see the [stacks API](/docs/api/rigger-stacks#read-the-log-of-an-operation).
@@ -112,7 +114,7 @@ decoding the payload:
 
 | Header | Value |
 | --- | --- |
-| `Nats-Msg-Id` | `<region>:<index>:<topic>:<type>:<namespace>:<key>` (deduplication); an audit record of the secret store (`SecretAccess`, not written to Raft) adds `:<time>-<operation>-<result>`, so every access is a message of its own |
+| `Nats-Msg-Id` | `<region>:<index>:<topic>:<type>:<namespace>:<key>` (deduplication); an audit record of the secret store (`SecretAccess`, not written to Raft) adds `:<time>-<operation>-<result>`, so every access is a message of its own, and a change of the Consul KV (`ConsulKV`, not written to Raft either) adds `:<path>-<revision>` |
 | `Nomad-Region` | region |
 | `Nomad-Index` | Raft index of the event |
 | `Nomad-Topic` | topic |
@@ -238,6 +240,14 @@ that a service learns that a setting changed:
 | Payload | `{"Region": "eu", "Topic": "ConsulKV", "Type": "KeySet", "Key": "app/config/level", "Namespace": "default", "Payload": {"ConsulKV": {"Key": ..., "Time": ...}}}` |
 | Headers | `Nomad-Region`, `Nomad-Topic`, `Nomad-Type`, `Nomad-Namespace`, `Nomad-Key` |
 | Stream | `NORCA_KV_CHANGES_<region>` on `<prefix>.<region>.*.ConsulKV.*`; `max_age` and an eighth of `max_bytes` |
+
+The same writes are also events of the topic `ConsulKV` of the
+[event stream](/docs/api/events#additional-event-types) (`KeySet`, `KeyDeleted`,
+with the Variables path of the key space and the revision, never the value), and
+so messages of `NORCA_EVENTS_<region>` on `<prefix>.<region>.<namespace>.ConsulKV`.
+A write by a [release](/docs/rigger/releases) that owns the key goes through the
+same endpoint and sends both; `operator consul-kv migrate` and a restore of the
+bucket send the event only.
 
 **The notices are stored in a stream of their own**, so a service that was
 not connected catches up with a consumer of `NORCA_KV_CHANGES_<region>`. The

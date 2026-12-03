@@ -76,6 +76,13 @@ client {
   - `"nats"`: a JetStream key-value bucket of an external NATS (the `nats` block).
   - `"disabled"`: the KV endpoints answer `501`.
 
+  The keys of `"bus"` and `"variables"` are the **built-in** KV: releases can own them (a Rigger
+  [`kv_entry`](/docs/rigger/module-language#resource-files), the `kv/` directory of a
+  [platform workbook](/docs/gitops/platform-workbook#consul-kv)), the servers serve them at
+  [`GET /v1/consul-kv`](/docs/api/consul-kv), and the writes on `"bus"` are events of the
+  [`ConsulKV` topic](/docs/api/events#additional-event-types). A release names the key space by the
+  `namespace` and `path` below: it must be the one of the clients that read the keys.
+
 - `namespace` `(string: "")` - Namespace of the keys; empty uses the first of `namespaces`.
 
 - `path` `(string: "consul/kv")` - Variables path the keys live under: the key `app/config` is the

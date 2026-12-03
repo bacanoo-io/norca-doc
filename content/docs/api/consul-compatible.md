@@ -139,7 +139,11 @@ the variables backend rejects keys whose Variables path exceeds 128 characters (
 | does not exist | any | `true` |
 
 A delete of a key that does not exist, with or without `cas`, announces no
-[`KeyDeleted` notice](/docs/features/system-bus#consul-kv-notices).
+[`KeyDeleted` notice](/docs/features/system-bus#consul-kv-notices), and no `KeyDeleted` event of the
+[`ConsulKV` topic](/docs/api/events#additional-event-types), which the writes of the `bus` backend
+publish. The servers also serve the keys of the `bus` and `variables` backends read-only at
+[`GET /v1/consul-kv`](/docs/api/consul-kv) of the Norca API, and a [release](/docs/rigger/releases) can
+own keys (kind `kv-entry`).
 
 ### Sample Request
 

@@ -42,17 +42,20 @@ The resource files:
 | `<name>.network.hcl` | `network_policy "<name>"` | Network policy | 11th |
 | `<name>.intention.hcl` | `intention "<name>"` | Service intention | 12th |
 | `<name>.var.hcl` | `variable "<name>"` | Variable | 13th |
-| `<name>.volume.hcl` | `volume "<name>"` | CSI volume | 14th |
-| `<name>.kind.hcl` | `kind "<name>"` | Object kind | 15th |
-| `<name>.admission.hcl` | `admission "<name>"` | Admission policy | 16th |
-| `<name>.external.hcl` | `external "<name>"` | External service | 17th |
-| `<name>.object.hcl` | `object "<name>"` | Custom object | 18th |
-| `<name>.norca.hcl` | `job "<name>"` | Job | 19th |
+| `<name>.kv.hcl` | `kv_entry "<key>"` | Key of the built-in Consul KV | 14th |
+| `<name>.volume.hcl` | `volume "<name>"` | CSI volume | 15th |
+| `<name>.kind.hcl` | `kind "<name>"` | Object kind | 16th |
+| `<name>.admission.hcl` | `admission "<name>"` | Admission policy | 17th |
+| `<name>.external.hcl` | `external "<name>"` | External service | 18th |
+| `<name>.object.hcl` | `object "<name>"` | Custom object | 19th |
+| `<name>.norca.hcl` | `job "<name>"` | Job | 20th |
 
 `<name>` is lower case letters, digits, `-` and `_`, starting with a letter or digit, at most 63. A
 resource file holds **one** block, labelled with the name of the file ("One resource per file",
 "Label and file name differ"). The scheduler and the autopilot configuration exist once in a region:
-their blocks have no label, and the file name alone names them in the module.
+their blocks have no label, and the file name alone names them in the module. A `kv_entry` is
+labelled with its key, which holds slashes and dots that no file name has; the file name names it in
+the module.
 
 ## metadata.hcl
 
@@ -297,6 +300,32 @@ The body of a resource block is the object as Norca reads it, with Rigger's expr
 - **`variable`**: a Norca Variable: `path`, `namespace`, `items { ... }`. A sensitive value is allowed
   only here, as an item, as the `oidc_client_secret` of an auth method, and in the `secrets` of a CSI
   volume.
+- **`kv_entry`**: a key of the **built-in** Consul KV of Norca, the KV that the
+  [Consul-compatible API](/docs/features/service-discovery/consul-compatible-api) of the clients keeps on
+  the servers: `value` (a text) or `value_base64` (any bytes in base64), one of the two; `namespace`,
+  `path`, `backend`, `flags`, `create_only`. An external NATS (the `nats` backend of the clients) and a
+  real Consul are not managed.
+  - **The label is the key**: letters, digits, `.`, `_`, `/` and `-`, no leading `/`, no `..` segment.
+    A copy of `count` or `for_each` sets its key in a `key` attribute.
+  - **The key space** is `namespace` and `path`, the namespace and the Variables path of the `kv` block of
+    the clients that read the key: the namespace of the release and `consul/kv` when left out. The release
+    names the key `<path>/<key>` in that namespace.
+  - **`backend`** is `auto` (the default: `bus` when the servers run a [system bus](/docs/features/system-bus),
+    `variables` otherwise, as the clients resolve it), `bus` (the bucket of the system bus) or `variables`
+    (the Variable `<path>/<encoded key>`). The backend is not part of the identity of the key, but a key
+    the release owns keeps the backend it was written to: an apply that would write it to the other store
+    is refused.
+  - **No sensitive value.** The value is stored in the key and in the revisions of the release, so the
+    evaluation refuses a sensitive one, without the value in the message. Secrets belong in a `variable`
+    item or the secret store.
+  - **Limits**, checked before anything is written: a value of at most 512 KiB on `bus`; a Variable of at
+    most 64 KiB and a Variables path of at most 128 characters on `variables`. `flags` (a whole number,
+    kept by the `variables` backend only) are refused on `bus`.
+  - **`create_only = true`**: the key is created when missing and never written again, so an
+    application may change it; its value and its absence are no drift. Leaving the release deletes it
+    like any other key.
+  - A key on the `variables` backend whose Variable is a `variable` resource of a release (or the other
+    way round) is refused: two kinds never own one object.
 - **`volume`**: a CSI volume in the file format of `norca volume register` (`id`, `name`, `namespace`,
   `type = "csi"`, `plugin_id`, `external_id`, `capacity_min`, `capacity_max`, `capability`,
   `mount_options`, `topology_request`, `parameters`, `context`, `secrets`), decoded by a parser of
@@ -385,7 +414,28 @@ scheduler_config {
 }
 ```
 
-A `name` (`path` for a Variable, `id` for a job or a CSI volume) left out is the label of the block; a `namespace` left
+A key of the Consul KV that a job of the module reads, and keys of the copies of a `for_each`:
+
+```hcl {filename="db-config.kv.hcl"}
+kv_entry "app/config/db.json" {
+  value = jsonencode({ host = "db.${rigger.release}" })   # or value_base64 = "..." (any bytes)
+  # namespace   = "default"     # the key space: the namespace and the Variables path
+  # path        = "consul/kv"   # of the kv block of the clients that read the key
+  # backend     = "auto"        # auto | bus | variables
+  # create_only = false         # true: created when missing, then left to the application
+}
+```
+
+```hcl {filename="features.kv.hcl"}
+kv_entry "feature" {
+  for_each    = var.features          # a map of feature name to "true" or "false"
+  key         = "feature/${each.key}" # each copy sets its own key
+  value       = each.value
+  create_only = true                  # the application changes them
+}
+```
+
+A `name` (`path` for a Variable, `id` for a job or a CSI volume, `key` for a key of the Consul KV) left out is the label of the block; a `namespace` left
 out is the namespace of the release. A `job_acl` that names a job and no namespace binds the job in the
 namespace of the release.
 
@@ -406,7 +456,7 @@ Every resource block takes these, which Rigger removes before the object is deco
 | `hook { ... }` | Jobs only: the job is a hook (below). |
 
 `count` and `for_each` exclude each other. The value of a meta-argument must be known at install time
-and not sensitive. **A copy of `count` or `for_each` sets its own name** (`name`, `path` or `id`),
+and not sensitive. **A copy of `count` or `for_each` sets its own name** (`name`, `path`, `id` or `key`),
 since the label is the same for all. Two jobs of a release with one ID in one namespace are an error
 ("Duplicate job ID"): give each copy of a job its own `id`. In tests and outputs a resource with
 `count` is a list, one with `for_each` an object by key.

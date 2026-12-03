@@ -436,6 +436,7 @@ path-like topics, and resumable subscriptions. See
 | `Namespace`        | A namespace created, updated or deleted                  | any capability in the namespace, or a management token      |
 | `SchedulerConfig`  | The scheduler configuration of the region written        | `operator:read`                                             |
 | `AutopilotConfig`  | The autopilot configuration of the region written        | `operator:read`                                             |
+| `ConsulKV`         | A key of the Consul KV of the system bus written or deleted (never its value) | a Variables rule in the namespace; each event Variables `read` on the path of its key |
 
 The keys of `Variables` and `Secret` events are paths, and the keys of
 `CustomObject` events are `group/Kind` and `group/Kind/name` references. For
@@ -461,10 +462,13 @@ these topics a `filter_key` containing `*` is a glob pattern, for example
 | `Namespace`        | `NamespaceUpserted`, `NamespaceDeleted`                                                                |
 | `SchedulerConfig`  | `SchedulerConfigUpdated`                                                                               |
 | `AutopilotConfig`  | `AutopilotConfigUpdated`                                                                               |
+| `ConsulKV`         | `KeySet`, `KeyDeleted`                                                                                 |
 
-`Scaling`, `Server`, `JobAdmissionDenied`, `VariableAdmissionDenied` and the
-`VolumeAbnormal`, `VolumeRecovered` and `VolumeDrift` events of `CSIVolume` are
-**published only by the leader**.
+`Scaling`, `Server`, `JobAdmissionDenied`, `VariableAdmissionDenied`, the
+`VolumeAbnormal`, `VolumeRecovered` and `VolumeDrift` events of `CSIVolume`, and
+the `SecretAccess` and `ConsulKV` events are **published only by the leader**. A
+subscription that asks for `SecretAccess` or `ConsulKV` is served by the leader:
+a follower forwards it.
 
 A `VolumeRegistered` event comes when a volume is registered or created, or its
 registration is updated (`volume register`, `volume create`, a release, a volume
@@ -499,6 +503,27 @@ A `VolumeDrift` event (filter key: the plugin ID) has `Namespace`, `VolumeID`,
 list as published, by their external ID), `ExtraExternalNodeIDs` (nodes it
 lists without a claim, for information) and `At`. See
 [live volume state](/docs/job-specification/csi_plugin#live-volume-state).
+
+A `ConsulKV` event comes for every write (`KeySet`) and deletion (`KeyDeleted`)
+of a key of the [Consul KV](/docs/api/consul-compatible#kv-endpoints) kept in the
+bucket of the [system bus](/docs/features/system-bus) (backend `bus`): through the
+Consul-compatible API of the clients, by a [release](/docs/rigger/releases) that owns
+the key, by [`operator consul-kv migrate`](/docs/api/operator/consul-kv) and by a
+restore of the bucket. A deletion of a key that does not exist and a failed
+check-and-set send nothing; a recursive delete sends one event per key. The keys
+kept in Variables (backend `variables`) publish `Variables` events instead. The key
+of the event is the key of the KV, its namespace the namespace of the key, and its
+filter key the Variables path of the key space (`consul/kv` by default), so
+`?topic=ConsulKV:app/config/level` follows one key and `?topic=ConsulKV:consul/kv`
+a key space; the keys are not glob patterns. The payload is
+`{"ConsulKV": {"Namespace", "Path", "Key", "Revision"}}`: the revision of the value
+written, or for a deletion the revision the key had. **It never carries the value.**
+A subscription needs a Variables rule in the namespace; each event is checked
+against the Variables `read` capability on the path of its key
+(`<path>/<key>`), so a deny rule on a key holds. The writes of the bucket are not
+Raft writes: the `Index` of an event is the Raft index of the leader at the time
+of the write, which several events may share. The Go API client decodes the
+payload with `Event.ConsulKVChange()`.
 
 The key of a `Server` event is the Raft ID of the server, its filter key the
 node name. The payload has `ID`, `Name`, `Address`, `Datacenter`, `Role`,

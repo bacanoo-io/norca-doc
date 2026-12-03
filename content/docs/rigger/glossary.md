@@ -9,8 +9,8 @@ description: "The terms of Rigger (module, stack, release, revision, registry, i
 
 **Module**
 : A package: a directory of HCL files with variables, resources (jobs, namespaces, quotas, node pools,
-  the ACL kinds, network policies and intentions, Variables, CSI volumes, object kinds, admission policies,
-  external services, custom objects, the scheduler and autopilot configuration), outputs and tests. Files are named after what they hold. See [module language](/docs/rigger/module-language).
+  the ACL kinds, network policies and intentions, Variables, keys of the Consul KV, CSI volumes, object kinds,
+  admission policies, external services, custom objects, the scheduler and autopilot configuration), outputs and tests. Files are named after what they hold. See [module language](/docs/rigger/module-language).
 
 **Library module**
 : A module with `library = true`: it has no resources and only computes values for the modules that call

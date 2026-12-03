@@ -53,7 +53,8 @@ works with a token that can't apply.
 before anything is applied**: no release and no revision is created. There is one exception: a
 resource other than a job, a custom object or a Variable that the release **owns already** and that the
 new revision leaves **unchanged** needs no right (a CSI volume or an auth method is unchanged only when
-the secrets the request sends match the ones the servers have), so a team can upgrade a release that an
+the secrets the request sends match the ones the servers have; a key of the Consul KV created only is
+unchanged once it exists), so a team can upgrade a release that an
 operator installed with such resources as long as it leaves them as they are.
 
 ## The resources of a release
@@ -68,6 +69,7 @@ operator installed with such resources as long as it leaves them as they are.
 | Admin network policy | `operator { policy = "write" }`; a plan needs `operator` read |
 | Service intention | `write-intention` in its namespace; a plan needs `read-job` |
 | Variable | `write` on its path (`read` too, when the release adopts it without writing) |
+| Key of the Consul KV | `write` and `read` on its Variables path (`<path>/<key>`, `consul/kv/<key>` by default) in its namespace, as the [Consul-compatible API](/docs/api/consul-compatible#kv-endpoints) checks them; deleting it `destroy`; a plan needs `read` |
 | Object kind | `operator { policy = "write" }` |
 | Admission policy | `admission { policy = "write" }` |
 | External service | `register-external-service` in its namespace; `operator:write` for a static one; `node` write for one with `checked_by` |

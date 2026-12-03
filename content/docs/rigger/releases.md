@@ -83,12 +83,13 @@ order:
 | `<name>.network.hcl` | Network policy | 11 |
 | `<name>.intention.hcl` | Service intention | 12 |
 | `<name>.var.hcl` | Variables entry | 13 |
-| `<name>.volume.hcl` | CSI volume | 14 |
-| `<name>.kind.hcl` | Object kind | 15 |
-| `<name>.admission.hcl` | Admission policy | 16 |
-| `<name>.external.hcl` | External service | 17 |
-| `<name>.object.hcl` | Custom object | 18 |
-| `<name>.norca.hcl` | Job | 19 |
+| `<name>.kv.hcl` | Key of the built-in Consul KV | 14 |
+| `<name>.volume.hcl` | CSI volume | 15 |
+| `<name>.kind.hcl` | Object kind | 16 |
+| `<name>.admission.hcl` | Admission policy | 17 |
+| `<name>.external.hcl` | External service | 18 |
+| `<name>.object.hcl` | Custom object | 19 |
+| `<name>.norca.hcl` | Job | 20 |
 
 Deletion uses the reverse order. A quota is applied before the namespaces, so a namespace that
 references a quota of the same release is written once, with the quota, and never exists without it;
@@ -105,7 +106,24 @@ release, nothing is written**: the operation warns
 `scheduler-config "region" leaves the release: nothing is written, its values stay as they are`, also
 on an uninstall. Writing them needs `operator` write, planning them `operator` read.
 
-**CSI volumes** are registered after the Variables and before the jobs that claim them, and
+**Keys of the built-in Consul KV** come right after the Variables, so a job finds the keys it reads.
+They are the keys the [Consul-compatible API](/docs/features/service-discovery/consul-compatible-api)
+of the clients serves, which the servers keep in the bucket of the system bus (backend `bus`) or in
+Variables (backend `variables`, the Variable `<path>/<encoded key>`); an external NATS and a real
+Consul are not managed. A release owns each key on its own, named `<path>/<key>` in its namespace,
+and writes and deletes it through the servers' own endpoint of its backend with the check-and-set of a
+Variable: a key changed since the release read it is not written, and the apply fails with "changed
+since the release read it". The backend is resolved by the servers (`auto` as the clients resolve it)
+and is not part of the identity of the key; **a key the release owns keeps its backend**, and an apply
+that would write it to the other store is refused (`... is kept by the bus backend, the release now
+writes it to the variables backend`). A key on `variables` whose Variable is also a `variable`
+resource of a release is refused: two kinds never own one object. **A key created only**
+(`create_only`) is created when missing and never written again, and is no drift; leaving the release
+deletes it like any key. The value is not a secret: it is stored in the key and in the revisions of the
+release, and a revision shows it only to a reader that may read the key. Writing a key needs the
+Variables `write` and `read` capabilities on its path, deleting it `destroy`, planning it `read`.
+
+**CSI volumes** are registered after the keys of the Consul KV and before the jobs that claim them, and
 **never created**: a volume without `external_id` is refused, and so is one whose plugin is not
 registered (`the CSI plugin "<plugin>" of the volume "<id>" is not registered: a release registers a
 volume only with a running plugin, so the job of the plugin must run before, in another release`).
@@ -217,8 +235,9 @@ it, nor one that a tenant or another release owns or that another release operat
 pass is writing at that moment. Such a resource is left as it is: the change of the operation says
 `not deleted: <why>`, for example `not deleted: it was deleted and created again since the release recorded it`,
 the operation records a warning naming it, and the release no longer lists it. A resource that was
-only changed since (drift) is still the release's and is deleted. A Variable or an object is deleted
-with a check-and-set against that read, so one changed in between is not deleted either; for the
+only changed since (drift) is still the release's and is deleted. A Variable, a key of the Consul KV
+or an object is deleted with a check-and-set against that read, so one changed in between is not
+deleted either; for the
 other types the one deletion request after the read is the window left.
 
 **A namespace is deleted before the quota it names, and a namespace that stays keeps its quota.**
@@ -281,8 +300,10 @@ after the operation deleted it, is theirs: it is left as it is, and the operatio
 naming it (`status.lastOperation.warnings`), for example
 `namespace "web" was not restored: it changed after the operation wrote it, and is left as it is`.
 The write back is a check-and-set against that read where the endpoint of the type has one
-(namespaces, quotas, ACL policies, Variables, object kinds, objects and jobs; of the deletions, those
-of Variables and objects), so a change made in between is kept as well, with the same kind of
+(the scheduler and autopilot configuration, namespaces, quotas, ACL policies and roles, network
+policies, Variables, keys of the Consul KV, CSI volumes, object kinds, objects and jobs; of the
+deletions, those of Variables, keys of the Consul KV and objects), so a change made in between is kept
+as well, with the same kind of
 warning; for the other writes and deletions the one request after the read is the window left. A
 resource the restore wrote back or created again stays the release's: `status.resources` records it
 with its modify index and version after the restore. A quota the operation deleted with a
@@ -350,7 +371,8 @@ recorded in `status.lastTest` and in the event log.
 After every apply the servers record a hash of each resource's content (without indexes, times and
 status fields). The hash of a Variable is keyed with a root key of the keyring
 (`hmac-sha256:<root key ID>:<hex>`), so a reader of the release can't test guesses of its items
-against it. `norca rigger release status <release>`, `norca rigger stack status` and a check on the
+against it; so is the hash of the value and the flags of a key of the Consul KV. A key created only
+(`create_only`) is never compared: changed or gone, it is no drift. `norca rigger release status <release>`, `norca rigger stack status` and a check on the
 leader every 5 minutes compare the live resources with these hashes: deleted or changed resources
 set the `Drifted` condition and publish a `ReleaseDrifted` event on the `CustomObject` event topic.
 **Drift is never corrected automatically**; upgrade or roll back to restore the revision.
@@ -450,7 +472,8 @@ operation is refused with `403` before anything is applied or recorded: no relea
 created for it. There is one exception: a resource other than a job, a custom object or a Variable
 that the release **owns already** and that the new revision leaves **unchanged** needs no right (a CSI
 volume or an auth method is unchanged only when the secrets the request sends match the ones the
-servers have). A team can therefore upgrade or roll back a release that an operator installed with
+servers have; a key of the Consul KV created only is unchanged once it exists). A team can therefore
+upgrade or roll back a release that an operator installed with
 such resources, as long as it leaves them as they are; when the new revision would change one of
 them, or the live resource is no longer what the release says, the operation needs the right to
 write it. A plan reports the resources the token may not write as `Permission denied`, and needs only
@@ -478,6 +501,7 @@ would need:
 | Namespace, ACL policy | A management token |
 | Quota | `quota { policy = "write" }` |
 | Variable | `write` and `read` on its path (the release records a keyed hash of the items) |
+| Key of the Consul KV | `write` and `read` on the Variables path of the key in its namespace |
 | Object kind | `operator { policy = "write" }` |
 | Admission policy | `admission { policy = "write" }` |
 | Object | object `write` on its kind in its namespace (`namespace "*"` for cluster-scoped kinds) |

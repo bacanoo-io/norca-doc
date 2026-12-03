@@ -38,7 +38,8 @@ A [stack](/docs/rigger/writing-a-stack) installs several releases together and o
   release API writes them.
 - **Order:** the scheduler and the autopilot configuration (the fields a release sets), quotas, node
   pools, namespaces, ACL policies, roles, auth methods and binding rules, admin network policies,
-  network policies, service intentions, Variables, CSI volumes (registered, never created), object
+  network policies, service intentions, Variables, keys of the built-in Consul KV, CSI volumes
+  (registered, never created), object
   kinds, admission policies, external services, custom objects, jobs; deletion in reverse. A release
   has at most 256 resources. See [resources and their order](/docs/rigger/releases#resources-and-their-order).
 - **Requirements:** `requires { norca, features }` of a module are checked by the servers, also in a

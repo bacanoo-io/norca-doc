@@ -110,8 +110,9 @@ This endpoint reads a release.
 - `Status.Revision` - The deployed revision.
 
 - `Status.Resources` - The owned resources: `Type`, `Namespace`, `Name`, `Hook`, `ModifyIndex`,
-  `Version`, `Hash`, and for the scheduler and the autopilot configuration `Fields`, the fields the
-  release owns.
+  `Version`, `Hash`, for the scheduler and the autopilot configuration `Fields`, the fields the
+  release owns, and for a key of the Consul KV `kvEntry` (`path`, the Variables path of the key space;
+  `backend`, as the release asks for it; `createOnly`). The `Name` of a key is `<path>/<key>`.
 
 - `Status.Conditions` - `Ready`, `HooksSucceeded` and `Drifted`, each with `Type`, `Status`
   (`True`, `False`, `Unknown`), `Reason`, `Message`, `LastTransitionTime`.
@@ -194,17 +195,17 @@ and uninstall endpoints:
 
   - `Type` (`scheduler-config`, `autopilot-config`, `namespace`, `quota`, `node-pool`, `acl-policy`, `acl-role`,
     `acl-auth-method`, `acl-binding-rule`, `admin-network-policy`, `network-policy`, `service-intention`, `variable`,
-    `volume`, `object-kind`, `admission-policy`, `external-service`, `object` or `job`),
+    `kv-entry`, `volume`, `object-kind`, `admission-policy`, `external-service`, `object` or `job`),
   - `Source` (the file of the package it came from), and
   - the resource in the field of its type: `SchedulerConfig`, `AutopilotConfig`, `Namespace`, `Quota`, `NodePool`,
     `ACLPolicy`, `ACLRole`, `ACLAuthMethod`, `ACLBindingRule`, `AdminNetworkPolicy`, `NetworkPolicy`,
-    `ServiceIntention`, `Variable`, `Volume` (a CSI volume), `ObjectKind`, `AdmissionPolicy`, `ExternalService`,
-    `Object`, or `Job` (API form) with an optional `Submission`.
+    `ServiceIntention`, `Variable`, `KVEntry` (a key of the Consul KV), `Volume` (a CSI volume), `ObjectKind`,
+    `AdmissionPolicy`, `ExternalService`, `Object`, or `Job` (API form) with an optional `Submission`.
 
   The servers apply them in the order scheduler-config, autopilot-config, quota, node-pool, namespace,
   acl-policy, acl-role, acl-auth-method, acl-binding-rule, admin-network-policy, network-policy,
-  service-intention, variable, volume, object-kind, admission-policy, external-service, object, job, and
-  delete them in the reverse order.
+  service-intention, variable, kv-entry, volume, object-kind, admission-policy, external-service, object,
+  job, and delete them in the reverse order.
 
   The ACL kinds are cluster-wide and need a management token. A role is known by its name, an auth
   method by its name, and a binding rule, which has no name, by its auth method, bind type, bind name
@@ -218,6 +219,20 @@ and uninstall endpoints:
   `region`, so at most one release of a region owns it. The release writes and compares only those
   fields, with the check-and-set of the operator endpoint, and writes nothing when one leaves the
   release (a warning says so). They need `operator` write (`read` for a plan).
+
+  A `KVEntry` is a key of the built-in Consul KV of Norca, the KV of the
+  [Consul-compatible API](/docs/api/consul-compatible#kv-endpoints) of the clients: `Namespace` and `Path`,
+  the key space (the namespace of the release and `consul/kv` when empty), `Key`, `Value` (any bytes,
+  base64 in JSON), `Flags` (the `variables` backend only), `CreateOnly`, and `Backend` (`auto` when empty,
+  `bus` or `variables`; `nats` and unknown names are a `400`). It is written through the endpoint of
+  its resolved backend, the `ConsulKV` endpoint of the servers or the Variable `<path>/<encoded key>`,
+  with check-and-set, and is known by `<path>/<key>` in its namespace. The servers refuse a value above
+  512 KiB on `bus` or a Variable above 64 KiB on `variables`, flags on `bus`, a key outside letters,
+  digits, `.`, `_`, `/` and `-` or with a `..` segment, a key whose resolved backend differs from the
+  one the release wrote it to, and a key on `variables` whose Variable is also a `variable` resource.
+  A `CreateOnly` key is created when missing and never written again, nor compared for drift. It
+  needs the Variables `write` and `read` capabilities on its path (`destroy` to delete it, `read` for
+  a plan). The value is stored in the revision: it is no secret.
 
   A `Volume` is registered through the CSI volume endpoint, never created: it needs an `ExternalID`
   and a registered plugin, or the plan and the apply fail. It is known by its namespace and ID. A volume
@@ -388,7 +403,9 @@ This endpoint reads one revision with its rendered resources.
 | `YES`            | object `read` on `rigger.norca.io/Release` and `namespace:read-job` |
 
 The response is a revision as in [list revisions](#list-revisions), with `Resources`: the rendered
-resources in the form of the install request.
+resources in the form of the install request. Only the resources the token may read are returned
+(Variables and keys of the Consul KV carry their values), and the encoded content of the revision
+only when none was left out.
 
 ## Roll back release
 
