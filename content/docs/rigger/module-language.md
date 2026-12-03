@@ -32,12 +32,15 @@ The resource files:
 | `<name>.quota.hcl` | `quota "<name>"` | Quota | 1st |
 | `<name>.namespace.hcl` | `namespace "<name>"` | Namespace | 2nd |
 | `<name>.acl.hcl` | `policy "<name>"` | ACL policy | 3rd |
-| `<name>.var.hcl` | `variable "<name>"` | Variable | 4th |
-| `<name>.kind.hcl` | `kind "<name>"` | Object kind | 5th |
-| `<name>.admission.hcl` | `admission "<name>"` | Admission policy | 6th |
-| `<name>.external.hcl` | `external "<name>"` | External service | 7th |
-| `<name>.object.hcl` | `object "<name>"` | Custom object | 8th |
-| `<name>.norca.hcl` | `job "<name>"` | Job | 9th |
+| `<name>.role.hcl` | `role "<name>"` | ACL role | 4th |
+| `<name>.auth.hcl` | `auth_method "<name>"` | ACL auth method | 5th |
+| `<name>.binding.hcl` | `binding_rule "<name>"` | ACL binding rule | 6th |
+| `<name>.var.hcl` | `variable "<name>"` | Variable | 7th |
+| `<name>.kind.hcl` | `kind "<name>"` | Object kind | 8th |
+| `<name>.admission.hcl` | `admission "<name>"` | Admission policy | 9th |
+| `<name>.external.hcl` | `external "<name>"` | External service | 10th |
+| `<name>.object.hcl` | `object "<name>"` | Custom object | 11th |
+| `<name>.norca.hcl` | `job "<name>"` | Job | 12th |
 
 `<name>` is lower case letters, digits, `-` and `_`, starting with a letter or digit, at most 63. A
 resource file holds **one** block, labelled with the name of the file ("One resource per file",
@@ -260,8 +263,22 @@ The body of a resource block is the object as Norca reads it, with Rigger's expr
   Norca's own job decoder. `id` and `name` default to the label; name them after `rigger.release`.
 - **`policy`**: an ACL policy: `name`, `description`, `rules { ... }` (the policy document as HCL),
   and `job_acl` to bind it to a job.
+- **`role`**: an ACL role: `name`, `description`, `policies` (the names of its ACL policies). The
+  release keeps the ID of the role, so the tokens linked to it keep it through an upgrade.
+- **`auth_method`**: an ACL auth method: `name`, `type` (`OIDC` or `JWT`), `token_locality`,
+  `max_token_ttl` (required), `default`, and `config { ... }` with the fields of the configuration in
+  snake case (`oidc_discovery_url`, `oidc_client_id`, `oidc_client_secret`, `oidc_scopes`,
+  `bound_audiences`, `bound_issuer`, `allowed_redirect_uris`, `discovery_ca_pem`, `signing_algs`,
+  `jwt_validation_pub_keys`, `jwks_url`, `jwks_ca_cert`, the leeways, `claim_mappings`,
+  `list_claim_mappings`). **`oidc_client_secret` is always a secret**, sensitive or not: it is sent
+  with the apply, never stored in the release, and an upgrade without it keeps the secret the servers
+  have.
+- **`binding_rule`**: an ACL binding rule: `description`, `auth_method`, `selector`, `bind_type`,
+  `bind_name`. A binding rule has no name in Norca, so **its content is its identity**: auth method,
+  bind type, bind name and selector. A change of one of them makes a new rule, created before the old
+  one is deleted, so a login always finds a rule; the description changes in place.
 - **`variable`**: a Norca Variable: `path`, `namespace`, `items { ... }`. A sensitive value is allowed
-  only here, as an item.
+  only here, as an item, and as the `oidc_client_secret` of an auth method.
 - **`kind`** and **`object`**: an object kind and a custom object, decoded by the same parser as
   `norca object-kind apply` and `norca object apply`.
 - **`quota`** and **`external`**: a quota specification and an external service in Norca's own file

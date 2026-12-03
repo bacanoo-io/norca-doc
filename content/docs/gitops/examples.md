@@ -12,8 +12,8 @@ The files on this page are the examples of the `norca-deployer` repository
 
 A small workbook for `norca-deployer workbook`:
 
-- `cluster-config/global/`: the namespaces `apps` and `web`, an ACL policy, a quota, an admission policy and an
-  object kind, applied as the stack `workbook-global`;
+- `cluster-config/global/`: the namespaces `apps` and `web`, an ACL policy, an ACL role, an OIDC auth method and
+  a binding rule, a quota, an admission policy and an object kind, applied as the stack `workbook-global`;
 - `cluster-config/namespaces/apps/`: a job, a Variable, a secret, an object of the kind and an external
   service, applied as the stack `workbook-ns-apps`;
 - `cluster-config/stacks/web-settings/`: a Rigger stack written by hand, which uses the shared module
@@ -27,7 +27,10 @@ examples/workbook/
 ├── cluster-config/
 │   ├── workbook.hcl
 │   ├── global/
+│   │   ├── acl/auth-methods/sso.auth.hcl
+│   │   ├── acl/binding-rules/apps-developers.binding.hcl
 │   │   ├── acl/policies/apps-developer.acl.hcl
+│   │   ├── acl/roles/apps-developer.role.hcl
 │   │   ├── admission-policies/apps-baseline.admission.hcl
 │   │   ├── namespaces/apps.namespace.hcl
 │   │   ├── namespaces/web.namespace.hcl
@@ -55,10 +58,12 @@ examples/workbook/
 
 ### Walkthrough
 
-Against a development agent (`norca agent -dev`):
+Against a development agent with ACLs (the workbook has ACL kinds, which need ACLs and a management token):
 
 ```shell
-export APP_DB_PASSWORD=example
+norca agent -dev -acl-enabled &
+export NORCA_TOKEN=$(norca acl bootstrap -json | jq -r .SecretID)
+export APP_DB_PASSWORD=example APP_OIDC_CLIENT_SECRET=example-client-secret
 cd examples/workbook
 norca-deployer workbook validate -d cluster-config
 norca-deployer workbook plan -d cluster-config --detailed-exitcode   # 2: changes pending
@@ -83,6 +88,9 @@ $ norca-deployer workbook graph -d cluster-config
 - `APP_DB_PASSWORD` is read by the secret `api/db` with `!env:`, which `values.env = ["APP_*"]` of the startup
   configuration allows. Without it, `validate` stops:
   `namespaces/apps/secrets/api/db.hcl: item password: !env:APP_DB_PASSWORD: the environment variable is not set`.
+- `APP_OIDC_CLIENT_SECRET` is the client secret of the auth method `sso`, read the same way. It goes to the
+  servers as a sensitive value and is in no file of the stack and in no revision of the release.
+- Without ACLs the servers refuse the ACL kinds (`ACL support disabled`), and `workbook-global` is rolled back.
 - The job uses the Docker driver and an image of a private registry: replace the image, or expect the release
   `workbook-apps` to wait for a deployment that never becomes healthy.
 - `workbook-global` comes first: it creates the namespaces and registers the object kind that the object of
@@ -170,17 +178,19 @@ namespace "web" {
 `global/quotas/apps-quota.quota.hcl`:
 
 ```hcl
-# The resources the namespace apps may use in the region.
+# The resources the namespace apps may use in the region, in the file
+# format of norca quota init.
 quota "apps-quota" {
   description = "The resources of the namespace apps"
 
-  limits = [{
+  limit {
     region = "global"
-    region_limit = {
-      cpu       = 4000
-      memory_mb = 4096
+
+    region_limit {
+      cpu    = 4000
+      memory = 4096
     }
-  }]
+  }
 }
 ```
 
@@ -207,6 +217,71 @@ policy "apps-developer" {
       }
     }
   }
+}
+```
+
+{{< /tab >}}
+{{< tab name="ACL role" >}}
+
+`global/acl/roles/apps-developer.role.hcl`:
+
+```hcl
+# The role of the developers of the namespace apps: the policy
+# apps-developer (../policies). A token that an auth method makes for a
+# member of the group developers takes this role (../binding-rules).
+role "apps-developer" {
+  description = "Developers of the namespace apps"
+  policies    = ["apps-developer"]
+}
+```
+
+{{< /tab >}}
+{{< tab name="auth method" >}}
+
+`global/acl/auth-methods/sso.auth.hcl`:
+
+```hcl
+# Single sign-on through an OIDC provider. The client secret is not in the
+# workbook: the deployer reads it from the environment variable
+# APP_OIDC_CLIENT_SECRET (values.env of norca-workbook.hcl allows APP_*)
+# and sends it as a sensitive value. The servers apply it and never store
+# it in a release: it is in no plan, revision or answer.
+auth_method "sso" {
+  type           = "OIDC"
+  token_locality = "global"
+  max_token_ttl  = "8h"
+  default        = true
+
+  config {
+    oidc_discovery_url    = "https://sso.example.com"
+    oidc_client_id        = "norca"
+    oidc_client_secret    = "!env:APP_OIDC_CLIENT_SECRET"
+    bound_audiences       = ["norca"]
+    allowed_redirect_uris = ["https://norca.example.com/ui/settings/tokens"]
+    list_claim_mappings = {
+      groups = "groups"
+    }
+  }
+}
+```
+
+{{< /tab >}}
+{{< tab name="binding rule" >}}
+
+`global/acl/binding-rules/apps-developers.binding.hcl`:
+
+```hcl
+# A member of the group developers who signs in through sso gets the role
+# apps-developer. A binding rule has no name in Norca: the release knows it
+# by its auth method, bind type, bind name and selector, so a change of one
+# of them makes a new rule (the old one is deleted after it); the
+# description changes in place.
+binding_rule "apps-developers" {
+  description = "Developers sign in with the role apps-developer"
+  auth_method = "sso"
+  selector    = "\"developers\" in list.groups"
+  bind_type   = "role"
+  bind_name   = "apps-developer"
 }
 ```
 
@@ -349,14 +424,12 @@ items = {
 
 ```hcl
 # A service outside the cluster, registered in its catalog so that the jobs
-# of apps find it by name.
+# of apps find it by name; in the file format of norca service apply. The
+# name of the service is the label.
 external "billing" {
-  service = {
-    name    = "billing"
-    address = "10.0.0.5"
-    port    = 8443
-    tags    = ["billing", "https"]
-  }
+  address = "10.0.0.5"
+  port    = 8443
+  tags    = ["billing", "https"]
 }
 ```
 

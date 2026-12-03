@@ -191,11 +191,16 @@ and uninstall endpoints:
 
 - `Resources` `(array: <required>)` - The rendered resources. Each has
 
-  - `Type` (`namespace`, `quota`, `acl-policy`, `variable`, `object-kind`, `admission-policy`,
-    `object` or `job`),
+  - `Type` (`namespace`, `quota`, `acl-policy`, `acl-role`, `acl-auth-method`, `acl-binding-rule`,
+    `variable`, `object-kind`, `admission-policy`, `external-service`, `object` or `job`),
   - `Source` (the file of the package it came from), and
-  - the resource in the field of its type: `Namespace`, `Quota`, `ACLPolicy`, `Variable`,
-    `ObjectKind`, `AdmissionPolicy`, `Object`, or `Job` (API form) with an optional `Submission`.
+  - the resource in the field of its type: `Namespace`, `Quota`, `ACLPolicy`, `ACLRole`,
+    `ACLAuthMethod`, `ACLBindingRule`, `Variable`, `ObjectKind`, `AdmissionPolicy`, `ExternalService`,
+    `Object`, or `Job` (API form) with an optional `Submission`.
+
+  The ACL kinds are cluster-wide and need a management token. A role is known by its name, an auth
+  method by its name, and a binding rule, which has no name, by its auth method, bind type, bind name
+  and selector: a change of one of these is a new rule, created before the old one is deleted.
 
   A Variables resource lists its secret item names in `SecretKeys`. **At most 256
   resources.** A Variable is written only in the state the operation read it in (check-and-set): one
@@ -205,6 +210,11 @@ and uninstall endpoints:
 
 - `Secrets` `(array: nil)` - Secret Variables items (`Namespace`, `Path`, `Items`), written to the
   Variables but **never stored in the release**.
+
+- `AuthMethodSecrets` `(array: nil)` - The OIDC client secrets of the auth methods of `Resources`
+  (`Name`, `OIDCClientSecret`), applied but **never stored in the release**. A secret given in the
+  `ACLAuthMethod` itself is taken out the same way. An auth method without one keeps the secret it
+  has; a secret for an auth method that is not in `Resources` is a `400`.
 
 - `Atomic` `(bool: <optional>)` - Restore the previous state on failure; if unset, the namespace
   decides (production namespaces are atomic). The restore puts back only what is still as the

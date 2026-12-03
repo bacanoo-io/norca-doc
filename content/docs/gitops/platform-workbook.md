@@ -35,6 +35,9 @@ cluster-config/
 │   ├── namespaces/apps.namespace.hcl
 │   ├── quotas/apps.quota.hcl
 │   ├── acl/policies/developer.acl.hcl
+│   ├── acl/roles/developer.role.hcl
+│   ├── acl/auth-methods/sso.auth.hcl
+│   ├── acl/binding-rules/developers.binding.hcl
 │   ├── admission-policies/no-latest.admission.hcl
 │   └── object-kinds/database.kind.hcl
 ├── namespaces/                   # one directory per namespace: the stack workbook-ns-<ns>
@@ -61,8 +64,7 @@ cluster-config/
 - **The paths are checked before any file is read:** no symbolic link, no two paths that differ only by
   case, no character or name Windows refuses (`<>:"|?*`, a trailing dot or space, `CON`, `NUL`, ...), at
   most 240 characters. A workbook checked out on Windows, macOS or Linux is the same workbook.
-- **Not supported yet, and refused rather than ignored:** ACL roles, auth methods and binding rules, node
-  pools, network policies, service intentions, CSI volumes, Consul KV (`kv/`), the `layers` of the
+- **Not supported yet, and refused rather than ignored:** node pools, network policies, service intentions, CSI volumes, Consul KV (`kv/`), the `layers` of the
   manifest and the file `_ignore.hcl`. Each comes when Rigger has a resource kind for it.
 
 ### Kinds and groups
@@ -72,6 +74,9 @@ cluster-config/
 | `namespace` | `.namespace.hcl` | `global/` | `foundation`, `all` |
 | `quota` | `.quota.hcl` | `global/` | `foundation`, `all` |
 | `acl-policy` | `.acl.hcl` | `global/` | `acl`, `foundation`, `all` |
+| `acl-role` | `.role.hcl` | `global/` | `acl`, `foundation`, `all` |
+| `acl-auth-method` | `.auth.hcl` | `global/` | `acl`, `foundation`, `all` |
+| `acl-binding-rule` | `.binding.hcl` | `global/` | `acl`, `foundation`, `all` |
 | `admission-policy` | `.admission.hcl` | `global/` | `foundation`, `all` |
 | `object-kind` | `.kind.hcl` | `global/` | `foundation`, `all` |
 | `job` | `.norca.hcl` | `namespaces/<ns>/` | `all` |
@@ -232,6 +237,34 @@ overwrite = false
   [secrets of a stack](/docs/rigger/stack-language#secretshcl). A stack never deletes a secret, so a secret
   file removed from the workbook leaves the secret in the store.
 - `workbook rekey` encrypts every `!enc:` value of the workbook again with a new key ([workbook commands](/docs/gitops/workbook-commands)).
+
+### The client secret of an auth method
+
+The `oidc_client_secret` of an OIDC auth method takes the same forms, so the secret of the provider stays out
+of the workbook:
+
+```hcl
+# global/acl/auth-methods/sso.auth.hcl
+auth_method "sso" {
+  type          = "OIDC"
+  max_token_ttl = "8h"
+
+  config {
+    oidc_discovery_url = "https://sso.example.com"
+    oidc_client_id     = "norca"
+    oidc_client_secret = "!env:APP_OIDC_CLIENT_SECRET"
+  }
+}
+```
+
+- The deployer resolves it and hands it to the stack, and from there to its module, as a sensitive value. The
+  servers apply it and **never store it in a release**: it is in no plan, revision or answer, and an apply
+  without it keeps the secret the servers have ([auth methods in a module](/docs/rigger/module-language#resource-files)).
+- A client secret in plain text is taken with a warning, as it is in the workbook already; `!generate:` is
+  refused, as the servers can't make the secret of a provider.
+- A **binding rule** has no name in Norca: the release knows it by its auth method, bind type, bind name and
+  selector. A change of one of them creates a new rule and then deletes the old one, so a login always finds a
+  rule; a change of the description is made in place.
 
 ## How the workbook is applied
 

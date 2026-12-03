@@ -229,8 +229,8 @@ These are `SKIPPED` entries of the log.
 ## Platform workbook
 
 **`<path>: the extension names no kind (.norca.hcl, .namespace.hcl, ...)`**, **`<path>: a <kind> does not belong in <dir>/`**
-: The extension decides the kind; `global/` takes namespaces, quotas, ACL policies, admission policies and object
-  kinds, `namespaces/<ns>/` the rest. See [the layout](/docs/gitops/platform-workbook#the-layout).
+: The extension decides the kind; `global/` takes namespaces, quotas, the ACL kinds (policies, roles, auth
+  methods, binding rules), admission policies and object kinds, `namespaces/<ns>/` the rest. See [the layout](/docs/gitops/platform-workbook#the-layout).
 
 **`<path>: namespace "<Name>": lower case letters, digits and -, at most 51, so that its stack workbook-ns-<name> is a stack name`**
 : Rename the namespace directory.
@@ -239,7 +239,7 @@ These are `SKIPPED` entries of the log.
 : The workbook must be the same on every system. Remove the link, rename one of the files, shorten the path.
 
 **`<path>: <dir>/ is not supported yet`**, **`layers are not supported yet`**
-: A kind Rigger does not register yet (ACL roles, node pools, Consul KV, ...). Keep it out of the workbook; the
+: A kind Rigger does not register yet (node pools, network policies, Consul KV, ...). Keep it out of the workbook; the
   deployer refuses it rather than ignoring it.
 
 **`no workbook.hcl at the root of the workbook`**, **`workbook.version is missing: add version = "norca.io/workbook/v1alpha1"`**
@@ -263,6 +263,12 @@ These are `SKIPPED` entries of the log.
 
 **`a file value (@path) needs the values directory of the startup configuration`**, **`@<path>: a file value is a path relative to the values directory`**
 : Set `values.dir` and keep the files below it. A file value has 1 MiB at most.
+
+**`<path>: oidc_client_secret: the servers can't generate the client secret of an auth method`**
+: Give the secret of the provider as `!env:`, `@path` or `!enc:`.
+
+**`<path>: the oidc_client_secret is in plain text in the workbook; ...`** (a warning)
+: The secret is in the Git history of the workbook. Rotate it at the provider and give the new one as a value form.
 
 **`an encrypted value needs the master key (...)`**, **`decrypting a value: ...`**
 : An `!enc:` value of the workbook needs the workbook's key (`values.key_file`, `--key-file`), which is not the master
