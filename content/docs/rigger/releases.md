@@ -447,9 +447,10 @@ someone who can't write ACL policies can't install a module containing one.
 The token of an install, upgrade or rollback must be allowed to write **every** resource of the
 release, hook jobs included (for a Variables entry the `write` capability is enough). Otherwise the
 operation is refused with `403` before anything is applied or recorded: no release and no revision is
-created for it. There is one exception: a namespace, quota, ACL policy, object kind, admission policy
-or external service that the release **owns already** and that the new revision leaves **unchanged**
-needs no right. A team can therefore upgrade or roll back a release that an operator installed with
+created for it. There is one exception: a resource other than a job, a custom object or a Variable
+that the release **owns already** and that the new revision leaves **unchanged** needs no right (a CSI
+volume or an auth method is unchanged only when the secrets the request sends match the ones the
+servers have). A team can therefore upgrade or roll back a release that an operator installed with
 such resources, as long as it leaves them as they are; when the new revision would change one of
 them, or the live resource is no longer what the release says, the operation needs the right to
 write it. A plan reports the resources the token may not write as `Permission denied`, and needs only

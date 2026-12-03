@@ -51,17 +51,22 @@ works with a token that can't apply.
 
 **Without the right to write every resource, an install, upgrade or rollback is refused with `403`
 before anything is applied**: no release and no revision is created. There is one exception: a
-namespace, quota, ACL policy, object kind, admission policy or external service that the release
-**owns already** and that the new revision leaves **unchanged** needs no right, so a team can upgrade a
-release that an operator installed with such resources as long as it leaves them as they are.
+resource other than a job, a custom object or a Variable that the release **owns already** and that the
+new revision leaves **unchanged** needs no right (a CSI volume or an auth method is unchanged only when
+the secrets the request sends match the ones the servers have), so a team can upgrade a release that an
+operator installed with such resources as long as it leaves them as they are.
 
 ## The resources of a release
 
 | Resource | Writing it needs |
 | --- | --- |
 | Namespace | a management token |
-| ACL policy | a management token |
+| ACL policy, role, auth method or binding rule | a management token |
 | Quota | `quota { policy = "write" }` |
+| Node pool | `node_pool "<name>" { policy = "write" }` (or a pattern that matches it); a plan needs `read` |
+| Network policy | `write-network-policy` in its namespace; a plan needs `read-network-policy` |
+| Admin network policy | `operator { policy = "write" }`; a plan needs `operator` read |
+| Service intention | `write-intention` in its namespace; a plan needs `read-job` |
 | Variable | `write` on its path (`read` too, when the release adopts it without writing) |
 | Object kind | `operator { policy = "write" }` |
 | Admission policy | `admission { policy = "write" }` |
