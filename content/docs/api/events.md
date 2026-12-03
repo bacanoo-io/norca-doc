@@ -432,7 +432,10 @@ path-like topics, and resumable subscriptions. See
 | `ServiceIntention` | Service intention                                        | `namespace:read-job`                                        |
 | `Backup`           | Backup or restore                                        | backup read                                                 |
 | `Server`           | A standby server promoted or stepped back                | `operator:read`                                             |
-| `CSIVolume`        | A change of the condition of a CSI volume on a node      | `namespace:csi-read-volume`                                 |
+| `CSIVolume`        | A CSI volume registered or deregistered, or a change of its condition on a node | `namespace:csi-read-volume`              |
+| `Namespace`        | A namespace created, updated or deleted                  | any capability in the namespace, or a management token      |
+| `SchedulerConfig`  | The scheduler configuration of the region written        | `operator:read`                                             |
+| `AutopilotConfig`  | The autopilot configuration of the region written        | `operator:read`                                             |
 
 The keys of `Variables` and `Secret` events are paths, and the keys of
 `CustomObject` events are `group/Kind` and `group/Kind/name` references. For
@@ -454,13 +457,38 @@ these topics a `filter_key` containing `*` is a glob pattern, for example
 | `ServiceIntention` | `ServiceIntentionUpserted`, `ServiceIntentionDeleted`                                                  |
 | `Backup`           | `BackupCompleted`, `BackupFailed`, `BackupUpdated`, `BackupDeleted`, `BackupRestoreRequested`, `BackupRestoreApproved`, `BackupRestoreStarted`, `BackupRestoreFinished`, `BackupRestoreRejected` |
 | `Server`           | `StandbyPromoted`, `StandbyDemoted`                                                                    |
-| `CSIVolume`        | `VolumeAbnormal`, `VolumeRecovered`, `VolumeDrift`                                                     |
+| `CSIVolume`        | `VolumeRegistered`, `VolumeDeregistered`, `VolumeAbnormal`, `VolumeRecovered`, `VolumeDrift`           |
+| `Namespace`        | `NamespaceUpserted`, `NamespaceDeleted`                                                                |
+| `SchedulerConfig`  | `SchedulerConfigUpdated`                                                                               |
+| `AutopilotConfig`  | `AutopilotConfigUpdated`                                                                               |
 
-`Scaling`, `Server`, `CSIVolume`, `JobAdmissionDenied` and
-`VariableAdmissionDenied` events are **published only by the leader**.
+`Scaling`, `Server`, `JobAdmissionDenied`, `VariableAdmissionDenied` and the
+`VolumeAbnormal`, `VolumeRecovered` and `VolumeDrift` events of `CSIVolume` are
+**published only by the leader**.
 
-The key of a `CSIVolume` event is the volume ID, its filter keys the node ID and
-the plugin ID. The payload has `Namespace`, `VolumeID`, `PluginID`, `NodeID`,
+A `VolumeRegistered` event comes when a volume is registered or created, or its
+registration is updated (`volume register`, `volume create`, a release, a volume
+request); `VolumeDeregistered` when it is deregistered or deleted. The key is the
+volume ID, the namespace the volume's, the filter key the plugin ID. The payload
+`Volume` is the list stub of the volume (as `GET /v1/volumes` lists it; for a
+deregistration, as it was): it never carries the volume's secrets, mount options,
+parameters or context.
+
+The key of a `Namespace` event is the name of the namespace, and the event is in
+that namespace: a subscription to `default` sees only changes of `default`;
+subscribe with `namespace=*` to see every namespace the token may read. The
+payload `Namespace` is the namespace as stored (for a deletion, as it was). The
+objects deleted with a namespace still come as `CustomObjectDeleted` events of
+the `CustomObject` topic.
+
+The key of a `SchedulerConfig` and of an `AutopilotConfig` event is `region`
+(the name a release gives these configurations); they have no namespace. The
+payloads are `SchedulerConfig` and `AutopilotConfig`, the configuration as it was
+written, also by a check-and-set that passed and for the default configuration of
+a new cluster.
+
+The key of a condition event of `CSIVolume` is the volume ID, its filter keys the
+node ID and the plugin ID. The payload has `Namespace`, `VolumeID`, `PluginID`, `NodeID`,
 `Abnormal`, `Message` (from the plugin) and `At`. `VolumeRecovered` also comes
 when a volume reported abnormal is no longer published on the node. A condition
 the controller reports (not a node) has an empty `NodeID`. See

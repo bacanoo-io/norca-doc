@@ -91,7 +91,7 @@ the jobs of a namespace:
 | `Node` | `node` read |
 | `Quota` | `quota` read |
 | `AdmissionPolicy` | `admission` read |
-| `SecretAccess` (the audit of the secret store), `Server`, `NetworkPolicy` of the admin network policies | `operator` read |
+| `SecretAccess` (the audit of the secret store), `Server`, `NetworkPolicy` of the admin network policies, `SchedulerConfig`, `AutopilotConfig` | `operator` read |
 | `Backup` | `backup` read |
 
 | Item | Value |

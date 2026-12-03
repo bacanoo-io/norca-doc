@@ -106,6 +106,10 @@ Variables list API.
 | `SecretAccess` | `SecretAccessed` | operator read |
 | `ServiceIntention` | `ServiceIntentionUpserted`, `ServiceIntentionDeleted` | `namespace:read-job` |
 | `Backup` | `BackupCompleted`, `BackupFailed`, `BackupUpdated`, `BackupDeleted`, `BackupRestoreRequested`, `BackupRestoreApproved`, `BackupRestoreStarted`, `BackupRestoreFinished`, `BackupRestoreRejected` | backup read |
+| `CSIVolume` | `VolumeRegistered`, `VolumeDeregistered`, `VolumeAbnormal`, `VolumeRecovered`, `VolumeDrift` | `namespace:csi-read-volume` |
+| `Namespace` | `NamespaceUpserted`, `NamespaceDeleted` | any capability in the namespace, or a management token |
+| `SchedulerConfig` | `SchedulerConfigUpdated` | operator read |
+| `AutopilotConfig` | `AutopilotConfigUpdated` | operator read |
 
 The keys of `Variables` and `Secret` events are paths, and the keys of
 `CustomObject` events are `group/Kind` or `group/Kind/name` references; for these

@@ -64,7 +64,9 @@ change of its topics.
 
 `topics` lists the exported topics by name: `Job`, `Allocation`,
 `Deployment`, `Node`, `Scaling`, `Backup` and `Server` by default. The
-[event stream API](/docs/api/events#event-topics) lists all topics.
+[event stream API](/docs/api/events#event-topics) lists all topics; the others,
+for example `Namespace`, `CSIVolume`, `SchedulerConfig` and `AutopilotConfig`,
+are exported when listed.
 
 **A topic is exported only when it is listed; there is no wildcard** (`"*"`
 fails the start). The topics whose events may carry secrets or identities
