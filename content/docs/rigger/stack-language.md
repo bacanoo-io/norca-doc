@@ -163,6 +163,8 @@ secret "postgres/apps/shop" {
   and leaves it as it is on a later apply, unless `overwrite = true` (then its items are written at an
   apply that changes them; a secret whose items are those of the store already is not written again).
 - `items` is an object of strings. It may read `var.*` and `local.*`.
+- A block is one secret: a stack has no `for_each` or `count`, for its secrets as for its `module`
+  blocks. Write a block for each secret.
 - **A secret belongs to the stack that created it**: the stack writes the label
   `rigger.stack=<namespace>/<stack>` on the secret when it creates it. A stack does not keep or write
   the secret of another: its plan fails with "Secret of another stack", which names the owner, and
