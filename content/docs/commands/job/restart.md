@@ -148,9 +148,8 @@ of the exact job ID.
   `-all-tasks` is used instead. This option cannot be used with `-all-tasks` or
   `-reschedule`.
 
-- `-yes`: Automatic yes to prompts. If set, the command automatically restarts
-  multi-region jobs only in the region targeted by the command, ignores batch
-  errors, and automatically proceeds with the remaining batches without
+- `-yes`: Automatic yes to prompts. If set, the command automatically ignores
+  batch errors, and automatically proceeds with the remaining batches without
   waiting. Use `-on-error` and `-batch-wait` to adjust these behaviors.
 
 - `-verbose`: Display full information.

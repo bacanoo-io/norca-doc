@@ -107,8 +107,8 @@ ui {
   [version constraint](/docs/rigger/versions#constraints), as `required_version` of a stack;
   `rigger module validate` refuses one that is not ("Invalid Norca requirement"). The features are `releases`, `release-hooks`,
   `custom-objects`, `admission-cel`, `admission-webhooks`, `admission-release-signatures`, `quotas`,
-  `multiregion-deployments`, `native-service-catalog`, `backups`, `secret-store`, `mtls`,
-  `object-webhooks`, `object-migrations`, `object-limits`.
+  `native-service-catalog`, `backups`, `secret-store`, `mtls`, `object-webhooks`,
+  `object-migrations`, `object-limits`.
 - **`requires { module "<name>" }`** is checked before a plan of a stack and of an install by the
   servers: a release of the stack, or one deployed in the namespace, must be of that module (by its
   name, or by `source`) at a version that meets `version`. `when` names a variable (`backup.enabled`

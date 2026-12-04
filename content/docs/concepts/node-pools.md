@@ -99,33 +99,6 @@ built-in node pools that cannot be deleted nor modified.**
   all clients registered in the cluster. Unlike other node pools, **the `all`
   node pool can only be used in jobs and not in client configuration.**
 
-## Multi-region Jobs
-
-Multi-region jobs can specify different node pools to be used in each region by
-overriding the top-level `node_pool` job value in each `region` block. See
-[multi-region deployments](/docs/features/multiregion).
-
-```hcl
-job "multiregion" {
-  node_pool = "dev"
-
-  multiregion {
-    # This region will use the top-level "dev" node pool.
-    region "north" {}
-
-    # While the regions below will use their own specific node pool.
-    region "east" {
-      node_pool = "dev-east"
-    }
-
-    region "west" {
-      node_pool = "dev-west"
-    }
-  }
-  # ...
-}
-```
-
 ## Node Pool Patterns
 
 The sections below describe some node pool patterns that can be used to achieve

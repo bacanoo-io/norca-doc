@@ -1,14 +1,13 @@
 ---
 title: "Command: deployment run"
 linkTitle: "deployment run"
-description: "The deployment run command starts a pending multiregion deployment."
+description: "The deployment run command starts a pending deployment."
 ---
 
-The `deployment run` command starts a pending
-[multiregion deployment](/docs/features/multiregion) that waits for its turn in
-the rollout, for example when the peer region that would start it is
-unreachable. The deployment moves from `pending` to `running`, and the
-scheduler places the allocations of the new job version in its region.
+The `deployment run` command starts a deployment that waits in the `pending`
+state. The deployment moves from `pending` to `running`, and the scheduler
+places the allocations of the new job version. A deployment in any other state
+is refused.
 
 ## Usage
 
@@ -82,12 +81,11 @@ and `read-job` capabilities for the deployment's namespace.
 
 ## Examples
 
-Start the pending deployment of the region `eu-2`, whose turn has not come
-because `eu-1` could not reach it:
+Start a pending deployment:
 
 ```shell
-$ norca deployment list -region eu-2 -namespace apps
-$ norca deployment run -region eu-2 -namespace apps 8990cfbc
+$ norca deployment list -namespace apps
+$ norca deployment run -namespace apps 8990cfbc
 Deployment "8990cfbc-28c0-cb28-ca31-856cf691b987" started
 
 ==> Monitoring evaluation "a2d97ad5"

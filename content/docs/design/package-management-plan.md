@@ -173,7 +173,7 @@ variables_schema = file("values.schema.json")   # optional JSON Schema for the v
 ## Multi-region
 
 - A release lives per region (like every other object). Installing a pack into several regions is done either one by one with the `-region` flag, or in one step with a `regions = ["eu-aws", "eu-gcp"]` setting.
-- **Jobs:** if the pack's jobs contain a `multiregion` block, the install uses Norca's multiregion deployment (cross-region RPC, ordered rollout, see the multi-cloud chapter of the development plan).
+- **Jobs:** a job runs in one region; the release of each region registers its own jobs.
 - **Other resources:** applied per region, on the region's leader, with cross-region RPC forwarding. Global ACL objects can be applied only in the authoritative region, from where they are replicated.
 - **Partial success:** if the install fails in one region, the releases in the other regions are kept; `atomic` mode applies per region. The UI shows the state of the release per region.
 
@@ -213,7 +213,7 @@ variables_schema = file("values.schema.json")   # optional JSON Schema for the v
 | 1. Adoption | Nomad Pack becomes Norca's official tool; the test helper switched to Norca's build; compatibility tests against Norca's server; own registry for internal packs; documentation | – |
 | 2. Release tracking | `Release` object, revisions, `status`, `history`, `rollback` with client-side apply | Phase 2 of K8s item 8 (native objects) |
 | 3. Server-side apply | Extended package format, fixed order, `Release.Apply`, `plan`, `atomic`, hooks, tests, drift detection, UI | Phase 2; K8s item 2 (admission); phase 3 of item 8 (ownership) |
-| 4. Supply chain and multi-region | OCI registry, signing, admission check, `pack.lock`, multiple regions | Phase 3; multiregion deployment |
+| 4. Supply chain and multi-region | OCI registry, signing, admission check, `pack.lock`, multiple regions | Phase 3 |
 
 Phase 1 can start immediately and on its own provides unified package management. **Helm-level capabilities are available from phase 3.**
 
@@ -245,7 +245,7 @@ Phases 2 and 3 (release objects, server-side apply, hooks, drift) and the supply
 
 - **Coordination:** `ReleaseApplyRequest.Regions` (CLI `--regions`, or `regions = [...]` at the top level of `metadata.hcl`) makes the receiving region's leader the coordinator. It validates the regions (known, all servers at the Norca minimum version), requires a global token when ACLs are on and other regions are involved, orders the regions (global region first) and sends every region a copy of the request with a `ReleaseMultiregion` description (`Regions`, `GlobalRegion`) over the normal region forwarding (`Release.Apply` to each region's leader). The reply has one `ReleaseRegionResult` per region. No new Raft message types: each region writes its own release objects.
 - **Global resources:** namespaces, quotas and ACL policies are written in the authoritative region and replicated by the servers. Only the release of the global region (the authoritative region if listed, otherwise the first region given) applies and owns them; the others report them as `remote` changes, wait (bounded, 1 minute, warning on timeout) until the replicated copies match, and never delete them (a resource that moves to the global region's ownership is dropped from the local release, not deleted).
-- **Multiregion jobs:** the submitting region of a job with a `multiregion` block is the first region of the install that the job lists (`ReleaseMultiregion.JobSubmitter`); its release registers the job, Norca's multiregion registration fans it out with the same version and the deployment watchers run the staged rollout. Other listed regions adopt the job (owned, waited for, not registered); regions the job doesn't list skip it.
+- **Jobs:** a job runs in one region; each region's release registers its own jobs. (Multiregion jobs, adopted across the regions of an install until then, were removed on 2026-12-04.)
 - **Partial success and atomic mode:** the regions are applied in turn; a failure is recorded in that region's result and the remaining regions are still applied. Atomic mode runs inside each region's operation, so it restores only that region. The RPC fails only if every region failed.
 - **Persistence of the division of work:** `spec.multiregion` of the release and of every revision records the install; later single-region operations (upgrade, rollback, record-only) of such a release keep it.
 - **CLI:** `run`, `upgrade`, `plan` print a per-region table; `status` and `history` show every region of the install (found in `spec.multiregion`, or `--regions`); `uninstall --all-regions`/`--regions` uninstalls in reverse install order (global region last). The client-side job conflict check runs in every region of the install.

@@ -73,6 +73,8 @@ phase, the record of the work shows no web search and no web page fetched.
 | The warnings of `var put` about invalid keys come in the order of the keys, the same on every run | `0039a0113` (2026-11-14) | [The order of the key warnings of var put](https://github.com/bacanoo-io/norca/blob/main/CLEAN_ROOM.md#the-order-of-the-key-warnings-of-var-put) |
 | `operator root keyring remove` refuses a root key that is still in use: one that encrypts Variables or values of the Consul KV on the system bus, signed the workload identity of an allocation that has not ended, or encrypts the key of a certificate authority | 2026-11-14 | [Removing a root key that is still in use](https://github.com/bacanoo-io/norca/blob/main/CLEAN_ROOM.md#removing-a-root-key-that-is-still-in-use) |
 
+**Removed on 2026-12-04.** Norca no longer has multi-region jobs: a job runs in one region. The files of the [Multiregion deployments](https://github.com/bacanoo-io/norca/blob/main/CLEAN_ROOM.md#multiregion-deployments) record, their tests, and the multi-region parts of the CLI, the API, Rigger, the autoscaler and the UI were deleted. The row of the table above stays as the record of what was written and audited.
+
 The server role features are described on
 [observers and hot standby servers](/docs/features/server-roles), their design
 on [the plan](/docs/design/server-roles-plan).

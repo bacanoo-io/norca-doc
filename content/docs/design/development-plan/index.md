@@ -8,7 +8,7 @@ status: "In progress"
 
 **Status:** In progress · 2026-10-25
 
-Progress: autoscaler phases 1–3 implemented, phase 4 (node pools with cloud providers) postponed; dependency updates, multiregion deployments and the NATS bridge implemented; the Kubernetes features have their status in [kubernetes-features-spec.md](/docs/design/kubernetes-features-spec).
+Progress: autoscaler phases 1–3 implemented, phase 4 (node pools with cloud providers) postponed; dependency updates and the NATS bridge implemented (multiregion deployments were implemented and removed on 2026-12-04: a job runs in one region); the Kubernetes features have their status in [kubernetes-features-spec.md](/docs/design/kubernetes-features-spec).
 
 ## Summary and goals
 
@@ -18,7 +18,7 @@ The plan starts from Nomad v1.6.5 (the last release under MPL 2.0) and Nomad Aut
 
 The plan also schedules seven features that can be adopted from Kubernetes (quotas, dynamic admission, event notification, cross-job affinity, disruption budget, health check roles, network rules). Two of them, quotas and dynamic admission, are prerequisites for phase 2 of the autoscaler. An operator framework (custom object types and controllers, following the Kubernetes operator pattern) is built on top of these seven items.
 
-For multi-cloud operation the plan proposes one federated region per cloud with a WireGuard mesh, native mTLS gateways (the official Consul if a full mesh is needed) and a NATS supercluster, plus two Norca developments: an own implementation of multiregion deployment and an event stream → NATS bridge. Multiregion deployment is controlled over Nomad's own cross-region RPC; **NATS only carries events, notifications and application messages and is not in the control path.**
+For multi-cloud operation the plan proposes one federated region per cloud with a WireGuard mesh, native mTLS gateways (the official Consul if a full mesh is needed) and a NATS supercluster, plus a Norca development: an event stream → NATS bridge. A job runs in one region; the regions are joined by Nomad's own cross-region RPC (request forwarding, ACL replication); **NATS only carries events, notifications and application messages and is not in the control path.**
 
 ### Related plans
 
@@ -245,7 +245,7 @@ The detailed specification of the eight items (semantics, jobspec, API, data mod
 
 Proposed setup: one federated Norca region per cloud, a WireGuard mesh underneath, service-to-service traffic over native mTLS and mTLS gateways (over the official Consul mesh gateways if a full mesh is needed), and application messages over a NATS supercluster. NATS does not replace Nomad's internal communication (Raft, Serf, RPC), because that is tightly interwoven with consensus and failure detection.
 
-**The role of NATS:** events (per-region forwarding of the event stream), notifications and application-to-application messages. The control of Norca's own operations, including multiregion deployment, does not run over NATS but over Nomad's TLS-protected cross-region RPC, so a NATS outage affects only observation, not deployments.
+**The role of NATS:** events (per-region forwarding of the event stream), notifications and application-to-application messages. The control of Norca's own operations does not run over NATS but over Nomad's TLS-protected cross-region RPC, so a NATS outage affects only observation, not deployments.
 
 ![multi-cloud topology · 3 regions, 4 layers](images/03-multi-cloud-topology.svg)
 
@@ -278,46 +278,12 @@ Proposed setup: one federated Norca region per cloud, a WireGuard mesh underneat
 
 | Development              | Starting point in Nomad 1.6.5                                                                                                                                                                                   | Implementation                                                                                                                                                                                       | Relation                                                                                                               |
 |-------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------|
-| Multiregion deployment | The skeleton is largely ready: `multiregion` jobspec structures, `pending` / `blocked` / `unblocking` deployment states, the scheduler already creates multiregion deployments with them today (`scheduler/reconcile.go`), `Deployment.Run / Unblock / Cancel / Fail` RPCs, region forwarding (`forwardRegion`). Empty stubs: `multiregionRegister`, `multiregionStart`, `multiregionDrop`, `multiregionStop`, `interpolateMultiregionFields` (`norca/job_endpoint_oss.go`) and the watcher steps: `nextRegion`, `RunDeployment`, `UnblockDeployment`, `CancelDeployment` (`norca/deploymentwatcher/multiregion_oss.go`); in 1.6.5 a `multiregion` block without regions is silently ignored (with regions the job is rejected as unlicensed); Norca rejects every `multiregion` block with "multiregion deployments are not supported yet" | Implementing the stubs according to the protocol below, over Nomad's cross-region RPC; with independent design, because the Enterprise code is not public | As part of the Enterprise cleanup, the silent ignoring has become a validation error until the implementation exists (done); deployment events reach the central UI and the audit through the NATS bridge |
 | Event stream → NATS bridge | `/v1/event/stream` HTTP endpoint (`command/agent/event_endpoint.go`)                                                                                                                                         | First as a separate Nomad job per region (Go, `nats.go` client, Apache 2.0), onto `nomad.<region>.<topic>` subjects; later an optional built-in output                                               | The `Scaling` topic and the events of the Kubernetes features (quota, admission) also reach the history service through it |
 
 
-### Multiregion deployment: communication and protocol
+### Jobs across regions
 
-Control between regions runs over Nomad's own RPC (`forwardRegion`, port 4647, TLS, region-specific server certificates, inside the WireGuard mesh). The protocol builds on RPCs and deployment states that already exist in Nomad 1.6.5; only the stubs need to be implemented.
-
-```mermaid
-sequenceDiagram
-    participant U as User
-    participant A as Region A (submitter)
-    participant B as Region B
-    participant C as Region C
-    U->>A: job run (multiregion block)
-    A->>A: admission, filling in region-specific fields
-    A->>B: Job.Register (forwardRegion)
-    A->>C: Job.Register (forwardRegion)
-    Note over A,C: max_parallel = 1: A pending, B and C blocked
-    A->>A: Deployment.Run
-    A-->>B: after success nextRegion: Deployment.Run
-    B-->>C: after success nextRegion: Deployment.Run
-    C-->>A: after the last success: Deployment.Unblock
-    C-->>B: Deployment.Unblock
-    Note over A,C: all successful
-```
-
-1. **Submission:** to any region. Admission runs there, then `multiregionRegister` fills in the region-specific fields per region (count, datacenters, node pool, meta) and issues a `Job.Register` call in every affected region, with the same job version.
-2. **Deployments:** the scheduler of each region creates its own; the first `max_parallel` regions are `pending`, the others `blocked` (this already works this way today).
-3. **Start:** the submitting region starts the `pending` deployments with a `Deployment.Run` call.
-4. **Progression:** after a successful deployment, the region's watcher issues a `Deployment.Run` call in the next region in the `nextRegion` step; after the last success every `blocked` deployment receives a `Deployment.Unblock` call and becomes `successful`.
-5. **Failure:** with `on_failure = "fail_all"`, the failing region issues a `Deployment.Fail` call in every region; with `fail_local`, only its own deployment fails.
-
-**Durability:** the state of every step is in the Raft of the respective region; after a leader change the watcher of the new leader continues from there, and the cross-region calls are retried with backoff. In case of a network partition the waiting regions stay `blocked` until the connection is restored or an operator decides manually (`Deployment.Run`, `Unblock` or `Fail`, through the API and the UI).
-
-**Authorization:** the forwarded request carries the ACL token of the original caller, so a multiregion deployment requires a global token (replicated from the authoritative region).
-
-**Why not NATS for control:** the state of the deployments is in the Raft of the regions, and the RPC uses the same authentication, ACL checks and error handling as every other Norca operation; the skeleton of the protocol already exists; and this way NATS does not end up on the critical path of deployments.
-
-**Acceptance criteria:** with `max_parallel = 1` in three regions, the regions deploy one after another in order; with `fail_all`, a failure in one region results in a `failed` state in all three regions; the loss of the leader of the submitting region in the middle of the process causes no duplicated or lost step; when one region is network-partitioned, the other regions stay `blocked` and continue after the connection is restored.
+**Removed on 2026-12-04.** Norca no longer has multi-region jobs: a job runs in one region. To run an application in several regions, submit one job per region (job-file variables carry the differences); Norca keeps no link between them, and each region's job is independent of the others.
 
 ## Backup and restore
 
@@ -333,7 +299,7 @@ Four phases: adoption (can start immediately), release registry, server-side app
 
 ## Web UI
 
-The current UI (Ember 3.28, Bulma, flat menu, no landing page) gets a menu grouped by task, cross-region views, a federation dashboard and pages for the planned features (backups, packages, objects, quotas, admission, services with health, network, scaling, multiregion deployment). The visual base is Tabler 1.6.1 and Tabler Icons 3.49.0 (MIT), through an own Ember component layer; the old Bulma styles temporarily run in a `.legacy` scope, switched page by page. ApexCharts cannot be used because of its dual license. Four phases: foundation, existing areas, new areas, wrap-up.
+The current UI (Ember 3.28, Bulma, flat menu, no landing page) gets a menu grouped by task, cross-region views, a federation dashboard and pages for the planned features (backups, packages, objects, quotas, admission, services with health, network, scaling). The visual base is Tabler 1.6.1 and Tabler Icons 3.49.0 (MIT), through an own Ember component layer; the old Bulma styles temporarily run in a `.legacy` scope, switched page by page. ApexCharts cannot be used because of its dual license. Four phases: foundation, existing areas, new areas, wrap-up.
 
 Details: [ui-plan.md](/docs/design/ui-plan). Clickable mockup with the real Tabler CSS and design notes: [mockups/ui-mockup.html](/design/mockups/ui-mockup.html).
 
@@ -408,6 +374,6 @@ Every source in the plan is MPL 2.0 or under a compatible license, so the autosc
 
 <!-- -->
 
-- [x] A separate region per cloud (proposed) or one region with clients in several clouds? Decided 2026-10-24: a separate region per cloud, so multiregion deployment is developed.
+- [x] A separate region per cloud (proposed) or one region with clients in several clouds? Decided 2026-10-24: a separate region per cloud. (Multi-region jobs, developed for it, were removed on 2026-12-04: a job runs in one region, and each region runs its own jobs.)
 - [x] Which clouds and sites take part, and is there already a VPN or dedicated connection between them that can be built on instead of the WireGuard mesh? Decided 2026-10-24: AWS, GCP and Hetzner Cloud, one provider per region (providers are not mixed within a region); a VPN between them already exists and is used instead of a new WireGuard mesh. Added 2026-10-25: Scaleway is the fourth supported cloud provider (the one-provider-per-region rule applies to it too).
-- [x] Do we use NATS only as an event and notification bridge, or is application-to-application messaging also built on it? Decided 2026-10-24: only as an event and notification bridge. (The control of Nomad, including multiregion deployment, runs over the Nomad RPC in both cases.)
+- [x] Do we use NATS only as an event and notification bridge, or is application-to-application messaging also built on it? Decided 2026-10-24: only as an event and notification bridge. (The control of Nomad runs over the Nomad RPC in both cases.)

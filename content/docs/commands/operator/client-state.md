@@ -194,7 +194,6 @@ $ norca operator client-state /opt/norca/data/client | jq
             "AutoPromote": false,
             "Canary": 0
           },
-          "Multiregion": null,
           "Periodic": null,
           "ParameterizedJob": null,
           "Dispatched": false,

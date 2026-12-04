@@ -322,9 +322,8 @@ too. Uninstalls and tests are open to both.
 ### One region per release
 
 **A release lives in a region**, and an apply installs it in the region of the request. For several
-regions, install it once per region (one install, or one stack, per region). A job with a
-`multiregion` block in a release is registered through the job endpoint as any job is, and its
-deployment goes to the regions it lists.
+regions, install it once per region (one install, or one stack, per region). A job runs in one
+region, so the job of each region's release is independent of the others.
 
 ### One owner per release
 

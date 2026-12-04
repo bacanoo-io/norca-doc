@@ -720,7 +720,6 @@ $ curl \
       "JobModifyIndex": 44,
       "Meta": null,
       "ModifyIndex": 51,
-      "Multiregion": null,
       "Name": "example",
       "Namespace": "default",
       "NomadTokenID": "",
@@ -935,7 +934,6 @@ $ curl \
       "JobModifyIndex": 16,
       "Meta": null,
       "ModifyIndex": 26,
-      "Multiregion": null,
       "Name": "example",
       "Namespace": "default",
       "NodePool": "prod",
@@ -1105,7 +1103,6 @@ $ curl \
       "JobModifyIndex": 10,
       "Meta": null,
       "ModifyIndex": 10,
-      "Multiregion": null,
       "Name": "example",
       "Namespace": "default",
       "NodePool": "prod",
@@ -2366,9 +2363,6 @@ The table below shows this endpoint's support for
 - `eval_priority` `(int: 0)` - Override the priority of the evaluations produced
   as a result of this job deregistration. By default, this is set to the priority
   of the job.
-
-- `global` `(bool: false)` - Stop a multi-region job in all its regions. By default,
-  job stop will stop **only a single region at a time**. Ignored for single-region jobs.
 
 - `purge` `(bool: false)` - Specifies that the job should be stopped and purged
   immediately. **This means the job will not be queryable after being stopped.** If

@@ -256,7 +256,7 @@ flowchart TD
   START(["Policy is due (evaluation_interval)"]) --> SCH{"Inside the schedule<br/>of the policy?"}
   SCH -->|"no"| H_SCH["Hold: schedule"]
   SCH -->|"yes"| DEP{"Deployment of the job?"}
-  DEP -->|"never, canary not promoted,<br/>or region waits for its turn"| H_DEP["Hold: deployment,<br/>canary, multiregion"]
+  DEP -->|"never, or canary not promoted"| H_DEP["Hold: deployment,<br/>canary"]
   DEP -->|"running, up_only"| UPONLY["Scale-ups only"]
   DEP -->|"none"| CD{"Cooldown or<br/>oscillation suspension?"}
   UPONLY --> CD
@@ -336,10 +336,8 @@ One count and one average cover all datacenters of a group. **Where the datacent
 
 ## Regions
 
-- **Regions stay independent;** no check reads another region.
-- *Planned:* the `multiregion` block may set the scaling bounds per region, like the count.
+- **Regions stay independent;** no check reads another region. A job runs in one region, so each region's job has its own policies and bounds.
 - *Planned:* for a backlog shared by several regions, the SDK reports each region its share. There is no takeover of the share of a silent region; that would need reads across regions.
-- There is no scaling in a region that waits for its turn in a multiregion rollout: the scheduler places nothing there. The hold is shown.
 
 ## Visibility
 
@@ -348,7 +346,7 @@ One count and one average cover all datacenters of a group. **Where the datacent
 | Hold reason | Meaning |
 | --- | --- |
 | `schedule` | Outside the window of the policy |
-| `deployment`, `canary`, `multiregion` | A deployment runs; canaries wait for promotion; the region waits for its turn |
+| `deployment`, `canary` | A deployment runs; canaries wait for promotion |
 | `cooldown`, `suspended` | Cooldown after a change of the count; oscillation suspension |
 | `settling` | A scale-down is held: allocations are starting, blocked, migrating or being replaced |
 | `no data` | A check has no valid value (`on_check_error` decides) |
@@ -379,7 +377,6 @@ Planned:
 | `group.*`, `app.<name>`, `reported.<name>` | metric of a check | The new metric names |
 | `reported_ttl_max` | `autoscaler` block | Upper bound of the time to live of a reported value |
 | `app_metrics`, `app_scrape_timeout` | client configuration | Switch and timeout of reading the task metrics |
-| `scaling { min max }` | region of a `multiregion` block | Scaling bounds per region |
 
 ## Phases
 

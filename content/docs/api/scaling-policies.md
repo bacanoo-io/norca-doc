@@ -204,7 +204,7 @@ $ curl \
 | --- | --- |
 | `schedule` | Outside the schedule of the policy. |
 | `not ready` | The job is stopped. |
-| `deployment`, `canary`, `multiregion` | A deployment of the job runs, and the policy says `scale_during_deployment = "never"` or the checks ask for fewer; canaries wait for promotion; the region waits for its turn in a multiregion rollout. |
+| `deployment`, `canary` | A deployment of the job runs, and the policy says `scale_during_deployment = "never"` or the checks ask for fewer; canaries wait for promotion. |
 | `cooldown`, `suspended` | The cooldown after a change of the count; suspended for oscillating. |
 | `settling` | A scale down is held: the group does not run what was asked for (see [`settle_timeout`](/docs/configuration/autoscaler#autoscaler-parameters)). |
 | `no data` | No check has a value to decide on. |

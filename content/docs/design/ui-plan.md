@@ -8,7 +8,7 @@ status: "In progress"
 
 **Next step:** the [Web UI v2 plan](/docs/features/web-ui/plan) and its [preview](/docs/features/web-ui/preview).
 
-Norca's UI gets a new information architecture, an overview dashboard, cross-region views, and pages for the planned features (backup, packages, objects, quotas, admission, networking, scaling, multiregion deployment). The visual base is Tabler (MIT), through our own Ember component layer. The visual mockup is the clickable realization of this plan, with real Tabler CSS.
+Norca's UI gets a new information architecture, an overview dashboard, cross-region views, and pages for the planned features (backup, packages, objects, quotas, admission, networking, scaling). The visual base is Tabler (MIT), through our own Ember component layer. The visual mockup is the clickable realization of this plan, with real Tabler CSS.
 
 In the mockup, the UI's name is **Norca**, the product name decided on 2026-10-24 (see the open questions).
 
@@ -47,7 +47,7 @@ In the mockup, the UI's name is **Norca**, the product name decided on 2026-10-2
 | Group | Pages | Source |
 | --- | --- | --- |
 | Overview | Dashboard (per region and federated) | new |
-| Workloads | Jobs, Packages, Objects, Deployments | existing; [package-management-plan.md](/docs/design/package-management-plan); K8s item 8; multiregion |
+| Workloads | Jobs, Packages, Objects, Deployments | existing; [package-management-plan.md](/docs/design/package-management-plan); K8s item 8 |
 | Services and networking | Services, Intentions, Network rules | [consul-independence-plan.md](/docs/design/consul-independence-plan); K8s item 7 |
 | Capacity | Clients, Node pools, Topology, Storage, Quotas, Scaling | existing; K8s item 1; autoscaler |
 | Configuration | Variables, Admission policies, Type definitions | existing; K8s items 2 and 8 |
@@ -67,11 +67,11 @@ The "Optimize" menu item is removed (Enterprise cleanup).
 | Page | Content | Backend dependency |
 | --- | --- | --- |
 | Dashboard | Federation strip (per region: cloud, leader, clients, allocations, last backup); health numbers; warnings (old backup, release drift, nearly full quota, failed hook, `Drifted` object, evaluation blocked by quota); deployments in progress; latest events | event stream, backup, packages, quotas |
-| Jobs | List with a region column in "All regions" mode, owner (release or object), status, type | multiregion |
-| Job details | Tabs: Overview, Allocations, Deployments (multiregion timeline, Run / Unblock / Fail), Versions (including those retrievable from backups), Scaling (policy editor, metric–target chart, decisions), Services (with per-instance health), Placement (affinity, state of the disruption budget), Events | autoscaler, backup, K8s items 4–6 |
+| Jobs | List with a region column in "All regions" mode, owner (release or object), status, type | federation |
+| Job details | Tabs: Overview, Allocations, Deployments (Run / Fail), Versions (including those retrievable from backups), Scaling (policy editor, metric–target chart, decisions), Services (with per-instance health), Placement (affinity, state of the disruption budget), Events | autoscaler, backup, K8s items 4–6 |
 | Packages | Release list; details: resources, revision history, revision comparison, rollback, hooks and tests, drift | package management |
 | Objects | Per type, a table according to the definition's columns; details: spec, status, conditions, event log; editor with schema validation and dry run | K8s item 8 |
-| Deployments | Cross-job list, multiregion deployments with a per-region timeline | multiregion |
+| Deployments | Cross-job list | existing |
 | Services | Catalog with health state, per region; status of the Consul-compatible layer | Consul independence |
 | Intentions and network rules | Graph: who can talk to whom; rule list; counters of dropped connections | Consul independence phase 5; K8s item 7 |
 | Quotas | Usage bars per namespace and region; evaluations blocked by quota | K8s item 1 |
@@ -144,7 +144,7 @@ Bulma and Bootstrap partly use the same class names (`table`, `modal`, `dropdown
 | Dashboard | Card grid, stat cards, status dots |
 | Lists | Table and datagrid patterns |
 | Restore and release wizard | Step indicator (steps) |
-| Event stream, multiregion deployment, revisions | Timeline |
+| Event stream, revisions | Timeline |
 | Empty states, error pages | Empty state, error page |
 | Dark mode | `data-bs-theme` |
 
@@ -154,7 +154,7 @@ Bulma and Bootstrap partly use the same class names (`table`, `modal`, `dropdown
 | --- | --- | --- |
 | 1. Foundation | Ember upgrade; Tabler and component layer; new frame and navigation; design tokens; dashboard; event stream client; removal of Optimize; `ember-intl` | – |
 | 2. Existing areas | Job page with tabs; jobs, clients, allocations, Variables, access migrated; unified lists and editor | – |
-| 3. New areas | Backups, quotas, admission, packages, objects, scaling, services with health, networking, multiregion deployments | the corresponding backend phases |
+| 3. New areas | Backups, quotas, admission, packages, objects, scaling, services with health, networking | the corresponding backend phases |
 | 4. Completion | Migrating the remaining pages; removing the `.legacy` scope and Bulma; replacing the HashiCorp branding elements | phases 1–3 |
 
 ## Acceptance criteria

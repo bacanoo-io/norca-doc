@@ -43,8 +43,8 @@ group "web" {
 **A job never grants its tasks access its submitter doesn't have.** When the job is registered or planned,
 the submitter's ACL token must hold `read-secret` on each pattern as a whole: no deny rule, and no rule at
 least as specific that lacks `read-secret`, may overlap it. **`write-secret` alone is not enough,** since the
-grant hands out read access to the current values. Revert and multiregion registration go through the
-same check with the caller's token.
+grant hands out read access to the current values. A revert goes through the same check with the
+caller's token.
 
 The grant is checked by the servers on every read of a task's workload identity, and only while the
 allocation is not terminal.

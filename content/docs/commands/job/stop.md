@@ -97,9 +97,6 @@ job IDs.
   set, the job will still be queryable and will be purged by the garbage
   collector.**
 
-- `-global`: Stop a [multi-region] job in all its regions. By default, `job stop` will
-  stop only a single region at a time. Ignored for single-region jobs.
-
 - `-no-shutdown-delay`: Ignore the group and task [`shutdown_delay`] configuration so that
   there is no delay between service deregistration and task
   shutdown.
@@ -170,5 +167,4 @@ $ norca job stop -detach job1
 ```
 
 [eval status]: /docs/commands/eval/status/
-[multi-region]: /docs/job-specification/multiregion/
 [`shutdown_delay`]: /docs/job-specification/group#shutdown_delay

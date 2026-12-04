@@ -523,60 +523,10 @@ $ curl \
 }
 ```
 
-## Unblock Deployment
-
-This endpoint is used to manually mark a blocked multiregion deployment as
-successful. A blocked deployment is a multiregion deployment within a region
-that has completed within a region but is waiting on the other federated
-regions. The endpoint can be used in cases where a failed peer region is
-unable to communicate its failed deployment status to other regions to force a
-deployment to complete.
-
-| Method | Path                                    | Produces           |
-| ------ | --------------------------------------- | ------------------ |
-| `POST` | `/v1/deployment/unblock/:deployment_id` | `application/json` |
-
-The table below shows this endpoint's support for
-[blocking queries](/docs/api#blocking-queries) and
-[required ACLs](/docs/api#acls).
-
-| Blocking Queries | ACL Required           |
-| ---------------- | ---------------------- |
-| `NO`             | `namespace:submit-job` |
-
-### Parameters
-
-- `:deployment_id` `(string: <required>)`- Specifies the UUID of the deployment.
-  **This must be the full UUID, not the short 8-character one.** This is specified
-  as part of the path.
-
-- `DeploymentID` `(string: <required>)` - The same UUID, in the JSON body.
-
-### Sample Request
-
-```shell
-$ curl \
-    --request POST \
-    --data '{"DeploymentID": "5456bd7a-9fc0-c0dd-6131-cbee77f57577"}' \
-    https://localhost:4646/v1/deployment/unblock/5456bd7a-9fc0-c0dd-6131-cbee77f57577
-```
-
-### Sample Response
-
-```json
-{
-  "EvalID": "0d834913-58a0-81ac-6e33-e452d83a0c66",
-  "EvalCreateIndex": 20,
-  "DeploymentModifyIndex": 20,
-  "Index": 20
-}
-```
-
 ## Run Deployment
 
-(Norca) This endpoint starts a pending multiregion deployment that waits for
-its turn in the rollout, for example when the peer region that would start it
-is unreachable. See [Multiregion deployments](/docs/features/multiregion).
+(Norca) This endpoint starts a deployment that waits in the `pending` state.
+A deployment in any other state is refused.
 
 | Method | Path                                | Produces           |
 | ------ | ----------------------------------- | ------------------ |

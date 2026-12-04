@@ -120,7 +120,7 @@ body.fl-notes-off .fl-note { display: none; }
 .fl-mono { font-family: var(--tblr-font-monospace); font-size: .82em; }
 .fl-diff-add { color: var(--tblr-success); } .fl-diff-del { color: var(--tblr-danger); }
 
-/* Multiregion timeline */
+/* Deployment progress per task group */
 .fl-mr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
 .fl-mr-step { border: 1px solid var(--tblr-border-color); border-radius: 6px; padding: .75rem .9rem; border-top: 4px solid var(--c); }
 .fl-mr-step .progress { height: .4rem; margin-top: .5rem; }
@@ -304,7 +304,7 @@ function pageDashboard() {
   return header('Overview', 'Dashboard', `<a class="btn" href="#/backups">${ic('cloud-upload')}Back up now</a><a class="btn btn-primary" href="#/jobs">${ic('plus')}Run job</a>`, `${scopeLabel()}, ${state.ns === '*' ? 'all namespaces' : state.ns + ' namespace'}`) + body(`
   <div class="card mb-3"><div class="fl-fed" style="--n:${rs.length}">${fed}</div>${links}</div>
   <div class="row row-cards mb-3">
-    ${stat('Running deployments', 3, '1 multiregion, running in 2 regions', 'blue', '#/deployments')}
+    ${stat('Running deployments', 3, '1 waiting for canary promotion', 'blue', '#/deployments')}
     ${stat('Blocked evaluations', 2, '1 due to the team-b quota', 'orange', '#/quotas')}
     ${stat('Failed allocations', 4, 'log-shipper, worker', 'red', '#/jobs')}
     ${stat('Release drift', 1, 'observability: manual change', 'yellow', '#/package/observability')}
@@ -328,12 +328,12 @@ function pageDashboard() {
   ${note('Dashboard', ['The federation strip is the single emphasized visual element of the fork: one column per region, in the color of its cloud.', 'Warnings always say what to do.', 'Live updates from one event stream connection per region.'], 'ui-plan.md: Pages, Dashboard (phase 1)')}`);
 }
 function mrSteps(withCtl) {
-  const s = [['eu-aws', 'fl-reg-a', 'successful', 100, '6/6 healthy, done at 13:20'], ['eu-gcp', 'fl-reg-b', 'inprogress', 60, '4/6 updated, canary OK'], ['us-hetzner', 'fl-reg-c', 'pending', 0, 'Blocked, waiting for eu-gcp to succeed']];
+  const s = [['web', 'fl-reg-a', 'successful', 100, '6/6 healthy, done at 13:20'], ['api', 'fl-reg-a', 'inprogress', 60, '4/6 updated, canary OK'], ['cache', 'fl-reg-a', 'inprogress', 25, '1/4 updated']];
   return `<div class="fl-mr">${s.map(([r, c, st, p, t]) => `<div class="fl-mr-step" style="--c:var(--${c})"><div class="d-flex justify-content-between align-items-center"><span class="fl-reg ${c} fw-medium">${r}</span>${badge(st)}</div>
     <div class="progress"><div class="progress-bar ${st === 'successful' ? 'bg-green' : ''}" style="width:${p}%" role="progressbar" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100" aria-label="${r}: ${p}%"></div></div>
     <div class="small text-secondary mt-2">${t}</div></div>`).join('')}</div>
-    <div class="small text-secondary mt-2">Strategy: max_parallel = 1, on_failure = fail_all. The regions coordinate over the Nomad cross-region RPC.</div>
-    ${withCtl ? `<div class="btn-list mt-3"><button class="btn" type="button">${ic('player-play')}Start next region</button><button class="btn" type="button">${ic('lock')}Unblock</button><button class="btn btn-outline-danger" type="button">${ic('circle-x')}Mark as failed</button></div>` : ''}`;
+    <div class="small text-secondary mt-2">Region eu-aws. Update strategy: max_parallel = 2, canary = 1. A job runs in one region.</div>
+    ${withCtl ? `<div class="btn-list mt-3"><button class="btn" type="button">${ic('circle-check')}Promote canaries</button><button class="btn btn-outline-danger" type="button">${ic('circle-x')}Mark as failed</button></div>` : ''}`;
 }
 
 /* ---------- jobs ---------- */
@@ -367,7 +367,7 @@ function pageJob(id, tab = 'overview') {
 const JOBNOTE = {
   overview: ['Job overview', ['The job page split into tabs, instead of the single long page of today.', 'Owner badge linking to the release or the object.'], 'ui-plan.md: Job details'],
   allocs: ['Allocations', ['As today, with the unified list pattern and a region column.'], 'ui-plan.md: Job details'],
-  deployments: ['Multiregion deployment', ['Per-region timeline with the Nomad Run / Unblock / Fail operations.', 'The regions coordinate over the Nomad RPC, not over NATS.'], 'development-plan.md: Multiregion deployment'],
+  deployments: ['Deployments', ['Progress of each task group of the deployment, with the Promote / Fail operations.', 'A job runs in one region: the deployment is that region\'s.'], 'ui-plan.md: Job details'],
   versions: ['Versions from backups', ['Nomad keeps only the last 6 versions; older ones can be brought back from backups.', 'A restore is a new version; it goes through the admission chain and the quota.'], 'backup-restore-plan.md: Selective restore'],
   scaling: ['Built-in scaling', ['Typed policy, checked at job run / plan time.', 'Metric–target chart and decision timeline from the Scaling event topic.'], 'development-plan.md: Jobspec and metrics'],
   services: ['Health-based catalog', ['Per-instance health in the native catalog (without Consul).', 'Startup, readiness and liveness checks shown separately.'], 'consul-independence-plan.md: phase 1; K8s item 6'],
@@ -384,9 +384,9 @@ const JOBTAB = {
     tr(['<span class="fl-mono">7b21d004</span>', reg('eu-gcp'), 'client-eu-gcp-11', 'v42', badge('running'), '14:02']),
     tr(['<span class="fl-mono">c09e77ab</span>', reg('eu-gcp'), 'client-eu-gcp-03', 'v41', badge('running'), 'yesterday']),
     tr(['<span class="fl-mono">e4410b9f</span>', reg('us-hetzner'), 'client-us-hz-02', 'v41', badge('running'), 'yesterday'])]),
-  deployments: () => `<div class="card-body">${mrSteps(true)}</div>` + tbl(['Deployment', 'Version', 'Regions', 'Status', 'Started'], [
-    tr(['<span class="fl-mono">d-42-mr</span>', 'v42', regs(['eu-aws', 'eu-gcp', 'us-hetzner']), badge('deploying'), '13:05']),
-    tr(['<span class="fl-mono">d-41-mr</span>', 'v41', regs(['eu-aws', 'eu-gcp', 'us-hetzner']), badge('successful'), 'yesterday 16:40'])]),
+  deployments: () => `<div class="card-body">${mrSteps(true)}</div>` + tbl(['Deployment', 'Version', 'Region', 'Status', 'Started'], [
+    tr(['<span class="fl-mono">d-42</span>', 'v42', reg('eu-aws'), badge('deploying'), '13:05']),
+    tr(['<span class="fl-mono">d-41</span>', 'v41', reg('eu-aws'), badge('successful'), 'yesterday 16:40'])]),
   versions: () => `<div class="card-body"><div class="row g-3"><div class="col-lg-5"><div class="list-group">
       ${[[42, 'now', 'Nomad'], [41, 'yesterday', 'Nomad'], [40, 'Oct 20', 'Nomad'], [37, 'Oct 8', 'Nomad'], [31, 'Sep 14', 'Backup 2026-09-30 02:00'], [24, 'Aug 2', 'Backup 2026-08-31 02:00']]
         .map(([v, d, src], i) => `<a href="#/job/api/versions" class="list-group-item list-group-item-action ${i === 4 ? 'active' : ''}"><div class="d-flex justify-content-between"><b>v${v}</b><span class="text-secondary">${d}</span></div><div class="small">${src === 'Nomad' ? '<span class="text-secondary">Stored by Nomad</span>' : `<span class="badge bg-azure-lt">${ic('cloud-upload', 'icon icon-sm me-1')}${src}</span>`}</div></a>`).join('')}
@@ -491,11 +491,12 @@ function pageKinds() {
 
 /* ---------- deployments ---------- */
 function pageDeployments() {
-  return header('Workloads', 'Deployments', '', scopeLabel()) + body(card('In progress: api v42 (multiregion)', `<div class="card-body">${mrSteps(true)}</div>`) + `<div class="mt-3">` + card('Latest deployments', tbl(['Job', 'Version', 'Regions', 'Status', 'Started'], [
-    tr(['<a href="#/job/api/deployments">api</a>', 'v42', regs(['eu-aws', 'eu-gcp', 'us-hetzner']), badge('deploying'), '13:05']),
-    tr(['<a href="#/job/worker">worker</a>', 'v17', regs(['eu-aws', 'eu-gcp']), badge('successful'), '11:20']),
-    tr(['<a href="#/job/traefik">traefik</a>', 'v12', regs(['eu-aws', 'eu-gcp', 'us-hetzner']), badge('successful'), '10:42'])])) + '</div>' +
-    note('Deployments', ['Cross-job list; a per-region timeline for multiregion deployments.'], 'ui-plan.md: Pages'));
+  return header('Workloads', 'Deployments', '', scopeLabel()) + body(card('In progress: api v42 (eu-aws)', `<div class="card-body">${mrSteps(true)}</div>`) + `<div class="mt-3">` + card('Latest deployments', tbl(['Job', 'Version', 'Region', 'Status', 'Started'], [
+    tr(['<a href="#/job/api/deployments">api</a>', 'v42', reg('eu-aws'), badge('deploying'), '13:05']),
+    tr(['<a href="#/job/worker">worker</a>', 'v17', reg('eu-gcp'), badge('successful'), '11:20']),
+    tr(['<a href="#/job/worker">worker</a>', 'v17', reg('eu-aws'), badge('successful'), '11:18']),
+    tr(['<a href="#/job/traefik">traefik</a>', 'v12', reg('us-hetzner'), badge('successful'), '10:42'])])) + '</div>' +
+    note('Deployments', ['Cross-job list, one row per deployment of a region; in "All regions" mode the deployments of every region.'], 'ui-plan.md: Pages'));
 }
 
 /* ---------- services, networking ---------- */
@@ -622,7 +623,7 @@ function pagePlan() {
   <div class="col-lg-5">${card('Schedule', `<div class="card-body"><ul class="steps steps-vertical">
     <li class="step-item active"><div class="h4 m-0">1. Foundation</div><div class="text-secondary">Ember upgrade, Tabler and component layer, new frame, dashboard, event stream, Hungarian language</div></li>
     <li class="step-item"><div class="h4 m-0">2. Existing areas</div><div class="text-secondary">Job page with tabs, lists and editor, migration of the existing pages</div></li>
-    <li class="step-item"><div class="h4 m-0">3. New areas</div><div class="text-secondary">Backups, quotas, admission, packages, objects, scaling, networking, multiregion</div></li>
+    <li class="step-item"><div class="h4 m-0">3. New areas</div><div class="text-secondary">Backups, quotas, admission, packages, objects, scaling, networking</div></li>
     <li class="step-item"><div class="h4 m-0">4. Completion</div><div class="text-secondary">Removal of Bulma and the .legacy scope, rebranding</div></li></ul></div>`)}</div>
   <div class="col-lg-6">${card('Tabler migration', `<div class="card-body"><ul class="mb-0">
     <li><b>@tabler/core 1.6.1</b> and <b>@tabler/icons 3.49.0</b> (MIT), releases older than two weeks.</li>

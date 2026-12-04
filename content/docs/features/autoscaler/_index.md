@@ -143,7 +143,7 @@ flowchart TD
   START(["Policy is due (evaluation_interval)"]) --> SCH{"Inside the schedule<br/>of the policy?"}
   SCH -->|"no"| H_SCH["Hold: schedule"]
   SCH -->|"yes"| DEP{"Deployment of the job?"}
-  DEP -->|"never, canary not promoted,<br/>or region waits for its turn"| H_DEP["Hold: deployment,<br/>canary, multiregion"]
+  DEP -->|"never, or canary not promoted"| H_DEP["Hold: deployment,<br/>canary"]
   DEP -->|"running: up_only<br/>(the default)"| UPONLY["Scale-ups only"]
   DEP -->|"none"| CD{"Cooldown or<br/>oscillation suspension?"}
   UPONLY --> CD
@@ -212,9 +212,8 @@ that runs:
 So a load that grows during a rollout is answered: by default **a policy of
 the built-in engine scales its group up during a deployment, and not down**
 (`scale_during_deployment = "up_only"`). Nothing is scaled while canaries
-wait for promotion, or while the region waits for its turn in a multiregion
-rollout. Set `scale_during_deployment = "never"` to hold the count for the
-length of every deployment.
+wait for promotion. Set `scale_during_deployment = "never"` to hold the count
+for the length of every deployment.
 
 A scale by hand and a policy of the external engine are held during a
 deployment unless the policy says `up_only`.

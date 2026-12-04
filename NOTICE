@@ -137,7 +137,6 @@ Adapted pages of the Nomad v1.6.5 documentation (site file <- upstream file):
   content/docs/commands/deployment/promote.md <- website/content/docs/commands/deployment/promote.mdx
   content/docs/commands/deployment/resume.md <- website/content/docs/commands/deployment/resume.mdx
   content/docs/commands/deployment/status.md <- website/content/docs/commands/deployment/status.mdx
-  content/docs/commands/deployment/unblock.md <- website/content/docs/commands/deployment/unblock.mdx
   content/docs/commands/eval/_index.md <- website/content/docs/commands/eval/index.mdx
   content/docs/commands/eval/delete.md <- website/content/docs/commands/eval/delete.mdx
   content/docs/commands/eval/list.md <- website/content/docs/commands/eval/list.mdx
@@ -443,7 +442,6 @@ Adapted pages of the Nomad v1.6.5 documentation (site file <- upstream file):
   content/docs/job-specification/logs.md <- website/content/docs/job-specification/logs.mdx
   content/docs/job-specification/meta.md <- website/content/docs/job-specification/meta.mdx
   content/docs/job-specification/migrate.md <- website/content/docs/job-specification/migrate.mdx
-  content/docs/job-specification/multiregion.md <- website/content/docs/job-specification/multiregion.mdx
   content/docs/job-specification/network.md <- website/content/docs/job-specification/network.mdx
   content/docs/job-specification/parameterized.md <- website/content/docs/job-specification/parameterized.mdx
   content/docs/job-specification/periodic.md <- website/content/docs/job-specification/periodic.mdx

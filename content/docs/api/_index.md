@@ -298,7 +298,6 @@ Response (Unfiltered)
       }
     },
     "ModifyIndex": 56,
-    "Multiregion": null,
     "Name": "countdash",
     "Namespace": "default",
     "ParameterizedJob": false,
@@ -340,7 +339,6 @@ Response (Unfiltered)
       }
     },
     "ModifyIndex": 49,
-    "Multiregion": null,
     "Name": "example",
     "Namespace": "default",
     "ParameterizedJob": false,
@@ -405,7 +403,6 @@ Response (Filtered)
       }
     },
     "ModifyIndex": 56,
-    "Multiregion": null,
     "Name": "countdash",
     "Namespace": "default",
     "ParameterizedJob": false,
@@ -437,7 +434,6 @@ Response (Unfiltered)
     "CreateIndex": 54,
     "EvalPriority": 50,
     "ID": "58fd0616-ce64-d14b-6917-03d0ab5af67e",
-    "IsMultiregion": false,
     "JobCreateIndex": 52,
     "JobID": "countdash",
     "JobModifyIndex": 52,
@@ -480,7 +476,6 @@ Response (Unfiltered)
     "CreateIndex": 43,
     "EvalPriority": 50,
     "ID": "1f18b48c-b33b-8e96-5640-71e3f3000242",
-    "IsMultiregion": false,
     "JobCreateIndex": 42,
     "JobID": "example",
     "JobModifyIndex": 42,
@@ -524,7 +519,6 @@ Response (Filtered)
     "CreateIndex": 54,
     "EvalPriority": 50,
     "ID": "58fd0616-ce64-d14b-6917-03d0ab5af67e",
-    "IsMultiregion": false,
     "JobCreateIndex": 52,
     "JobID": "countdash",
     "JobModifyIndex": 52,

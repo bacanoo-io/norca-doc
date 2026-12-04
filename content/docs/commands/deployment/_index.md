@@ -20,15 +20,13 @@ subcommands are available:
 - [`deployment pause`][pause] - Pause a deployment
 - [`deployment promote`][promote] - Promote canaries in a deployment
 - [`deployment resume`][resume] - Resume a paused deployment
-- [`deployment run`][run] - (Norca) Run a pending multiregion deployment
+- [`deployment run`][run] - (Norca) Run a pending deployment
 - [`deployment status`][status] - Display the status of a deployment
-- [`deployment unblock`][unblock] - Unblock a blocked multiregion deployment
 
 [fail]: /docs/commands/deployment/fail/ 'Manually fail a deployment'
 [list]: /docs/commands/deployment/list/ 'List all deployments'
 [pause]: /docs/commands/deployment/pause/ 'Pause a deployment'
 [promote]: /docs/commands/deployment/promote/ 'Promote canaries in a deployment'
 [resume]: /docs/commands/deployment/resume/ 'Resume a paused deployment'
-[run]: /docs/commands/deployment/run/ 'Run a pending multiregion deployment'
+[run]: /docs/commands/deployment/run/ 'Run a pending deployment'
 [status]: /docs/commands/deployment/status/ 'Display the status of a deployment'
-[unblock]: /docs/commands/deployment/unblock/ 'Unblock a blocked multiregion deployment'

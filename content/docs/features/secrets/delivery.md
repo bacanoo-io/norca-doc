@@ -108,7 +108,7 @@ group "web" {
   parent's ID for dispatched and periodic children, which inherit the parent's grants.
 - When the job is registered or planned, the **submitter's** token must hold `read-secret` on each
   pattern as a whole; `write-secret` alone is not enough. A job therefore never grants its tasks more than
-  its submitter may read. Revert and multiregion registration go through the same check.
+  its submitter may read. A revert goes through the same check.
 - A task without a grant fails at start with the provider's permission error, and the audit records the
   denied read with the workload identity.
 

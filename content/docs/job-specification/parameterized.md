@@ -49,8 +49,8 @@ job "docs" {
 }
 ```
 
-See the [multiregion] documentation for additional considerations when
-dispatching parameterized jobs.
+Dispatching is region specific: a job runs in one region, so a parameterized
+job is dispatched in the region it is registered in.
 
 ## `parameterized` Requirements
 
@@ -158,4 +158,3 @@ job "email-blast" {
 [resources]: /docs/job-specification/resources/ 'Norca resources Job Specification'
 [interpolation]: /docs/runtime/interpolation/ 'Norca Runtime Interpolation'
 [dispatch_payload]: /docs/job-specification/dispatch_payload/ 'Norca dispatch_payload Job Specification'
-[multiregion]: /docs/job-specification/multiregion#parameterized-dispatch

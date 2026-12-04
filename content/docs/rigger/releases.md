@@ -155,9 +155,9 @@ status or an error. An upgrade or a rollback without them keeps the secrets the 
 status records a keyed hash of the resource with them, so a change of them is drift.
 
 Jobs without `namespace` or `region` belong to the namespace and region of the release. All resources
-of a release must be in its region; jobs with a `multiregion` block use the
-[multiregion deployment](/docs/features/multiregion) as usual. **Rigger installs a release in one
-region**: for several regions, install it in each (`-region`).
+of a release must be in its region. **Rigger installs a release in one region**: for several regions,
+install it in each (`-region`). A job runs in one region, so the jobs of these releases are
+independent of each other.
 
 ### Requirements
 
@@ -177,8 +177,8 @@ module {
 ```
 
 Known features: `releases`, `release-hooks`, `custom-objects`, `admission-cel`, `admission-webhooks`,
-`admission-release-signatures`, `quotas`, `multiregion-deployments`, `native-service-catalog`,
-`backups`, `secret-store`, `mtls`, `object-webhooks`, `object-migrations`, `object-limits`.
+`admission-release-signatures`, `quotas`, `native-service-catalog`, `backups`, `secret-store`,
+`mtls`, `object-webhooks`, `object-migrations`, `object-limits`.
 
 **Operators** are modules of this kind: the object kind (with its webhooks, schema version, migration
 and limits), the ACL policy bound to the controller job, admission policies and the controller job,

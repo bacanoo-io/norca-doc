@@ -44,4 +44,3 @@ flowchart LR
 | Seal | The protection of the keyring (for example `shares`); a sealed server cannot decrypt | Server | [Seal](/docs/features/secrets/seal) |
 | Backup | An encrypted snapshot of a region's state in an S3-compatible store | Region | [Backup and restore](/docs/features/backup-restore) |
 | Release | An installed module with its revision history, applied by the servers | Namespace | [Releases](/docs/features/packages/releases) |
-| Multiregion deployment | One job version rolled out region by region | Federation | [Multiregion deployments](/docs/features/multiregion) |

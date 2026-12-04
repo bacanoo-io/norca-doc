@@ -243,7 +243,7 @@ flowchart TB
 - **Global ACL objects.** Global ACL policies and tokens are replicated from the authoritative region to the others. Two rules follow from this:
   - After restoring a **non-authoritative region**, replication automatically brings the global ACL objects to the current state of the authoritative region. This is the expected behavior.
   - A full restore of the **authoritative region** rolls the global ACL objects back in all regions. The UI flags this in a separate warning and requires two-person approval for this operation.
-- **There is no consistent point across regions.** The backups of the regions are independent of each other, so restoring several regions does not produce a single federation-wide point in time. In Norca's own multiregion deployment (development plan, multi-cloud chapter), the UI warns if a restore would make the versions of a multiregion job differ between regions.
+- **There is no consistent point across regions.** The backups of the regions are independent of each other, so restoring several regions does not produce a single federation-wide point in time. A job runs in one region, so a restore changes only the jobs of the restored region.
 
 ## Restore
 

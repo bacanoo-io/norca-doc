@@ -62,8 +62,8 @@ flowchart TB
 **Default overflow fraction.** A service that does not set `overflow_fraction` gets the default of the
 servers that register the job, `server { native_service_discovery { default_overflow_fraction } }`
 (0.2 unless configured). The servers fill it in at job registration, so the stored job, `norca job
-inspect` and the plan diff show the concrete value. Each region's servers apply their own setting, so a
-multiregion job can resolve to different fractions in different regions; **set `overflow_fraction` in the
+inspect` and the plan diff show the concrete value. Each region's servers apply their own setting, so jobs
+registered in different regions can resolve to different fractions; **set `overflow_fraction` in the
 job for a uniform value.** The setting is reloaded on `SIGHUP` and applies to registrations from then on:
 a job that leaves the fraction unset shows the change in `norca job plan` and gets a new version when it
 is submitted again.

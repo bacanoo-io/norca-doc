@@ -52,8 +52,8 @@ parameterized job**, which the dispatching token doesn't need to hold; treat
 the payload and the meta as untrusted input in its tasks. See [children of
 parameterized and periodic jobs](/docs/concepts/workload-identity#children-of-parameterized-and-periodic-jobs).
 
-See the [multiregion] documentation for additional considerations when
-dispatching parameterized jobs.
+Dispatching is region specific: a job runs in one region, so `job dispatch`
+dispatches the parameterized job of the region it addresses (`-region`).
 
 ## General Options
 
@@ -216,4 +216,3 @@ Evaluation ID     = 31199841
 
 [eval status]: /docs/commands/eval/status/
 [parameterized job]: /docs/job-specification/parameterized/ 'Norca parameterized Job Specification'
-[multiregion]: /docs/job-specification/multiregion#parameterized-dispatch

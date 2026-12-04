@@ -40,8 +40,8 @@ server {
   registration for [`discovery`](/docs/job-specification/discovery) blocks that leave
   `overflow_fraction` unset. Must be between `0` and `1`; `0` disables the overflow rule for those services.
 
-  - Each region's servers apply their own setting, so a multiregion job can resolve to different values
-    in different regions.
+  - Each region's servers apply their own setting, so jobs registered in different regions can resolve to
+    different values.
   - The setting is reloaded on `SIGHUP` and applies to registrations from then on:
     **stored jobs keep their resolved value until they are submitted again**, when `norca job plan` shows the
     change.

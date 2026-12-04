@@ -193,7 +193,6 @@ $ norca job run -output example.norca.hcl
       "AutoRevert": false,
       "AutoPromote": null
     },
-    "Multiregion": null,
     "Spreads": null,
     "Periodic": null,
     "ParameterizedJob": null,

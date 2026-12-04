@@ -52,8 +52,7 @@ The gate applies, among others, to quotas, admission policies, network
 policies, cross-job affinity, disruption budgets and evictions, `mtls` blocks
 and certificate issuing, service intentions, the `secret` block and the seal
 rewrap, custom objects and object kinds, releases, backups, and the
-built-in autoscaler. A [multiregion job](/docs/features/multiregion) needs the
-gate in every region it lists.
+built-in autoscaler.
 
 Servers that do not advertise a Norca version never meet the gate, so a
 feature turns on once the last server runs a Norca version that supports it.
