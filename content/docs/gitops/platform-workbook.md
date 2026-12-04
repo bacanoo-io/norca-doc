@@ -448,7 +448,8 @@ flowchart LR
 - **Every release names its stack as its owner.** A file removed from `namespaces/apps/` is a resource removed
   from the release `workbook-apps`, deleted by the next apply with `--prune`.
 - **A namespace directory removed altogether** leaves its release behind: the plan shows it as `remove`, and an
-  apply with `--prune` uninstalls it.
+  apply with `--prune` uninstalls it, also one narrowed with `--namespace <ns>` (or `--stack workbook-ns-<ns>`)
+  alone.
 - **A key removed from `kv/`** is deleted with `--prune` and `--prune-data`, also a key of a `create-only`
   prefix.
 - **A namespace removed** (its file in `global/namespaces/` and its directory below `namespaces/`) goes in one
@@ -558,7 +559,8 @@ norca-deployer workbook apply -d cluster-config
 - Namespaces, quotas, node pools, ACL policies, roles, auth methods and binding rules, admin network policies,
   network policies, service intentions, admission policies, object kinds, CSI volumes, external services and
   objects are written from the API, in the form a module of Rigger takes them; jobs from the HCL source the servers keep of
-  them (a job submitted as JSON, or through the API without its source, is listed and left for you to write).
+  them (a job submitted as JSON, through the API without its source, or installed by a release of Rigger, which
+  keeps no source, is listed and left for you to write).
 - A quota is written in the file format of `norca quota init`, an external service in the one of `norca service
   apply`, a node pool in the one of `norca node pool apply` and the two network policy kinds in the one of
   `norca network-policy apply`. A quota with cores, disk, networks or devices in a region limit, and a node pool
@@ -574,9 +576,11 @@ norca-deployer workbook apply -d cluster-config
   name of the method in upper case, other characters `_`), and the import warns with the name of the variable.
   Set it where the deployer runs and allow it in `values.env` of the startup configuration
   (`env = ["NORCA_AUTH_*"]`), or the apply refuses the value.
-- **Nor are the secrets of a CSI volume**: each key of its `secrets` block reads
-  `!env:NORCA_VOLUME_<NAMESPACE>_<ID>_<KEY>`, with a warning (`env = ["NORCA_VOLUME_*"]`). A volume is written as
-  `namespaces/<ns>/volumes/<id>.volume.hcl`, a `volume "<id>"` block with what `norca volume register` reads, its
+- **Nor are the secrets of a CSI volume**: the servers never return them, so a volume is written without a
+  `secrets` block, with a warning; the servers keep the secrets it has, since a release that sends a volume
+  without secrets leaves them as they are. For the workbook to own them, add the block with each value read from
+  the environment, e.g. `token = "!env:NORCA_VOLUME_<NAMESPACE>_<ID>_TOKEN"` (`env = ["NORCA_VOLUME_*"]`). A
+  volume is written as `namespaces/<ns>/volumes/<id>.volume.hcl`, a `volume "<id>"` block with what `norca volume register` reads, its
   capacity in binary units (`10GiB`).
 - **The scheduler and the autopilot configuration** are written (`global/operator/default.scheduler.hcl` and
   `default.autopilot.hcl`) only with `--kind scheduler-config` or `autopilot-config`, with every field (the autopilot options Norca refuses left out),
@@ -598,19 +602,25 @@ norca-deployer workbook apply -d cluster-config
   segment. A key that can't be a file, or that has flags, becomes an `entry` block when its value is text
   without control characters or `${` and `%{`. A key a release owns, a key outside the key rule and a binary
   value neither form holds are left out with the reason; keys that look like secrets are warned about.
-- An object a release owns is of its stack and is left out, as is the `default` namespace. A file that exists
-  is not overwritten. A kind the servers refuse to list (ACLs off) is left out with the answer.
+- An object a release owns is of its stack and is left out, as is the `default` namespace itself (it is built
+  in); the jobs and Variables in it are written under `namespaces/default/` like those of any namespace. **The
+  namespace `norca-system` is left out** with the reason: `norca-deployer apply` creates it for the operator
+  modules. The rules of an ACL policy are written as a heredoc (`rules = <<-EOT`) when one keeps them byte for
+  byte. A file that exists is not overwritten. A kind the servers refuse to list (ACLs off) is left out with the
+  answer.
 - **The first apply takes the objects over.** A release takes an object that no release owns as it is: the
-  plan right after an import shows no change to the imported objects. A job gets the owner marks of its release
-  (`norca.owner`, `pack.release`) in its meta, which the plan shows; that is the only change. An object of
-  another release is never taken over: the servers refuse it.
+  plan right after an import shows no change to the imported objects except the owner marks. A job gets the
+  owner marks of its release (`norca.owner`, `pack.release`) in its meta, which the plan shows; an object of a
+  custom kind gets its release as an owner reference (`rigger.norca.io/Release`), which the plan shows as an
+  update without a difference. Those are the only changes. An object of another release is never taken over:
+  the servers refuse it.
 
 ## Next to a node plan
 
-The post-cluster sections of a node plan (`security.acl.policies`, `secrets.bootstrap`, the stack of
-`rigger`) and a workbook must not claim the same object. `--deploy-plan cluster-deploy.yaml` on `validate`,
-`build`, `plan` and `apply` makes such an object an error: an ACL policy, a secret or Variable path, or a stack
-name both have. The stacks of the plan's GitOps bindings are in their repositories and are not checked.
+The post-cluster sections of a node plan (`security.acl.policies`, `secrets.bootstrap`, `namespaces`, the stack
+of `rigger`) and a workbook must not claim the same object. `--deploy-plan cluster-deploy.yaml` on `validate`,
+`build`, `plan` and `apply` makes such an object an error: an ACL policy, a secret or Variable path, a namespace
+(also `norca-system`, which `apply` always creates for the operator modules) or a stack name both have. The stacks of the plan's GitOps bindings are in their repositories and are not checked.
 
 A node plan can also apply the workbook as its **last stage**, after the `rigger` section and the GitOps
 bindings, through the first server with its management token:
@@ -650,8 +660,17 @@ token.
 | applies a stack | object `write` on `rigger.norca.io/Release` and `read` on `rigger.norca.io/Operation` in every namespace its stacks write to, and the rights of the resources its releases hold |
 | applies `workbook-global` | a management token: it writes namespaces and ACL policies |
 | plans, or reads a status | `read` on `rigger.norca.io/Release`, and read on what the plan compares |
+| plans or applies any stack | `read-secret` in the stack's namespace: every plan and apply reads the generated values of its stack, a secret there |
+| plans or applies Variables | a `variables` block in the policy: the `policy` of a namespace rule gives no right on Variables |
 | checks versions | `agent:read` and `node:read` |
 | applies a written stack with registry modules | `read` on `rigger.norca.io/Registry` |
+
+The [runbook](/docs/gitops/runbook#1-tokens) has example policies of a team's token and of the read token.
+
+**A plan compares only what its token may read.** A change it could not compare is shown as an update with the
+reason under it (`not checked: the token may not read acl-policy`, `the token may not write job`): it says
+nothing about the object, only that the token could not see it, and an apply with a token that may write it
+either makes the change or is refused for it.
 
 See [Security](/docs/gitops/security#tokens) for scoped tokens per team, and
 [Permissions of Rigger](/docs/rigger/permissions).

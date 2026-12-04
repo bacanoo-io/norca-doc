@@ -106,6 +106,12 @@ that need it.
 | The version preflight of a workbook | `agent:read`, `node:read` |
 | Modules of a registry | object `read` on `rigger.norca.io/Registry`; to sync, the right to sync it |
 
+**Two rights are easy to miss.** Every plan and apply of a workbook reads the generated values of its stack, a
+secret of the stack's namespace, so even the read token needs `read-secret`; and the `policy` of a namespace rule gives no right
+on Variables, which need a `variables` block of their own. The [runbook](/docs/gitops/runbook#1-tokens) has the
+policies of a team's token and of the read token. A plan compares only what its token may read: a change it
+could not compare is shown with `not checked: the token may not read <kind>`, which says nothing about the object.
+
 **Scoped tokens per stack.** In the [startup configuration](/docs/gitops/platform-workbook#the-startup-configuration)
 of a workbook, a `scoped_token` block names the stacks it is used for, and one with `for = ["plan"]` is used for
 the plans and statuses. A team's namespace is then applied with a token that can write only there, and only
@@ -132,6 +138,8 @@ region "global" {
 - **A token that is named and gives nothing** (an empty variable, a file that can't be read) **blocks the
   stack**: a stack is never applied with another token.
 - A heal uses the daemon's token, not the scoped tokens.
+- **Once `workbook-global` owns the token policies** (after an import), change them in the workbook: the next
+  apply writes a policy back to its file, a change made by hand included.
 - A watcher that runs as a Norca job uses its **workload identity**: the ACL policy is bound to the job with
   `job_acl`, and no long-lived token exists. See the [example policy](/docs/gitops/examples#the-watcher-as-a-norca-job).
 

@@ -294,6 +294,18 @@ These are `SKIPPED` entries of the log.
 : The variable or file of that token is empty or unreadable in the environment of the run. Fix the environment;
   the deployer never falls back to another token.
 
+**`Generated values not read; namespace <ns>: Permission denied`**
+: Every plan and apply reads the generated values of its stack, a secret of the stack's namespace: the token
+  needs `read-secret` there ([example policies](/docs/gitops/runbook#1-tokens)).
+
+**`the token may not write variable ...`**
+: The `policy` of a namespace rule gives no right on Variables: the policy of the token needs a `variables`
+  block with the paths of the stack.
+
+**A change in the plan has `not checked: the token may not read <kind>` under it**
+: No finding: the token of the run could not compare that object, so the plan shows it as an update. Plan with a
+  token that may read it (the management token for `workbook-global`) to see whether anything differs.
+
 **`an encrypted token is not read by a workbook binding: use token_env or token_file`**
 : A workbook binding of the daemon or the watcher reads tokens from variables or files only.
 

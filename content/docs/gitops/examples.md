@@ -104,8 +104,13 @@ $ norca-deployer workbook graph -d cluster-config
 - `APP_OIDC_CLIENT_SECRET` is the client secret of the auth method `sso`, read the same way. It goes to the
   servers as a sensitive value and is in no file of the stack and in no revision of the release.
 - Without ACLs the servers refuse the ACL kinds (`ACL support disabled`), and `workbook-global` is rolled back.
-- The job uses the Docker driver and an image of a private registry: replace the image, or expect the release
-  `workbook-apps` to wait for a deployment that never becomes healthy.
+- The job uses the Docker driver, an image of a private registry and bridge networking: replace the image, and
+  give the agent the CNI plugins of bridge mode, or expect the release `workbook-apps` to wait for a deployment
+  that never becomes healthy.
+- **The job needs bridge mode because the network policies of `apps` select it**: a policy is enforced only on
+  allocations with a network namespace of their own, and with the default enforcement `required` the scheduler
+  places no selected task group in host mode. For the same reason the admin policy `no-metadata` selects `apps`
+  only; with `namespaces = ["*"]` no host-mode job of the cluster could be placed.
 - `workbook-global` comes first: it sets the fields of the scheduler and the autopilot configuration that its
   files name, creates the namespaces, registers the object kind that the object of `namespaces/apps/`
   needs, and writes the keys `app/db.json` and `feature/dark-mode` of `kv/` (backend `auto`: the bucket of the
@@ -329,13 +334,17 @@ binding_rule "apps-developers" {
 `global/network-policies/no-metadata.admin-network.hcl`:
 
 ```hcl
-# No workload of any namespace reaches the metadata service of the cloud,
-# in the format of norca network-policy apply -admin. Admin policies are
-# stored per region.
+# No workload of the namespace apps reaches the metadata service of the
+# cloud, in the format of norca network-policy apply -admin. Admin policies
+# are stored per region. A policy is enforced only on allocations with a
+# network namespace of their own (bridge, cni/*): with the default
+# enforcement "required" the scheduler places no task group of a selected
+# namespace in host mode. Hence apps only: namespaces = ["*"] would stop
+# every host-mode job of the cluster, the system jobs of default included.
 admin_network_policy "no-metadata" {
-  description = "No workload reaches the metadata service"
+  description = "No workload of apps reaches the metadata service"
   priority    = 10
-  namespaces  = ["*"]
+  namespaces  = ["apps"]
 
   egress {
     name   = "metadata"
@@ -515,6 +524,18 @@ job "api" {
 
   group "api" {
     count = 1
+
+    # Bridge mode: the network policies of apps (api-ingress, the admin
+    # policy no-metadata) are enforced only on allocations with a network
+    # namespace of their own, and the scheduler places no task group they
+    # select in host mode.
+    network {
+      mode = "bridge"
+
+      port "http" {
+        to = 8080
+      }
+    }
 
     task "api" {
       driver = "docker"

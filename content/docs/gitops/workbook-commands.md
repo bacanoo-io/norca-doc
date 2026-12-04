@@ -48,7 +48,7 @@ Every workbook command that reads a workbook takes:
 | `--key-file` | `values.key_file` | The key of the workbook's encrypted values; never the master key of the node plan |
 | `--values-dir` | `values.dir` | The directory `@path` values are read from |
 | `--values-env` | `values.env` | The environment variables `!env:` values may read (names or patterns) |
-| `--deploy-plan` | | A node plan of `norca-deployer apply`: an ACL policy, secret, Variable or stack it has is an error in the workbook |
+| `--deploy-plan` | | A node plan of `norca-deployer apply`: an ACL policy, secret, Variable, namespace (also `norca-system`, which `apply` always creates) or stack it has is an error in the workbook |
 
 The commands that talk to the cluster (`plan`, `apply`, `status`, `diff`, `runs`, `test`, `cancel`,
 `rollback`, `destroy`, `import`, `connect test`) also take:
@@ -59,7 +59,7 @@ The commands that talk to the cluster (`plan`, `apply`, `status`, `diff`, `runs`
 | `--norca-token-env` | The variable with the token (default: the region's token, then `NORCA_TOKEN`); overrides the scoped tokens |
 | `--norca-ca-cert`, `--norca-insecure-skip-tls-verify` | The TLS of the API |
 | `--placement`, `--proxy` | How the region is reached, for this run ([placement](/docs/gitops/placement-and-proxies)) |
-| `--stack S`, `--namespace NS` | Only these stacks, or the stacks of these namespace directories (`workbook-ns-<ns>`); whole stacks, in the order of the workbook |
+| `--stack S`, `--namespace NS` | Only these stacks, or the stacks of these namespace directories (`workbook-ns-<ns>`); whole stacks, in the order of the workbook. In `plan` and `apply` they may also name the stack of a namespace directory that is gone: its release is planned for removal (applied with `--prune`) |
 | `--kind K` | Only stacks whose plans change these kinds (identifiers and groups); others are blocked |
 | `--prune`, `--prune-jobs`, `--prune-data` | Allow deletes, and the deletes of jobs (purged) and of Variables, CSI volumes (deregistered) and keys of the Consul KV |
 | `--on-failure rollback\|stop`, `--rollback-scope release\|run` | The failure policy ([when a stack fails](/docs/gitops/platform-workbook#when-a-stack-fails)); they change what is sent |
@@ -187,6 +187,18 @@ The servers plan every stack (with the plan token of the region, if there is one
 what an apply would block. Nothing is written. With `--detailed-exitcode`: 0 nothing to change, 2 changes
 pending, 3 blocked.
 
+A plan compares only what its token may read. **A change the token could not compare** is shown as an update
+with the reason under it, and kept in the JSON plan:
+
+```text
+  ~ release workbook-global  upgrade
+    ~ acl-policy       shop-dev
+        not checked: the token may not read acl-policy
+```
+
+It says nothing about the object, only that the token could not see it; an apply with a token that may write it
+either makes the change or is refused for it ([tokens](/docs/gitops/platform-workbook#tokens-on-the-servers)).
+
 ## apply
 
 ```shell
@@ -292,7 +304,9 @@ norca-deployer workbook import -d cluster-config --kind kv-entry --kv-namespace 
 | `--kv-backend B` | Its backend: `auto` (default), `bus` or `variables` |
 
 Writes the live objects of the region as the files of the workbook: Variables, the scheduler and autopilot
-configuration and the keys of the Consul KV only when `--kind` names them; see
+configuration and the keys of the Consul KV only when `--kind` names them. The namespace `norca-system`, which
+`norca-deployer apply` creates for the operator modules, and the `default` namespace itself are left out; the
+jobs and Variables of `default` are written under `namespaces/default/`. See
 [Taking over an existing platform](/docs/gitops/platform-workbook#taking-over-an-existing-platform).
 
 ## connect test
