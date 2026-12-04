@@ -439,10 +439,18 @@ Read the status of the object first: `norca-deployer gitops status --object <nam
 : The Binding names no token for that stack (`tokens.default`, or a scoped token for a workbook), and the
   operator's own identity never applies. Write the secret with a `token` item and name it.
 
-**`... the url of the secret <path> ... is not below a prefix of its allowed_urls: nothing is sent to it`**,
-**`... has no allowed_urls item: it is not used`**
-: The secret of the repository or notification has no `allowed_urls` item, or none of its prefixes covers the URL.
-  Add the prefix (one per line, the path at a segment boundary); the next run reads it.
+**`repository.auth_secret <path>: url <...> is not below a prefix of the secret's allowed_urls: its credential is not sent there`**
+: None of the prefixes of the secret covers the repository URL. Add the prefix (one per line, the path at a segment
+  boundary); the next run reads it.
+
+**`repository.auth_secret <path>: the API of the forge: ...`**
+: The repository URL is covered but the API URL of the forge is not, which an HTTP token needs too
+  (`https://git.example.com/api/v1/repos/<owner>` for Forgejo and Gitea). Add that prefix to `allowed_urls`.
+
+**`notification ...: the url of the secret <path> (host <host>) is not below a prefix of its allowed_urls: nothing is sent to it`**,
+**`... the secret <path> has no allowed_urls item: it is not used`**
+: The secret of the notification (or of the repository) has no `allowed_urls` item, or none of its prefixes
+  covers the URL. Add the prefix.
 
 **`secret "gitops/other/token": a Binding names secrets below gitops/<name>/ or gitops/shared/ of its namespace`**
 : A secret reference is outside the Binding's own prefix. Move the secret below `gitops/<name>/` or
