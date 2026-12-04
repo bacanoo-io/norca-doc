@@ -433,11 +433,22 @@ These are `SKIPPED` entries of the log.
 ## The GitOps operator
 
 Read the status of the object first: `norca-deployer gitops status --object <namespace>/<name>`, or
-`norca object get gitops.norca.io/Binding <name> -namespace <namespace>`.
+`norca object get gitops.norca.io/Binding <name> -namespace <namespace>`. `--object` connects to the API
+directly, never through a bastion or proxy: run it where the API is reachable.
 
-**`no token for stack <name>`** (`Degraded`)
-: The Binding names no token for that stack (`tokens.default`, or a scoped token for a workbook), and the
-  operator's own identity never applies. Write the secret with a `token` item and name it.
+**`no token for stack <namespace>/<name>`** (`Degraded`), **`blocked: no token for stack <name>: no scoped token names it and the region <region> has no token`** (`Failed`)
+: The Binding names no token for that stack, and the operator's own identity never applies. A stack Binding
+  without `tokens.default` is `Degraded` at once; a stack of a workbook Binding that no scoped token names, without
+  `tokens.default`, blocks the run, which is `Failed` and not retried. Write the secret with a `token` item and
+  name it.
+
+**`the repository is on the operator's host (a file:// URL or a local path): norca-gitops reads such repositories only with -allow-file-urls`** (`Degraded`)
+: The repository URL is a `file://` URL or a path on the operator's node. Use the URL of the forge; only a lab
+  runs the operator with `-allow-file-urls` (the module's `allow_file_urls`).
+
+**A secret is missing or not allowed, and the Binding is `Failed`**
+: The run fails until the secret is there; after `max_failures` failed runs in a row the Binding is `Degraded`.
+  Write the secret (or its `allowed_urls`), then `gitops resume --object` if it went `Degraded`.
 
 **`repository.auth_secret <path>: url <...> is not below a prefix of the secret's allowed_urls: its credential is not sent there`**
 : None of the prefixes of the secret covers the repository URL. Add the prefix (one per line, the path at a segment

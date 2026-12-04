@@ -180,8 +180,11 @@ namespace**, below `gitops/<name>/` or `gitops/shared/`, and reads them at every
 - **Writing a `Binding` in a namespace is using that namespace's GitOps secrets**, each only towards its
   `allowed_urls`: the URL prefixes in the secret's item of that name. A secret without them is not used, and a URL
   outside them gets nothing.
-- **The operator's own identity only reads.** Every run and apply goes with the token of the Binding; a Binding
-  without one is `Degraded`, never applied with the operator's identity.
+- **The operator's own identity never applies.** It writes only the status, the events and the finalizers of the
+  Binding objects; every plan, apply and heal goes with the token of the Binding. A stack Binding without one is
+  `Degraded`, a workbook stack without one blocks the run; neither is applied with the operator's identity.
+- **A repository on the operator's node** (a `file://` URL or a local path) is refused unless the operator runs
+  with `-allow-file-urls`: with it, every author of a Binding may read the Git repositories of the node.
 - **Workbook Bindings are only in the workbook namespace** (`norca-system` by default).
 - `@file` and `!env:` values are refused; use `!enc:` with `key_secret`, or `values_secret`.
 
