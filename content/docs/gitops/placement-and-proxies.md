@@ -44,7 +44,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | Source changes | webhook on loopback or a reverse proxy, or polling | polling, unless an inbound path exists | polling, or a webhook through the node |
 | Token | the file of the deployer's ACL bootstrap | `!enc:` in the startup configuration, a file, a variable | a local token file, or the workload identity of a job |
-| High availability | none | the operator form (not available yet) | the operator form (not available yet) |
+| High availability | none | [the operator form](/docs/gitops/operator) | [the operator form](/docs/gitops/operator) |
 | Main risk | the host is the single point | proxy limits: timeouts, body size, ports | the tool dies with the cluster |
 
 ## Configuration

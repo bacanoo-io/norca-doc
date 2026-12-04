@@ -14,6 +14,10 @@ done by [Rigger](/docs/rigger) on the servers: the deployer sends a stack, the s
 it as an **operation**, and the releases it creates are owned, versioned and checked for drift by the
 servers' release engine.
 
+**Where the controller runs** is your choice: as `norca-deployer` on a machine you keep (the daemon or the
+watcher), or **inside the cluster** as [the GitOps operator](/docs/gitops/operator), `norca-gitops`, which runs
+the same engine for `Binding` objects, with leader election and the secrets of each namespace.
+
 The deployer keeps **no state of its own**: what a repository holds is read into memory and never
 stored on disk, and what the controller knows between two runs (the last commit applied, the failures,
 a pause) is kept in the cluster.
@@ -125,6 +129,7 @@ norca-deployer workbook watch --config norca-workbook.hcl --mode plan-only
   {{< card link="/docs/gitops/platform-workbook" title="Platform workbook" subtitle="The layout, the kinds, the manifest, values and secrets, how a workbook becomes stacks, guards and limits." >}}
   {{< card link="/docs/gitops/workbook-commands" title="Workbook commands" subtitle="Every workbook command with its flags, exit codes and JSON formats." >}}
   {{< card link="/docs/gitops/workbook-watch" title="Workbook watch and workbook bindings" subtitle="A workbook applied continuously: the watch block, its API, the self guard, running it as a Norca job." >}}
+  {{< card link="/docs/gitops/operator" title="The GitOps operator" subtitle="norca-gitops: the controller as a job of the cluster, Binding objects, secrets with allowed_urls, the webhook, high availability, --object." >}}
   {{< card link="/docs/gitops/placement-and-proxies" title="Placement and proxies" subtitle="Where the tool runs and how it reaches the API and the Git hosts: HTTP CONNECT, SOCKS5, SSH bastions." >}}
   {{< card link="/docs/gitops/security" title="Security" subtitle="Signed commits and tags, tokens and scoped tokens, webhook secrets, the API token, redaction." >}}
   {{< card link="/docs/gitops/runbook" title="Runbook" subtitle="Bringing a platform under a workbook, step by step from read-only to applying." >}}

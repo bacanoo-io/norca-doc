@@ -13,7 +13,8 @@ commit, builds the stacks, checks the whole workbook, plans every stack and appl
 `workbook apply` does; the commit goes into each operation and release. The drift of the workbook's releases is
 checked and healed for the kinds the policy names.
 
-Two programs run workbook bindings:
+Two programs run workbook bindings outside the cluster, and [the GitOps operator](/docs/gitops/operator) runs them
+from inside it, as a `Binding` with `workbook {}` in the workbook namespace:
 
 | | `gitops daemon --workbook-config FILE` | `workbook watch` |
 | --- | --- | --- |

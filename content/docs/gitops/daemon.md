@@ -9,7 +9,8 @@ description: "gitops daemon runs the bindings of a plan continuously: webhooks a
 webhooks of the Git hosts, polls the heads of the bindings' branches, checks drift, and runs each binding
 when its repository changes. It is a foreground process: run it under the supervisor of your system
 (systemd, a Windows service wrapper, a container, or a Norca job). **The deployer installs no services**,
-and `apply` does not install the daemon into the cluster.
+and `apply` does not install the daemon into the cluster. A controller that runs as a job of the cluster is a
+different program, [the GitOps operator](/docs/gitops/operator).
 
 ```shell
 export NORCA_ADDR=https://10.0.0.11:4646 NORCA_TOKEN=... NORCA_GITOPS_API_TOKEN=...
@@ -322,7 +323,8 @@ WantedBy=multi-user.target
 ```
 
 - Run **one** daemon for a set of bindings. Two would both apply; a second one is safe only if it is
-  `plan-only`. High availability with a leader is the operator form, which is not available yet.
+  `plan-only`. **High availability with a leader is [the GitOps operator](/docs/gitops/operator)**, `norca-gitops`, a job of
+  the cluster with `count = 2` whose bindings are `Binding` objects.
 - The daemon keeps no state on disk: a restarted or moved daemon goes on from the binding status in the
   cluster.
 - `GET /healthz` answers without a token, for the health check of the supervisor.

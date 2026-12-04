@@ -172,6 +172,19 @@ See [Permissions of Rigger](/docs/rigger/permissions) for the rights of each res
 - Serve the API with TLS (`--tls-cert`, `--tls-key`; `watch.tls_cert`, `watch.tls_key`) when it is reached
   over a network.
 
+## The operator's secrets
+
+[The GitOps operator](/docs/gitops/operator) holds no credential in a file: a `Binding` names **secrets of its own
+namespace**, below `gitops/<name>/` or `gitops/shared/`, and reads them at every run.
+
+- **Writing a `Binding` in a namespace is using that namespace's GitOps secrets**, each only towards its
+  `allowed_urls`: the URL prefixes in the secret's item of that name. A secret without them is not used, and a URL
+  outside them gets nothing.
+- **The operator's own identity only reads.** Every run and apply goes with the token of the Binding; a Binding
+  without one is `Degraded`, never applied with the operator's identity.
+- **Workbook Bindings are only in the workbook namespace** (`norca-system` by default).
+- `@file` and `!env:` values are refused; use `!enc:` with `key_secret`, or `values_secret`.
+
 ## Secrets in the configuration
 
 - **The plan's secrets** (`auth_secret`, `ssh_private_key`, `secret_key`, a notification `url`) are `!enc:`

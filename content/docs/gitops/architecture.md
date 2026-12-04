@@ -181,6 +181,9 @@ flowchart TD
 
 ## Where the state is
 
+This is the state of the daemon and the watcher. [The operator](/docs/gitops/operator) keeps the status of a
+binding in the object of its `Binding` instead of the Variable.
+
 | What | Where | Lost when the deployer stops? |
 | --- | --- | --- |
 | The desired state | The Git repository | No |

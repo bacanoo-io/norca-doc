@@ -241,6 +241,21 @@ norca-deployer gitops images platform                                   # the ma
 norca-deployer gitops images platform --delete registry.example/acme/api
 ```
 
+## Binding objects of the operator
+
+A binding of [the GitOps operator](/docs/gitops/operator) keeps its status **in its `Binding` object**
+(`status`), not in a Variable, and `pause`, `resume` and `sync` take `--object <namespace>/<name>` for it:
+
+```shell
+norca-deployer gitops status --object apps/shop
+norca-deployer gitops pause  --object apps/shop --reason "release freeze"
+norca-deployer gitops resume --object apps/shop    # also clears the failures
+norca-deployer gitops sync   --object apps/shop
+```
+
+They set `spec.paused`, `spec.resume_request` and `spec.sync_request` of the object. **A rollback is a revert
+commit**: `gitops rollback --object` is refused.
+
 ## Commands
 
 | Command | Talks to | What it does |

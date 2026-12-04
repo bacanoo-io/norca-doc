@@ -27,7 +27,7 @@ A single-binary installer and lifecycle tool for [Norca](https://github.com/baca
 
 ## Build
 
-Requires Go 1.26 or newer.
+Requires Go 1.27.4 or newer.
 
 ```sh
 go build -o bin/norca-deployer ./cmd/norca-deployer

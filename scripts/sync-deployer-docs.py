@@ -40,7 +40,7 @@ is ever transformed:
   `[!CAUTION]`) stay as they are: Hextra renders them as callouts, like on
   the other pages of this site.
 
-doc/gitops.md and the platform workbook pages (doc/workbook*.md) are not copied: the
+doc/gitops.md, doc/gitops-operator.md and the platform workbook pages (doc/workbook*.md) are not copied: the
 GitOps section (content/docs/gitops) is written by hand from them, and links
 to them go to its pages (GITOPS_PAGE_OF). Update that section by hand when
 they change.
@@ -89,6 +89,7 @@ assert sorted(CARD_ORDER) == sorted(PAGE_OF.values()), 'one card per page'
 GITOPS_BASE = '/docs/gitops'
 GITOPS_PAGE_OF = {
     'gitops.md': 'stack-bindings',
+    'gitops-operator.md': 'operator',
     'workbook.md': 'platform-workbook',
     'workbook-watch.md': 'workbook-watch',
     'workbook-runbook.md': 'runbook',

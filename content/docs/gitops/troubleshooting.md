@@ -430,6 +430,38 @@ These are `SKIPPED` entries of the log.
 : The configuration could not be read, or its binding has another name. Fix it and send `SIGHUP` again. A `RELOAD`
   entry lists keys that need a restart (`listen`, `debounce`, `poll_interval`, ...).
 
+## The GitOps operator
+
+Read the status of the object first: `norca-deployer gitops status --object <namespace>/<name>`, or
+`norca object get gitops.norca.io/Binding <name> -namespace <namespace>`.
+
+**`no token for stack <name>`** (`Degraded`)
+: The Binding names no token for that stack (`tokens.default`, or a scoped token for a workbook), and the
+  operator's own identity never applies. Write the secret with a `token` item and name it.
+
+**`... the url of the secret <path> ... is not below a prefix of its allowed_urls: nothing is sent to it`**,
+**`... has no allowed_urls item: it is not used`**
+: The secret of the repository or notification has no `allowed_urls` item, or none of its prefixes covers the URL.
+  Add the prefix (one per line, the path at a segment boundary); the next run reads it.
+
+**`secret "gitops/other/token": a Binding names secrets below gitops/<name>/ or gitops/shared/ of its namespace`**
+: A secret reference is outside the Binding's own prefix. Move the secret below `gitops/<name>/` or
+  `gitops/shared/` of the Binding's namespace.
+
+**`workbook bindings only in norca-system`**
+: A workbook Binding is only in the workbook namespace (`-workbook-namespace`).
+
+**`not available in the operator; use !enc: or values_secret`**
+: A value form `@file` or `!env:` of a workbook. Put the value into `values_secret`, or encrypt it and name the
+  key in `key_secret`.
+
+**A push is answered `503 Not the leader`**
+: The webhook reached a standby. Route it to the instance that passes `/healthz/leader`; the next poll catches
+  the push up in any case.
+
+**A Binding stays `Paused` or stopped by `max_failures`**
+: `norca-deployer gitops resume --object <namespace>/<name>`; it ends the pause and clears the failures.
+
 ## The API of the daemon and the watcher
 
 **`403 Forbidden: not from the loopback interface: set an API token to use the API so`**, **`Forbidden: a request of a web page: ...`**
