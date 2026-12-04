@@ -53,8 +53,11 @@ norca rigger release status norca-gitops -namespace norca-system
   `raw_exec`, `docker`).
 - **High availability:** `count = 2` (up to 5) runs the instances on different nodes with `-leader-election`. They
   share a lease, the Variable `controller-lease/norca-gitops` in the lease namespace (`norca-system`), and only the
-  holder of the lease runs the Bindings; a standby takes it over when the leader stops renewing it. The lease is
-  not a resource of the release, so uninstalling leaves it.
+  holder of the lease runs the Bindings; a standby takes it over when the leader stops renewing it. A run the old
+  leader could not finish is no failure: it writes no status and sends no `failed` or `degraded` notification. Its
+  Binding stays `Applying` until the new leader, which polls every Binding at once, takes that for an interrupted
+  run and runs the Binding again, also at the commit it already applied. The lease is not a resource of the
+  release, so uninstalling leaves it.
 - **One operator serves one region**, the region of the agent it runs on. A Binding's `spec.region` is empty or that
   region.
 - The flags `-namespace` (`*`, every namespace, by default), `-workbook-namespace` (`norca-system`),
@@ -261,9 +264,12 @@ Everything follows from that:
   names it and there is no `tokens.default`) blocks the run: nothing is applied, and the Binding is `Failed` with
   "no token for stack <name>", not retried. Neither is **ever** applied with the operator's identity. What a
   Binding may change is what its token may.
-- **In a workbook Binding the scoped tokens plan and apply the stacks they name**; `tokens.default` does the rest:
-  a heal that sets a release back to its deployed revision, the cancel of running operations and the markers of
-  the image updates go with `tokens.default`, never with a scoped token.
+- **In a workbook Binding each stack goes with its own token**: the scoped token that names it, else
+  `tokens.default`. That holds for everything done to the stack, not only its plans and applies: a heal that sets a
+  release back to its deployed revision, the cancel of its running operations and the reads of what it runs when
+  the image updates are settled. A stack that no token covers is left alone ("no token for stack <name>": a heal
+  that would touch it heals nothing). The marker of the image updates is the Binding's, not a stack's: it goes with
+  `tokens.default`, and without one the image updates are not settled (a warning in the log).
 - **A repository on the operator's node** (`file://`, a local path) is refused unless the operator runs with
   `-allow-file-urls`, which lets every author of a Binding read the Git repositories of that node.
 - **A secret reference is a path in the Binding's own namespace**, below its own prefix or `gitops/shared/`. A
@@ -295,19 +301,34 @@ Binding, one without a webhook and a wrong signature are all answered with the s
 
 ## The CLI
 
-The commands of `gitops` that take a binding name take **`--object <namespace>/<name>`** for a Binding object
-instead, over the HTTP API of the cluster (the cluster flags apply); the token of the CLI needs `write` on the
-object. `--object` connects to the API directly, **never through a bastion or a proxy** of the configuration: run
-it where the API is reachable.
+The commands of `gitops` that take a binding name, and `workbook status`, `pause`, `resume` and `sync`, take
+**`--object <namespace>/<name>`** for a Binding object instead, over the HTTP API of the cluster; the token of the
+CLI needs `write` on the object.
+
+- **`gitops ... --object`** reaches the API with the cluster flags (`--server`, `--norca-token-env`, the CA and the
+  client certificate, or `NORCA_ADDR`, `NORCA_TOKEN`, ...), directly: run it where the API is reachable.
+- **`workbook ... --object`** reaches the API as the other workbook commands do: through the region block of the
+  [startup configuration](/docs/gitops/platform-workbook#the-startup-configuration) (`--config`, `--region`), with
+  its address, token and CA, and its **placement and proxy**, so it works from a laptop through the bastion of the
+  configuration. The flags `--server`, `--norca-token-env`, `--norca-ca-cert`, `--placement` and `--proxy` win over
+  the region block; without one, the flags and `NORCA_ADDR`, `NORCA_TOKEN` and `NORCA_CACERT` are used.
 
 ```shell
 norca-deployer gitops status --object apps/shop
 norca-deployer gitops pause  --object apps/shop --reason "release freeze"
 norca-deployer gitops resume --object apps/shop
 norca-deployer gitops sync   --object apps/shop
+
+# a workbook Binding, from a laptop through the bastion of the startup configuration
+norca-deployer workbook pause  --object norca-system/platform --config norca-workbook.hcl --reason "release freeze"
+norca-deployer workbook resume --object norca-system/platform --config norca-workbook.hcl
 ```
 
-- `status` prints the status of the object as `gitops status` prints that of a binding.
+- `status` prints the status of the object as `gitops status` prints that of a binding. `workbook status --object
+  ... --format json` prints it as one JSON object: the keys of the [status](#status) (`phase`, `lastAppliedCommit`,
+  `consecutiveFailures`, `stacks`, ...), `binding` (`<namespace>.<name>`, the name the operator gives it),
+  `object` (`<namespace>/<name>`), and `spec_paused` and `spec_pause_reason`, the pause of the spec, which the
+  operator may not have seen yet (the status says `paused` once it has).
 - `pause` sets `spec.paused` and `spec.pause_reason`: the Binding goes `Paused`, and neither a push nor a poll runs
   it. `resume` ends the pause **and clears the failures**, so a Binding that stopped at `max_failures` runs again.
 - `sync` sets a new `spec.sync_request`, which has the operator run the Binding once. **A paused Binding does not
@@ -350,7 +371,8 @@ run: the Binding is `Failed` until `max_failures` makes it `Degraded`. A workboo
 - **Workbook Bindings only in `-workbook-namespace`.** A stack Binding goes into the namespace of its object.
 - **The status is in the object of the Binding**, not in the Variable `gitops/<binding>/status`. The marker of
   the pending image updates of a Binding is the Variable `gitops/<namespace>.<name>/image-updates`, read and written
-  with the Binding's token (`tokens.default`), so that token needs `read` and `write` on it.
+  with the Binding's token (`tokens.default`), so that token needs `read` and `write` on it; the releases, jobs and
+  deployments of a stack are read with the stack's token.
 - **Pause, resume and sync are fields of the spec**, so they are also changed with `norca object apply` or a
   GitOps workbook that holds the Binding objects.
 - **`policy.cancel_on_shutdown` has no effect with leader election** (`count` above 1, or `leader_election`): when

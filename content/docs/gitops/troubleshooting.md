@@ -433,8 +433,9 @@ These are `SKIPPED` entries of the log.
 ## The GitOps operator
 
 Read the status of the object first: `norca-deployer gitops status --object <namespace>/<name>`, or
-`norca object get gitops.norca.io/Binding <name> -namespace <namespace>`. `--object` connects to the API
-directly, never through a bastion or proxy: run it where the API is reachable.
+`norca object get gitops.norca.io/Binding <name> -namespace <namespace>`. `gitops ... --object` connects to the
+API directly: run it where the API is reachable; `workbook status --object` goes through the region of the startup
+configuration, its bastion included.
 
 **`no token for stack <namespace>/<name>`** (`Degraded`), **`blocked: no token for stack <name>: no scoped token names it and the region <region> has no token`** (`Failed`)
 : The Binding names no token for that stack, and the operator's own identity never applies. A stack Binding
