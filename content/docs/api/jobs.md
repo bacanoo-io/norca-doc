@@ -1899,7 +1899,7 @@ $ curl \
 This endpoint reverts the job to an older version. (Norca) The version a revert
 registers is not gated: for a job with an
 [approval gate](/docs/job-specification/gate) it rolls out without waiting for
-approval.
+approval, also when it reverts to a version that was never approved.
 
 | Method | Path                     | Produces           |
 | ------ | ------------------------ | ------------------ |
@@ -1970,7 +1970,10 @@ $ curl \
 
 ## Set Job Stability
 
-This endpoint sets the job's stability.
+This endpoint sets the job's stability. (Norca) For a job with an
+[approval gate](/docs/job-specification/gate), marking a gated version that was
+never approved stable does not let a later submission of its spec pass the gate:
+only a stable version that was never gated or was approved does.
 
 | Method | Path                     | Produces           |
 | ------ | ------------------------ | ------------------ |
@@ -2538,9 +2541,9 @@ Currently, this endpoint supports scaling the count for a task group.
 the scaling policy of the group allows the scale up
 ([`scale_during_deployment`](/docs/job-specification/scaling#norca-typed-policy)).
 
-(Norca) **While a deployment of the job waits for approval** (an
-[approval gate](/docs/job-specification/gate)) every scaling is refused with
-`400`, also a scale up the policy allows during deployments:
+(Norca) **While a version of the job waits for approval** (an
+[approval gate](/docs/job-specification/gate)), from its submission on, every
+scaling is refused with `400`, also a scale up the policy allows during deployments:
 `job scaling blocked due to active deployment: the deployment waits for approval`.
 
 **Scaling is not a new version of the job:** the count is changed on the

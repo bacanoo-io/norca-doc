@@ -174,7 +174,7 @@ caller's token:
 
 | Item | How it is restored |
 | --- | --- |
-| Job | Registered as a new version, through the admission chain and the quotas. Any version kept in the backup can be chosen, so the backups extend the job's version history. |
+| Job | Registered as a new version, through the admission chain and the quotas. Any version kept in the backup can be chosen, so the backups extend the job's version history. A job with an [approval gate](/docs/job-specification/gate) restored into a cluster that does not have it is a gated first version: nothing of it runs until its deployment is approved. |
 | Variables entry | Re-encrypted with the current keys, with a check-and-set write: an existing entry is only overwritten with its current modify index. |
 | Secret | The items of one version in the backup are written as a new version of the secret; its history stays. A [replica](/docs/features/secrets/secrets#replication-between-regions) of the authoritative region's secret is read-only and refused; restore it in the authoritative region. |
 | Namespace | Upserted. A namespace whose quota no longer exists is refused unless the quota is restored with it; the quota goes first. |

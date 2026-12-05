@@ -184,7 +184,8 @@ These are `SKIPPED` entries of the log.
 
 **`a deployment of the commit <hash> was rejected: it is submitted again by a new commit or gitops sync`**
 : An operator rejected a deployment of the commit at its
-  [approval gate](/docs/job-specification/gate) (`norca deployment fail`). The binding is `OutOfSync`
+  [approval gate](/docs/job-specification/gate) (`norca deployment fail`), or a newer version of the
+  job cancelled it before its approval (`Superseded`). The binding is `OutOfSync`
   (`Rejected:` in `gitops status`), and a poll or a webhook does not submit the same version for approval
   again. Push a new commit, or run `gitops sync` to submit it once more.
 
@@ -195,9 +196,9 @@ These are `SKIPPED` entries of the log.
   [awaiting approval](/docs/gitops/status-and-lifecycle#awaiting-approval).
 
 **A drift is not healed: `the deployments of the commit <hash> wait for approval`**, **`a deployment of the commit <hash> was rejected; a new commit or gitops sync applies it again`**
-: No heal runs while deployments wait for approval or after a rejection: a rollback to the deployed revision
-  would submit the version for approval again. The drift after a rejection is the job back on its previous
-  version, as the operator decided.
+: No heal runs while deployments wait for approval, after a rejection, or while the binding is `Failed`
+  after an approval: a rollback to the deployed revision would submit the version again. The drift after a
+  rejection is the job back on its previous version, as the operator decided.
 
 **A run only plans, and `gitops status` shows `Window:` or `Frozen:`**
 : Outside the [change window](/docs/gitops/change-windows-and-freeze), or the commit has a `freeze` file. `gitops

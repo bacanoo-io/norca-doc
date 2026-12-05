@@ -252,7 +252,8 @@ The `Job` object supports the following keys:
 
 - `Gate` (Norca) - The approval gate of the job: `{"Approval": true}` holds the
   deployment of every submitted version until an operator approves or rejects
-  it. Only for jobs that create deployments. See the
+  it. Only for service jobs whose every task group has an update strategy;
+  `{}` or `{"Approval": false}` is no gate. See the
   [`gate` block](/docs/job-specification/gate).
 
 - `Gated` (Norca) - Read only: the server's mark on a stored version whose

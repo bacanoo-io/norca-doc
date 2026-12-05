@@ -13,7 +13,9 @@ command.
 (Norca) **A revert is not gated:** for a job with an
 [approval gate](/docs/job-specification/gate), the version a revert registers is
 rolled out at once, without waiting for approval, although its spec has the
-`gate` block. The command is itself the operator's decision.
+`gate` block. **This holds for any version, also one that was never approved**
+(for example one that was rejected): the command is itself the operator's
+decision.
 
 The revert command will use a Consul token with the following preference:
 first the `-consul-token` flag, then the `$CONSUL_HTTP_TOKEN` environment variable.

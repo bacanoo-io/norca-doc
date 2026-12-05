@@ -85,7 +85,7 @@ job "docs" {
 
 - `gate` <code>([Gate][gate]: nil)</code> - (Norca) Holds the deployment of every
   submitted version of the job until an operator approves or rejects it. Only
-  for jobs that create deployments.
+  for service jobs whose every task group has an update strategy.
 
 - `group` <code>([Group][group]: &lt;required&gt;)</code> - Specifies the start of a
   group of tasks. This can be provided multiple times to define additional

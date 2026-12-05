@@ -49,38 +49,52 @@ other regions or other jobs.
   [More](#submitting-a-version)
 - **Approve** (`norca deployment run <id>`): the deployment becomes `running`
   and from then on is an ordinary deployment (canaries, `auto_revert`, health
-  checks, `progress_deadline`); who (the token accessor) and when are recorded.
+  checks, `progress_deadline`); who (the token accessor, or the workload
+  identity) and when are recorded. An approved version stays approved.
   [More](#approving)
 - **Reject** (`norca deployment fail <id>`): `failed`, "Deployment rejected";
   the job returns to the latest stable version, else to the previous one; a
-  rejected first version stops the job. [More](#rejecting)
+  rejected first version stops the job, and so does a rejection right after a
+  stopped version. [More](#rejecting)
 - **While it waits:** `pause`, `resume` and `promote` are refused (`resume`
   never opens the gate); `progress_deadline` does not run; scaling is refused
-  and the autoscaler waits; a lost allocation is replaced with the version it
+  (from the submission on) and the autoscaler waits; a lost allocation is replaced with the version it
   ran; a newer submission replaces the waiting version (its deployment is
   cancelled, and the new version gets its own pending deployment).
   [More](#while-the-deployment-waits)
-- **Not held:** `auto_revert`, `norca job revert`, a Rigger rollback or a
-  deployer heal (any submission whose spec equals a version that already ran
-  successfully), `norca job scale` and the autoscaler, and a version that
-  creates no deployment. [More](#what-is-not-gated)
-- **Turning it off:** the version that removes the `gate` block waits too; only
-  the versions after it are not gated. [More](#turning-the-gate-off)
+- **Not held:** `auto_revert`, `norca job revert` (to any version, also one
+  never approved), a Rigger rollback or a deployer heal (any submission whose
+  spec equals a stable version that was never gated or was approved),
+  `norca job scale` and the autoscaler, and a version that creates no
+  deployment. [More](#what-is-not-gated)
+- **Turning it off:** the version that removes the `gate` block waits too, so it
+  must be able to wait; only the versions after it are not gated.
+  [More](#turning-the-gate-off)
 - **Who decides:** `submit-job` in the namespace; the submitter may approve
   their own version: it is an operator's hold, not a separation of duties.
   [More](#who-decides)
-- **Where it is allowed:** a `service` job with an `update` strategy, since only
-  such a job creates deployments. [More](#gate-requirements)
+- **Where it is allowed:** a `service` job whose every task group has an
+  `update` strategy, since only such a job creates the deployment a version
+  waits at. `gate {}` and `approval = false` are no gate and fit any job.
+  [More](#gate-requirements)
 - **Requiring it:** an admission policy, for example for a `prod` namespace:
-  `job.Gate != null && job.Gate.Approval`. [More](#requiring-a-gate)
+  `job.Type != 'service' || (job.Gate != null && job.Gate.Approval)`.
+  [More](#requiring-a-gate)
 
 ## `gate` Requirements
 
-**The block is only valid in a job that creates deployments:** a `service` job
-with a task group that has an update strategy (`max_parallel` above 0, which is
-the default of a service job without an `update` block). It is refused, with the
-reason, in a `batch`, `sysbatch` or `system` job, and in a service job whose task
-groups all set `max_parallel = 0`: such a job has no deployment to hold.
+**A gated version must be able to wait:** it is accepted only in a `service`
+job **whose every task group has an update strategy** (`max_parallel` above 0,
+which is the default of a service job without an `update` block), so that the
+version creates the deployment it waits at. It is refused, with the reason, in a
+`batch`, `sysbatch` or `system` job, and in a service job with a task group that
+sets `max_parallel = 0`.
+
+The rule holds for **every gated version**: one whose file has
+`gate { approval = true }`, and also one submitted while the job's current
+version has it, such as [the version that removes the gate](#turning-the-gate-off).
+
+**`gate {}` and `approval = false` are no gate** and are accepted in any job.
 
 ## `gate` Parameters
 
@@ -96,12 +110,13 @@ groups all set `max_parallel = 0`: such a job has no deployment to hold.
    for this version. **The previous version keeps running untouched.**
 2. **`norca job run` returns once the deployment waits:** the monitor ends with
    the deployment ID and the commands that decide it, with exit code 0.
-   `norca job run -detach` prints a hint that the job has an approval gate.
+   `norca job run -detach` prints a hint when the server answers that the
+   version is gated.
    [`norca job plan`](/docs/commands/job/plan) says beforehand that the version
    would wait.
 3. **A newer version submitted while the deployment waits replaces it:** the
-   waiting deployment is cancelled, and the new version gets a deployment of its
-   own that waits.
+   waiting deployment is cancelled (it was never approved), and the new version
+   gets a deployment of its own that waits.
 
 ```shell
 $ norca job run web.norca.hcl
@@ -143,6 +158,8 @@ health checks and `progress_deadline` work as for any job.
 
 - **On a deployment that already runs after its approval** the command does
   nothing (`Deployment "..." was approved before and runs`).
+- **An approved version stays approved.** Scaling its groups to zero and back,
+  or the garbage collection of its deployment, does not gate it again.
 - **On a deployment without a gate, or one that has finished,** it is refused.
 
 ## Rejecting
@@ -161,7 +178,9 @@ does it:
 - the latest stable version older than the rejected one;
 - else the version right before it;
 - **a rejected first version** has nothing to return to: nothing of it was
-  placed, and the job is stopped.
+  placed, and the job is stopped;
+- **when the version right before the rejected one is a stopped version**, the
+  job stays stopped.
 
 The version the job returns to is not gated. The command prints
 `Deployment "..." rejected. The job returned to version <n>.` For a job with
@@ -176,8 +195,9 @@ rejecting needs a token that holds them, as failing any of its deployments does.
   (`deployment "..." waits for approval: approve it with "norca deployment run" or reject it with "norca deployment fail"`).
   In particular `resume` does not open the gate.
 - **`progress_deadline` does not run** before the approval.
-- **Scaling is refused**, as during any active deployment, also a scale up that
-  a policy allows during deployments: `job scaling blocked due to active deployment: the deployment waits for approval`.
+- **Scaling is refused** from the submission on (also before the scheduler has
+  created the deployment), as during any active deployment, and also a scale up
+  that a policy allows during deployments: `job scaling blocked due to active deployment: the deployment waits for approval`.
   The [built-in autoscaler](/docs/features/autoscaler) holds the group with the
   reason `gate` ("the deployment waits for approval").
 - **A lost or failed allocation is replaced with the job version it ran**, not
@@ -196,23 +216,29 @@ rejecting needs a token that holds them, as failing any of its deployments does.
 
 The gate holds **versions that are submitted**. The server marks such a version
 when it registers it (`Gated` of the job version), and only a marked version gets
-a deployment that waits. The `gate` block in the spec alone decides nothing, so a
-version that comes back is not held again:
+a deployment that waits. The `gate` block in the spec alone decides nothing, so
+these versions are not held, although their spec may have the block:
 
 - **The deployment of an [`auto_revert`](/docs/job-specification/update#auto_revert)**
   that brings back the last stable version: a failing job does not wait for an
   operator.
-- **[`norca job revert`](/docs/commands/job/revert):** the command is itself the
-  operator's decision.
-- **A submitted spec that equals a stable version of the job** (one whose
-  deployment succeeded): `rigger release rollback`, the restore of a failed
+- **[`norca job revert`](/docs/commands/job/revert), to any version:** the
+  command is itself the operator's decision. **This includes a version that was
+  never approved**, for example one that was rejected: the revert rolls it out
+  at once, without a gate.
+- **A submitted spec that equals a stable version of the job that was never
+  gated or was approved:** `rigger release rollback`, the restore of a failed
   atomic release operation and the heal of the deployer's GitOps controller each
-  bring back a version that already ran. **A version that never succeeded, for
-  example one that was rejected, is gated again** when it is submitted again.
+  bring back a version that already ran. **A version that was never approved,
+  for example one that was rejected, is gated again** when its spec is submitted
+  again. Marking a version stable by hand
+  ([`POST /v1/job/:job_id/stable`](/docs/api/jobs#set-job-stability)) does not
+  make a gated version that was never approved count here.
 - **Scaling** with `norca job scale` or by the autoscaler: it is not a new
   version of the job (see
   [scaling and the versions of a job](/docs/features/autoscaler#scaling-and-the-versions-of-a-job)).
-  While a deployment waits, scaling is refused (above).
+  While a version waits, scaling is refused (above). **An approved version stays
+  approved:** scaling it to zero and back does not gate it again.
 
 ## Turning the gate off
 
@@ -221,9 +247,10 @@ A version is gated when the submitted job **or the job's current version** has
 approval too**, and only the versions after it are not gated. Nobody can skip the
 gate by submitting the job without it.
 
-`norca job run -detach` prints its hint only from the submitted file; the
-monitor of `norca job run`, `norca job plan` and `norca job status` show that the
-version that removes the gate waits.
+That version must be able to wait, like any gated version: every task group
+needs an update strategy (see the [requirements](#gate-requirements)).
+`norca job run` (also with `-detach`), `norca job plan` and `norca job status`
+show that it waits.
 
 ## Who decides
 
@@ -231,8 +258,9 @@ Approving and rejecting need **`submit-job`** in the namespace of the job (the
 CLI reads the deployment with `read-job` too), the same capability that submits
 it. **The gate is an operator's hold, not a separation of duties:** whoever may
 submit a version may also approve it. Every decision records the accessor ID of
-the token that made it (`DecidedBy`, empty when ACLs are disabled) and its time
-(`DecidedAt`).
+the token that made it (`DecidedBy`; for a request made with a
+[workload identity](/docs/concepts/workload-identity), that identity; empty when
+ACLs are disabled) and its time (`DecidedAt`).
 
 ## Events
 
@@ -246,13 +274,15 @@ decision.
 ## Releases and GitOps
 
 - **A [Rigger release](/docs/rigger/releases#jobs-with-an-approval-gate)**
-  operation that waits for its deployments ends at the gate: the release is
-  `deployed`, with the `Ready` condition `Unknown` and the reason
-  `AwaitingApproval`. A module with a gated job and a post-install or
-  post-upgrade hook is refused.
+  operation ends at the gate: the release is `deployed`, with the `Ready`
+  condition `Unknown` and the reason `AwaitingApproval`. A module with a gated
+  job and a post-install or post-upgrade hook is refused.
 - **A [GitOps binding](/docs/gitops/status-and-lifecycle#awaiting-approval)**
   whose apply ends at a gate is in the phase `AwaitingApproval`, and `InSync`
   once the deployments succeed.
+- **A [backup restore](/docs/features/backup-restore) into an empty cluster**
+  registers a gated job as a gated first version: nothing of it runs until its
+  deployment is approved, job by job.
 
 ## Requiring a gate
 
@@ -280,9 +310,10 @@ rule {
 norca admission-policy apply require-gate.hcl
 ```
 
-The rule leaves batch and system jobs alone, since they can't have a gate. As
-the job without a gate is refused, the version that would remove it is refused
-too.
+The rule leaves batch and system jobs alone: they can't have a gate, and the
+short form `job.Gate != null && job.Gate.Approval` would refuse every one of
+them in the namespace. As a service job without a gate is refused, the version
+that would remove the gate is refused too.
 
 ## A job in several regions
 

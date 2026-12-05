@@ -116,10 +116,11 @@ This endpoint reads a release.
 
 - `Status.Conditions` - `Ready`, `HooksSucceeded` and `Drifted`, each with `Type`, `Status`
   (`True`, `False`, `Unknown`), `Reason`, `Message`, `LastTransitionTime`. (Norca) An operation
-  that waited for its deployments and ended at the [approval gate](/docs/job-specification/gate)
-  of a job leaves `Ready` `Unknown` with the reason `AwaitingApproval` (the message names the
-  deployments and the command that approves them); a read or a drift check then moves it to
-  `True` / `Deployed`, `False` / `Rejected` or `False` / `DeploymentFailed`. See
+  that ended at the [approval gate](/docs/job-specification/gate) of a job, with or without
+  waiting for its deployments, leaves `Ready` `Unknown` with the reason `AwaitingApproval` (the
+  message names the deployments and the command that approves them); a read or a drift check then
+  moves it to `True` / `Deployed`, `False` / `Rejected`, `False` / `Superseded` (a newer version
+  cancelled the waiting deployment) or `False` / `DeploymentFailed` (failed after the approval). See
   [jobs with an approval gate](/docs/rigger/releases#jobs-with-an-approval-gate).
 
 - `Status.LastOperation` - `ID` (the operation's unique ID, set when it starts), `Action`, `Revision`,

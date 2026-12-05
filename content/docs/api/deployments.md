@@ -177,8 +177,9 @@ deployment is `pending` with the description `Deployment is waiting for approval
 - `Gate.Decision` - Empty while the deployment waits, then `approved`
   ([Run Deployment](#run-deployment)) or `rejected`
   ([Fail Deployment](#fail-deployment)).
-- `Gate.DecidedBy` - The accessor ID of the ACL token that decided; empty when
-  ACLs are disabled.
+- `Gate.DecidedBy` - The accessor ID of the ACL token that decided; for a
+  request made with a workload identity, that identity; empty when ACLs are
+  disabled.
 - `Gate.DecidedAt` - When the gate was decided, in nanoseconds since the Unix
   epoch.
 
@@ -329,7 +330,8 @@ the job being reverted.**
 `rejected`, and in the same write the job returns to the version that ran
 before: the latest stable version older than the rejected one, else the version
 before it. `RevertedJobVersion` is the version the job returned to; it is left
-out when a first version was rejected, which stops the job.
+out when a first version was rejected, which stops the job (and so does a
+rejection right after a stopped version).
 
 | Method | Path                                 | Produces           |
 | ------ | ------------------------------------ | ------------------ |

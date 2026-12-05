@@ -33,8 +33,9 @@ with an [approval gate](/docs/job-specification/gate) the monitor also ends when
 the deployment waits for approval**: it prints the deployment ID and the commands
 that approve (`norca deployment run`) or reject (`norca deployment fail`) it, and
 the command exits with 0. Nothing of the new version is placed until then. With
-`-detach`, a job file with `gate { approval = true }` prints a hint to look up
-the deployment with `norca job status`.
+`-detach`, the command prints a hint to look up the deployment with
+`norca job status` when the server answers that the version is gated (also for
+the version that removes the gate).
 
 On successful job submission and scheduling, **exit code 0** will be returned. If
 there are job placement issues encountered (unsatisfiable constraints, resource

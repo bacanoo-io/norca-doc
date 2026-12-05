@@ -379,16 +379,15 @@ gate.**
   `deployed`, and the `Ready` condition of the release is `Unknown` with the reason
   `AwaitingApproval`; its message names each deployment and the command that approves it
   (`deployment <id> of job <namespace>/<job> waits for approval (norca deployment run <id>)`). No
-  operation stays open, so a leader change has nothing to continue. Only an operation that waits
-  for its deployments sees the gate; `rigger install` always waits, a module of a stack when it
-  says `wait`.
+  operation stays open, so a leader change has nothing to continue. **An operation that does not
+  wait for its deployments** records `AwaitingApproval` too for a gated version.
 - **`rigger install`, `rigger stack apply` and `rigger release status`** print the state of the gate
   (`approval gate: waits for approval: ...`). Rigger does not open gates.
 - **Afterwards `Ready` follows the deployments** when the release is read or checked for drift:
   `True` / `Deployed` once each of them succeeded; `False` / `Rejected` after a rejection;
-  `False` / `DeploymentFailed` when a deployment failed after its approval (or was cancelled by a
-  newer version). While a deployment still waits or runs, `Ready` stays `Unknown` /
-  `AwaitingApproval`.
+  `False` / `Superseded` when a newer version of the job cancelled the waiting deployment before
+  it was approved; `False` / `DeploymentFailed` when a deployment failed after its approval. While
+  a deployment still waits or runs, `Ready` stays `Unknown` / `AwaitingApproval`.
 - **A rejection is drift.** The job is back on the version that ran before, so the drift check
   reports the release `Drifted`. Nothing is restored automatically, also not in atomic mode, since
   the operation has ended. The operator decides: `rigger release rollback` (a version that already
@@ -406,8 +405,9 @@ gate.**
   tests that one. The [GitOps controller](/docs/gitops/status-and-lifecycle#awaiting-approval) skips
   the tests of a release that waits.
 - **Restores are not gated:** `rigger release rollback`, the restore of a failed atomic operation and
-  a heal of the GitOps controller submit a version that already ran, and it rolls out without an
-  approval.
+  a heal of the GitOps controller submit a version that already ran (a stable version that was never
+  gated or was approved), and it rolls out without an approval. A rollback to a revision whose job
+  version was never approved is gated again.
 
 ## Drift detection
 

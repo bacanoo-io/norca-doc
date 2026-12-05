@@ -17,7 +17,8 @@ roll back to a stable version.
 `Deployment rejected`, the decision is recorded in the deployment, and the job
 returns to the version that ran before: the latest stable version older than the
 rejected one, else the version before it. **A job whose first version is
-rejected is stopped**; nothing of it was placed.
+rejected is stopped**; nothing of it was placed. When the version right before
+the rejected one is a stopped version, the job stays stopped.
 
 ## Usage
 
