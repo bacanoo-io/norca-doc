@@ -154,6 +154,33 @@ capability for the job's namespace.
 
 ## Examples
 
+Plan an update of a job with an [approval gate](/docs/job-specification/gate)
+(Norca): the scheduler dry-run shows what the version will do once it is
+approved, and the plan says that its deployment waits for approval first:
+
+```shell
+$ norca job plan web.norca.hcl
++/- Job: "web"
++/- Task Group: "web" (3 create/destroy update)
+  +/- Task: "server" (forces create/destroy update)
+    +/- Config {
+      +/- image: "registry.example/acme/web:1.4.2" => "registry.example/acme/web:1.4.3"
+        }
+
+Scheduler dry-run:
+- All tasks successfully allocated.
+- Approval gate: the deployment of this version waits for approval before anything is placed;
+  approve it with "norca deployment run <deployment id>" after "norca job run".
+
+Job Modify Index: 41
+To submit the job with version verification run:
+
+norca job run -check-index 41 web.norca.hcl
+```
+
+The line appears for every version that would be gated, also for one that
+removes the `gate` block from a gated job.
+
 Plan a new job that has not been previously submitted:
 
 ```shell

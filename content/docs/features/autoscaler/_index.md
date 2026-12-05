@@ -144,6 +144,7 @@ flowchart TD
   SCH -->|"no"| H_SCH["Hold: schedule"]
   SCH -->|"yes"| DEP{"Deployment of the job?"}
   DEP -->|"never, or canary not promoted"| H_DEP["Hold: deployment,<br/>canary"]
+  DEP -->|"waits for approval"| H_GATE["Hold: gate"]
   DEP -->|"running: up_only<br/>(the default)"| UPONLY["Scale-ups only"]
   DEP -->|"none"| CD{"Cooldown or<br/>oscillation suspension?"}
   UPONLY --> CD
@@ -217,6 +218,12 @@ for the length of every deployment.
 
 A scale by hand and a policy of the external engine are held during a
 deployment unless the policy says `up_only`.
+
+**A deployment that waits for approval holds every scaling** (Norca): while the
+deployment of a job with an [approval gate](/docs/job-specification/gate)
+waits, nothing is scaled, also not up under `up_only`. The policy is held with
+the reason `gate` ("the deployment waits for approval"), and a scale by hand is
+refused. Scaling is never gated itself: it is no new version of the job.
 
 **A scaling holds for the job it was checked on.** If the job is registered or
 scaled again between the check and the write, the scaling is refused (`409`)

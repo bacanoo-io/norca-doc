@@ -28,7 +28,13 @@ By default, on successful job submission the run command will enter an
 interactive monitor and display log information detailing the scheduling
 decisions, placement information, and [deployment status] for the provided job
 if applicable ([`batch`] and [`system`] jobs don't create deployments). The monitor will
-exit after scheduling and deployment have finished or failed.
+exit after scheduling and deployment have finished or failed. (Norca) **For a job
+with an [approval gate](/docs/job-specification/gate) the monitor also ends when
+the deployment waits for approval**: it prints the deployment ID and the commands
+that approve (`norca deployment run`) or reject (`norca deployment fail`) it, and
+the command exits with 0. Nothing of the new version is placed until then. With
+`-detach`, a job file with `gate { approval = true }` prints a hint to look up
+the deployment with `norca job status`.
 
 On successful job submission and scheduling, **exit code 0** will be returned. If
 there are job placement issues encountered (unsatisfiable constraints, resource
@@ -246,12 +252,44 @@ $ norca job run -check-index 6 example.norca.hcl
     cache       1        1       1        0          2021-06-09T17:07:00-07:00
 ```
 
+Submit a new version of a job with an [approval gate](/docs/job-specification/gate)
+(Norca); the command returns once the deployment waits:
+
+```shell
+$ norca job run web.norca.hcl
+==> 2026-12-05T10:02:10+01:00: Monitoring evaluation "c41d8e02"
+    2026-12-05T10:02:10+01:00: Evaluation triggered by job "web"
+    2026-12-05T10:02:11+01:00: Evaluation within deployment: "3f2a91c4"
+    2026-12-05T10:02:11+01:00: Evaluation status changed: "pending" -> "complete"
+==> 2026-12-05T10:02:11+01:00: Evaluation "c41d8e02" finished with status "complete"
+==> 2026-12-05T10:02:11+01:00: Monitoring deployment "3f2a91c4"
+  Deployment "3f2a91c4" waits for approval since 2026-12-05T10:02:10+01:00.
+  Approve it with "norca deployment run 3f2a91c4" or reject it with "norca deployment fail 3f2a91c4".
+
+    2026-12-05T10:02:11+01:00
+    ID            = 3f2a91c4
+    Job ID        = web
+    Job Version   = 4
+    Status        = pending
+    Description   = Deployment is waiting for approval
+    Approval Gate = waiting since 2026-12-05T10:02:10+01:00
+```
+
 Schedule the job contained in `example.norca.hcl` and return immediately:
 
 ```shell
 $ norca job run -detach example.norca.hcl
 Job registration successful
 Evaluation ID: e18819c1-b83d-dc17-5e7b-b6f264990283
+```
+
+The same for a job with an approval gate (Norca):
+
+```shell
+$ norca job run -detach web.norca.hcl
+Job registration successful
+Evaluation ID: c41d8e02-6a3b-1f0e-8d24-9b7c5e3a1f60
+The job has an approval gate: its deployment waits for approval. See "norca job status web" for the deployment to approve with "norca deployment run".
 ```
 
 Schedule a job which cannot be successfully placed. This results in a scheduling

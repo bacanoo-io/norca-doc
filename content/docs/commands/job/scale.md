@@ -33,7 +33,10 @@ started, and the allocations that run are left as they are. The changes of the
 count are listed by [`norca job scaling-events`](/docs/commands/job/scaling-events).
 While a deployment of the job is active the command is refused, unless the
 scaling policy of the group sets `scale_during_deployment = "up_only"` and the
-count is raised.
+count is raised. (Norca) **While a deployment waits at the
+[approval gate](/docs/job-specification/gate) of the job, every scaling is
+refused**, also a raise: `job scaling blocked due to active deployment: the
+deployment waits for approval`. Scaling itself is never gated.
 
 When ACLs are enabled, this command requires a token with the
 `read-job-scaling` and either the `scale-job` or `submit-job` capabilities

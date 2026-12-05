@@ -201,7 +201,8 @@ The leader runs one operation per release at a time (a second one gets `409 Conf
    in the release are deleted in reverse order;
 4. waiting for the deployments of the jobs, when the request asks for it (`wait` of a module of a
    stack), up to the timeout (default 5m, at most 2h; `timeout` of a module of a stack, `-timeout`
-   of `rigger install`);
+   of `rigger install`); the wait ends at a deployment that waits for approval
+   ([below](#jobs-with-an-approval-gate));
 5. `post-install` or `post-upgrade` hooks;
 6. the revision becomes `deployed`, the previous one `superseded`.
 
@@ -365,6 +366,48 @@ job "smoke-test" {
 The `test` hooks of the deployed revision are run on request: from the page of the release in the
 web UI, or with [`POST /v1/release/:name/test`](/docs/api/releases#run-tests). The result is
 recorded in `status.lastTest` and in the event log.
+
+## Jobs with an approval gate
+
+A job with [`gate { approval = true }`](/docs/job-specification/gate) holds the deployment of each
+submitted version until an operator approves it (`norca deployment run`) or rejects it
+(`norca deployment fail`). **A release operation does not wait for that decision: it ends at the
+gate.**
+
+- **The wait for the deployments ends when a job's deployment waits for approval**, as it ends when
+  a deployment succeeds. The operation goes on with the next steps and ends: the revision is
+  `deployed`, and the `Ready` condition of the release is `Unknown` with the reason
+  `AwaitingApproval`; its message names each deployment and the command that approves it
+  (`deployment <id> of job <namespace>/<job> waits for approval (norca deployment run <id>)`). No
+  operation stays open, so a leader change has nothing to continue. Only an operation that waits
+  for its deployments sees the gate; `rigger install` always waits, a module of a stack when it
+  says `wait`.
+- **`rigger install`, `rigger stack apply` and `rigger release status`** print the state of the gate
+  (`approval gate: waits for approval: ...`). Rigger does not open gates.
+- **Afterwards `Ready` follows the deployments** when the release is read or checked for drift:
+  `True` / `Deployed` once each of them succeeded; `False` / `Rejected` after a rejection;
+  `False` / `DeploymentFailed` when a deployment failed after its approval (or was cancelled by a
+  newer version). While a deployment still waits or runs, `Ready` stays `Unknown` /
+  `AwaitingApproval`.
+- **A rejection is drift.** The job is back on the version that ran before, so the drift check
+  reports the release `Drifted`. Nothing is restored automatically, also not in atomic mode, since
+  the operation has ended. The operator decides: `rigger release rollback` (a version that already
+  ran is not gated again), or a new install or upgrade, which submits the version for approval
+  again.
+- **A failure after the approval** is handled by the deployment (`auto_revert`), as for any job,
+  and the release shows it as drift.
+- **Post hooks and a gated job do not mix.** A module with a gated job and a `post-install` or
+  `post-upgrade` hook is refused when the operation is validated, with a message that names both
+  (`the pack has the gated job "web" and the post-install hook job "smoke-test": ... remove the hook
+  or the gate`): the post hooks would run before the deployment they follow. A job counts as gated
+  when its file has the gate or the job in the cluster has it, since the version that removes the
+  gate waits too. **Pre hooks are allowed**: they run before the gate.
+- **Tests:** while a deployment waits, the version that runs is the previous one, so a test run
+  tests that one. The [GitOps controller](/docs/gitops/status-and-lifecycle#awaiting-approval) skips
+  the tests of a release that waits.
+- **Restores are not gated:** `rigger release rollback`, the restore of a failed atomic operation and
+  a heal of the GitOps controller submit a version that already ran, and it rolls out without an
+  approval.
 
 ## Drift detection
 

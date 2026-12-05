@@ -294,6 +294,7 @@ The state in `GET /v1/workbook/status`:
 | `degraded` | `max_failures` runs of the head failed |
 | `frozen` | The commit has a `freeze` file |
 | `waiting` | Waiting for the change window |
+| `awaiting-approval` | The deployments of the last apply wait for an operator's [approval](/docs/gitops/status-and-lifecycle#awaiting-approval); the status names the releases that wait |
 
 ```shell
 curl -s -H "Authorization: Bearer $NORCA_WORKBOOK_API_TOKEN" http://127.0.0.1:9096/v1/workbook/status

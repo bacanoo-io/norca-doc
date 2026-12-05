@@ -24,6 +24,7 @@ supports them ([version gate](/docs/introduction/compatibility#version-gate-of-t
 | Event stream: Variables topic, resumable subscriptions | Available | [Event stream](/docs/features/event-stream) |
 | Cross-job affinity (`colocate`, `separate`) | Available | [Cross-job affinity](/docs/features/cross-job-affinity) |
 | Disruption budget | Available | [Disruption budget](/docs/features/disruption-budget) |
+| Approval gate: the deployment of each submitted version of a job waits, with nothing placed, until an operator approves (`norca deployment run`) or rejects it (`norca deployment fail`); who and when recorded; reverts, restores and scaling not gated | Available | [`gate` block](/docs/job-specification/gate) |
 | Health check roles (startup, readiness, liveness) | Available | [Health check roles](/docs/features/health-check-roles) |
 | Network rules, levels A and B (`NetworkPolicy`, cluster-level `AdminNetworkPolicy` with explicit deny, nftables in the allocation's network namespace) | Available | [Network rules](/docs/features/network-rules) |
 | Operator framework: custom object kinds and objects, controller SDK, lifecycle (finalizers, deletion modes, garbage collection), ecosystem (operator modules, webhooks, schema migrations, limits, `rigger operator init`, `norca object-kind lint`) | Available (phases 1–4, with the web UI pages) | [Operator framework](/docs/features/operator-framework) |

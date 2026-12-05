@@ -7,6 +7,13 @@ description: "The rigger install command installs or upgrades one release of a m
 The `rigger install` command installs one [release](/docs/rigger/releases) of a module, or
 upgrades it when it exists, and waits until the release is ready.
 
+(Norca) **A job with an [approval gate](/docs/job-specification/gate) ends the wait:** when the
+deployment of a job of the release waits for approval, the install is done, the release is
+`deployed` with the `Ready` condition `Unknown` / `AwaitingApproval`, and the command prints
+`approval gate: waits for approval: deployment <id> of job <namespace>/<job> waits for approval
+(norca deployment run <id>)`. An operator approves it with `norca deployment run` or rejects it with
+`norca deployment fail`; see [jobs with an approval gate](/docs/rigger/releases#jobs-with-an-approval-gate).
+
 ## Usage
 
 ```plaintext

@@ -70,9 +70,10 @@ description: "The terms of GitOps in Norca (binding, run, stack binding, workboo
 : What the controller knows of a binding between runs, kept in the Variable `gitops/<binding>/status` in the
   cluster. See [status and lifecycle](/docs/gitops/status-and-lifecycle).
 
-**InSync, OutOfSync, Applying, Failed, Degraded, Paused**
+**InSync, OutOfSync, Applying, Failed, Degraded, AwaitingApproval, Paused**
 : The phases of a binding. `Degraded`: `max_failures` failed runs of one commit in a row; the commit is not retried.
-  `Paused` is a flag over the phase.
+  `AwaitingApproval`: the last apply ended at the [approval gate](/docs/job-specification/gate) of a job, and
+  its deployments wait for an operator. `Paused` is a flag over the phase.
 
 **Good commit**
 : The last commit whose run succeeded (applied, in sync, or planned). Where `gitops rollback` goes back to.

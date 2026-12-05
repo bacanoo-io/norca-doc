@@ -51,6 +51,13 @@ policies are edited in a unified HCL/JSON editor. Highlights per feature:
   [backup and restore](/docs/features/backup-restore).
 - **Objects and type definitions:** object pages with lifecycle, webhook approval and limits. See the
   [operator framework](/docs/features/operator-framework).
+- **Deployments that wait for approval:** a job with an
+  [approval gate](/docs/job-specification/gate) shows an "Approval gate" badge, and a deployment that
+  waits shows "waiting for approval" in the lists and a "Waiting for approval" panel (since when, and
+  that nothing of the version is placed) on the deployment page, the Deployments tab of the job and
+  the job overview. **Approve** opens the gate; **Reject** asks first, then fails the deployment and
+  the job returns to the version that ran before. The buttons appear only with `submit-job` in the
+  namespace. After the decision the panel shows it, the accessor ID of the token and when.
 - **Quotas, Admission policies, Scaling, Services, Intentions and rules:** see
   [quotas](/docs/features/quotas), [admission control](/docs/features/admission-control),
   [autoscaler](/docs/features/autoscaler), [service discovery](/docs/features/service-discovery),

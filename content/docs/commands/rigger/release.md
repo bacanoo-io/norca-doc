@@ -21,7 +21,7 @@ norca rigger release uninstall <name> [--namespace ns]
 | Command | What it does |
 | --- | --- |
 | `release list` | Lists the releases of the namespace. |
-| `release status` | Shows the current revision of the release and what drifted. |
+| `release status` | Shows the current revision of the release and what drifted. For a release whose operation ended at the [approval gate](/docs/rigger/releases#jobs-with-an-approval-gate) of a job, an `approval gate:` line says whether the deployments wait for approval, were rejected, or failed after the approval. |
 | `release history` | Lists the revisions of the release. |
 | `release rollback` | Makes a revision current again: the one given, else the previous one. |
 | `release test` | Runs the tests of the current revision: the jobs of its modules with `hook { on = "test" }`. Prints each hook job with its status and ends with exit code 1 when a test failed; a release without test hooks passes. The servers keep the result as the last test of the release. |

@@ -10,6 +10,11 @@ The `deployment pause` command is used to pause a deployment. Pausing a
 deployment will pause the placement of new allocations as part of rolling
 deployment.
 
+(Norca) **A deployment that waits for approval** (a job with an
+[approval gate](/docs/job-specification/gate)) can't be paused: the command is
+refused with `deployment "<id>" waits for approval: approve it with "norca
+deployment run" or reject it with "norca deployment fail"`.
+
 ## Usage
 
 ```plaintext

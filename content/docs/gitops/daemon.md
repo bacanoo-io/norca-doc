@@ -252,6 +252,8 @@ The daemon posts an outgoing webhook when:
 | `drifted` | The drift of its releases changed (not at every check) |
 | `healed` | A drift was healed |
 | `image-updated`, `image-failed` | A [pending image update](/docs/gitops/status-and-lifecycle#pending-image-updates) was applied and runs, or failed |
+| `awaiting-approval` | An apply ended at the [approval gate](/docs/gitops/status-and-lifecycle#awaiting-approval) of a job: its deployments wait for an operator (no failure); when they succeed, `applied` follows |
+| `rejected` | A deployment that waited for approval was rejected; a deployment that fails after its approval is `failed` |
 
 ```hcl
 rigger {

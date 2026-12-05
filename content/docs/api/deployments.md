@@ -152,6 +152,36 @@ $ curl \
 }
 ```
 
+(Norca) **A deployment of a job with an [approval gate](/docs/job-specification/gate)**
+has a `Gate` object; it is left out for any other deployment. While it waits the
+deployment is `pending` with the description `Deployment is waiting for approval`:
+
+```json
+{
+  "ID": "3f2a91c4-7b0e-2d51-96c8-1e0f4a6b3d27",
+  "JobID": "web",
+  "JobVersion": 4,
+  "Status": "pending",
+  "StatusDescription": "Deployment is waiting for approval",
+  "Gate": {
+    "WaitingSince": 1764925330000000000,
+    "Decision": "",
+    "DecidedBy": "",
+    "DecidedAt": 0
+  }
+}
+```
+
+- `Gate.WaitingSince` - When the gated deployment was created, in nanoseconds
+  since the Unix epoch.
+- `Gate.Decision` - Empty while the deployment waits, then `approved`
+  ([Run Deployment](#run-deployment)) or `rejected`
+  ([Fail Deployment](#fail-deployment)).
+- `Gate.DecidedBy` - The accessor ID of the ACL token that decided; empty when
+  ACLs are disabled.
+- `Gate.DecidedAt` - When the gate was decided, in nanoseconds since the Unix
+  epoch.
+
 ## List Allocations for Deployment
 
 This endpoint lists the allocations created or modified for the given
@@ -293,6 +323,14 @@ cause a rollback to a previous job version. **This endpoint only triggers a roll
 if the most recent stable version of the job has a different specification than
 the job being reverted.**
 
+(Norca) **On a deployment that waits for approval this endpoint rejects it**
+(see the [approval gate](/docs/job-specification/gate)): the deployment becomes
+`failed` with the description `Deployment rejected` and `Gate.Decision`
+`rejected`, and in the same write the job returns to the version that ran
+before: the latest stable version older than the rejected one, else the version
+before it. `RevertedJobVersion` is the version the job returned to; it is left
+out when a first version was rejected, which stops the job.
+
 | Method | Path                                 | Produces           |
 | ------ | ------------------------------------ | ------------------ |
 | `POST` | `/v1/deployment/fail/:deployment_id` | `application/json` |
@@ -338,7 +376,9 @@ $ curl \
 ## Pause Deployment
 
 This endpoint is used to pause or unpause a deployment. This is done to pause
-a rolling upgrade or resume it.
+a rolling upgrade or resume it. (Norca) A deployment that waits for approval is
+neither paused nor resumed: the request is refused, and resuming never opens the
+[approval gate](/docs/job-specification/gate).
 
 | Method | Path                                  | Produces           |
 | ------ | ------------------------------------- | ------------------ |
@@ -392,7 +432,8 @@ $ curl \
 
 This endpoint is used to promote task groups that have canaries for a
 deployment. This should be done when the placed canaries are healthy and the
-rolling upgrade of the remaining allocations should begin.
+rolling upgrade of the remaining allocations should begin. (Norca) A
+deployment that waits for approval can't be promoted.
 
 | Method | Path                                    | Produces           |
 | ------ | --------------------------------------- | ------------------ |
@@ -525,8 +566,18 @@ $ curl \
 
 ## Run Deployment
 
-(Norca) This endpoint starts a deployment that waits in the `pending` state.
-A deployment in any other state is refused.
+(Norca) This endpoint **approves a deployment that waits for approval** (see
+the [approval gate](/docs/job-specification/gate)). In one write the deployment
+moves from `pending` to `running`, `Gate.Decision` becomes `approved` with
+`DecidedBy` and `DecidedAt`, and an evaluation is created. From then on it is an
+ordinary deployment.
+
+- **On a deployment that already runs after its approval** the request does
+  nothing: it succeeds with an empty `EvalID`.
+- **A deployment without a gate, or one that has finished,** is refused.
+
+`PUT` is accepted as well as `POST`. **Whoever may submit the job may approve its
+deployments:** the gate is an operator's hold, not a separation of duties.
 
 | Method | Path                                | Produces           |
 | ------ | ----------------------------------- | ------------------ |

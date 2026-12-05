@@ -23,6 +23,13 @@ A `-monitor` flag can be used to update the current deployment status until comp
 When combined with `-verbose`, it will also display the allocations for the given
 deployment. If the deployment fails and [`auto_revert`] is set to `true`, it will monitor
 the entire process, showing the failure and then monitoring the deployment of the rollback.
+(Norca) **The monitor also ends at a deployment that waits for approval** (a job with an
+[approval gate](/docs/job-specification/gate)): it prints since when the deployment waits and the
+commands that approve or reject it.
+
+(Norca) For a deployment of a gated job version the status shows the `Approval Gate`: `waiting since
+<time>` while it waits, and after the decision `approved` or `rejected` with `Waited Since`,
+`Decided By` (the accessor ID of the token, `-` when ACLs are disabled) and `Decided At`.
 
 When ACLs are enabled, this command requires a token with the 'read-job'
 capability for the deployment's namespace.
@@ -81,7 +88,8 @@ capability for the deployment's namespace.
 - `-json` : Output the deployment in its JSON format.
 - `-t` : Format and display the deployment using a Go template.
 - `-verbose`: Show full information.
-- `-monitor`: Enter monitor mode to poll for updates to the deployment status.
+- `-monitor`: Enter monitor mode to poll for updates to the deployment status. The
+    monitor ends when the deployment finishes, or when it waits for approval.
 - `-wait`: How long to wait before polling an update, used in conjunction with monitor
     mode. Defaults to 2s.
 
@@ -117,6 +125,18 @@ Deployed
 Task Group  Promoted  Desired  Canaries  Placed  Healthy  Unhealthy  Progress Deadline
 cache       false     2        1         1       0        0          2021-06-09T15:20:27-07:00
 web         N/A       2        0         2       2        0          2021-06-09T15:20:27-07:00
+```
+
+Inspect a deployment that waits for approval:
+
+```shell
+$ norca deployment status 3f2a91c4
+ID            = 3f2a91c4
+Job ID        = web
+Job Version   = 4
+Status        = pending
+Description   = Deployment is waiting for approval
+Approval Gate = waiting since 2026-12-05T10:02:10+01:00
 ```
 
 Monitor the status of a deployment and its allocations:

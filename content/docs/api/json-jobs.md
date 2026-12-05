@@ -250,6 +250,14 @@ The `Job` object supports the following keys:
 - `Spreads` - A list to define allocation spread across attributes. See the spread reference
   for more details.
 
+- `Gate` (Norca) - The approval gate of the job: `{"Approval": true}` holds the
+  deployment of every submitted version until an operator approves or rejects
+  it. Only for jobs that create deployments. See the
+  [`gate` block](/docs/job-specification/gate).
+
+- `Gated` (Norca) - Read only: the server's mark on a stored version whose
+  deployment waits for approval. A value sent with a job is ignored.
+
 - `Datacenters` - A list of datacenters in the region which are eligible
   for task placement. **This must be provided, and does not have a default.**
 

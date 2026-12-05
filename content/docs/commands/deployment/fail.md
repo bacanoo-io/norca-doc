@@ -11,6 +11,14 @@ deployment will stop the placement of new allocations as part of rolling
 deployment and if the job is configured to auto revert, the job will attempt to
 roll back to a stable version.
 
+(Norca) **On a deployment that waits for approval** (a job with an
+[approval gate](/docs/job-specification/gate), `gate { approval = true }`),
+`deployment fail` **rejects it**: the deployment fails with the description
+`Deployment rejected`, the decision is recorded in the deployment, and the job
+returns to the version that ran before: the latest stable version older than the
+rejected one, else the version before it. **A job whose first version is
+rejected is stopped**; nothing of it was placed.
+
 ## Usage
 
 ```plaintext
@@ -107,6 +115,29 @@ Description = Deployment marked as failed
 Deployed
 Task Group  Desired  Placed  Healthy  Unhealthy
 cache       3        2       1        0
+```
+
+Reject a deployment that waits for approval:
+
+```shell
+$ norca deployment fail 3f2a91c4
+Deployment "3f2a91c4-7b0e-2d51-96c8-1e0f4a6b3d27" rejected. The job returned to version 3.
+
+==> Monitoring evaluation "5e1b07aa"
+    Evaluation triggered by job "web"
+    Evaluation status changed: "pending" -> "complete"
+==> Evaluation "5e1b07aa" finished with status "complete"
+
+$ norca deployment status 3f2a91c4
+ID            = 3f2a91c4
+Job ID        = web
+Job Version   = 4
+Status        = failed
+Description   = Deployment rejected
+Approval Gate = rejected
+Waited Since  = 2026-12-05T10:02:10+01:00
+Decided By    = 2c1d9a7e-55b0-4f6e-a1c2-9d3e8f7b6a40
+Decided At    = 2026-12-05T10:14:52+01:00
 ```
 
 [eval status]: /docs/commands/eval/status/

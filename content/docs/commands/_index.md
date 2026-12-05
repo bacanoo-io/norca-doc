@@ -40,7 +40,7 @@ families and subcommands:
 | [`norca service register`](/docs/commands/service/register/) | Register an external service |
 | [`norca operator backup`](/docs/commands/operator/backup/) | List, browse and restore the scheduled backups of a region |
 | [`norca operator unseal`](/docs/commands/operator/unseal/) | Enter an unseal share on a server |
-| [`norca deployment run`](/docs/commands/deployment/run/) | Run a pending deployment |
+| [`norca deployment run`](/docs/commands/deployment/run/) | Approve a deployment that waits for approval |
 | [`norca rigger`](/docs/commands/rigger/) | Install modules and stacks with Rigger, the package manager |
 
 ## Autocomplete

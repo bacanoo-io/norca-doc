@@ -15,12 +15,12 @@ Usage: `norca deployment <subcommand> [options]`
 Run `norca deployment <subcommand> -h` for help on that subcommand. The following
 subcommands are available:
 
-- [`deployment fail`][fail] - Manually fail a deployment
+- [`deployment fail`][fail] - Manually fail a deployment, or reject one that waits for approval
 - [`deployment list`][list] - List all deployments
 - [`deployment pause`][pause] - Pause a deployment
 - [`deployment promote`][promote] - Promote canaries in a deployment
 - [`deployment resume`][resume] - Resume a paused deployment
-- [`deployment run`][run] - (Norca) Run a pending deployment
+- [`deployment run`][run] - (Norca) Approve a deployment that waits for approval
 - [`deployment status`][status] - Display the status of a deployment
 
 [fail]: /docs/commands/deployment/fail/ 'Manually fail a deployment'
@@ -28,5 +28,5 @@ subcommands are available:
 [pause]: /docs/commands/deployment/pause/ 'Pause a deployment'
 [promote]: /docs/commands/deployment/promote/ 'Promote canaries in a deployment'
 [resume]: /docs/commands/deployment/resume/ 'Resume a paused deployment'
-[run]: /docs/commands/deployment/run/ 'Run a pending deployment'
+[run]: /docs/commands/deployment/run/ 'Approve a deployment that waits for approval'
 [status]: /docs/commands/deployment/status/ 'Display the status of a deployment'

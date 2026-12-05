@@ -83,6 +83,10 @@ job "docs" {
 - `node_pool` `(string: <optional>)` - Specifies the node pool to place the job
   in. The node pool must exist when the job is registered. Defaults to `"default"`.
 
+- `gate` <code>([Gate][gate]: nil)</code> - (Norca) Holds the deployment of every
+  submitted version of the job until an operator approves or rejects it. Only
+  for jobs that create deployments.
+
 - `group` <code>([Group][group]: &lt;required&gt;)</code> - Specifies the start of a
   group of tasks. This can be provided multiple times to define additional
   groups. Group names must be unique within the job file.
@@ -246,6 +250,7 @@ $ VAULT_TOKEN="..." norca job run example.norca.hcl
 
 [affinity]: /docs/job-specification/affinity/ 'Norca affinity Job Specification'
 [constraint]: /docs/job-specification/constraint/ 'Norca constraint Job Specification'
+[gate]: /docs/job-specification/gate/ 'Norca gate Job Specification'
 [group]: /docs/job-specification/group/ 'Norca group Job Specification'
 [meta]: /docs/job-specification/meta/ 'Norca meta Job Specification'
 [migrate]: /docs/job-specification/migrate/ 'Norca migrate Job Specification'

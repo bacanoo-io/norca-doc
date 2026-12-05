@@ -2,7 +2,7 @@
 title: "Status and lifecycle of a binding"
 linkTitle: "Status and lifecycle"
 weight: 4
-description: "The binding status kept in the cluster, the phases InSync, OutOfSync, Applying, Failed, Degraded and Paused, retries and backoff, pause and resume, sync, cancel, rollback, destroy, tests after an apply, and pending image updates."
+description: "The binding status kept in the cluster, the phases InSync, OutOfSync, Applying, Failed, Degraded, AwaitingApproval and Paused, retries and backoff, deployments that wait for approval, pause and resume, sync, cancel, rollback, destroy, tests after an apply, and pending image updates."
 ---
 
 The daemon keeps what it knows of each binding **in the cluster**, so that a restarted daemon, or one on
@@ -17,7 +17,7 @@ path. It holds:
 
 | Field | Meaning |
 | --- | --- |
-| `phase` | `InSync`, `OutOfSync`, `Applying`, `Failed` or `Degraded` (below) |
+| `phase` | `InSync`, `OutOfSync`, `Applying`, `Failed`, `Degraded` or `AwaitingApproval` (below) |
 | `lastSeenCommit`, `lastAppliedCommit`, `lastGoodCommit` | The last commit a run saw, the last it applied, the last whose run succeeded (applied, in sync or planned) |
 | `previousAppliedCommit` | The commit applied before the last one: where `gitops rollback` goes back to |
 | `lastOperation`, `lastRun`, `lastApplied` | The last operation of the servers and the times of the last run and the last apply |
@@ -30,6 +30,8 @@ path. It holds:
 | `frozen` | The reason of the `freeze` file of the last run's commit |
 | `windowWait` | When the change window opens, after a run outside it only planned |
 | `paused`, `pauseReason`, `pausedHead` | A pause, why, and the head that ends a pause of a rollback |
+| `awaitingApproval`, `approvalCommit` | The releases whose deployments wait for an operator's [approval](#awaiting-approval) (stack, namespace, release, revision, and the job and ID of each deployment), and the commit whose apply ended at them |
+| `rejectedCommit` | A commit a deployment of which was rejected: not run again by itself |
 
 ```text
 $ norca-deployer -c cluster-deploy.hcl gitops status
@@ -54,7 +56,10 @@ Binding:   platform
 their revision and phase. The `Webhook:` line appears for every binding with a webhook: its events (`[push]`
 when none are set), branch filters and tag filters. Other lines appear when they apply: `Paused:`, `Poll:`
 (the last poll failed), `Frozen:`, `Window:` (outside the change window, applies when it opens at ...),
-`Stack:` (each stack of a workbook binding) and `Drifted:`.
+`Stack:` (each stack of a workbook binding), `Approval:` (a release whose deployments wait for approval:
+`Approval:  apps/web (deployment 3f2a91c4-7b0e-2d51-96c8-1e0f4a6b3d27 of the job web) waits (commit 9b1e47c0d2aa)`), `Rejected:` (a
+commit whose deployment was rejected: `not applied again until a new commit or gitops sync`) and
+`Drifted:`.
 
 ## Phases
 
@@ -71,6 +76,10 @@ stateDiagram-v2
     Degraded --> Applying: new commit, or gitops sync
     Degraded --> OutOfSync: gitops resume
     Failed --> OutOfSync: gitops resume
+    Applying --> AwaitingApproval: applied, deployments wait for approval
+    AwaitingApproval --> InSync: the deployments succeeded
+    AwaitingApproval --> OutOfSync: a deployment was rejected
+    AwaitingApproval --> Failed: a deployment failed after the approval
 ```
 
 | Phase | Meaning |
@@ -80,7 +89,49 @@ stateDiagram-v2
 | `OutOfSync` | The last run only planned and the plan has changes: a `plan-only` binding, a run outside the change window, a frozen commit, or stacks of a workbook held for a person |
 | `Failed` | The last run failed; the commit is retried after a backoff, or waits for a new one |
 | `Degraded` | `max_failures` runs of one commit failed in a row: the binding stops retrying that commit |
+| `AwaitingApproval` | The last run applied its commit, and deployments of its releases wait for an operator's [approval](#awaiting-approval); neither out of sync nor a failure, and not retried |
 | `Paused` | Shown as `Paused (<phase>)`: a pause is a flag over the phase. A paused binding is still watched (polled, its drift checked) but runs nothing |
+
+## Awaiting approval
+
+A job with [`gate { approval = true }`](/docs/job-specification/gate) does not roll out a submitted
+version until an operator approves its deployment (`norca deployment run <id>`) or rejects it
+(`norca deployment fail <id>`). **An apply that ends at such a gate is no failure:** the servers record
+the release as deployed, with the `Ready` condition `Unknown` and the reason `AwaitingApproval`, and the
+binding is `AwaitingApproval`.
+
+```mermaid
+flowchart TD
+    Apply["A run applies commit C"] --> Gate{"Ready of the releases"}
+    Gate -- "AwaitingApproval" --> Wait["AwaitingApproval: C applied, not yet good;<br/>no retry, no heal, notify awaiting-approval"]
+    Wait --> Look["The poll, the drift check and every run<br/>read the releases again"]
+    Look -- "True: the deployments succeeded" --> Sync["InSync: C is the good commit,<br/>notify applied"]
+    Look -- "False / Rejected" --> Out["OutOfSync: C not run again by itself,<br/>notify rejected"]
+    Look -- "False / DeploymentFailed" --> Fail["Failed, as a failed apply,<br/>notify failed"]
+    Look -- "still waiting" --> Wait
+```
+
+- **While the deployments wait** the commit is applied, but not yet the last good one, and no poll runs
+  it again. The status names the releases and the deployments that wait (`Approval:` in `gitops
+  status`, `awaitingApproval` in the JSON). A `gitops sync` that finds the stack in sync keeps the
+  binding waiting; a new commit is applied, and its releases that still wait keep the binding
+  `AwaitingApproval` too.
+- **What moves it on:** the poll and the drift check look at the waiting releases again, and so does
+  every run before it starts. **When their deployments succeeded** the binding is `InSync`, the commit
+  becomes its good one and an `applied` notification is sent. A binding with neither a poll nor a drift
+  check (`poll_interval` and `drift_interval` off) looks again only at its next run.
+- **After a rejection** the binding is `OutOfSync` (`Rejected:`), and **its commit is not run again by
+  itself**: a run would submit the same version for approval again. Neither the poll, a webhook nor the
+  change window resubmits it; **a new commit or `gitops sync` does**.
+- **A deployment that fails after the approval** fails the run, as a failed apply does: `Failed`, not
+  retried until a new commit.
+- **No drift is healed** while the deployments wait or after a rejection (the job is back on its
+  previous version on purpose; a heal would submit the rejected version again). See
+  [drift and heal](/docs/gitops/drift-and-heal).
+- **Release tests** (`policy.test`) skip a release that waits.
+- **Notifications:** `awaiting-approval` when a run's own apply ended at a gate, `rejected` after a
+  rejection; see [notifications](/docs/gitops/daemon#notifications).
+- **Pending image updates** are settled when the deployments are decided.
 
 ## Retries and Degraded
 
@@ -184,7 +235,7 @@ policy {
 
 `policy.test = "after-apply"` runs, after an applied operation, the tests of every release it installed or
 upgraded (`PUT /v1/release/<name>/test`, the `test` hooks of the module); a release without test hooks
-passes. A failed test **fails the run**: it is reported, counts toward `max_failures`, and is not retried on
+passes, and a release whose deployments [wait for approval](#awaiting-approval) is skipped. A failed test **fails the run**: it is reported, counts toward `max_failures`, and is not retried on
 the same commit.
 
 `policy.on_test_failure = "rollback"` then rolls the upgraded releases back to the revision they had before

@@ -115,7 +115,12 @@ This endpoint reads a release.
   `backend`, as the release asks for it; `createOnly`). The `Name` of a key is `<path>/<key>`.
 
 - `Status.Conditions` - `Ready`, `HooksSucceeded` and `Drifted`, each with `Type`, `Status`
-  (`True`, `False`, `Unknown`), `Reason`, `Message`, `LastTransitionTime`.
+  (`True`, `False`, `Unknown`), `Reason`, `Message`, `LastTransitionTime`. (Norca) An operation
+  that waited for its deployments and ended at the [approval gate](/docs/job-specification/gate)
+  of a job leaves `Ready` `Unknown` with the reason `AwaitingApproval` (the message names the
+  deployments and the command that approves them); a read or a drift check then moves it to
+  `True` / `Deployed`, `False` / `Rejected` or `False` / `DeploymentFailed`. See
+  [jobs with an approval gate](/docs/rigger/releases#jobs-with-an-approval-gate).
 
 - `Status.LastOperation` - `ID` (the operation's unique ID, set when it starts), `Action`, `Revision`,
   `User`, `StartTime`, `EndTime`, `Error`, `Warnings`, `RolledBack`.
@@ -268,7 +273,9 @@ and uninstall endpoints:
   `Status.LastOperation.Warnings` of the release (see
   [atomic mode](/docs/rigger/releases#atomic-mode-and-production-namespaces)).
 
-- `Wait` `(bool: false)` - Wait for the deployments of the jobs.
+- `Wait` `(bool: false)` - Wait for the deployments of the jobs. The wait ends at a deployment
+  that waits for approval: the operation ends there, with `Ready` `Unknown` / `AwaitingApproval`.
+  A module with a gated job and a post-install or post-upgrade hook is refused (`400`).
 
 - `Timeout` `(duration: 5m)` - How long to wait for deployments and hooks, in nanoseconds (at most 2h).
 

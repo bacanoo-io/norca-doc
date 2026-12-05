@@ -121,6 +121,12 @@ The topics added by Norca and their ACLs are listed under
 | ServiceRegistration           |
 | ServiceDeregistration         |
 
+(Norca) **The decisions of an [approval gate](/docs/job-specification/gate)** are
+`DeploymentStatusUpdate` events of the `Deployment` topic: the deployment in the
+payload carries its `Gate`, with `Decision` (`approved` or `rejected`),
+`DecidedBy` (the accessor ID of the token) and `DecidedAt`. A deployment that
+waits carries `Gate.WaitingSince` and an empty `Decision`.
+
 ### Sample Request
 
 ```shell

@@ -10,6 +10,11 @@ The `job revert` command is used to revert a job to a prior version of the
 job. The available versions to revert to can be found using [`job history`]
 command.
 
+(Norca) **A revert is not gated:** for a job with an
+[approval gate](/docs/job-specification/gate), the version a revert registers is
+rolled out at once, without waiting for approval, although its spec has the
+`gate` block. The command is itself the operator's decision.
+
 The revert command will use a Consul token with the following preference:
 first the `-consul-token` flag, then the `$CONSUL_HTTP_TOKEN` environment variable.
 Because the consul token used to [run] the targeted job version was not

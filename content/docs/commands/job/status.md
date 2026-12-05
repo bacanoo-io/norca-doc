@@ -29,6 +29,20 @@ When ACLs are enabled, this command requires a token with the `read-job`
 capability for the job's namespace. The `list-jobs` capability is required to
 run the command with a job prefix instead of the exact job ID.
 
+(Norca) **For a job with an [approval gate](/docs/job-specification/gate)** the
+latest deployment shows an `Approval Gate` row: `waiting since <time>` while the
+deployment waits for approval (status `pending`, description
+`Deployment is waiting for approval`), and after the decision `approved` or
+`rejected` with `Waited Since`, `Decided By` and `Decided At`.
+
+```plaintext
+Latest Deployment
+ID            = 3f2a91c4
+Status        = pending
+Description   = Deployment is waiting for approval
+Approval Gate = waiting since 2026-12-05T10:02:10+01:00
+```
+
 ## General Options
 
 - `-address=<addr>`: The address of the Norca server. Overrides the `NORCA_ADDR`

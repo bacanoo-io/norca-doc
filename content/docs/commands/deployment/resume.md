@@ -10,6 +10,12 @@ The `deployment resume` command is used to unpause a paused deployment.
 Resuming a deployment will resume the placement of new allocations as part of
 rolling deployment.
 
+(Norca) **A deployment that waits for approval** (a job with an
+[approval gate](/docs/job-specification/gate)) can't be resumed, so resuming
+never opens the gate: the command is refused with `deployment "<id>" waits for
+approval: approve it with "norca deployment run" or reject it with "norca
+deployment fail"`.
+
 ## Usage
 
 ```plaintext

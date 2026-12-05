@@ -590,6 +590,12 @@ $ curl \
 
 #### Field Reference
 
+- `Gate` (Norca): The [`gate`](/docs/job-specification/gate) block of the job,
+  `{"Approval": true}` for a job with an approval gate; `null` without one.
+- `Gated` (Norca): The server's mark on a stored job version: `true` when the
+  deployment of this version waits for an operator's approval. Only the
+  registration sets it; a value sent with a job is ignored, and the version
+  that a revert, a scaling or an automatic revert writes never has it.
 - `Status`: The job's current state. It can have one of the following values:
   - `pending`: The job is currently waiting on scheduling.
   - `running`: The job has non-terminal allocations.
@@ -1890,7 +1896,10 @@ $ curl \
 
 ## Revert to older Job Version
 
-This endpoint reverts the job to an older version.
+This endpoint reverts the job to an older version. (Norca) The version a revert
+registers is not gated: for a job with an
+[approval gate](/docs/job-specification/gate) it rolls out without waiting for
+approval.
 
 | Method | Path                     | Produces           |
 | ------ | ------------------------ | ------------------ |
@@ -2286,6 +2295,11 @@ $ curl \
 - `NextPeriodicLaunch` - If the job being planned is periodic, this field will
   include the next launch time for the job.
 
+- `Gated` (Norca) - `true` when the job, registered as planned, would be a
+  version whose deployment waits for approval (see the
+  [approval gate](/docs/job-specification/gate)). The scheduler dry-run shows
+  what the version does once it is approved.
+
 - `CreatedEvals` - A set of evaluations that were created as a result of the
   dry-run. These evaluations can signify a follow-up rolling update evaluation
   or a blocked evaluation.
@@ -2523,6 +2537,11 @@ Currently, this endpoint supports scaling the count for a task group.
 **This will return a 400 error if the job has an active deployment**, unless
 the scaling policy of the group allows the scale up
 ([`scale_during_deployment`](/docs/job-specification/scaling#norca-typed-policy)).
+
+(Norca) **While a deployment of the job waits for approval** (an
+[approval gate](/docs/job-specification/gate)) every scaling is refused with
+`400`, also a scale up the policy allows during deployments:
+`job scaling blocked due to active deployment: the deployment waits for approval`.
 
 **Scaling is not a new version of the job:** the count is changed on the
 version that is stored, its `Version` and `JobModifyIndex` stay, no deployment

@@ -1,13 +1,25 @@
 ---
 title: "Command: deployment run"
 linkTitle: "deployment run"
-description: "The deployment run command starts a pending deployment."
+description: "The deployment run command approves a deployment that waits at the approval gate of its job."
 ---
 
-The `deployment run` command starts a deployment that waits in the `pending`
-state. The deployment moves from `pending` to `running`, and the scheduler
-places the allocations of the new job version. A deployment in any other state
-is refused.
+The `deployment run` command (Norca) **approves a deployment that waits for
+approval**: the deployment of a version of a job with an
+[approval gate](/docs/job-specification/gate) (`gate { approval = true }`) waits
+in `pending`, with nothing of the version placed, until it is approved with this
+command or rejected with [`deployment fail`](/docs/commands/deployment/fail).
+The approved deployment moves to `running` and goes on like any other
+deployment; the decision, the accessor ID of the token that made it and its time
+are recorded in the deployment.
+
+- **A deployment that already runs after its approval** is left alone: the
+  command says so and exits with 0.
+- **A deployment without an approval gate, or one that has finished,** is
+  refused.
+
+**Whoever may submit the job may approve its deployments:** the gate is a hold
+for an operator's decision, not a check that someone else approves.
 
 ## Usage
 
@@ -81,14 +93,28 @@ and `read-job` capabilities for the deployment's namespace.
 
 ## Examples
 
-Start a pending deployment:
+Approve a deployment that waits for approval:
 
 ```shell
-$ norca deployment list -namespace apps
+$ norca deployment status -namespace apps 8990cfbc
+ID            = 8990cfbc
+Job ID        = web
+Job Version   = 4
+Status        = pending
+Description   = Deployment is waiting for approval
+Approval Gate = waiting since 2026-12-05T10:02:10+01:00
+
 $ norca deployment run -namespace apps 8990cfbc
-Deployment "8990cfbc-28c0-cb28-ca31-856cf691b987" started
+Deployment "8990cfbc-28c0-cb28-ca31-856cf691b987" approved
 
 ==> Monitoring evaluation "a2d97ad5"
+```
+
+Run it again on the same deployment:
+
+```shell
+$ norca deployment run -namespace apps 8990cfbc
+Deployment "8990cfbc-28c0-cb28-ca31-856cf691b987" was approved before and runs
 ```
 
 [eval status]: /docs/commands/eval/status/

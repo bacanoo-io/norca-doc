@@ -15,6 +15,11 @@ deployment fail" command, the job can be failed forward by submitting a new
 version or failed backwards by reverting to an older version using the
 [`job revert`] command.
 
+(Norca) **A deployment that waits for approval** (a job with an
+[approval gate](/docs/job-specification/gate)) can't be promoted: the command is
+refused with `deployment "<id>" waits for approval: approve it with "norca
+deployment run" or reject it with "norca deployment fail"`.
+
 ## Usage
 
 ```plaintext

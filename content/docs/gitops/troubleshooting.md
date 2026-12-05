@@ -182,6 +182,23 @@ These are `SKIPPED` entries of the log.
 **`the commit <hash> is retried from <time>`**
 : A transient failure: the backoff runs (1 minute, doubling up to 30).
 
+**`a deployment of the commit <hash> was rejected: it is submitted again by a new commit or gitops sync`**
+: An operator rejected a deployment of the commit at its
+  [approval gate](/docs/job-specification/gate) (`norca deployment fail`). The binding is `OutOfSync`
+  (`Rejected:` in `gitops status`), and a poll or a webhook does not submit the same version for approval
+  again. Push a new commit, or run `gitops sync` to submit it once more.
+
+**The binding stays `AwaitingApproval`, and `gitops status` shows `Approval: ... waits`**
+: The apply ended at the approval gate of a job: not an error. Approve the deployment it names with
+  `norca deployment run <id>` (or reject it with `norca deployment fail <id>`). The poll or the drift check
+  sees the decision; with both off, the next run does. See
+  [awaiting approval](/docs/gitops/status-and-lifecycle#awaiting-approval).
+
+**A drift is not healed: `the deployments of the commit <hash> wait for approval`**, **`a deployment of the commit <hash> was rejected; a new commit or gitops sync applies it again`**
+: No heal runs while deployments wait for approval or after a rejection: a rollback to the deployed revision
+  would submit the version for approval again. The drift after a rejection is the job back on its previous
+  version, as the operator decided.
+
 **A run only plans, and `gitops status` shows `Window:` or `Frozen:`**
 : Outside the [change window](/docs/gitops/change-windows-and-freeze), or the commit has a `freeze` file. `gitops
   sync` applies outside the window; a freeze ends with a commit that removes the file.

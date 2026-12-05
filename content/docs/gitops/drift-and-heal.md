@@ -68,6 +68,11 @@ sequenceDiagram
 - **Not outside the [change window](/docs/gitops/change-windows-and-freeze), and not while the commit is
   frozen.** Such a drift is marked `healPending`, and the first drift check that may heals it.
 - A drift that a heal did not end is not healed again until it changes: a heal never loops.
+- **Not while deployments wait for an operator's
+  [approval](/docs/gitops/status-and-lifecycle#awaiting-approval), and not after a rejection.** The
+  job of a rejected deployment is back on its previous version, which the servers report as drift; a
+  heal would submit the rejected version again. A new commit or `gitops sync` ends the hold. A heal that
+  runs is itself never gated: it brings back a version that already ran.
 - A release with no deployed revision can't be healed; the heal fails with
   `the release <ns>/<name> has no deployed revision to restore` and is notified as `failed`.
 
