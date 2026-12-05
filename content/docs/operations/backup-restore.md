@@ -484,7 +484,7 @@ allocations of the restored jobs.
 
 **The nodes of the backup go down** after `failover_heartbeat_ttl` (default 5
 minutes) unless their clients join, and the allocations on them are replaced
-then. A test that waits for this must wait longer than that.
+then. A check that a node is down must wait longer than that.
 
 **A client that survived the loss of the old servers needs a reset.** It saw
 the indexes of the old cluster, above the new cluster's, so it does not
