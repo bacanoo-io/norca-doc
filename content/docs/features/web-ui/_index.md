@@ -57,7 +57,8 @@ policies are edited in a unified HCL/JSON editor. Highlights per feature:
   that nothing of the version is placed) on the deployment page, the Deployments tab of the job and
   the job overview. **Approve** opens the gate; **Reject** asks first, then fails the deployment and
   the job returns to the version that ran before. The buttons appear only with `submit-job` in the
-  namespace. After the decision the panel shows it, the accessor ID of the token and when.
+  namespace. After the decision the panel shows it, who decided (the accessor ID of the token, or
+  `alloc:<allocation ID>` for a workload identity) and when.
 - **Quotas, Admission policies, Scaling, Services, Intentions and rules:** see
   [quotas](/docs/features/quotas), [admission control](/docs/features/admission-control),
   [autoscaler](/docs/features/autoscaler), [service discovery](/docs/features/service-discovery),

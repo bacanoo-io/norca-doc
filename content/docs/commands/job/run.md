@@ -290,7 +290,7 @@ The same for a job with an approval gate (Norca):
 $ norca job run -detach web.norca.hcl
 Job registration successful
 Evaluation ID: c41d8e02-6a3b-1f0e-8d24-9b7c5e3a1f60
-The job has an approval gate: its deployment waits for approval. See "norca job status web" for the deployment to approve with "norca deployment run".
+The version waits for approval: approve its deployment with "norca deployment run <deployment id>" (see "norca job status web").
 ```
 
 Schedule a job which cannot be successfully placed. This results in a scheduling

@@ -70,7 +70,8 @@ sequenceDiagram
 - A drift that a heal did not end is not healed again until it changes: a heal never loops.
 - **Not while deployments wait for an operator's
   [approval](/docs/gitops/status-and-lifecycle#awaiting-approval), not after a rejection (or a
-  superseded deployment), and not while the binding is `Failed` after an approval.** The job is then
+  superseded deployment), and not while the binding is `Failed` after an approval** (as long as
+  that commit is the last failed one). The job is then
   back on another version, which the servers report as drift; a heal would submit the version again.
   A new commit or `gitops sync` ends the hold. A heal that runs is itself never gated: it brings back
   a version that already ran.

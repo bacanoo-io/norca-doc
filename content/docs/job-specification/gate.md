@@ -88,11 +88,15 @@ job **whose every task group has an update strategy** (`max_parallel` above 0,
 which is the default of a service job without an `update` block), so that the
 version creates the deployment it waits at. It is refused, with the reason, in a
 `batch`, `sysbatch` or `system` job, and in a service job with a task group that
-sets `max_parallel = 0`.
+sets `max_parallel = 0`
+(`gate: task group "web" has no update strategy with max_parallel above 0, so its changes would not wait for approval`).
 
 The rule holds for **every gated version**: one whose file has
 `gate { approval = true }`, and also one submitted while the job's current
-version has it, such as [the version that removes the gate](#turning-the-gate-off).
+version has it, such as [the version that removes the gate](#turning-the-gate-off),
+which is refused with `400` (`this version of job "web" waits for approval, as the
+job or its current version has gate { approval = true }; every task group needs
+an update strategy ...`).
 
 **`gate {}` and `approval = false` are no gate** and are accepted in any job.
 
@@ -138,9 +142,10 @@ $ norca job run web.norca.hcl
     Approval Gate = waiting since 2026-12-05T10:02:10+01:00
 ```
 
-**A version that creates no deployment has nothing to hold.** A change that
-needs no allocation of the job to be placed, updated or stopped becomes the
-job's current version at once, as without a gate.
+**A version that creates no deployment has nothing to hold**, for example one
+whose task groups all have `count = 0`: it becomes the job's current version at
+once. It keeps its mark, though, as only an approval clears it: scaling it is
+refused until a new version is submitted.
 
 ## Approving
 
@@ -158,8 +163,9 @@ health checks and `progress_deadline` work as for any job.
 
 - **On a deployment that already runs after its approval** the command does
   nothing (`Deployment "..." was approved before and runs`).
-- **An approved version stays approved.** Scaling its groups to zero and back,
-  or the garbage collection of its deployment, does not gate it again.
+- **An approved version stays approved.** The approval clears the mark of the
+  version (`Gated`), so scaling its groups to zero and back, or the garbage
+  collection of its deployment, does not gate it again.
 - **On a deployment without a gate, or one that has finished,** it is refused.
 
 ## Rejecting
@@ -182,6 +188,9 @@ does it:
 - **when the version right before the rejected one is a stopped version**, the
   job stays stopped.
 
+The job returns only while it is still at the rejected version: a version
+registered in the meantime stays.
+
 The version the job returns to is not gated. The command prints
 `Deployment "..." rejected. The job returned to version <n>.` For a job with
 [ACL policies bound to it](/docs/concepts/workload-identity#changing-a-job-with-associated-policies),
@@ -195,9 +204,11 @@ rejecting needs a token that holds them, as failing any of its deployments does.
   (`deployment "..." waits for approval: approve it with "norca deployment run" or reject it with "norca deployment fail"`).
   In particular `resume` does not open the gate.
 - **`progress_deadline` does not run** before the approval.
-- **Scaling is refused** from the submission on (also before the scheduler has
-  created the deployment), as during any active deployment, and also a scale up
-  that a policy allows during deployments: `job scaling blocked due to active deployment: the deployment waits for approval`.
+- **Scaling is refused** from the submission on, as during any active
+  deployment, and also a scale up that a policy allows during deployments:
+  `job scaling blocked due to active deployment: the deployment waits for approval`
+  (before the scheduler has created the deployment:
+  `... the job version waits for approval`).
   The [built-in autoscaler](/docs/features/autoscaler) holds the group with the
   reason `gate` ("the deployment waits for approval").
 - **A lost or failed allocation is replaced with the job version it ran**, not
@@ -258,9 +269,9 @@ Approving and rejecting need **`submit-job`** in the namespace of the job (the
 CLI reads the deployment with `read-job` too), the same capability that submits
 it. **The gate is an operator's hold, not a separation of duties:** whoever may
 submit a version may also approve it. Every decision records the accessor ID of
-the token that made it (`DecidedBy`; for a request made with a
-[workload identity](/docs/concepts/workload-identity), that identity; empty when
-ACLs are disabled) and its time (`DecidedAt`).
+the token that made it (`DecidedBy`; `alloc:<allocation ID>` for a request made
+with a [workload identity](/docs/concepts/workload-identity); empty when ACLs are
+disabled) and its time (`DecidedAt`).
 
 ## Events
 

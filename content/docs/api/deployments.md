@@ -177,9 +177,9 @@ deployment is `pending` with the description `Deployment is waiting for approval
 - `Gate.Decision` - Empty while the deployment waits, then `approved`
   ([Run Deployment](#run-deployment)) or `rejected`
   ([Fail Deployment](#fail-deployment)).
-- `Gate.DecidedBy` - The accessor ID of the ACL token that decided; for a
-  request made with a workload identity, that identity; empty when ACLs are
-  disabled.
+- `Gate.DecidedBy` - The accessor ID of the ACL token that decided;
+  `alloc:<allocation ID>` for a request made with a workload identity; empty
+  when ACLs are disabled.
 - `Gate.DecidedAt` - When the gate was decided, in nanoseconds since the Unix
   epoch.
 

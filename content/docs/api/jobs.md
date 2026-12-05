@@ -249,6 +249,10 @@ $ curl \
 }
 ```
 
+(Norca) `Gated` in the response is `true` when the registered version waits
+for approval at the [approval gate](/docs/job-specification/gate) of the job
+(for a registration that changes nothing: whether the stored version waits).
+
 ## Parse Job
 
 This endpoint will parse a HCL jobspec and produce the equivalent JSON encoded
@@ -592,10 +596,11 @@ $ curl \
 
 - `Gate` (Norca): The [`gate`](/docs/job-specification/gate) block of the job,
   `{"Approval": true}` for a job with an approval gate; `null` without one.
-- `Gated` (Norca): The server's mark on a stored job version: `true` when the
-  deployment of this version waits for an operator's approval. Only the
-  registration sets it; a value sent with a job is ignored, and the version
-  that a revert, a scaling or an automatic revert writes never has it.
+- `Gated` (Norca): The server's mark on a stored job version: `true` while
+  the version waits for an operator's approval. Only the registration sets it
+  and the approval clears it; a value sent with a job is ignored, and the
+  version that a revert or an automatic revert writes never has it. A rejected
+  version keeps it in the history.
 - `Status`: The job's current state. It can have one of the following values:
   - `pending`: The job is currently waiting on scheduling.
   - `running`: The job has non-terminal allocations.
@@ -1973,7 +1978,8 @@ $ curl \
 This endpoint sets the job's stability. (Norca) For a job with an
 [approval gate](/docs/job-specification/gate), marking a gated version that was
 never approved stable does not let a later submission of its spec pass the gate:
-only a stable version that was never gated or was approved does.
+only a stable version that was never gated or was approved does. A `Stable`
+value sent with a registration is ignored.
 
 | Method | Path                     | Produces           |
 | ------ | ------------------------ | ------------------ |
@@ -2544,7 +2550,8 @@ the scaling policy of the group allows the scale up
 (Norca) **While a version of the job waits for approval** (an
 [approval gate](/docs/job-specification/gate)), from its submission on, every
 scaling is refused with `400`, also a scale up the policy allows during deployments:
-`job scaling blocked due to active deployment: the deployment waits for approval`.
+`job scaling blocked due to active deployment: the deployment waits for approval`
+(`... the job version waits for approval` before the deployment exists).
 
 **Scaling is not a new version of the job:** the count is changed on the
 version that is stored, its `Version` and `JobModifyIndex` stay, no deployment

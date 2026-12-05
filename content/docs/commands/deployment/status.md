@@ -29,7 +29,8 @@ commands that approve or reject it.
 
 (Norca) For a deployment of a gated job version the status shows the `Approval Gate`: `waiting since
 <time>` while it waits, and after the decision `approved` or `rejected` with `Waited Since`,
-`Decided By` (the accessor ID of the token, or the workload identity that decided; `-` when ACLs are disabled) and `Decided At`.
+`Decided By` (the accessor ID of the token, `alloc:<allocation ID>` for a workload identity, `-` when ACLs
+are disabled) and `Decided At`.
 
 When ACLs are enabled, this command requires a token with the 'read-job'
 capability for the deployment's namespace.

@@ -256,8 +256,9 @@ The `Job` object supports the following keys:
   `{}` or `{"Approval": false}` is no gate. See the
   [`gate` block](/docs/job-specification/gate).
 
-- `Gated` (Norca) - Read only: the server's mark on a stored version whose
-  deployment waits for approval. A value sent with a job is ignored.
+- `Gated` (Norca) - Read only: the server's mark on a stored version that
+  waits for approval; the approval clears it. A value sent with a job is
+  ignored.
 
 - `Datacenters` - A list of datacenters in the region which are eligible
   for task placement. **This must be provided, and does not have a default.**
