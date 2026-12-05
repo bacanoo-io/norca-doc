@@ -53,20 +53,22 @@ other regions or other jobs.
   identity) and when are recorded. An approved version stays approved.
   [More](#approving)
 - **Reject** (`norca deployment fail <id>`): `failed`, "Deployment rejected";
-  the job returns to the latest stable version, else to the previous one; a
-  rejected first version stops the job, and so does a rejection right after a
-  stopped version. [More](#rejecting)
+  the job returns to the latest stable version, else to the previous one,
+  never to a version that was never approved; a rejected first version stops
+  the job, and so does a rejection right after a stopped version.
+  [More](#rejecting)
 - **While it waits:** `pause`, `resume` and `promote` are refused (`resume`
   never opens the gate); `progress_deadline` does not run; scaling is refused
-  (from the submission on) and the autoscaler waits; a lost allocation is replaced with the version it
-  ran; a newer submission replaces the waiting version (its deployment is
-  cancelled, and the new version gets its own pending deployment).
-  [More](#while-the-deployment-waits)
+  and the autoscaler waits; a lost allocation is replaced, and a draining node
+  is left, with the version the allocation ran; a newer submission replaces the
+  waiting version (its deployment is cancelled, and the new version gets its
+  own pending deployment). [More](#while-the-deployment-waits)
 - **Not held:** `auto_revert`, `norca job revert` (to any version, also one
   never approved), a Rigger rollback or a deployer heal (any submission whose
   spec equals a stable version that was never gated or was approved),
-  `norca job scale` and the autoscaler, and a version that creates no
-  deployment. [More](#what-is-not-gated)
+  `norca job scale` and the autoscaler, and a version that changes no
+  allocation (count 0 with nothing running), though a scale up of it waits.
+  [More](#what-is-not-gated)
 - **Turning it off:** the version that removes the `gate` block waits too, so it
   must be able to wait; only the versions after it are not gated.
   [More](#turning-the-gate-off)
@@ -96,7 +98,8 @@ The rule holds for **every gated version**: one whose file has
 version has it, such as [the version that removes the gate](#turning-the-gate-off),
 which is refused with `400` (`this version of job "web" waits for approval, as the
 job or its current version has gate { approval = true }; every task group needs
-an update strategy ...`).
+an update strategy ...`). `norca job plan` refuses such a version the same
+way.
 
 **`gate {}` and `approval = false` are no gate** and are accepted in any job.
 
@@ -108,10 +111,13 @@ an update strategy ...`).
 
 ## Submitting a version
 
-1. **`norca job run` registers the version** as for any job. The scheduler
-   creates its deployment in `pending`, with the description
+1. **`norca job run` registers the version** as for any job. When the version
+   would place, update **or stop** allocations, the scheduler creates its
+   deployment in `pending`, with the description
    `Deployment is waiting for approval`, and places, stops and updates nothing
-   for this version. **The previous version keeps running untouched.**
+   for this version. **The previous version keeps running untouched.** So a
+   change to a lower count, also to `count = 0`, waits too, and nothing is
+   stopped before the approval.
 2. **`norca job run` returns once the deployment waits:** the monitor ends with
    the deployment ID and the commands that decide it, with exit code 0.
    `norca job run -detach` prints a hint when the server answers that the
@@ -142,10 +148,12 @@ $ norca job run web.norca.hcl
     Approval Gate = waiting since 2026-12-05T10:02:10+01:00
 ```
 
-**A version that creates no deployment has nothing to hold**, for example one
-whose task groups all have `count = 0`: it becomes the job's current version at
-once. It keeps its mark, though, as only an approval clears it: scaling it is
-refused until a new version is submitted.
+**A version that changes no allocation holds nothing**, for example one whose
+task groups all have `count = 0` while nothing of the job runs: it becomes the
+job's current version once its first evaluation ran. It keeps its mark, as only
+an approval clears it. Scaling it is allowed, and the scaled version keeps the
+mark: **a scale up from 0 waits for approval** like a submitted version, with a
+pending deployment of its own.
 
 ## Approving
 
@@ -183,6 +191,7 @@ does it:
 
 - the latest stable version older than the rejected one;
 - else the version right before it;
+- a version that was never approved (it still carries the mark) is skipped;
 - **a rejected first version** has nothing to return to: nothing of it was
   placed, and the job is stopped;
 - **when the version right before the rejected one is a stopped version**, the
@@ -204,16 +213,17 @@ rejecting needs a token that holds them, as failing any of its deployments does.
   (`deployment "..." waits for approval: approve it with "norca deployment run" or reject it with "norca deployment fail"`).
   In particular `resume` does not open the gate.
 - **`progress_deadline` does not run** before the approval.
-- **Scaling is refused** from the submission on, as during any active
+- **Scaling is refused** while the deployment waits, as during any active
   deployment, and also a scale up that a policy allows during deployments:
-  `job scaling blocked due to active deployment: the deployment waits for approval`
-  (before the scheduler has created the deployment:
-  `... the job version waits for approval`).
+  `job scaling blocked due to active deployment: the deployment waits for approval`.
+  Right after the submission, before the first evaluation of the version ran,
+  it is refused with `... the job version waits for approval`.
   The [built-in autoscaler](/docs/features/autoscaler) holds the group with the
-  reason `gate` ("the deployment waits for approval").
+  reason `gate` ("the deployment waits for approval") while the deployment
+  waits.
 - **A lost or failed allocation is replaced with the job version it ran**, not
-  with the waiting one, and outside the deployment. A migration from a draining
-  node is handled the same way.
+  with the waiting one, and outside the deployment. **The allocations on a
+  draining node migrate** the same way, with the version they run.
 - **A leader change loses nothing:** the gate is part of the deployment in the
   state of the region, and the new leader leaves the deployment waiting until an
   operator decides.
@@ -232,7 +242,7 @@ these versions are not held, although their spec may have the block:
 
 - **The deployment of an [`auto_revert`](/docs/job-specification/update#auto_revert)**
   that brings back the last stable version: a failing job does not wait for an
-  operator.
+  operator. It never goes to a version that was never approved.
 - **[`norca job revert`](/docs/commands/job/revert), to any version:** the
   command is itself the operator's decision. **This includes a version that was
   never approved**, for example one that was rejected: the revert rolls it out
@@ -242,14 +252,16 @@ these versions are not held, although their spec may have the block:
   atomic release operation and the heal of the deployer's GitOps controller each
   bring back a version that already ran. **A version that was never approved,
   for example one that was rejected, is gated again** when its spec is submitted
-  again. Marking a version stable by hand
-  ([`POST /v1/job/:job_id/stable`](/docs/api/jobs#set-job-stability)) does not
-  make a gated version that was never approved count here.
+  again. A version that still waits can't be marked stable by hand
+  ([`POST /v1/job/:job_id/stable`](/docs/api/jobs#set-job-stability)):
+  it becomes stable when its deployment succeeds.
 - **Scaling** with `norca job scale` or by the autoscaler: it is not a new
   version of the job (see
   [scaling and the versions of a job](/docs/features/autoscaler#scaling-and-the-versions-of-a-job)).
-  While a version waits, scaling is refused (above). **An approved version stays
-  approved:** scaling it to zero and back does not gate it again.
+  While a deployment waits, scaling is refused (above). **An approved version
+  stays approved:** scaling it to zero and back does not gate it again. Only a
+  version that is still marked, such as one that [held nothing](#submitting-a-version)
+  at `count = 0`, waits again when it is scaled up.
 
 ## Turning the gate off
 
@@ -291,9 +303,12 @@ decision.
 - **A [GitOps binding](/docs/gitops/status-and-lifecycle#awaiting-approval)**
   whose apply ends at a gate is in the phase `AwaitingApproval`, and `InSync`
   once the deployments succeed.
-- **A [backup restore](/docs/features/backup-restore) into an empty cluster**
-  registers a gated job as a gated first version: nothing of it runs until its
-  deployment is approved, job by job.
+- **A selective [backup restore](/docs/features/backup-restore)** of a gated
+  job into a cluster that does not have it registers it as a gated first
+  version: nothing of it runs until its deployment is approved, job by job.
+  **A full restore and `restore-bootstrap`** bring back the state as it was: an
+  approved version stays approved with the same allocations, and a version that
+  waited still waits, with the same deployment.
 
 ## Requiring a gate
 

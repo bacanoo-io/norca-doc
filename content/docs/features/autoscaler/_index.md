@@ -223,7 +223,9 @@ deployment unless the policy says `up_only`.
 deployment of a job with an [approval gate](/docs/job-specification/gate)
 waits, nothing is scaled, also not up under `up_only`. The policy is held with
 the reason `gate` ("the deployment waits for approval"), and a scale by hand is
-refused. Scaling is never gated itself: it is no new version of the job.
+refused. Scaling is never gated itself: it is no new version of the job. Only a
+version that is still marked for approval and holds nothing (`count = 0`) waits
+again when it is scaled up.
 
 **A scaling holds for the job it was checked on.** If the job is registered or
 scaled again between the check and the write, the scaling is refused (`409`)

@@ -36,8 +36,11 @@ scaling policy of the group sets `scale_during_deployment = "up_only"` and the
 count is raised. (Norca) **While a deployment waits at the
 [approval gate](/docs/job-specification/gate) of the job, every scaling is
 refused**, also a raise: `job scaling blocked due to active deployment: the
-deployment waits for approval` (`... the job version waits for approval` before
-the deployment exists). Scaling itself is never gated.
+deployment waits for approval` (`... the job version waits for approval` right
+after the submission, before the first evaluation of the version ran). An
+approved version is scaled without a gate; a version still marked for approval
+that holds nothing (`count = 0`) can be scaled, and a scale up of it waits for
+approval.
 
 When ACLs are enabled, this command requires a token with the
 `read-job-scaling` and either the `scale-job` or `submit-job` capabilities

@@ -16,7 +16,8 @@ roll back to a stable version.
 `deployment fail` **rejects it**: the deployment fails with the description
 `Deployment rejected`, the decision is recorded in the deployment, and the job
 returns to the version that ran before: the latest stable version older than the
-rejected one, else the version before it. **A job whose first version is
+rejected one, else the version before it, never a version that was never
+approved. **A job whose first version is
 rejected is stopped**; nothing of it was placed. When the version right before
 the rejected one is a stopped version, the job stays stopped.
 

@@ -31,7 +31,7 @@ path. It holds:
 | `windowWait` | When the change window opens, after a run outside it only planned |
 | `paused`, `pauseReason`, `pausedHead` | A pause, why, and the head that ends a pause of a rollback |
 | `awaitingApproval`, `approvalCommit` | The releases whose deployments wait for an operator's [approval](#awaiting-approval) (stack, namespace, release, revision, and the job and ID of each deployment), and the commit whose apply ended at them |
-| `rejectedCommit` | A commit a deployment of which was not approved (rejected, or superseded by a newer version): not run again by itself |
+| `rejectedCommit`, `rejectedReason` | A commit a deployment of which was rejected, or replaced by a newer version (`rejectedReason` `Rejected` or `Superseded`): not run again by itself |
 | `failedApprovalCommit` | A commit a deployment of which failed after its approval: no drift is healed while it is the last failed commit |
 
 ```text
@@ -58,9 +58,10 @@ their revision and phase. The `Webhook:` line appears for every binding with a w
 when none are set), branch filters and tag filters. Other lines appear when they apply: `Paused:`, `Poll:`
 (the last poll failed), `Frozen:`, `Window:` (outside the change window, applies when it opens at ...),
 `Stack:` (each stack of a workbook binding), `Approval:` (a release whose deployments wait for approval:
-`Approval:  apps/web (deployment 3f2a91c4-7b0e-2d51-96c8-1e0f4a6b3d27 of the job web) waits (commit 9b1e47c0d2aa)`), `Rejected:` (a
-commit whose deployment was not approved: `not applied again until a new commit or gitops sync`) and
-`Drifted:`.
+`Approval:  apps/web (deployment 3f2a91c4-7b0e-2d51-96c8-1e0f4a6b3d27 of the job web) waits (commit 9b1e47c0d2aa)`),
+`Rejected:` (a commit whose deployment was rejected: `not applied again until a new commit or gitops sync`),
+`Replaced:` (a commit whose deployment a newer version replaced:
+`replaced by a newer version; not applied again until a new commit or gitops sync`) and `Drifted:`.
 
 ## Phases
 
@@ -79,7 +80,8 @@ stateDiagram-v2
     Failed --> OutOfSync: gitops resume
     Applying --> AwaitingApproval: applied, deployments wait for approval
     AwaitingApproval --> InSync: the deployments succeeded
-    AwaitingApproval --> OutOfSync: a deployment was rejected or superseded
+    AwaitingApproval --> OutOfSync: a deployment was rejected or replaced
+    InSync --> AwaitingApproval: a gate closes after the release was ready
     AwaitingApproval --> Failed: a deployment failed after the approval
 ```
 
@@ -126,21 +128,29 @@ flowchart TD
 - **After a rejection** the binding is `OutOfSync` (`Rejected:`), and **its commit is not run again by
   itself**: a run would submit the same version for approval again. Neither the poll, a webhook nor the
   change window resubmits it; **a new commit or `gitops sync` does**. A deployment that a newer
-  version of the job cancelled before it was approved (`Ready` `False` / `Superseded`) is handled the
-  same way, with the same `rejected` notification; the messages say "was not approved".
+  version of the job replaced, approved or not (`Ready` `False` / `Superseded`, `Replaced:` in
+  `gitops status`), is handled the same way, with the same `rejected` notification; its messages say
+  "was replaced by a newer version", those of a rejection "was not approved".
+- **A gate can close after the release was ready:** a scale up of a version that held nothing
+  (`count = 0`) creates a deployment that waits, and the servers read the release `Unknown` /
+  `AwaitingApproval` again. The drift check of an `InSync` binding notices it and makes the binding
+  `AwaitingApproval` (an `awaiting-approval` notification, no run, no heal).
 - **A deployment that fails after the approval** fails the run, as a failed apply does: `Failed`, not
   retried until a new commit.
-- **No drift is healed** while the deployments wait, after a rejection, or while the binding is
-  `Failed` after an approval (`failedApprovalCommit` is the last failed commit) (the job is back on another version on purpose; a heal would submit
-  the version again). See [drift and heal](/docs/gitops/drift-and-heal).
+- **No drift is healed** while the deployments wait, after a rejection or a replaced deployment, or
+  while the binding is `Failed` after an approval (`failedApprovalCommit` is the last failed commit):
+  the job is back on another version on purpose, and a heal would submit the version again. Before it
+  heals, the drift check reads each drifted release once more; one that a rejection, a newer version
+  or a failure after the approval left drifted goes to the approval check instead. See
+  [drift and heal](/docs/gitops/drift-and-heal).
 - **The stacks of a workbook after a gated stack are applied** in the same run, as the servers apply
   the releases after a gated one within a stack. They see the outputs of the submitted version even
   while its deployments wait, and a rejection does not roll them back: they stay as applied, on the
   outputs of a version that never ran. A stack that must not go ahead of an approval belongs in a
   later commit, pushed once the deployment is approved.
 - **Release tests** (`policy.test`) skip a release that waits.
-- **Notifications:** `awaiting-approval` when a run's own apply ended at a gate, `rejected` after a
-  rejection or a superseded deployment; see [notifications](/docs/gitops/daemon#notifications).
+- **Notifications:** `awaiting-approval` when a run's own apply ended at a gate (or the drift check
+  found a gate that closed), `rejected` after a rejection or a replaced deployment; see [notifications](/docs/gitops/daemon#notifications).
 - **Pending image updates** are settled when the deployments are decided.
 
 ## Retries and Degraded

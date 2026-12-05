@@ -363,8 +363,9 @@ run: the Binding is `Failed` until `max_failures` makes it `Degraded`. A workboo
 [approval](/docs/gitops/status-and-lifecycle#awaiting-approval) is `AwaitingApproval`:** not `Ready` (the
 reason `AwaitingApproval`, the message names the releases and deployments that wait), not `Progressing`, not
 `Degraded`. The status names them in `awaitingApproval`. When the deployments succeed the Binding is `InSync`;
-after a rejection (or a superseded deployment) it is `OutOfSync`, and `rejectedCommit` names the commit, which
-is not applied again until a new commit or a sync request.
+after a rejection, or a deployment a newer version replaced, it is `OutOfSync`: `rejectedCommit` names the
+commit, which is not applied again until a new commit or a sync request, and `rejectedReason` says `Rejected` or
+`Superseded`.
 
 ## What differs from the watcher
 

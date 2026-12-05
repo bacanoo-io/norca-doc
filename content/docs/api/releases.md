@@ -120,7 +120,10 @@ This endpoint reads a release.
   waiting for its deployments, leaves `Ready` `Unknown` with the reason `AwaitingApproval` (the
   message names the deployments and the command that approves them); a read or a drift check then
   moves it to `True` / `Deployed`, `False` / `Rejected`, `False` / `Superseded` (a newer version
-  cancelled the waiting deployment) or `False` / `DeploymentFailed` (failed after the approval). See
+  cancelled the deployment, approved or not) or `False` / `DeploymentFailed` (failed after the
+  approval). A version that holds nothing (`count = 0`) is `True` / `Deployed` with
+  `nothing waits for approval: ...`, and turns back to `Unknown` / `AwaitingApproval` when a scale
+  up of it creates the deployment that waits. See
   [jobs with an approval gate](/docs/rigger/releases#jobs-with-an-approval-gate).
 
 - `Status.LastOperation` - `ID` (the operation's unique ID, set when it starts), `Action`, `Revision`,

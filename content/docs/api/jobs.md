@@ -1976,10 +1976,11 @@ $ curl \
 ## Set Job Stability
 
 This endpoint sets the job's stability. (Norca) For a job with an
-[approval gate](/docs/job-specification/gate), marking a gated version that was
-never approved stable does not let a later submission of its spec pass the gate:
-only a stable version that was never gated or was approved does. A `Stable`
-value sent with a registration is ignored.
+[approval gate](/docs/job-specification/gate), **a version that still waits for
+approval can't be marked stable** (`400`: `version <n> of job "<id>" waits for
+approval: approve its deployment with "norca deployment run"; it becomes stable
+when the deployment succeeds`); marking it unstable is allowed. A `Stable` value
+sent with a registration is ignored.
 
 | Method | Path                     | Produces           |
 | ------ | ------------------------ | ------------------ |
@@ -2547,11 +2548,14 @@ Currently, this endpoint supports scaling the count for a task group.
 the scaling policy of the group allows the scale up
 ([`scale_during_deployment`](/docs/job-specification/scaling#norca-typed-policy)).
 
-(Norca) **While a version of the job waits for approval** (an
-[approval gate](/docs/job-specification/gate)), from its submission on, every
-scaling is refused with `400`, also a scale up the policy allows during deployments:
-`job scaling blocked due to active deployment: the deployment waits for approval`
-(`... the job version waits for approval` before the deployment exists).
+(Norca) **While a deployment of the job waits for approval** (an
+[approval gate](/docs/job-specification/gate)) every scaling is refused with
+`400`, also a scale up the policy allows during deployments:
+`job scaling blocked due to active deployment: the deployment waits for approval`;
+so is a scaling right after a gated version was submitted, before its first
+evaluation ran (`... the job version waits for approval`). A version still
+marked for approval that holds nothing (`count = 0`) can be scaled, and a scale
+up of it waits for approval.
 
 **Scaling is not a new version of the job:** the count is changed on the
 version that is stored, its `Version` and `JobModifyIndex` stay, no deployment

@@ -179,7 +179,8 @@ norca job run -check-index 41 web.norca.hcl
 ```
 
 The line appears for every version that would be gated, also for one that
-removes the `gate` block from a gated job.
+removes the `gate` block from a gated job. A gated version with a task group
+without an update strategy is refused, as by `norca job run`.
 
 Plan a new job that has not been previously submitted:
 
