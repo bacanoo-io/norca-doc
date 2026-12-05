@@ -395,8 +395,12 @@ norca operator backup reject -reason "wrong backup" <restore ID>
 
 The approval takes a pinned pre-restore backup, adds the keys of the backup on
 every server and restores the Raft state; the command waits until it is done.
-The clients then stop the allocations that are not in the backup, and the
-scheduler places the missing ones.
+The leader then reconciles the clients with the restored state: they stop the
+allocations that are not in the backup, the restored allocations their clients
+ended since the backup are replaced by the scheduler, and the running ones keep
+the status their client reports. The record's status description names the
+outcome. If the leader changes during the restore, the new leader finishes the
+reconcile.
 
 ```shell
 norca operator backup restores <restore ID>   # complete, with the pre-restore backup ID
@@ -477,6 +481,36 @@ Start the other servers and join them to the first one (`server_join`, or
 `norca server join`); they replicate the state and the keys from the first
 server. Then start or reconnect the clients; the scheduler places the
 allocations of the restored jobs.
+
+**The nodes of the backup go down** after `failover_heartbeat_ttl` (default 5
+minutes) unless their clients join, and the allocations on them are replaced
+then. A test that waits for this must wait longer than that.
+
+**A client that survived the loss of the old servers needs a reset.** It saw
+the indexes of the old cluster, above the new cluster's, so it does not
+converge by itself. Left running, it gets nothing, not even new work, while its
+heartbeats keep its node ready: work placed on it stays pending. A client
+restarted with its state gets new work but misses the changes to the
+allocations it already runs, so **a plain restart of the agent is not enough**.
+For each such client, in this order:
+
+1. Save the dynamic node metadata: `norca node meta read -json`.
+2. Stop the agent.
+3. Restart the host. Or stop the tasks the agent left running and unmount
+   their alloc directory mounts; external driver plugins lose their reattach
+   state.
+4. Remove the client state: `client.state_dir`, by default
+   `<data_dir>/client`, which holds `state` or `state.db`. Keep `client-id`
+   and `secret-id` in it: they are the identity of the node in the restored
+   state.
+5. Remove the alloc directory: `client.alloc_dir`, by default
+   `<data_dir>/alloc`.
+6. Point the agent at the new servers and start it.
+7. Apply the saved metadata again: `norca node meta apply`.
+
+The client then runs the restored allocations of its node and follows the new
+cluster from then on. A node that registers again under a new ID instead is
+marked down after `failover_heartbeat_ttl`, and its allocations are replaced.
 
 {{% /steps %}}
 

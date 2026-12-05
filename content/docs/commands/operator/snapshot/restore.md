@@ -27,6 +27,13 @@ To restore a snapshot from the file "backup.snap":
 $ norca operator snapshot restore backup.snap
 ```
 
+After the restore, the leader reconciles the clients of the cluster with the
+restored state: allocations that are not in the snapshot are stopped, restored
+allocations their clients ended since the snapshot are replaced, running ones
+keep the status their client reports, and blocked reads of allocations and
+Variables return. A new leader finishes the reconcile if the leadership changes
+during the restore.
+
 ## Usage
 
 ```plaintext

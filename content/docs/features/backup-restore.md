@@ -254,6 +254,35 @@ longer replicated there). A restore of the authoritative region does not roll
 the replicas back to a lower version: they keep their newer version until the
 secret is written again there.
 
+#### What the clients do afterwards
+
+After a full restore, and after an
+[operator snapshot restore](/docs/commands/operator/snapshot/restore), the
+leader reconciles the clients of the cluster with the restored state in one
+Raft entry. The clients converge without a change:
+
+- **Allocations that are not in the restored state are stopped.** They were
+  started after the backup.
+- **Restored allocations that their clients ended since the backup** are
+  marked as ended, or lost when the server had stopped them or they were
+  garbage collected, and the scheduler replaces them. A completed batch
+  allocation does not run again.
+- **Running allocations keep the status their client reports.** The desired
+  state and the job version are the restored ones, and the client pulls them.
+- **Blocking reads return.** A blocked query on allocations or on a Variable
+  answers at once with the restored value, or with "not found" for a Variable
+  the backup does not have. The service registrations of the allocations that
+  no longer run are removed.
+- **A new leader finishes the reconcile** when the leadership changes during
+  the restore.
+
+Every client pulls its allocations once after a restore, and the changes reach
+the event stream as `BackupRestoreReconciled`. If all servers restart between
+the restore and the reconcile, the reconcile only makes the clients pull the
+restored state: allocations not in it are removed by the clients, but the
+allocations their clients ended since the backup are not marked. The restore
+record states the outcome in its status description.
+
 ### Building a new cluster from a backup
 
 [`operator backup restore-bootstrap`](/docs/commands/operator/backup/restore-bootstrap)
@@ -262,6 +291,17 @@ It reads the backup from the store with the administrator's S3 credentials,
 or from a folder copied from a directory destination, decrypts it locally, restores the root keys, then the Raft state, and re-wraps
 the key of the secret store with the seal of the new server. The other new
 servers then join and replicate state and keys from the first one.
+
+**The nodes of the backup go down** after `failover_heartbeat_ttl` (default 5
+minutes) unless their clients join the new cluster, and the allocations on them
+are replaced then. **Clients that survived the loss of the old servers do not
+converge by themselves**: they saw the indexes of the old cluster, above the
+new cluster's. Left running, such a client gets nothing, not even new work,
+while its heartbeats keep its node ready; restarted with its state, it misses
+the changes to the allocations it already runs. A plain restart of the agent
+is not enough. The
+[runbook](/docs/operations/backup-restore#join-the-other-servers-and-the-clients)
+has the procedure.
 
 ```mermaid
 flowchart TB

@@ -339,6 +339,12 @@ previews and requests a full restore of the region.
 The response has the fields `Restore` (the restore record, `null` for a dry
 run), `Results` (one per item) and `Preview` (the effect of a full restore).
 
+After a full restore, the leader reconciles the clients with the restored
+state: allocations that are not in the backup are stopped, restored allocations
+their clients ended since the backup are replaced, and the running ones keep
+the status their client reports. The `StatusDescription` of the restore record
+names the outcome, for example the number of allocations stopped and replaced.
+
 ## List Restores
 
 | Method | Path                            | Produces           |

@@ -48,6 +48,37 @@ references of the jobs are not rewritten. **The cluster must be new: one server
 and no jobs, unless `-force` is given.** A backup taken by a newer Norca version
 than the one of the server is refused.
 
+The nodes of the backup go down after `failover_heartbeat_ttl` (default 5
+minutes) unless their clients join the new cluster, and the allocations on
+them are replaced then.
+
+## Clients that survived the old servers
+
+Clients that survived the loss of the old servers do not converge to the new
+cluster by themselves: they saw the indexes of the old cluster, above the new
+cluster's. Left running, such a client gets nothing, not even new work, while
+its heartbeats keep its node ready; restarted with its state, it misses the
+changes to the allocations it already runs. A plain restart is not enough. For
+each one, in this order:
+
+1. Save the dynamic node metadata: `norca node meta read -json`.
+2. Stop the agent.
+3. Restart the host. Or stop the tasks the agent left running and unmount
+   their alloc directory mounts; external driver plugins lose their reattach
+   state.
+4. Remove the client state: `client.state_dir`, by default
+   `<data_dir>/client`, which holds `state` or `state.db`. Keep `client-id`
+   and `secret-id` in it: they are the identity of the node in the restored
+   state.
+5. Remove the alloc directory: `client.alloc_dir`, by default
+   `<data_dir>/alloc`.
+6. Point the agent at the new servers and start it.
+7. Apply the saved metadata again: `norca node meta apply`.
+
+The client then runs the restored allocations of its node and follows the new
+cluster from then on. A node that registers again under a new ID instead is
+marked down after `failover_heartbeat_ttl`, and its allocations are replaced.
+
 ## Usage
 
 ```plaintext
