@@ -25,6 +25,54 @@ the NATS cluster) and needs the addresses only to find its first peers. A task t
 catalog while it runs reads it with a [template](/docs/features/service-discovery/catalog) (`nomadService`)
 or the DNS instead.
 
+## Lookup or template?
+
+Both read the native catalog. The difference is **when** they read it and **what happens next**:
+
+| | **Template** (`nomadService`) | **Service lookup** |
+| --- | --- | --- |
+| **When it reads** | Watches the catalog while the task runs | Once, before each start of the task |
+| **After a change** | Renders again and follows its `change_mode` (restart, signal, script or nothing) | Nothing: the values stay frozen until the task starts again |
+| **Waits for instances** | No: it renders what the catalog holds, an empty list included | Yes: the task stays pending until `min` healthy instances are there |
+| **Too few instances** | The task starts with a short or empty list | `Service` events while it waits; after `timeout` the start fails and the restart policy decides |
+| **Which instances** | Every instance, unless the client sets `default_healthy_only` or the query asks for healthy ones | Healthy instances only |
+| **Where the value goes** | A file, or the environment with `env = true` | `env`, `args` and the driver `config`, directly |
+| **Format** | Anything a Go template can write | `ip:port` joined with `separator`, with an optional `scheme://` |
+
+**Use a lookup** when the task needs the addresses once, at its start, and must not start with half of
+them: peer bootstrap (`exclude_self = true`, `min` = the other members), or a client that takes a list
+of servers and then follows the cluster itself (Redis Sentinel, NATS, Kafka seed brokers). A change of
+the topology does not restart the task.
+
+**Use a template** when the task must follow the catalog while it runs and has no discovery of its
+own: an upstream list in a proxy's configuration that a reload signal picks up, or a configuration file
+where the addresses are one part among many.
+
+**Use both** when a configuration file needs the addresses but the task must not start without them:
+the lookup fills an environment variable, and the template writes it into the file.
+
+```hcl
+service_lookup "sentinels" {
+  service = "cache-sentinel"
+  min     = 3
+}
+
+env {
+  REDIS_SENTINELS = "${service.sentinels.addresses}"
+}
+
+template {
+  data        = "sentinels {{ env \"REDIS_SENTINELS\" }}\n"
+  destination = "local/app.conf"
+}
+```
+
+The lookup finishes before the template renders, so the file is written only once three sentinels are
+healthy, and it does not change while the task runs.
+
+**In short:** if the addresses must change while the task runs, use a template; if they are needed
+once, but all of them, use a lookup.
+
 ## The `service_lookup` block
 
 A [`service_lookup`](/docs/job-specification/service_lookup) block belongs to a task. Its label is the
