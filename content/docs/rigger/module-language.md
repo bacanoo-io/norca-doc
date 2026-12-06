@@ -150,6 +150,12 @@ letter or `_`.
 the type. Values are converted to the type: a value that can't be is refused with
 "`var.<name> must be a <type>`".
 
+**`type = service_ref`** (the keyword alone; `list(service_ref)` is not supported) takes the value of
+[`service_ref()`](/docs/rigger/expressions-and-functions#service-lookups): a reference to a service of
+the native catalog, which another module gives in an output or the stack builds. The module passes it to
+`service_address()` or `service_addresses()`, and the task that looks it up waits for its `min`
+healthy instances in its `datacenters`.
+
 **`sensitive = true`** marks the value: it is shown as `(sensitive)`, it can only become an item of a
 Variable resource (where it is a secret item, never stored in a revision), the `oidc_client_secret` of
 an auth method or a value of the `secrets` of a CSI volume, and the form shows a password field. The default of a sensitive variable is never shown by `rigger show`.

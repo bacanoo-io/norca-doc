@@ -48,6 +48,7 @@ module's own files.
 | Files of the module | `file(path)`, `templatefile(path, vars)` |
 | Images | `image_ref(image, digest)` |
 | Run time | `runtime`, `runtime_env`, `secret_ref`, `variable_ref`, `service_address`, `service_addresses` |
+| Service references | `service_ref(name, options)` |
 
 Notes:
 
@@ -147,8 +148,8 @@ return a placeholder that the job decoder writes for where it lands:
 | `runtime_env("<NAME>")` | An environment variable of the task: `runtime_env("NORCA_TASK_DIR")`, `runtime_env("NORCA_ADDR_metrics")`. | Job attributes and templates |
 | `secret_ref(path, item, { quote, trim })` | An item of a secret of the built-in secret store. The task fails when the secret has no such item. | Templates only |
 | `variable_ref(path, item, { quote, trim })` | An item of a Norca Variable. | Templates only |
-| `service_address(name, { scheme, port })` | The address of one instance of a service of the native catalog, `host:port` (`port = false`: the host alone; `scheme = "nats"`: `nats://host:port`). | Templates only |
-| `service_addresses(name, { scheme, exclude_self })` | The addresses of all instances, as a list (`exclude_self = true` leaves out the task's own allocation). | Templates only, in an encoder or a string |
+| `service_address(service, { scheme, port, min, datacenters, namespace, tag, timeout })` | The address of one instance of a service of the native catalog, `host:port` (`port = false`: the host alone; `scheme = "nats"`: `nats://host:port`). `service` is a name or a [`service_ref`](#service-lookups). | A task template, or a task's `env`, `args` and `config` |
+| `service_addresses(service, { scheme, exclude_self, min, datacenters, namespace, tag, timeout })` | The addresses of all instances, as a list (`exclude_self = true` leaves out the task's own allocation). | A task template, in an encoder or a string; or a task's `env`, `args` and `config`, [joined](#service-lookups) into one string |
 
 Options:
 
@@ -167,7 +168,96 @@ Options:
   them.
 
 A reference that only a template can resolve, written outside one, is an error of the job ("can be
-used only in the data of a task template").
+used only in the data of a task template"). `service_address()` and `service_addresses()` are also
+resolved in a task's `env`, `args` and `config`; elsewhere they are refused ("can be used only in a
+task's env, args and config, or a task template").
+
+### Service lookups
+
+`service_address()` and `service_addresses()` land in one of two places, and the place decides what
+they may do:
+
+- **In a task template** they read the catalog when the template renders, as `nomadService` does:
+  no minimum, no datacenter filter, no tag and no wait. `min`, `datacenters`, `tag` and `timeout` are
+  **refused there**. A `namespace` other than the job's is refused too (a `service_ref` carries its
+  namespace; one equal to the job's is fine).
+- **In a job attribute** (a task's `env`, `args` or `config`) the job decoder writes a
+  [`service_lookup`](/docs/job-specification/service_lookup) block on that task and puts the reference
+  `${service.<label>.addresses}` (or `.address`) in the attribute. The client resolves it **once, when the
+  task starts**, and waits for `min` healthy instances (default 1, up to 5 minutes). The result is
+  frozen afterwards: a service with discovery of its own handles later changes. Two calls with the
+  same options in one task share one block. See [Service lookups](/docs/features/service-discovery/lookups).
+
+The options of both functions, besides `scheme` and the function's own (`port`, `exclude_self`):
+
+| Option | Meaning |
+| --- | --- |
+| `min` | The number of healthy instances to wait for: a whole number of 1 or more. |
+| `datacenters` | A list of names: only the instances in these datacenters. |
+| `namespace` | The namespace of the service. |
+| `tag` | Only the instances that carry the tag. |
+| `timeout` | How long the task waits, as a duration: `"5m"`. |
+
+**In a job attribute the addresses are one string**, so a list is joined first:
+
+- `join(",", service_addresses(...))` sets the separator of the lookup (default `","`).
+  `join("", ...)` is an error, and so is a separator that is a runtime value.
+- A list that is one item among others, such as `concat(["--peers"], service_addresses(x))`, is refused
+  with "join them first".
+- `args = ["--peers", service_addresses(x)]` gives one argument that holds all the addresses.
+- `env { A = service_addresses(x) }` without `join` fails with the type error of `env` (a string is
+  expected); use `join()` or `service_address()`.
+- A `service_ref` of another region is refused in a job attribute: a lookup stays in its region.
+
+```hcl
+env {
+  NATS_SERVERS = join(",", service_addresses(var.nats_servers, { scheme = "nats" }))
+}
+```
+
+**`service_ref(name, { min, datacenters, shared })`** names a service of the native catalog in the
+namespace and region of the module that calls it, and returns a plain object:
+
+```hcl
+output "service" {
+  value = service_ref(local.job, { min = 2, datacenters = ["dc-1"] })
+}
+```
+
+| Attribute | Default | Meaning |
+| --- | --- | --- |
+| `service` | the name | The service name. |
+| `namespace` | the module's namespace | Set by the function. |
+| `region` | the module's region | Set by the function. |
+| `min` | `1` | The minimum a lookup of it waits for. |
+| `datacenters` | `[]` | The datacenters a lookup of it filters by. |
+| `shared` | `false` | `true` turns off the [name check](#plan-checks-of-service-references) for a name that several releases register on purpose. |
+
+A module gives a `service_ref` in an output and another takes it in a variable of
+[`type = service_ref`](/docs/rigger/module-language); the consumer passes it to
+`service_address()` or `service_addresses()` as the first argument. The task that looks it up gets the
+reference's `min` and `datacenters`, and **an option in the call wins over the reference**. As the
+reference is data, it crosses modules and revisions.
+
+#### Plan checks of service references
+
+With a cluster connection, a plan checks the services of the rendered jobs (offline the checks are
+skipped):
+
+- **`No such service`** (error): a `service_ref()` in an output names a service that no job of the module
+  registers natively in the reference's namespace.
+- **`Service name taken`** (error): unless `shared = true`, another release registers the same name
+  natively in that namespace, whether another release of the plan or one in the cluster. A job that no
+  release owns is a warning. So is a release that the plan removes: renaming a service leaves the old
+  release registering the old name until an apply with `--prune`.
+- **`Datacenters apart`** (warning): a job looks up a service that the plan registers, and runs in no
+  datacenter where the service runs; with a `datacenters` filter, the filter names none of them.
+  Patterns are not compared.
+
+A module that gives in an output a reference it was *given* is not checked again: the checks are those of
+the module the reference came from. A reference built in a stack, as in the
+[stack example](/docs/rigger/writing-a-stack#wiring-a-service-between-releases), is not checked, and a
+typo in it shows at task start as a lookup timeout.
 
 ### Runtime values are not read
 

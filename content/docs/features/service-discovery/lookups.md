@@ -1,0 +1,267 @@
+---
+title: "Service lookups"
+weight: 7
+description: "A task waits at its start for the healthy instances of a service of the built-in catalog and reads their addresses from its environment, arguments and driver configuration."
+---
+
+## What and why
+
+A **service lookup** makes a task wait until a service of the [native catalog](/docs/features/service-discovery/catalog)
+has enough healthy instances, and gives the task their addresses **before it starts**. The task reads
+them from its `env`, its `args` or its driver `config`, like any other value, with no template and no
+client library.
+
+Use it when a task needs the addresses of other instances at its first moment:
+
+- **Peer bootstrap**: the members of a clustered service (a NATS cluster, an etcd or Redis Sentinel
+  group) need the routes of their peers to form the cluster.
+- **A client of a clustered service**: an application that takes a list of servers (`REDIS_SENTINELS`,
+  `NATS_SERVERS`) and should not start before a quorum of them is up.
+
+**The values are frozen at the start.** The addresses are read once for each start of the task and
+stay as they are while it runs; a restart reads them again and may get other addresses. This suits a
+service that has discovery of its own (a cluster protocol, a client library that follows Sentinel or
+the NATS cluster) and needs the addresses only to find its first peers. A task that must follow the
+catalog while it runs reads it with a [template](/docs/features/service-discovery/catalog) (`nomadService`)
+or the DNS instead.
+
+## The `service_lookup` block
+
+A [`service_lookup`](/docs/job-specification/service_lookup) block belongs to a task. Its label is the
+name that the references use:
+
+```hcl
+task "app" {
+  driver = "docker"
+
+  service_lookup "sentinels" {
+    service     = "cache-sentinel"
+    datacenters = ["dc-1"]
+    min         = 3
+    timeout     = "5m"
+  }
+
+  env {
+    REDIS_SENTINELS = "${service.sentinels.addresses}"
+  }
+
+  config {
+    image = "example/app:1.0"
+  }
+}
+```
+
+Before the task starts, the client reads the service `cache-sentinel` with the task's identity and waits
+until three healthy instances are in `dc-1`. Then it starts the task with
+`REDIS_SENTINELS=10.0.1.5:24811,10.0.1.6:21907,10.0.1.7:30122`.
+
+| Attribute | Default | Meaning |
+| --- | --- | --- |
+| `service` | required | The name of the service in the catalog. |
+| `namespace` | the namespace of the job | The namespace of the service. |
+| `datacenters` | all datacenters of the region | Only the instances in these datacenters count. |
+| `tag` | none | Only the instances that carry this tag count. |
+| `min` | `1` | The number of healthy instances to wait for; at least 1. |
+| `timeout` | `"5m"` | How long the task waits for `min` instances; positive. |
+| `exclude_self` | `false` | Leaves out the instances of the task's own allocation. |
+| `scheme` | none | Put in front of every address: `scheme = "redis"` gives `redis://host:port`. |
+| `port` | `true` | `false` writes the host alone, without the port. |
+| `separator` | `","` | Joins the addresses of `addresses`; must not be empty. |
+
+Only **healthy** instances are counted, in the namespace and region of the job. A lookup stays in its
+region.
+
+### The references
+
+A lookup gives three values, named by the label of the block:
+
+| Reference | Value |
+| --- | --- |
+| `${service.<label>.addresses}` | Every selected instance, formatted, in [topology order](#datacenters-and-order), joined with `separator`. |
+| `${service.<label>.address}` | The first of them. |
+| `${service.<label>.count}` | The number of selected instances. |
+
+**Where a reference may appear:** in the `env` of the task and in its driver `config`, which includes
+`args`. A reference may sit in the middle of a longer string (`"redis://${service.cache.address}/0"`).
+
+**Where it may not:**
+
+- **A template cannot use a reference**: a `${service.}` reference in a template's data is refused when
+  the job is registered. A template reads the environment of the task, which already holds the
+  resolved value: write `env { SENTINELS = "${service.sentinels.addresses}" }` and read
+  `{{ env "SENTINELS" }}` in the template. The lookup also finishes before the task's `template`
+  blocks render.
+- **The job's meta, a group's meta and the fields of a `service` and its `check` blocks** cannot read
+  a lookup: it exists only inside the task that declares it.
+- A reference needs a lookup of the **same task**. A reference to an unknown label, a malformed
+  reference such as `${service.cache}`, or an unknown attribute is refused at validation.
+
+Every selected instance is in `addresses`, not only the first `min` of them. The values are not exported
+into the process environment under their own names; they exist as the text you put them into.
+
+## Datacenters and order
+
+Without `datacenters` a lookup takes the healthy instances of **the whole region**; with it, only the
+instances in those datacenters. The instances come in the order of
+[topology-aware routing](/docs/features/service-discovery/topology): the same preference that the
+DNS applies, from the datacenter of the task, according to the [`discovery`](/docs/job-specification/discovery)
+block of the service. With `discovery { prefer = "datacenter" }` the instances of the task's own datacenter
+come first.
+
+Two independent installations of a service in one region (for example one Redis in `dc-1` and an
+unrelated one in `dc-2`) must have **different service names**: the catalog of a region is shared by its
+datacenters, and a lookup would mix the instances of both. One logical service spread over datacenters
+keeps one name.
+
+## `exclude_self`
+
+`exclude_self = true` leaves out the instances that belong to the task's own allocation. `min` counts the
+instances that are left. It is for a cluster whose members look for the **other** members:
+
+```hcl
+service_lookup "peers" {
+  service      = "kv-cluster"
+  exclude_self = true
+  min          = 2
+}
+```
+
+## A lookup of the job's own service: peer bootstrap
+
+A group can wait for the instances of its own service, so that the members of a cluster find each other.
+There is one rule: **a lookup can only be met if the service registers before the task runs.**
+
+- A service of a **task**, and a **group service with checks**, become healthy only after the tasks run
+  (the checks need them). Every member would wait for the others, and none would start.
+- A **group service without checks** is registered with the group's network and can be met by the tasks
+  of the group. **It is the supported pattern.**
+
+```hcl
+group "kv" {
+  count = 3
+
+  network {
+    port "cluster" {}
+  }
+
+  # No check: the instance is in the catalog as soon as the allocation exists.
+  service {
+    name     = "kv-cluster"
+    port     = "cluster"
+    provider = "nomad"
+  }
+
+  task "kv" {
+    driver = "docker"
+
+    service_lookup "peers" {
+      service      = "kv-cluster"
+      exclude_self = true
+      min          = 2
+      scheme       = "kv-route"
+    }
+
+    env {
+      KV_ROUTES = "${service.peers.addresses}"
+    }
+
+    config {
+      image = "example/kv:1.0"
+    }
+  }
+}
+```
+
+With `count = 3` every member waits for the two others. Because the group service has no check, the
+instances do not wait for their tasks to become healthy, so the members can start together.
+
+**Validation refuses a lookup that can never be met.** For a service of the job's own namespace that the
+same group registers in a task or in a group service with checks, registering the job fails with:
+
+```text
+service_lookup "peers" of task "kv" waits for service "kv-cluster", which group "kv" registers in a task
+or in a group service with checks, so it can never be met; only a group service without checks can be
+waited for by its own group
+```
+
+A lookup of a service of another job is not checked this way; a lookup of a service that never appears
+simply times out.
+
+## Events and timeouts
+
+While a task waits, it shows task events of the type `Service`, at most one every 30 seconds, naming
+every unmet lookup:
+
+```text
+Service    waiting for cache-sentinel: 1 of 3 healthy (dc-1)
+```
+
+The text is `waiting for <service>: <n> of <min> healthy`, with the datacenter filter in parentheses and the
+last error of the catalog read after `; `, the lookups joined with `; `.
+
+If the lookup has fewer than `min` instances when its `timeout` passes, the start fails with a `Task hook
+failed` event:
+
+```text
+Task hook failed    cache-sentinel: 1 of 3 healthy within 5m
+```
+
+**The error is recoverable**, so the task's [`restart`](/docs/job-specification/restart) policy decides
+what follows: the task starts again and resolves again, until the policy gives up and the allocation
+follows its [`reschedule`](/docs/job-specification/reschedule) policy. A service that never existed (a
+typo in a hand-written job) fails the same way, after the timeout.
+
+| Case | Result |
+| --- | --- |
+| Fewer than `min` healthy instances within `timeout` | `Task hook failed` event; the restart policy retries |
+| An instance becomes unhealthy after the start | Nothing; the value is frozen |
+| The servers are unreachable while waiting | The client keeps trying until `timeout` |
+| The task restarts | The lookup runs again and may give other addresses |
+| The client restarts while the task runs | The task keeps running with its saved values and does not wait |
+| The identity may not read the namespace | The lookup fails at once with the ACL error, with no wait |
+
+## ACL
+
+The lookup reads the catalog with the **workload identity** of the task, the same ACL rule as the
+[Task API](/docs/features/service-discovery/catalog): a task can read the services of its own namespace
+without any policy. To look up a service in **another namespace**, a policy bound to the job needs
+`read-job` in that namespace. Without it the lookup fails at once with the
+permission error; the restart policy then decides what follows, and the wait does not run to the
+timeout.
+
+## Jobspec functions
+
+In an HCL job file, two functions write the block for you. They can be used in a task's `env`, `args`
+and `config`; each call adds a `service_lookup` block to the task with a generated label (`svc-` and six
+hexadecimal characters of its content) and returns the reference:
+
+```hcl
+task "app" {
+  driver = "docker"
+
+  env {
+    NATS_URL     = service_address("nats", { scheme = "nats", timeout = "2m" })
+    NATS_SERVERS = service_addresses("nats", { min = 3 })
+  }
+}
+```
+
+| Function | Returns |
+| --- | --- |
+| `service_addresses(name, options)` | `${service.<label>.addresses}` of a generated lookup |
+| `service_address(name, options)` | `${service.<label>.address}` of a generated lookup |
+
+The first argument is the name of the service; `options` is an optional object with the attributes of the
+block: `namespace`, `datacenters`, `tag`, `min`, `timeout`, `exclude_self`, `scheme`, `port` and
+`separator`. `timeout` is a duration string (`"2m"`). Two calls with the same options in one task share one
+block. An unknown option, or a value of the wrong type, is an error that names the option.
+
+The functions work only in the places a reference can appear. In any other attribute of the job (for
+example `meta` or a service) the job is refused:
+
+```text
+service_addresses() can be used only in a task's env, args and config: found in ...
+```
+
+In [Rigger](/docs/rigger/expressions-and-functions#runtime-references) the same functions take more options
+and a `service_ref`; in a template they stay the catalog read of `nomadService`.

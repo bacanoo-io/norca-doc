@@ -97,6 +97,10 @@ job "docs" {
   (Norca) Grants the task's workload identity read access to matching secret paths
   of the built-in secret store. Can be repeated.
 
+- `service_lookup` <code>([service_lookup](/docs/job-specification/service_lookup): nil)</code> -
+  (Norca) Makes the task wait, before it starts, for the healthy instances of a service of the built-in
+  catalog and gives it their addresses as `${service.<label>.addresses}`. Can be repeated.
+
 - `service` <code>([Service][]: nil)</code> - Specifies integrations with Norca
   or Consul for service discovery. Norca automatically registers when a task
   is started and de-registers it when the task dies.

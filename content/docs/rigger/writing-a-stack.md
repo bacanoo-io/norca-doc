@@ -187,6 +187,41 @@ variable "database" {
 }
 ```
 
+## Wiring a service between releases
+
+A release that looks up a service another release registers takes it as a **`service_ref`**. The
+producing module gives the reference in an output (`value = service_ref(local.job, { min = 2 })`), or the
+stack builds one from the output that holds the service name:
+
+```hcl {filename="stack.hcl"}
+module "shop-api" {
+  source = "./modules/shop-api"
+
+  values = {
+    # The API waits for two healthy NATS servers when its task starts.
+    nats_servers = service_ref(module.nats.service, { min = 2 })
+  }
+}
+```
+
+```hcl {filename="modules/shop-api/variables.hcl"}
+variable "nats_servers" {
+  type = service_ref
+}
+```
+
+```hcl {filename="modules/shop-api/api.norca.hcl"}
+env {
+  NATS_SERVERS = join(",", service_addresses(var.nats_servers, { scheme = "nats" }))
+}
+```
+
+The task is started only when the servers are healthy; see
+[Service lookups](/docs/features/service-discovery/lookups). The plan
+[checks](/docs/rigger/expressions-and-functions#plan-checks-of-service-references) a reference that the
+producing module gives in an output. **A reference built in the stack, as above, is not checked**, and a
+typo in it shows at task start as a lookup timeout.
+
 ## References set the order
 
 **A release that reads `module.<name>.<output>` is installed after that release is ready.** With the

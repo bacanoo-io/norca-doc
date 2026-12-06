@@ -203,6 +203,24 @@ for a machine. An apply on the servers keeps its full log with its operation:
 : `secret_ref`, `variable_ref`, `service_address` or `service_addresses` outside a template. Move it into
   the `data` of a `template` block.
 
+**`...: can be used only in a task's env, args and config, or a task template`**
+: `service_address()` or `service_addresses()` outside the places a lookup can be read: for example in a
+  `meta` or in a service. Move it into the `env`, `args` or `config` of a task, or into a template.
+
+**`in a job attribute the addresses are one string; join them first, e.g. join(",", service_addresses(...))`**
+: `service_addresses()` is an item of a list in a task attribute, where the client gives the addresses as
+  one string. Join them: `join(",", service_addresses(x))`.
+
+**`No such service`**, **`Service name taken`** (errors), **`Datacenters apart`** (warning)
+: The plan's [checks of service references](/docs/rigger/expressions-and-functions#plan-checks-of-service-references).
+  The first: a `service_ref()` in an output names a service that no job of the module registers. The
+  second: another release registers the same name; give each installation its own name, or mark the
+  reference `shared = true` if it is meant. The third: the job that looks up the service runs in no
+  datacenter of the service.
+
+**`the service_ref is of region "...", the job runs in "..."; a lookup reads only its own region`**
+: A `service_ref` of another region was used in a job attribute.
+
 **`runtime_env("X") is known only when the task runs, so == can't read it at install time; ...`**
 : The module compares a runtime value, or gives it to a function that reads its text. It can only go
   as it is into a string, a list, a map or an encoder. See

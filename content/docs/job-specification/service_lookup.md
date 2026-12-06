@@ -1,0 +1,118 @@
+---
+title: "service_lookup Block"
+linkTitle: "service_lookup"
+description: "The \"service_lookup\" block makes a task wait for the healthy instances of a service of the built-in catalog and gives it their addresses (Norca)."
+---
+
+**Placement:**
+
+- `job -> group -> task -> service_lookup`
+
+The `service_lookup` block (Norca) makes a task wait, before it starts, until a service of the built-in
+catalog has enough healthy instances, and gives the task their addresses as `${service.<label>.addresses}`,
+`${service.<label>.address}` and `${service.<label>.count}` in its `env` and driver `config` (`args`
+too). **The values are read once for each start of the task and stay as they are while it runs.** The block
+can be repeated; the label names the lookup within the task. See
+[Service lookups](/docs/features/service-discovery/lookups) for the full description.
+
+```hcl
+task "app" {
+  service_lookup "sentinels" {
+    service     = "cache-sentinel"
+    datacenters = ["dc-1"]
+    min         = 3
+    timeout     = "5m"
+  }
+
+  env {
+    REDIS_SENTINELS = "${service.sentinels.addresses}"
+  }
+}
+```
+
+## `service_lookup` Parameters
+
+- `service` `(string: <required>)` - The name of the service in the catalog.
+
+- `namespace` `(string: "")` - The namespace of the service. Empty is the namespace of the job. Reading
+  another namespace needs `read-job` there.
+
+- `datacenters` `(array<string>: [])` - Only the instances in these datacenters count. Empty is every
+  datacenter of the region.
+
+- `tag` `(string: "")` - Only the instances that carry the tag count.
+
+- `min` `(int: 1)` - The number of healthy instances to wait for; at least 1.
+
+- `timeout` `(string: "5m")` - How long the task waits for `min` instances; must be positive. When it
+  passes, the start fails with a recoverable `Task hook failed` event
+  (`<service>: <n> of <min> healthy within <timeout>`) and the task's
+  [`restart`](/docs/job-specification/restart) policy decides what follows.
+
+- `exclude_self` `(bool: false)` - Leaves out the instances of the task's own allocation; `min` counts the
+  instances that are left.
+
+- `scheme` `(string: "")` - Put in front of every address: `scheme = "redis"` gives `redis://host:port`.
+
+- `port` `(bool: true)` - `false` writes the host alone, without the port. An IPv6 host is written in
+  brackets when the port is added.
+
+- `separator` `(string: ",")` - Joins the addresses of `addresses`; must not be empty.
+
+## References
+
+| Reference | Value |
+| --- | --- |
+| `${service.<label>.addresses}` | Every selected instance, formatted, in the order of [topology-aware routing](/docs/features/service-discovery/topology), joined with `separator`. |
+| `${service.<label>.address}` | The first of them. |
+| `${service.<label>.count}` | The number of selected instances. |
+
+A reference is allowed in the `env` of the task and in its driver `config`, including `args`. **It is
+refused in a `template` block** (the template reads the task's environment, which holds the resolved
+value), in job and group `meta`, and in services and checks. A reference to a label the task does not
+have, a malformed reference and an unknown attribute are refused when the job is registered.
+
+## `service_lookup` Examples
+
+### Peer bootstrap with a group service without checks
+
+A lookup of a service of the task's own group can be met only when that service has no checks:
+
+```hcl
+group "kv" {
+  count = 3
+
+  network {
+    port "cluster" {}
+  }
+
+  service {
+    name     = "kv-cluster"
+    port     = "cluster"
+    provider = "nomad"
+  }
+
+  task "kv" {
+    service_lookup "peers" {
+      service      = "kv-cluster"
+      exclude_self = true
+      min          = 2
+    }
+
+    env {
+      KV_ROUTES = "${service.peers.addresses}"
+    }
+  }
+}
+```
+
+### Functions in HCL job files
+
+`service_addresses(name, options)` and `service_address(name, options)` add a block with a generated
+label to the task and return the reference:
+
+```hcl
+env {
+  NATS_SERVERS = service_addresses("nats", { min = 3, scheme = "nats" })
+}
+```
