@@ -213,8 +213,8 @@ for a machine. An apply on the servers keeps its full log with its operation:
 
 **`No such service`**, **`Service name taken`** (errors), **`Datacenters apart`** (warning)
 : The plan's [checks of service references](/docs/rigger/expressions-and-functions#plan-checks-of-service-references).
-  The first: a `service_ref()` in an output names a service that no job of the module registers. The
-  second: another release registers the same name; give each installation its own name, or mark the
+  The first: a `service_ref()` in an output names a service that no job of the module registers in the
+  namespace the error names, the namespace of the reference. The second: another release registers the same name; give each installation its own name, or mark the
   reference `shared = true` if it is meant. The third: the job that looks up the service runs in no
   datacenter of the service.
 
