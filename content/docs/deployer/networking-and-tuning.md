@@ -2,7 +2,7 @@
 title: "Networking and Tuning"
 linkTitle: "Networking and tuning"
 description: "**Listen address.** Without `bind_address`, the agent gets an `addresses` block: RPC and Serf on the node's cluster address (or the matched interface, see below), HTTP on that address and on `127.0.0.1` (used by the local CLI and by the deployer)."
-weight: 6
+weight: 7
 origin: "norca-deployer/doc/networking-and-tuning.md"
 ---
 

@@ -2,7 +2,7 @@
 title: "Node Labels, Pools and Resources"
 linkTitle: "Node labels and pools"
 description: "The scheduler places allocations by the attributes of the nodes."
-weight: 7
+weight: 8
 origin: "norca-deployer/doc/node-labels-and-pools.md"
 ---
 

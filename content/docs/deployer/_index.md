@@ -145,6 +145,7 @@ NORCA_E2E_SSH=127.0.0.1:2222 NORCA_E2E_USER=deploy NORCA_E2E_PASSWORD=... \
   {{< card link="security" title="Security" icon="shield-check" >}}
   {{< card link="supported-platforms" title="Supported systems" icon="server" >}}
   {{< card link="host-packages-and-scripts" title="Host packages and scripts" icon="cube" >}}
+  {{< card link="libvirt" title="libvirt on the hosts" icon="chip" >}}
   {{< card link="networking-and-tuning" title="Networking and tuning" icon="globe-alt" >}}
   {{< card link="node-labels-and-pools" title="Node labels and pools" icon="tag" >}}
   {{< card link="adding-and-removing-nodes" title="Adding and removing nodes" icon="switch-horizontal" >}}

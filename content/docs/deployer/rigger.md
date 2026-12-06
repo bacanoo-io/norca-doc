@@ -1,7 +1,7 @@
 ---
 title: "Rigger stacks"
 description: "`apply` can apply one stack of Rigger modules after the cluster is up, with norca rigger on the first server or a rigger program on the operator machine."
-weight: 10
+weight: 11
 origin: "norca-deployer/doc/rigger.md"
 ---
 

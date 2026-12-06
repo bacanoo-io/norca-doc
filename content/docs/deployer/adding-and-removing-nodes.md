@@ -2,7 +2,7 @@
 title: "Adding and Removing Nodes"
 linkTitle: "Adding and removing nodes"
 description: "The inventory of the plan is the desired set of nodes."
-weight: 8
+weight: 9
 origin: "norca-deployer/doc/adding-and-removing-nodes.md"
 ---
 

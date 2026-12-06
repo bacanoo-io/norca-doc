@@ -2,7 +2,7 @@
 title: "Machines of the node scaling operator"
 linkTitle: "Scaled machines"
 description: "The node scaling operator (`norca-nodescaler` of `norca-platform`) asks a provider for new machines and hands each one a bootstrap: a cloud-init document with the configuration and the identity of the node."
-weight: 15
+weight: 16
 origin: "norca-deployer/doc/node-scaling-machines.md"
 ---
 
