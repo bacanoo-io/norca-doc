@@ -8,509 +8,6 @@ origin: "norca-deployer/examples/nodes/cluster.yaml"
 Three servers, Linux clients with Docker, a Windows client; firewall, PKI and SPIFFE, node labels and pools, secrets, NATS for the applications, an ACL policy for event stream readers.
 
 {{< tabs >}}
-{{< tab name="YAML" >}}
-
-`cluster.yaml`:
-
-```yaml
-# Production-style Norca cluster: 3 servers and 3 clients in one region.
-#
-#   - 3 dedicated servers (Raft quorum survives one failure), no workloads on them
-#   - 2 Linux clients with Docker CE from the Docker APT repository
-#   - 1 Windows client for native .exe workloads (raw_exec)
-#   - mTLS, gossip encryption, ACLs, a Rigger stack (Redis and NATS) and backups
-#
-#   norca-deployer validate -c examples/nodes/cluster.yaml
-#   norca-deployer plan     -c examples/nodes/cluster.yaml
-#   norca-deployer apply    -c examples/nodes/cluster.yaml
-#
-# Re-running apply is safe: only nodes whose binary, certificate, configuration
-# or service unit changed are restarted, servers one at a time.
-# Relative paths are resolved against the directory of this file.
-
-version: norca.io/v1alpha1
-kind: DeploymentPlan
-
-metadata:
-  name: norca-prod                  # Cluster name; also the CN of the generated CA.
-  region: eu-central                # Norca region of all nodes in this plan (one plan = one region).
-  datacenter: dc1                   # Default datacenter; a node can override it with "datacenter".
-
-release:
-  version: v0.2.0                   # Norca release tag.
-  source: official                  # official | custom-url | local-path | host-package
-  # checksum_sha256: "<64 hex>"     # Optional pin of the release archive digest.
-  # Norca from a Debian package instead (Linux-only clusters; your own APT
-  # repository or a local .deb). The package installs norca; the
-  # deployer only checks the binary:
-  # source: host-package
-  # package: norca                  # The package name (default norca); add it to host_packages.apt.install.
-
-cni:
-  install: true                     # CNI plugins on the Linux clients (bridge networking).
-  version: v1.9.1
-  source: official
-  # source: local-path              # Air-gapped: take the archive from the deployer machine.
-  # local_archive_path: dist/cni-plugins-linux-{arch}-v1.9.1.tgz
-
-upgrade:
-  max_parallel_clients: 1           # Clients restarted at the same time during a rollout.
-  health_timeout: 240               # Seconds a restarted agent has to become healthy; otherwise the rollout stops.
-
-paths:
-  linux:                            # Every key is optional; these are the defaults except data_dir.
-    bin_dir: /usr/local/bin         # norca binary.
-    config_dir: /etc/norca.d        # norca.hcl.
-    data_dir: /srv/norca/data       # Raft data and allocation state (moved to a data partition here).
-    log_dir: /var/log/norca         # Agent log file.
-    tls_dir: /etc/norca.d/tls       # CA, certificate and key of the node.
-    cni_bin_dir: /opt/cni/bin       # CNI plugins.
-    cni_config_dir: /opt/cni/config # CNI network lists.
-    apps_dir: /opt/norca/apps       # Root of the native application volumes.
-  windows:
-    data_dir: D:\norca\data         # Windows paths have their own defaults (C:\ProgramData\norca\...).
-    apps_dir: C:\norca\apps
-
-tuning:
-  apply_sysctl: true                # Kernel parameters and bridge modules for container networking.
-  apply_firewall_rules: true        # Open 4646-4648 in ufw/firewalld/nftables/iptables (not on Windows).
-  open_ephemeral_ports: true        # Open 20000-32000 on the clients for the allocations.
-  setup_logrotate: true             # Agent log file with size-based rotation.
-  windows_long_paths: true          # Enable LongPathsEnabled on Windows nodes.
-  file_descriptor_limit: 131072     # LimitNOFILE of the agent service.
-  firewall:                         # Who may reach the Norca ports (Linux nodes; Windows is not managed).
-    cluster_cidrs: [10.8.0.0/24]    # The node network (VPN): RPC 4647 and Serf 4648.
-    api_cidrs:                      # HTTP API and UI 4646 on the servers.
-      - 10.8.0.0/24
-      - 192.0.2.0/24                # e.g. the office network of the operators.
-    # ephemeral_cidrs: [0.0.0.0/0]  # Allocation ports 20000-32000; default cluster_cidrs.
-                                    # Host mode only: it does not limit allocations in bridge
-                                    # mode (the CNI port mapping forwards ahead of the rules).
-                                    # Open them wider only for services meant to be public.
-    extra_ports:                    # Static ports of workloads (outside 20000-32000).
-      - port: "4222"                # NATS clients (nats module); 6222 routes and 8222 monitoring
-        cidrs: [10.8.0.0/24]        # only matter between the NATS servers / for operators.
-        roles: [client]             # Default: the nodes that run a client; proto tcp (udp, both).
-    default_deny: true              # Deny all other incoming traffic (the nftables table of the
-                                    # deployer, or ufw). The SSH port the deployer uses (and
-                                    # every port sshd listens on) stays open. Needs nft
-                                    # (nftables, installed below), ufw or firewalld.
-
-network:
-  bind_address: 0.0.0.0             # Listen on all addresses.
-  interface_prefix: wg              # Advertise the address of the first interface whose name starts
-                                    # with "wg" (e.g. a WireGuard VPN); resolved by the agent at start.
-  # interface_suffix: vpn           # Or match the end of the interface name.
-  ports:
-    http: 4646
-    rpc: 4647
-    serf: 4648
-  # dynamic_ports:                  # Range of the allocation ports (default 20000-32000);
-  #   min: 21000                    # the firewall opens the same range.
-  #   max: 29000
-
-security:
-  tls_enabled: true                 # mTLS for HTTP and RPC.
-  verify_server_hostname: true      # RPC peers must present server.<region>.norca / client.<region>.norca.
-  verify_https_client: false        # true: require client certificates on the HTTP API (certs/cli.pem is issued).
-  gossip_encryption_key: AUTO_GENERATE   # Or a base64 key, or an "!enc:v1:..." secret.
-  pki:
-    # ca_cert_path: pki/ca.pem      # Use an existing CA instead of generating certs/norca-ca.pem.
-    # ca_key_path: pki/ca-key.pem
-    generate_worker_pool_cert: true # Issue certs/client-pool.pem, a reusable client certificate
-                                    # for clients added outside the deployer (e.g. autoscaling).
-    server_additional_dns_sans:     # Extra DNS names in the server certificates (load balancer etc.).
-      - norca.example.com
-    server_additional_ip_sans:      # Extra IP addresses in the server certificates.
-      - 10.8.0.100
-    spiffe:                         # SPIFFE IDs in the certificates (for SPIFFE consumers).
-      enabled: true
-      trust_domain: prod.example.com   # Default "<metadata.name>.norca". Nodes get
-                                       # spiffe://prod.example.com/norca/eu-central/<server|client>/<hostname>;
-                                       # a new CA carries spiffe://prod.example.com.
-  acl:
-    enabled: true
-    auto_bootstrap: true            # Bootstrap once; the token goes to management_token_output.
-    management_token_output: .norca-deployer/management-token   # Default location.
-    policies:                       # Created after the bootstrap (replicated to other regions).
-      - name: events-reader
-        description: Reads the event stream from the system bus
-        rules_file: policies/events-reader.hcl   # Relative to this file; or rules: | inline.
-        # job:                      # Or bound to a job: its workload identity gets the policy.
-        #   namespace: default
-        #   job_id: audit
-
-backup:
-  enabled: false                    # Set to true after filling in a real destination and age recipient.
-  schedule: "0 */2 * * *"           # Cron schedule of the server snapshots.
-  destination:
-    name: s3-primary
-    type: s3                        # s3 or directory (path: /absolute/dir on the servers).
-    endpoint: https://s3.example.com:9000
-    bucket: norca-backups
-    prefix: clusters/eu-central
-    force_path_style: true          # Path-style bucket URLs (MinIO, RustFS).
-  # prefer_observer: true           # An observer server takes the backups (server_settings.role:
-                                    # observer); the leader when none can.
-  encryption:
-    recipients:                     # Every backup is encrypted with age; at least one recipient.
-      - age1examplerecipientreplacewithyourownpublickeyxxxxxxxxxxxxxxxxxxxxxxxxxx
-  retention:
-    keep_hourly: 24
-    keep_daily: 7
-    keep_weekly: 4
-    keep_monthly: 6
-
-metrics_store:                      # The same metrics_store block on every server.
-  retention: 14d                    # 1h to 30d, "336h" or "14d".
-  max_disk_size: 4GiB               # Disk cap of the history on each server.
-  host_retention: 7d                # Host statistics, Raft and bus history.
-  host_max_disk_size: 1GiB          # Disk cap of that history on each server.
-
-bus:                                # The same bus block on every server (the system bus).
-  consul_kv_max_bytes: 256MiB       # Size limit of the Consul KV of the Consul-compatible API;
-                                    # a write beyond it fails. Its values are encrypted with the keyring.
-
-host_packages:
-  update_cache: true                # apt-get update / dnf --refresh / apk add -U before installing (skipped on offline nodes).
-  lock_timeout: 300                 # Seconds to wait for the dpkg or apk lock / for other dnf and rpm processes.
-  apt:                              # Nodes whose package manager is apt (Debian, Ubuntu).
-    repositories:
-      - name: docker                  # -> /etc/apt/sources.list.d/norca-docker.sources
-        uri: https://download.docker.com/linux/debian
-        suite: bookworm               # Distribution codename.
-        components: [stable]
-        architectures: [amd64]
-        key_file: keys/docker.asc     # Signing key, uploaded as /etc/apt/keyrings/norca-docker.asc (Signed-By).
-        pin_priority: 600             # Prefer this repository for its packages.
-        roles: [client]               # Configure the repository on the clients only.
-      # A private repository with credentials and an exact pin:
-      # - name: internal
-      #   uri: https://apt.example.com/debian
-      #   suite: bookworm
-      #   components: [main]
-      #   key_file: keys/internal.gpg
-      #   pin_priority: 990
-      #   pin_packages: ["mycorp-*"]
-      #   pin_release: o=MyCorp       # Without it the pin applies to every repository on the host.
-      #   auth:                       # Written to /etc/apt/auth.conf.d/norca-internal.conf (0600).
-      #     username: deploy
-      #     password: "!enc:v1:aes-gcm:..."
-    install:
-      # With release.source host-package: Norca itself as a Debian package.
-      # - name: norca
-      #   version: "0.2.0-1"          # Pin the version; upgrades are plan changes.
-      #   hold: true
-      # - name: norca                 # ...or a local .deb copied by the deployer:
-      #   file: debs/norca_0.2.0-1_{arch}.deb
-      - name: docker-ce               # Docker engine for the docker driver.
-        roles: [client]
-      - name: docker-ce-cli
-        roles: [client]
-      - name: containerd.io
-        roles: [client]
-      - name: chrony                  # Time sync on every node (Raft and TLS need correct clocks).
-      - name: nftables                # nft, for the firewall of tuning.firewall.default_deny.
-      # - name: mycorp-agent
-      #   version: "2.4.1-1"          # Exact Debian version; empty = candidate version.
-      #   hold: true
-      #   hosts: [norca-worker-01]    # Only on these nodes (host or hostname).
-  dnf:                              # Nodes whose package manager is dnf (RHEL, Rocky Linux, AlmaLinux 9+).
-    repositories:
-      - name: docker                  # -> /etc/yum.repos.d/norca-docker.repo (gpgcheck=1)
-        baseurl: https://download.docker.com/linux/rhel/$releasever/$basearch/stable
-        key_file: keys/docker.asc     # Uploaded as /etc/pki/rpm-gpg/norca-docker.asc (ASCII-armored).
-        priority: 10                  # Lower wins; dnf's default is 99.
-        include: [containerd.io, docker-ce, docker-ce-cli]   # includepkgs
-        roles: [client]
-    install:
-      - name: docker-ce
-        roles: [client]
-      - name: docker-ce-cli
-        roles: [client]
-      - name: containerd.io
-        version: "1.7.27-3.1.el9"     # [epoch:]version-release; without a version a package is
-        hold: true                    # installed once (dnf install does not upgrade). versionlock.
-        roles: [client]
-      - name: chrony
-      # The firewall of RHEL is firewalld, which runs by default.
-  apk:                              # Nodes whose package manager is apk (Alpine 3.22+).
-    # repositories:                 # The node's own repositories need no entry. One of your own,
-    #   - name: mycorp              # signed by your key, as /etc/apk/repositories.d/norca.list:
-    #     url: https://apk.mycorp.example/v3.22/main
-    #     key_file: keys/packager-6165ee59.rsa.pub   # Installed under its own name in /etc/apk/keys.
-    #     tagged: true              # @norca-mycorp: packages come from it only when they name it.
-    #                               # No credentials: apk keeps them in a world-readable file.
-    install:
-      - name: docker                  # From the community repository of the node.
-        roles: [client]
-      - name: chrony
-      - name: nftables                # nft, for the firewall of tuning.firewall.default_deny.
-      # - name: mycorp-agent
-      #   repository: mycorp          # mycorp-agent@norca-mycorp
-      #   version: "2.4.1-r0"         # version-rN
-      #   hold: true                  # The version stays in /etc/apk/world.
-
-scripts:
-  - name: prepare-data-disk
-    phase: pre_install              # Before packages, directories and the agent.
-    path: scripts/prepare-data-disk.sh   # Relative to this file.
-    roles: [master]                 # Only on the servers.
-    env:
-      DATA_DEVICE: /dev/sdb
-    timeout: 300                    # Seconds (default 600).
-  - name: docker-log-limits
-    phase: post_packages            # After Docker is installed, before the agent starts.
-    roles: [client]
-    families: [debian, rhel]        # systemctl: not on Alpine (OpenRC: rc-service docker restart).
-    inline: |
-      cat > /etc/docker/daemon.json <<'EOF'
-      {"log-driver": "json-file", "log-opts": {"max-size": "50m", "max-file": "3"}}
-      EOF
-      systemctl restart docker
-  - name: windows-firewall
-    phase: pre_install
-    interpreter: powershell         # Windows PowerShell 5.1: runs on the Windows client only.
-                                    # (Without interpreter a script runs with bash on Linux and
-                                    # with powershell on Windows, so a plan with both platforms
-                                    # names it, or families.)
-    path: scripts/windows-firewall.ps1
-    env:
-      CLUSTER_CIDRS: 10.8.0.0/24
-      AGENT_PORTS: "4646,4647"
-      ALLOCATION_PORTS: 20000-32000
-
-secrets:                            # Written after the cluster is up, before the Rigger stack.
-  store: builtin                    # builtin: Norca's built-in secret store. external: the jobs
-                                    # read secrets from an external store (e.g. Vault) that you
-                                    # set up first; the "secret" entries are then skipped.
-  bootstrap:
-    # Passwords of the NATS users (nats module, auth_mode userpass): the item
-    # password of nats/users/<user>. "!generate:<name>" creates a random value
-    # once and keeps it (encrypted with the master key) in
-    # .norca-deployer/generated/<name>, so you can hand it to the clients.
-    - path: nats/users/app
-      items:
-        password: "!generate:nats-app"
-    - path: nats/users/ops
-      items:
-        password: "!generate:nats-ops"
-    # Further forms of item values:
-    # - path: apps/mailer               # A secret of an application.
-    #   namespace: default              # Default "default".
-    #   items:
-    #     user: mailer                  # Plain value.
-    #     password: "!enc:v1:aes-gcm:..."   # Encrypted with "secret encrypt".
-    #     ca: "@certs/smtp-ca.pem"      # File content, relative to this file.
-    #   overwrite: true                 # Write a new version when the items change
-    #                                   # (default: create once, never touch it again).
-    # - type: variable                  # A Variable instead of a secret.
-    #   path: nomad/jobs/billing
-    #   items:
-    #     api_url: https://billing.example.com
-    # - type: variable                  # A token the operator modules read (here the token of a
-    #   path: providers/dns-eu          # DNS zone of norca-provider for norca-acme and norca-dns):
-    #   namespace: norca-system         # it belongs to their namespace, norca-system.
-    #   items:
-    #     token: "!enc:v1:aes-gcm:..."
-
-rigger:                             # A Rigger stack, applied after the secrets: the base services
-                                    # of the cluster as modules.
-  sync_registries: [global]         # The servers sync the global registry before the stack: they
-                                    # fetch modules only from a registry they have synced.
-  # prune: true                     # Uninstall the releases that were removed from the stack.
-  # The stack.hcl, written in the plan (or stack_dir: <directory> for a stack
-  # with files of its own). Its lock file is kept in .norca-deployer/rigger-stack/,
-  # so the versions stay from one apply to the next.
-  stack: |
-    rigger {
-      name   = "base"                  # Recorded in every release as its owner.
-      region = "eu-central"            # The region of this plan (metadata.region).
-    }
-
-    module "cache" {                   # The release "cache": one Redis server.
-      source  = "norca/redis"          # A module of the global registry, by a version constraint.
-      version = "~> 0.4"
-
-      values = {                       # Variables of the module.
-        datacenters = ["dc1", "dc2"]
-        node_pool   = "apps"           # The clients are in the pool "apps" (client_defaults); jobs
-                                       # without node_pool only run in the pool "default".
-        memory      = 256
-      }
-    }
-
-    # NATS cluster (JetStream) for the applications.
-    module "nats" {
-      source  = "norca/nats"
-      version = "~> 2.0"
-
-      values = {
-        datacenters       = ["dc1", "dc2"]
-        node_pool         = "apps"
-        count             = 1          # One server per client node (distinct_hosts): use 3 for HA
-                                       # on 3 or more Linux clients with Docker.
-        jetstream_enabled = true
-        auth_mode         = "userpass" # Users in accounts, passwords from the secrets above.
-        users = [
-          {
-            name            = "app"
-            publish_allow   = ["app.>", "$JS.API.>"]
-            subscribe_allow = ["app.>", "_INBOX.>"]
-          },
-          {
-            name    = "ops"
-            account = "SYS"            # nats server report, raft peer-remove.
-          },
-        ]
-        # tls_enabled = true           # TLS: put tls_ca/tls_cert/tls_key into the Variable
-                                       # nomad/jobs/nats (a secrets entry of type variable).
-      }
-    }
-
-# Defaults for every node that runs a client. A node's own client_settings
-# win: values when set, meta entries by key, lists and blocks when given.
-client_defaults:
-  node_pool: apps                   # Node pool of the clients; jobs choose it with node_pool.
-  meta:                             # Labels for constraint/affinity/spread/separate (${meta.<key>}).
-    environment: production
-  reserved:                         # Kept for the OS, Docker and sshd; not offered to allocations.
-    cpu: 200                        # MHz
-    memory: 512                     # MB
-    reserved_ports: "22"
-  drain_on_shutdown:                # Stopping the agent (e.g. a reboot) drains the node first.
-    deadline: 30m
-  # raw_exec_allowed_devices: [/dev/fuse]   # Devices raw_exec tasks may use beyond the default ones.
-
-node_pools:                         # Descriptions of the pools (created after the cluster is up;
-  - name: apps                      # a pool named by a node also appears when the node registers).
-    description: Linux application nodes
-    meta:
-      owner: platform
-  - name: windows
-    description: Windows nodes for native .exe workloads
-
-namespaces:                         # Created after the cluster is up, before the secrets and the
-  - name: apps                      # Rigger stack. norca-system, the namespace of the operator
-    description: Applications of the teams   # modules, is always created; this adds more. Never deleted.
-    meta:
-      owner: platform
-
-inventory:
-  masters:                          # Servers; bootstrap_expect defaults to their count (3).
-    - host: 203.0.113.10            # SSH address.
-      hostname: norca-server-01     # Node name.
-      cluster_address: 10.8.0.10    # Address the other nodes use (VPN); also in the certificate.
-      connection:
-        mode: ssh
-        ssh_user: devops
-        ssh_key_path: ~/.ssh/norca_deployer
-        become: true                # sudo for a non-root user.
-        # become_password: "!enc:v1:aes-gcm:..."   # When sudo needs a password.
-      server_settings:
-        bootstrap_expect: 3
-        raft_multiplier: 1          # Raft timing; higher values tolerate slower networks.
-        log_level: INFO
-        # role: voter               # voter (default), standby (votes only when a voter fails)
-                                    # or observer (never votes; may take the backups).
-    - host: 203.0.113.11
-      hostname: norca-server-02
-      cluster_address: 10.8.0.11
-      connection:
-        mode: ssh
-        ssh_user: devops
-        ssh_key_path: ~/.ssh/norca_deployer
-        become: true
-      server_settings:
-        bootstrap_expect: 3
-    - host: 203.0.113.12
-      hostname: norca-server-03
-      cluster_address: 10.8.0.12
-      arch: arm64                   # Mixed architectures are fine; each node gets its own binary.
-      connection:
-        mode: ssh
-        ssh_user: devops
-        ssh_key_path: ~/.ssh/norca_deployer
-        become: true
-      server_settings:
-        bootstrap_expect: 3
-
-  clients:
-    - host: 203.0.113.20
-      hostname: norca-worker-01
-      cluster_address: 10.8.0.20
-      connection:
-        mode: ssh
-        ssh_user: devops
-        ssh_key_path: ~/.ssh/norca_deployer
-        become: true
-        host_key_checking: strict   # The host key must already be in known_hosts_file.
-        known_hosts_file: ~/.ssh/known_hosts
-      client_settings:
-        network_interface: wg0      # Interface used for allocation addresses.
-        drivers: [docker, exec]     # driver.allowlist.
-        gc_disk_usage_threshold: 85 # Garbage-collect allocations above this disk usage (%).
-        node_class: general         # ${node.class}
-        meta:                       # Merged with client_defaults.meta.
-          rack: r1
-          storage: ssd
-        host_networks:              # Named networks for job ports (port "http" { host_network = "public" }).
-          - name: public
-            interface: eth0
-            reserved_ports: "22"
-        native_app_volumes:
-          enable_defaults: true     # host volumes native-apps-bin/work/config/data under apps_dir.
-        custom_host_volumes:
-          - name: shared-data       # Host volume name used by jobs.
-            path: /srv/shared       # Created with the given mode and owner.
-            read_only: false
-            owner: "1000:1000"
-            mode: "0750"
-    - host: 203.0.113.21
-      hostname: norca-worker-02
-      cluster_address: 10.8.0.21
-      datacenter: dc2               # This client is in another datacenter of the region.
-      connection:
-        mode: ssh
-        ssh_user: devops
-        ssh_key_path: ~/.ssh/norca_deployer
-        become: true
-      client_settings:
-        network_interface: wg0
-        drivers: [docker, exec]
-        node_class: general
-        meta:
-          rack: r2
-          storage: hdd
-      path_overrides:               # Paths for this node only.
-        data_dir: /data/norca
-    - host: 203.0.113.30
-      hostname: norca-win-01
-      platform: windows             # Commands and scripts run in PowerShell; host packages are skipped.
-      cluster_address: 10.8.0.30
-      connection:
-        mode: ssh
-        ssh_user: Administrator     # No become on Windows: connect as an administrator.
-        ssh_key_path: ~/.ssh/norca_deployer
-      client_settings:
-        drivers: [raw_exec]
-        enable_raw_exec: true
-        node_pool: windows          # Overrides client_defaults.node_pool.
-        node_class: windows
-        native_app_volumes:
-          enable_defaults: true     # C:\norca\apps\bin, work, config, data
-        # extra: |                  # Settings the deployer does not model, inside the client block.
-        #   max_kill_timeout = "60s"
-
-# Multi-region: a plan per region. A replica region adds this block; ACLs are
-# bootstrapped only in the authoritative region and replicated from it.
-# federation:
-#   authoritative_region: eu-central
-#   join: [10.8.0.10, 10.8.0.11, 10.8.0.12]   # Servers of the other region (Serf port by default).
-#   replication_token_file: ../eu-central/.norca-deployer/management-token
-```
-
-{{< /tab >}}
 {{< tab name="HCL" >}}
 
 `cluster.hcl`:
@@ -1084,6 +581,509 @@ inventory {
 #   join                   = ["10.8.0.10", "10.8.0.11", "10.8.0.12"]
 #   replication_token_file = "../eu-central/.norca-deployer/management-token"
 # }
+```
+
+{{< /tab >}}
+{{< tab name="YAML" >}}
+
+`cluster.yaml`:
+
+```yaml
+# Production-style Norca cluster: 3 servers and 3 clients in one region.
+#
+#   - 3 dedicated servers (Raft quorum survives one failure), no workloads on them
+#   - 2 Linux clients with Docker CE from the Docker APT repository
+#   - 1 Windows client for native .exe workloads (raw_exec)
+#   - mTLS, gossip encryption, ACLs, a Rigger stack (Redis and NATS) and backups
+#
+#   norca-deployer validate -c examples/nodes/cluster.yaml
+#   norca-deployer plan     -c examples/nodes/cluster.yaml
+#   norca-deployer apply    -c examples/nodes/cluster.yaml
+#
+# Re-running apply is safe: only nodes whose binary, certificate, configuration
+# or service unit changed are restarted, servers one at a time.
+# Relative paths are resolved against the directory of this file.
+
+version: norca.io/v1alpha1
+kind: DeploymentPlan
+
+metadata:
+  name: norca-prod                  # Cluster name; also the CN of the generated CA.
+  region: eu-central                # Norca region of all nodes in this plan (one plan = one region).
+  datacenter: dc1                   # Default datacenter; a node can override it with "datacenter".
+
+release:
+  version: v0.2.0                   # Norca release tag.
+  source: official                  # official | custom-url | local-path | host-package
+  # checksum_sha256: "<64 hex>"     # Optional pin of the release archive digest.
+  # Norca from a Debian package instead (Linux-only clusters; your own APT
+  # repository or a local .deb). The package installs norca; the
+  # deployer only checks the binary:
+  # source: host-package
+  # package: norca                  # The package name (default norca); add it to host_packages.apt.install.
+
+cni:
+  install: true                     # CNI plugins on the Linux clients (bridge networking).
+  version: v1.9.1
+  source: official
+  # source: local-path              # Air-gapped: take the archive from the deployer machine.
+  # local_archive_path: dist/cni-plugins-linux-{arch}-v1.9.1.tgz
+
+upgrade:
+  max_parallel_clients: 1           # Clients restarted at the same time during a rollout.
+  health_timeout: 240               # Seconds a restarted agent has to become healthy; otherwise the rollout stops.
+
+paths:
+  linux:                            # Every key is optional; these are the defaults except data_dir.
+    bin_dir: /usr/local/bin         # norca binary.
+    config_dir: /etc/norca.d        # norca.hcl.
+    data_dir: /srv/norca/data       # Raft data and allocation state (moved to a data partition here).
+    log_dir: /var/log/norca         # Agent log file.
+    tls_dir: /etc/norca.d/tls       # CA, certificate and key of the node.
+    cni_bin_dir: /opt/cni/bin       # CNI plugins.
+    cni_config_dir: /opt/cni/config # CNI network lists.
+    apps_dir: /opt/norca/apps       # Root of the native application volumes.
+  windows:
+    data_dir: D:\norca\data         # Windows paths have their own defaults (C:\ProgramData\norca\...).
+    apps_dir: C:\norca\apps
+
+tuning:
+  apply_sysctl: true                # Kernel parameters and bridge modules for container networking.
+  apply_firewall_rules: true        # Open 4646-4648 in ufw/firewalld/nftables/iptables (not on Windows).
+  open_ephemeral_ports: true        # Open 20000-32000 on the clients for the allocations.
+  setup_logrotate: true             # Agent log file with size-based rotation.
+  windows_long_paths: true          # Enable LongPathsEnabled on Windows nodes.
+  file_descriptor_limit: 131072     # LimitNOFILE of the agent service.
+  firewall:                         # Who may reach the Norca ports (Linux nodes; Windows is not managed).
+    cluster_cidrs: [10.8.0.0/24]    # The node network (VPN): RPC 4647 and Serf 4648.
+    api_cidrs:                      # HTTP API and UI 4646 on the servers.
+      - 10.8.0.0/24
+      - 192.0.2.0/24                # e.g. the office network of the operators.
+    # ephemeral_cidrs: [0.0.0.0/0]  # Allocation ports 20000-32000; default cluster_cidrs.
+                                    # Host mode only: it does not limit allocations in bridge
+                                    # mode (the CNI port mapping forwards ahead of the rules).
+                                    # Open them wider only for services meant to be public.
+    extra_ports:                    # Static ports of workloads (outside 20000-32000).
+      - port: "4222"                # NATS clients (nats module); 6222 routes and 8222 monitoring
+        cidrs: [10.8.0.0/24]        # only matter between the NATS servers / for operators.
+        roles: [client]             # Default: the nodes that run a client; proto tcp (udp, both).
+    default_deny: true              # Deny all other incoming traffic (the nftables table of the
+                                    # deployer, or ufw). The SSH port the deployer uses (and
+                                    # every port sshd listens on) stays open. Needs nft
+                                    # (nftables, installed below), ufw or firewalld.
+
+network:
+  bind_address: 0.0.0.0             # Listen on all addresses.
+  interface_prefix: wg              # Advertise the address of the first interface whose name starts
+                                    # with "wg" (e.g. a WireGuard VPN); resolved by the agent at start.
+  # interface_suffix: vpn           # Or match the end of the interface name.
+  ports:
+    http: 4646
+    rpc: 4647
+    serf: 4648
+  # dynamic_ports:                  # Range of the allocation ports (default 20000-32000);
+  #   min: 21000                    # the firewall opens the same range.
+  #   max: 29000
+
+security:
+  tls_enabled: true                 # mTLS for HTTP and RPC.
+  verify_server_hostname: true      # RPC peers must present server.<region>.norca / client.<region>.norca.
+  verify_https_client: false        # true: require client certificates on the HTTP API (certs/cli.pem is issued).
+  gossip_encryption_key: AUTO_GENERATE   # Or a base64 key, or an "!enc:v1:..." secret.
+  pki:
+    # ca_cert_path: pki/ca.pem      # Use an existing CA instead of generating certs/norca-ca.pem.
+    # ca_key_path: pki/ca-key.pem
+    generate_worker_pool_cert: true # Issue certs/client-pool.pem, a reusable client certificate
+                                    # for clients added outside the deployer (e.g. autoscaling).
+    server_additional_dns_sans:     # Extra DNS names in the server certificates (load balancer etc.).
+      - norca.example.com
+    server_additional_ip_sans:      # Extra IP addresses in the server certificates.
+      - 10.8.0.100
+    spiffe:                         # SPIFFE IDs in the certificates (for SPIFFE consumers).
+      enabled: true
+      trust_domain: prod.example.com   # Default "<metadata.name>.norca". Nodes get
+                                       # spiffe://prod.example.com/norca/eu-central/<server|client>/<hostname>;
+                                       # a new CA carries spiffe://prod.example.com.
+  acl:
+    enabled: true
+    auto_bootstrap: true            # Bootstrap once; the token goes to management_token_output.
+    management_token_output: .norca-deployer/management-token   # Default location.
+    policies:                       # Created after the bootstrap (replicated to other regions).
+      - name: events-reader
+        description: Reads the event stream from the system bus
+        rules_file: policies/events-reader.hcl   # Relative to this file; or rules: | inline.
+        # job:                      # Or bound to a job: its workload identity gets the policy.
+        #   namespace: default
+        #   job_id: audit
+
+backup:
+  enabled: false                    # Set to true after filling in a real destination and age recipient.
+  schedule: "0 */2 * * *"           # Cron schedule of the server snapshots.
+  destination:
+    name: s3-primary
+    type: s3                        # s3 or directory (path: /absolute/dir on the servers).
+    endpoint: https://s3.example.com:9000
+    bucket: norca-backups
+    prefix: clusters/eu-central
+    force_path_style: true          # Path-style bucket URLs (MinIO, RustFS).
+  # prefer_observer: true           # An observer server takes the backups (server_settings.role:
+                                    # observer); the leader when none can.
+  encryption:
+    recipients:                     # Every backup is encrypted with age; at least one recipient.
+      - age1examplerecipientreplacewithyourownpublickeyxxxxxxxxxxxxxxxxxxxxxxxxxx
+  retention:
+    keep_hourly: 24
+    keep_daily: 7
+    keep_weekly: 4
+    keep_monthly: 6
+
+metrics_store:                      # The same metrics_store block on every server.
+  retention: 14d                    # 1h to 30d, "336h" or "14d".
+  max_disk_size: 4GiB               # Disk cap of the history on each server.
+  host_retention: 7d                # Host statistics, Raft and bus history.
+  host_max_disk_size: 1GiB          # Disk cap of that history on each server.
+
+bus:                                # The same bus block on every server (the system bus).
+  consul_kv_max_bytes: 256MiB       # Size limit of the Consul KV of the Consul-compatible API;
+                                    # a write beyond it fails. Its values are encrypted with the keyring.
+
+host_packages:
+  update_cache: true                # apt-get update / dnf --refresh / apk add -U before installing (skipped on offline nodes).
+  lock_timeout: 300                 # Seconds to wait for the dpkg or apk lock / for other dnf and rpm processes.
+  apt:                              # Nodes whose package manager is apt (Debian, Ubuntu).
+    repositories:
+      - name: docker                  # -> /etc/apt/sources.list.d/norca-docker.sources
+        uri: https://download.docker.com/linux/debian
+        suite: bookworm               # Distribution codename.
+        components: [stable]
+        architectures: [amd64]
+        key_file: keys/docker.asc     # Signing key, uploaded as /etc/apt/keyrings/norca-docker.asc (Signed-By).
+        pin_priority: 600             # Prefer this repository for its packages.
+        roles: [client]               # Configure the repository on the clients only.
+      # A private repository with credentials and an exact pin:
+      # - name: internal
+      #   uri: https://apt.example.com/debian
+      #   suite: bookworm
+      #   components: [main]
+      #   key_file: keys/internal.gpg
+      #   pin_priority: 990
+      #   pin_packages: ["mycorp-*"]
+      #   pin_release: o=MyCorp       # Without it the pin applies to every repository on the host.
+      #   auth:                       # Written to /etc/apt/auth.conf.d/norca-internal.conf (0600).
+      #     username: deploy
+      #     password: "!enc:v1:aes-gcm:..."
+    install:
+      # With release.source host-package: Norca itself as a Debian package.
+      # - name: norca
+      #   version: "0.2.0-1"          # Pin the version; upgrades are plan changes.
+      #   hold: true
+      # - name: norca                 # ...or a local .deb copied by the deployer:
+      #   file: debs/norca_0.2.0-1_{arch}.deb
+      - name: docker-ce               # Docker engine for the docker driver.
+        roles: [client]
+      - name: docker-ce-cli
+        roles: [client]
+      - name: containerd.io
+        roles: [client]
+      - name: chrony                  # Time sync on every node (Raft and TLS need correct clocks).
+      - name: nftables                # nft, for the firewall of tuning.firewall.default_deny.
+      # - name: mycorp-agent
+      #   version: "2.4.1-1"          # Exact Debian version; empty = candidate version.
+      #   hold: true
+      #   hosts: [norca-worker-01]    # Only on these nodes (host or hostname).
+  dnf:                              # Nodes whose package manager is dnf (RHEL, Rocky Linux, AlmaLinux 9+).
+    repositories:
+      - name: docker                  # -> /etc/yum.repos.d/norca-docker.repo (gpgcheck=1)
+        baseurl: https://download.docker.com/linux/rhel/$releasever/$basearch/stable
+        key_file: keys/docker.asc     # Uploaded as /etc/pki/rpm-gpg/norca-docker.asc (ASCII-armored).
+        priority: 10                  # Lower wins; dnf's default is 99.
+        include: [containerd.io, docker-ce, docker-ce-cli]   # includepkgs
+        roles: [client]
+    install:
+      - name: docker-ce
+        roles: [client]
+      - name: docker-ce-cli
+        roles: [client]
+      - name: containerd.io
+        version: "1.7.27-3.1.el9"     # [epoch:]version-release; without a version a package is
+        hold: true                    # installed once (dnf install does not upgrade). versionlock.
+        roles: [client]
+      - name: chrony
+      # The firewall of RHEL is firewalld, which runs by default.
+  apk:                              # Nodes whose package manager is apk (Alpine 3.22+).
+    # repositories:                 # The node's own repositories need no entry. One of your own,
+    #   - name: mycorp              # signed by your key, as /etc/apk/repositories.d/norca.list:
+    #     url: https://apk.mycorp.example/v3.22/main
+    #     key_file: keys/packager-6165ee59.rsa.pub   # Installed under its own name in /etc/apk/keys.
+    #     tagged: true              # @norca-mycorp: packages come from it only when they name it.
+    #                               # No credentials: apk keeps them in a world-readable file.
+    install:
+      - name: docker                  # From the community repository of the node.
+        roles: [client]
+      - name: chrony
+      - name: nftables                # nft, for the firewall of tuning.firewall.default_deny.
+      # - name: mycorp-agent
+      #   repository: mycorp          # mycorp-agent@norca-mycorp
+      #   version: "2.4.1-r0"         # version-rN
+      #   hold: true                  # The version stays in /etc/apk/world.
+
+scripts:
+  - name: prepare-data-disk
+    phase: pre_install              # Before packages, directories and the agent.
+    path: scripts/prepare-data-disk.sh   # Relative to this file.
+    roles: [master]                 # Only on the servers.
+    env:
+      DATA_DEVICE: /dev/sdb
+    timeout: 300                    # Seconds (default 600).
+  - name: docker-log-limits
+    phase: post_packages            # After Docker is installed, before the agent starts.
+    roles: [client]
+    families: [debian, rhel]        # systemctl: not on Alpine (OpenRC: rc-service docker restart).
+    inline: |
+      cat > /etc/docker/daemon.json <<'EOF'
+      {"log-driver": "json-file", "log-opts": {"max-size": "50m", "max-file": "3"}}
+      EOF
+      systemctl restart docker
+  - name: windows-firewall
+    phase: pre_install
+    interpreter: powershell         # Windows PowerShell 5.1: runs on the Windows client only.
+                                    # (Without interpreter a script runs with bash on Linux and
+                                    # with powershell on Windows, so a plan with both platforms
+                                    # names it, or families.)
+    path: scripts/windows-firewall.ps1
+    env:
+      CLUSTER_CIDRS: 10.8.0.0/24
+      AGENT_PORTS: "4646,4647"
+      ALLOCATION_PORTS: 20000-32000
+
+secrets:                            # Written after the cluster is up, before the Rigger stack.
+  store: builtin                    # builtin: Norca's built-in secret store. external: the jobs
+                                    # read secrets from an external store (e.g. Vault) that you
+                                    # set up first; the "secret" entries are then skipped.
+  bootstrap:
+    # Passwords of the NATS users (nats module, auth_mode userpass): the item
+    # password of nats/users/<user>. "!generate:<name>" creates a random value
+    # once and keeps it (encrypted with the master key) in
+    # .norca-deployer/generated/<name>, so you can hand it to the clients.
+    - path: nats/users/app
+      items:
+        password: "!generate:nats-app"
+    - path: nats/users/ops
+      items:
+        password: "!generate:nats-ops"
+    # Further forms of item values:
+    # - path: apps/mailer               # A secret of an application.
+    #   namespace: default              # Default "default".
+    #   items:
+    #     user: mailer                  # Plain value.
+    #     password: "!enc:v1:aes-gcm:..."   # Encrypted with "secret encrypt".
+    #     ca: "@certs/smtp-ca.pem"      # File content, relative to this file.
+    #   overwrite: true                 # Write a new version when the items change
+    #                                   # (default: create once, never touch it again).
+    # - type: variable                  # A Variable instead of a secret.
+    #   path: nomad/jobs/billing
+    #   items:
+    #     api_url: https://billing.example.com
+    # - type: variable                  # A token the operator modules read (here the token of a
+    #   path: providers/dns-eu          # DNS zone of norca-provider for norca-acme and norca-dns):
+    #   namespace: norca-system         # it belongs to their namespace, norca-system.
+    #   items:
+    #     token: "!enc:v1:aes-gcm:..."
+
+rigger:                             # A Rigger stack, applied after the secrets: the base services
+                                    # of the cluster as modules.
+  sync_registries: [global]         # The servers sync the global registry before the stack: they
+                                    # fetch modules only from a registry they have synced.
+  # prune: true                     # Uninstall the releases that were removed from the stack.
+  # The stack.hcl, written in the plan (or stack_dir: <directory> for a stack
+  # with files of its own). Its lock file is kept in .norca-deployer/rigger-stack/,
+  # so the versions stay from one apply to the next.
+  stack: |
+    rigger {
+      name   = "base"                  # Recorded in every release as its owner.
+      region = "eu-central"            # The region of this plan (metadata.region).
+    }
+
+    module "cache" {                   # The release "cache": one Redis server.
+      source  = "norca/redis"          # A module of the global registry, by a version constraint.
+      version = "~> 0.4"
+
+      values = {                       # Variables of the module.
+        datacenters = ["dc1", "dc2"]
+        node_pool   = "apps"           # The clients are in the pool "apps" (client_defaults); jobs
+                                       # without node_pool only run in the pool "default".
+        memory      = 256
+      }
+    }
+
+    # NATS cluster (JetStream) for the applications.
+    module "nats" {
+      source  = "norca/nats"
+      version = "~> 2.0"
+
+      values = {
+        datacenters       = ["dc1", "dc2"]
+        node_pool         = "apps"
+        count             = 1          # One server per client node (distinct_hosts): use 3 for HA
+                                       # on 3 or more Linux clients with Docker.
+        jetstream_enabled = true
+        auth_mode         = "userpass" # Users in accounts, passwords from the secrets above.
+        users = [
+          {
+            name            = "app"
+            publish_allow   = ["app.>", "$JS.API.>"]
+            subscribe_allow = ["app.>", "_INBOX.>"]
+          },
+          {
+            name    = "ops"
+            account = "SYS"            # nats server report, raft peer-remove.
+          },
+        ]
+        # tls_enabled = true           # TLS: put tls_ca/tls_cert/tls_key into the Variable
+                                       # nomad/jobs/nats (a secrets entry of type variable).
+      }
+    }
+
+# Defaults for every node that runs a client. A node's own client_settings
+# win: values when set, meta entries by key, lists and blocks when given.
+client_defaults:
+  node_pool: apps                   # Node pool of the clients; jobs choose it with node_pool.
+  meta:                             # Labels for constraint/affinity/spread/separate (${meta.<key>}).
+    environment: production
+  reserved:                         # Kept for the OS, Docker and sshd; not offered to allocations.
+    cpu: 200                        # MHz
+    memory: 512                     # MB
+    reserved_ports: "22"
+  drain_on_shutdown:                # Stopping the agent (e.g. a reboot) drains the node first.
+    deadline: 30m
+  # raw_exec_allowed_devices: [/dev/fuse]   # Devices raw_exec tasks may use beyond the default ones.
+
+node_pools:                         # Descriptions of the pools (created after the cluster is up;
+  - name: apps                      # a pool named by a node also appears when the node registers).
+    description: Linux application nodes
+    meta:
+      owner: platform
+  - name: windows
+    description: Windows nodes for native .exe workloads
+
+namespaces:                         # Created after the cluster is up, before the secrets and the
+  - name: apps                      # Rigger stack. norca-system, the namespace of the operator
+    description: Applications of the teams   # modules, is always created; this adds more. Never deleted.
+    meta:
+      owner: platform
+
+inventory:
+  masters:                          # Servers; bootstrap_expect defaults to their count (3).
+    - host: 203.0.113.10            # SSH address.
+      hostname: norca-server-01     # Node name.
+      cluster_address: 10.8.0.10    # Address the other nodes use (VPN); also in the certificate.
+      connection:
+        mode: ssh
+        ssh_user: devops
+        ssh_key_path: ~/.ssh/norca_deployer
+        become: true                # sudo for a non-root user.
+        # become_password: "!enc:v1:aes-gcm:..."   # When sudo needs a password.
+      server_settings:
+        bootstrap_expect: 3
+        raft_multiplier: 1          # Raft timing; higher values tolerate slower networks.
+        log_level: INFO
+        # role: voter               # voter (default), standby (votes only when a voter fails)
+                                    # or observer (never votes; may take the backups).
+    - host: 203.0.113.11
+      hostname: norca-server-02
+      cluster_address: 10.8.0.11
+      connection:
+        mode: ssh
+        ssh_user: devops
+        ssh_key_path: ~/.ssh/norca_deployer
+        become: true
+      server_settings:
+        bootstrap_expect: 3
+    - host: 203.0.113.12
+      hostname: norca-server-03
+      cluster_address: 10.8.0.12
+      arch: arm64                   # Mixed architectures are fine; each node gets its own binary.
+      connection:
+        mode: ssh
+        ssh_user: devops
+        ssh_key_path: ~/.ssh/norca_deployer
+        become: true
+      server_settings:
+        bootstrap_expect: 3
+
+  clients:
+    - host: 203.0.113.20
+      hostname: norca-worker-01
+      cluster_address: 10.8.0.20
+      connection:
+        mode: ssh
+        ssh_user: devops
+        ssh_key_path: ~/.ssh/norca_deployer
+        become: true
+        host_key_checking: strict   # The host key must already be in known_hosts_file.
+        known_hosts_file: ~/.ssh/known_hosts
+      client_settings:
+        network_interface: wg0      # Interface used for allocation addresses.
+        drivers: [docker, exec]     # driver.allowlist.
+        gc_disk_usage_threshold: 85 # Garbage-collect allocations above this disk usage (%).
+        node_class: general         # ${node.class}
+        meta:                       # Merged with client_defaults.meta.
+          rack: r1
+          storage: ssd
+        host_networks:              # Named networks for job ports (port "http" { host_network = "public" }).
+          - name: public
+            interface: eth0
+            reserved_ports: "22"
+        native_app_volumes:
+          enable_defaults: true     # host volumes native-apps-bin/work/config/data under apps_dir.
+        custom_host_volumes:
+          - name: shared-data       # Host volume name used by jobs.
+            path: /srv/shared       # Created with the given mode and owner.
+            read_only: false
+            owner: "1000:1000"
+            mode: "0750"
+    - host: 203.0.113.21
+      hostname: norca-worker-02
+      cluster_address: 10.8.0.21
+      datacenter: dc2               # This client is in another datacenter of the region.
+      connection:
+        mode: ssh
+        ssh_user: devops
+        ssh_key_path: ~/.ssh/norca_deployer
+        become: true
+      client_settings:
+        network_interface: wg0
+        drivers: [docker, exec]
+        node_class: general
+        meta:
+          rack: r2
+          storage: hdd
+      path_overrides:               # Paths for this node only.
+        data_dir: /data/norca
+    - host: 203.0.113.30
+      hostname: norca-win-01
+      platform: windows             # Commands and scripts run in PowerShell; host packages are skipped.
+      cluster_address: 10.8.0.30
+      connection:
+        mode: ssh
+        ssh_user: Administrator     # No become on Windows: connect as an administrator.
+        ssh_key_path: ~/.ssh/norca_deployer
+      client_settings:
+        drivers: [raw_exec]
+        enable_raw_exec: true
+        node_pool: windows          # Overrides client_defaults.node_pool.
+        node_class: windows
+        native_app_volumes:
+          enable_defaults: true     # C:\norca\apps\bin, work, config, data
+        # extra: |                  # Settings the deployer does not model, inside the client block.
+        #   max_kill_timeout = "60s"
+
+# Multi-region: a plan per region. A replica region adds this block; ACLs are
+# bootstrapped only in the authoritative region and replicated from it.
+# federation:
+#   authoritative_region: eu-central
+#   join: [10.8.0.10, 10.8.0.11, 10.8.0.12]   # Servers of the other region (Serf port by default).
+#   replication_token_file: ../eu-central/.norca-deployer/management-token
 ```
 
 {{< /tab >}}

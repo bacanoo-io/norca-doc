@@ -6,7 +6,7 @@ weight: 17
 origin: "norca-deployer/examples/nodes"
 ---
 
-Complete plans with a comment on every setting. YAML and HCL plans use the same keys, and the YAML and HCL versions of an example load to the same plan. Paths in a plan (keys, `.deb` files, scripts, policies) are relative to the plan file.
+Complete plans with a comment on every setting. YAML and HCL plans use the same keys, and the YAML and HCL versions of an example load to the same plan. The HCL tab comes first: in HCL a Rigger stack, an ACL policy and the extra settings of an agent are blocks of the plan, in YAML they are text. Paths in a plan (keys, `.deb` files, scripts, policies) are relative to the plan file.
 
 | Example | Content |
 | --- | --- |

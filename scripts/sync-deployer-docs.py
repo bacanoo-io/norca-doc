@@ -23,8 +23,8 @@ What a sync does:
   site, and links to source files to GitHub;
 - generates the section index (_index.md) from README.md, the Architecture
   part of doc/README.md and one card per page;
-- generates the example pages from examples/nodes/ (the YAML and HCL plans
-  as tabs, further files below them).
+- generates the example pages from examples/nodes/ (the HCL and YAML plans
+  as tabs, HCL first, further files below them).
 
 Markers in the deployer's Markdown (GitHub-flavoured Markdown that renders on
 GitHub as it is) that a sync translates; nothing inside a fenced code block
@@ -349,7 +349,9 @@ def build():
     ex_index = front_matter('Deployer examples', 'Examples', len(PAGES) + 1, 'norca-deployer/examples/nodes',
                             'Complete deployment plans with a comment on every setting.')
     ex_index += ('Complete plans with a comment on every setting. YAML and HCL plans use the same keys, and the '
-                 'YAML and HCL versions of an example load to the same plan. Paths in a plan (keys, `.deb` files, '
+                 'YAML and HCL versions of an example load to the same plan. The HCL tab comes first: in HCL a Rigger '
+                 'stack, an ACL policy and the extra settings of an agent are blocks of the plan, in YAML they are '
+                 'text. Paths in a plan (keys, `.deb` files, '
                  'scripts, policies) are relative to the plan file.\n\n' + '\n'.join(rows) + '\n\n'
                  'The cluster example reads the signing key of the Docker APT repository from `keys/docker.asc`; '
                  'download it from <https://download.docker.com/linux/debian/gpg> next to the plan.\n')
@@ -358,7 +360,9 @@ def build():
     for i, (slug, title, desc, files) in enumerate(EXAMPLES, start=1):
         page = front_matter(title, None, i, 'norca-deployer/' + files[0][1], desc.replace('"', "'"))
         page += desc + '\n\n'
-        plans = [f for f in files if f[0] in ('YAML', 'HCL')]
+        # HCL first: a stack, a policy and extra settings are blocks there,
+        # text in YAML.
+        plans = sorted((f for f in files if f[0] in ('YAML', 'HCL')), key=lambda f: f[0] != 'HCL')
         extras = [f for f in files if f[0] not in ('YAML', 'HCL')]
         if len(plans) > 1:
             page += '{{< tabs >}}\n'
