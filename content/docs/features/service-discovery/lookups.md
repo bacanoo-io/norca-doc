@@ -77,7 +77,10 @@ once, but all of them, use a lookup.
 
 A [Rigger](/docs/rigger/expressions-and-functions#service-lookups) module writes both sides with one
 function, `service_addresses()` (or `service_address()`), and the place of the call decides which one
-it is. There are three modes.
+it is. There are three modes. In the examples, `var.redis` and `var.api` are references: the consumer
+module declares each one as `variable "api" { type = service_ref }`, and the stack wires it from the
+`service_ref()` output of the module that registers the service (see
+[Wiring a service between releases](/docs/rigger/writing-a-stack#wiring-a-service-between-releases)).
 
 **1. A worker: a job attribute.** The addresses go into `env`, `args` or `config`. The job gets a
 `service_lookup` block, the task waits for the reference's `min` healthy instances, and the value is
@@ -101,8 +104,8 @@ locals {
 }
 
 template {
-  data        = yamlencode(local.prometheus)
-  destination = "local/prometheus.yml"
+  data          = yamlencode(local.prometheus)
+  destination   = "local/prometheus.yml"
   change_mode   = "signal"
   change_signal = "SIGHUP"
 }
@@ -148,7 +151,7 @@ instance, unless the client sets `default_healthy_only`. So the list may hold an
 that the gate did not count.
 
 **Use `join`, not `%{ for }`, over the addresses in a template file.** In a template file the list is
-one runtime value, not a list of text items known at install time. `join` writes one line per instance:
+one runtime value, not a list of text items known at install time. `join` writes one line per instance. The rendered file:
 
 ```text
 server 10.0.1.5:8080;
@@ -156,7 +159,7 @@ server 10.0.1.5:8080;
 ```
 
 `%{ for a in api }server ${a};%{ endfor }` runs once, over the single runtime item, and writes one line
-that holds all the addresses, comma-joined:
+that holds all the addresses, comma-joined. The rendered file:
 
 ```text
 server 10.0.1.5:8080,10.0.1.6:8080;
@@ -408,5 +411,5 @@ service_addresses() can be used only in a task's env, args and config: found in 
 
 [Rigger](/docs/rigger/expressions-and-functions#service-lookups) has functions of the same names with
 different options (it has no `separator`, it uses `join`; `port` belongs to `service_address` and
-`exclude_self` to `service_addresses`) and takes a `service_ref`; in a template they keep the dynamic range of `nomadService` and add a gate
-to the task ([in a Rigger module](#in-a-rigger-module)).
+`exclude_self` to `service_addresses`) and takes a `service_ref`; in a template they keep the dynamic
+range of `nomadService` and add a gate to the task ([in a Rigger module](#in-a-rigger-module)).
