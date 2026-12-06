@@ -193,7 +193,7 @@ The options of both functions, besides `scheme` and the function's own (`port`, 
 | Option | Meaning |
 | --- | --- |
 | `min` | The number of healthy instances to wait for: a whole number of 1 or more. |
-| `datacenters` | A list of names: only the instances in these datacenters. |
+| `datacenters` | A list of glob patterns (`"dc-*"`): only the instances in a matching datacenter. |
 | `namespace` | The namespace of the service. |
 | `tag` | Only the instances that carry the tag. |
 | `timeout` | How long the task waits, as a duration: `"5m"`. |

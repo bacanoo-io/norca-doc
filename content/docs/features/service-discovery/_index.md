@@ -77,8 +77,8 @@ On top of the tiers:
   {{< card link="/docs/features/service-discovery/consul-compatible-api" title="Consul-compatible API" >}}
   {{< card link="/docs/features/service-discovery/topology" title="Topology-aware routing" >}}
   {{< card link="/docs/features/service-discovery/external-services" title="External services" >}}
-  {{< card link="/docs/features/service-discovery/lookups" title="Service lookups" >}}
   {{< card link="/docs/features/service-discovery/consul-module" title="Full Consul (consul module)" >}}
+  {{< card link="/docs/features/service-discovery/lookups" title="Service lookups" >}}
 {{< /cards >}}
 
 ## Example
