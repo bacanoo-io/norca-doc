@@ -67,7 +67,7 @@ PAGES = [
     ('adding-and-removing-nodes.md', 'adding-and-removing-nodes', 9, 'Adding and removing nodes'),
     ('secrets-and-policies.md', 'secrets-and-policies', 10, 'Secrets and ACL policies'),
     ('rigger.md', 'rigger', 11, 'Rigger stacks'),
-    # Weight 11 was the GitOps page: GitOps is a section of its own now.
+    ('server-roles.md', 'server-roles', 12, 'Server roles'),
     ('multi-datacenter.md', 'multi-datacenter', 13, 'Several datacenters'),
     ('multi-region.md', 'multi-region', 14, 'Multi-region'),
     ('windows.md', 'windows', 15, 'Windows nodes'),
@@ -79,7 +79,7 @@ PAGE_OF = {src: slug for src, slug, _, _ in PAGES}
 # after the security page.
 CARD_ORDER = ['getting-started', 'how-apply-works', 'configuration', 'security', 'supported-platforms',
               'host-packages-and-scripts', 'libvirt', 'networking-and-tuning', 'node-labels-and-pools',
-              'adding-and-removing-nodes', 'secrets-and-policies', 'rigger', 'multi-datacenter',
+              'adding-and-removing-nodes', 'secrets-and-policies', 'rigger', 'server-roles', 'multi-datacenter',
               'multi-region', 'windows', 'node-scaling-machines']
 assert sorted(CARD_ORDER) == sorted(PAGE_OF.values()), 'one card per page'
 
@@ -315,7 +315,7 @@ def build():
     cards = ['{{< cards >}}']
     # The icon of each card, in the order of CARD_ORDER.
     icons = ['play', 'refresh', 'adjustments', 'shield-check', 'server', 'cube', 'chip', 'globe-alt', 'tag',
-             'switch-horizontal', 'key', 'cube', 'server', 'globe', 'desktop-computer', 'cloud-upload']
+             'switch-horizontal', 'key', 'cube', 'user-group', 'server', 'globe', 'desktop-computer', 'cloud-upload']
     assert len(icons) == len(PAGES), 'one icon per page'
     parts = {}
     titles = {}

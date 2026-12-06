@@ -32,20 +32,21 @@ origin: "norca-deployer/doc/how-apply-works.md"
 
 On every server, in this order:
 
-1. `pre_install` scripts
-2. Repositories and packages of the node's package manager (`host_packages.apt`, `dnf` or `apk`)
-3. On OpenRC (Alpine): the dependencies of the services read again and the cgroups mounted, so that a `post_packages` script can start a service of the packages (see [Host packages and scripts](/docs/deployer/host-packages-and-scripts))
-4. `post_packages` scripts
-5. Kernel tuning (sysctl, modules; `tuning.apply_sysctl`) or Windows tuning (`tuning.windows_long_paths`)
-6. The DNS of the host for the Consul domain (`consul.dns_forwarding`, Linux)
-7. Directories (bin, config, data, log, tls; CNI and app volumes on client nodes) and the directories of `custom_host_volumes`
-8. Norca binary (only copied when its SHA-256 differs)
-9. CNI plugins (nodes that run a client)
-10. TLS certificates (kept while still valid for the node)
-11. `norca.hcl`
-12. Firewall rules (`tuning.apply_firewall_rules`, Linux)
-13. Service unit (systemd, OpenRC or Windows service)
-14. On RHEL with SELinux: the labels of what was written
+1. The names of the `hosts` section in `/etc/hosts` (Linux; see [Names in /etc/hosts](/docs/deployer/networking-and-tuning#names-in-etchosts))
+2. `pre_install` scripts
+3. Repositories and packages of the node's package manager (`host_packages.apt`, `dnf` or `apk`)
+4. On OpenRC (Alpine): the dependencies of the services read again and the cgroups mounted, so that a `post_packages` script can start a service of the packages (see [Host packages and scripts](/docs/deployer/host-packages-and-scripts))
+5. `post_packages` scripts
+6. Kernel tuning (sysctl, modules; `tuning.apply_sysctl`) or Windows tuning (`tuning.windows_long_paths`)
+7. The DNS of the host for the Consul domain (`consul.dns_forwarding`, Linux)
+8. Directories (bin, config, data, log, tls; CNI and app volumes on client nodes) and the directories of `custom_host_volumes`
+9. Norca binary (only copied when its SHA-256 differs)
+10. CNI plugins (nodes that run a client)
+11. TLS certificates (kept while still valid for the node)
+12. `norca.hcl`
+13. Firewall rules (`tuning.apply_firewall_rules`, Linux)
+14. Service unit (systemd, OpenRC or Windows service)
+15. On RHEL with SELinux: the labels of what was written
 
 Each item is a step: its files are written only when their content differs, and its change runs only when its check finds something to do, so **a second `apply` changes nothing**. The commands run in `sh` on the node (dash on Debian and Ubuntu), each starting with a comment that names its step (`# apply: apt packages`). The install script of a scaled machine is made of the same steps (see [Node scaling machines](/docs/deployer/node-scaling-machines)).
 
@@ -78,6 +79,7 @@ Clients are prepared in parallel like the servers, then restarted in batches of 
 
 - **ACL bootstrap** once, when `security.acl.auto_bootstrap` is set; the token is stored locally. A replica region does not bootstrap; it uses the authoritative region's token.
 - **Decommission:** clients under `inventory.decommission` are drained, uninstalled and purged; servers leave Raft while they still run, then they are uninstalled (see [Adding and removing nodes](/docs/deployer/adding-and-removing-nodes)).
+- **Autopilot:** the keys of the `autopilot` section that differ from the autopilot configuration of the region are written into it (see [Server roles](/docs/deployer/server-roles)).
 - The **ACL policies** of `security.acl.policies`, optionally bound to jobs, and the **node pools** of `node_pools` (description and meta).
 - **Namespaces:** `norca-system`, the namespace of the operator modules, and those of `namespaces`; a missing one is created, and none is deleted (see [Namespaces](/docs/deployer/secrets-and-policies#namespaces)).
 - The **secrets and Variables** of `secrets.bootstrap` (see [Bootstrap secrets and ACL policies](/docs/deployer/secrets-and-policies)), and with `node_scaling.enabled` the Variables of the node scaling operator.

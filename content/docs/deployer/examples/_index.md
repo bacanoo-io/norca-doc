@@ -2,7 +2,7 @@
 title: "Deployer examples"
 linkTitle: "Examples"
 description: "Complete deployment plans with a comment on every setting."
-weight: 17
+weight: 18
 origin: "norca-deployer/examples/nodes"
 ---
 

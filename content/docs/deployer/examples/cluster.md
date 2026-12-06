@@ -137,6 +137,14 @@ security {
   }
 }
 
+# With a server of the role standby (server_settings.role), autopilot needs a
+# target number of voters to promote it when a voter fails:
+# autopilot {
+#   target_voters          = 3           # The voter-role servers.
+#   standby_failover_after = "1m"        # A voter unhealthy this long gives its vote to a standby.
+#   standby_cooldown       = "5m"        # The least time between two changes of a standby's vote.
+# }
+
 backup {
   enabled  = false                     # Enable after filling in a real destination and age recipient.
   schedule = "0 */2 * * *"
@@ -173,6 +181,16 @@ metrics_store {                        # The same metrics_store block on every s
 bus {                                  # The same bus block on every server (the system bus).
   consul_kv_max_bytes = "256MiB"       # Size limit of the Consul KV; its values are encrypted
 }                                      # with the keyring.
+
+# Names in /etc/hosts of the Linux nodes, in a section of the deployer (a few
+# names; DNS for many):
+# hosts {
+#   servers = true                     # The servers at their cluster_address.
+#   entries {
+#     address = "10.0.5.20"
+#     names   = ["db-1", "db-1.example.internal"]
+#   }
+# }
 
 host_packages {
   update_cache = true
@@ -716,6 +734,13 @@ security:
         #   namespace: default
         #   job_id: audit
 
+# With a server of the role standby (server_settings.role), autopilot needs a
+# target number of voters to promote it when a voter fails:
+# autopilot:
+#   target_voters: 3                # The voter-role servers.
+#   standby_failover_after: 1m      # A voter unhealthy this long gives its vote to a standby.
+#   standby_cooldown: 5m            # The least time between two changes of a standby's vote.
+
 backup:
   enabled: false                    # Set to true after filling in a real destination and age recipient.
   schedule: "0 */2 * * *"           # Cron schedule of the server snapshots.
@@ -746,6 +771,13 @@ metrics_store:                      # The same metrics_store block on every serv
 bus:                                # The same bus block on every server (the system bus).
   consul_kv_max_bytes: 256MiB       # Size limit of the Consul KV of the Consul-compatible API;
                                     # a write beyond it fails. Its values are encrypted with the keyring.
+
+# Names in /etc/hosts of the Linux nodes, in a section of the deployer (a few
+# names; DNS for many):
+# hosts:
+#   servers: true                   # The servers at their cluster_address.
+#   entries:
+#     - {address: 10.0.5.20, names: [db-1, db-1.example.internal]}
 
 host_packages:
   update_cache: true                # apt-get update / dnf --refresh / apk add -U before installing (skipped on offline nodes).

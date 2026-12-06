@@ -151,6 +151,7 @@ NORCA_E2E_SSH=127.0.0.1:2222 NORCA_E2E_USER=deploy NORCA_E2E_PASSWORD=... \
   {{< card link="adding-and-removing-nodes" title="Adding and removing nodes" icon="switch-horizontal" >}}
   {{< card link="secrets-and-policies" title="Secrets and ACL policies" icon="key" >}}
   {{< card link="rigger" title="Rigger stacks" icon="cube" >}}
+  {{< card link="server-roles" title="Server roles" icon="user-group" >}}
   {{< card link="multi-datacenter" title="Several datacenters" icon="server" >}}
   {{< card link="multi-region" title="Multi-region" icon="globe" >}}
   {{< card link="windows" title="Windows nodes" icon="desktop-computer" >}}

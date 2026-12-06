@@ -62,12 +62,14 @@ The body of the block is taken as it is written, one level of indentation less: 
 | `network` | | Addresses and ports |
 | `security` | | TLS, gossip, PKI, ACLs |
 | `backup` | | Built-in server backups |
+| `autopilot` | | The target number of voters and the failover times of standby servers |
 | `metrics_store` | | Retentions and disk caps of the metrics history of the servers |
 | `bus` | | Settings of the system bus of the servers |
 | `federation` | | Multi-region settings |
 | `consul` | | A Consul agent on every node; without it the agents do not use Consul |
 | `host_packages` | | Packages of the Linux nodes, one block per package manager (`apt`, `dnf`, `apk`) |
 | `libvirt` | | libvirt, QEMU and KVM on the VM hosts, and live migration between them over TLS |
+| `hosts` | | Names in `/etc/hosts` of the Linux nodes: the servers and hosts of your own |
 | `scripts` | | Scripts run on the nodes (bash or sh on Linux, PowerShell on Windows) |
 | `client_defaults` | | Client settings merged into every node that runs a client |
 | `node_pools` | | Node pool descriptions |
@@ -180,6 +182,18 @@ See [Networking and tuning](/docs/deployer/networking-and-tuning#firewall) for t
 | `auto_generate_certificates` | | Reserved; certificates are always generated when TLS is on |
 
 See [Security](/docs/deployer/security).
+
+## autopilot
+
+The standby part of the autopilot configuration of the region. It goes into the `autopilot` block of `norca.hcl` on the servers, which a new cluster bootstraps with, and after the cluster is up into the autopilot configuration of the running cluster: the keys that differ are written, the other fields keep their values. See [Server roles](/docs/deployer/server-roles).
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `target_voters` | | Voters autopilot keeps by promoting a standby: `1`, `3`, `5` or `7`, at most the masters with the role `voter` or `standby`. Without it a standby is never promoted |
+| `standby_failover_after` | `1m` (Norca) | How long a voter is unhealthy before a standby takes its vote |
+| `standby_cooldown` | `5m` (Norca) | The least time between two changes of a standby's vote |
+
+A plan whose `workbook` has an autopilot file (`operator/<name>.autopilot.hcl`) cannot have this section: the configuration has one owner.
 
 ## backup
 
@@ -294,6 +308,18 @@ See [DNS of the hosts: the consul domain](/docs/deployer/networking-and-tuning#d
 A node takes only the block of its package manager (`apt` on Debian and Ubuntu, `dnf` on RHEL, Rocky Linux and AlmaLinux, `apk` on Alpine). A key of another block's repositories (`suite` in `dnf`, `baseurl` in `apt`, `tagged` in `apt`) is an error, and so is `repository` in a package of `apt` or `dnf`. The lists `repositories` and `install` directly under `host_packages` are refused: they belong into `apt`.
 
 See [Host packages and scripts](/docs/deployer/host-packages-and-scripts).
+
+## hosts
+
+Names in `/etc/hosts` of the Linux nodes, in a section of the deployer; Windows nodes are left out. See [Names in /etc/hosts](/docs/deployer/networking-and-tuning#names-in-etchosts).
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `servers` | `false` | Every master: its `hostname` at its `cluster_address` (or `host`), which must be an IP address |
+| `entries[].address` | | An IPv4 or IPv6 address |
+| `entries[].names` | | Its host names; a name stands on one line only |
+
+In HCL every entry is an `entries { ... }` block. A plan without the section removes the section from the nodes.
 
 ## libvirt
 
@@ -590,7 +616,7 @@ Nodes to take out of the cluster and uninstall; see [Adding and removing nodes](
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `role` | `voter` | Role of the server in the Raft cluster: `voter`, `standby` (gets a vote only when a voter fails, with autopilot `target_voters`) or `observer` (never votes) |
+| `role` | `voter` | Role of the server in the Raft cluster: `voter`, `standby` (gets a vote only when a voter fails, with [`autopilot.target_voters`](#autopilot)) or `observer` (never votes); see [Server roles](/docs/deployer/server-roles) |
 | `bootstrap_expect` | number of masters with the role `voter` | Must equal the number of masters with the role `voter` |
 | `raft_multiplier` | `1` | Raft timing multiplier |
 | `log_level` | `INFO` | Agent log level |
