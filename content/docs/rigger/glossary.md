@@ -128,7 +128,8 @@ description: "The terms of Rigger (module, stack, release, revision, registry, i
 
 **Runtime reference**
 : A value that exists only on the node, written with `runtime`, `runtime_env`, `secret_ref`,
-  `variable_ref`, `service_address` or `service_addresses`, and resolved when the task starts.
+  `variable_ref`, `service_address` or `service_addresses`, and resolved on the node: in a job
+  attribute when the task starts, in a task template each time the template renders.
 
 **Server-rendered**
 : A release whose module the servers fetched and evaluated themselves (`--server`, the install API, the

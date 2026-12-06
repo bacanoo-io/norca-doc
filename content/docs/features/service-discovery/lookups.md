@@ -1,7 +1,7 @@
 ---
 title: "Service lookups"
 weight: 7
-description: "A task waits at its start for the healthy instances of a service of the built-in catalog and reads their addresses from its environment, arguments and driver configuration."
+description: "A task waits at its start for the healthy instances of a service of the built-in catalog and reads their addresses from its environment, arguments and driver configuration; in a Rigger module the same functions also gate a task template."
 ---
 
 ## What and why
@@ -24,6 +24,16 @@ service that has discovery of its own (a cluster protocol, a client library that
 the NATS cluster) and needs the addresses only to find its first peers. A task that must follow the
 catalog while it runs reads it with a [template](/docs/features/service-discovery/catalog) (`nomadService`)
 or the DNS instead.
+
+**Three ways to write it:**
+
+- **A hand-written job** declares a [`service_lookup` block](#the-service_lookup-block) in the task and
+  reads it with `${service.<label>.addresses}`.
+- **An HCL job file** calls the [jobspec functions](#jobspec-functions) `service_addresses()` and
+  `service_address()`, which write the block.
+- **A Rigger module** calls functions of the same names, and the place of the call decides: in a job
+  attribute they write a lookup, in a task template they keep a dynamic list and add the lookup to the
+  task as a gate ([In a Rigger module](#in-a-rigger-module)).
 
 ## Lookup or template?
 
@@ -71,119 +81,9 @@ The lookup finishes before the template renders, so the file is written only onc
 healthy, and it does not change while the task runs.
 
 **In short:** if the addresses must change while the task runs, use a template; if they are needed
-once, but all of them, use a lookup.
-
-### In a Rigger module
-
-A [Rigger](/docs/rigger/expressions-and-functions#service-lookups) module writes both sides with one
-function, `service_addresses()` (or `service_address()`), and the place of the call decides which one
-it is. There are three modes. In the examples, `var.redis` and `var.api` are references: the consumer
-module declares each one as `variable "api" { type = service_ref }`, and the stack wires it from the
-`service_ref()` output of the module that registers the service (see
-[Wiring a service between releases](/docs/rigger/writing-a-stack#wiring-a-service-between-releases)).
-
-**1. A worker: a job attribute.** The addresses go into `env`, `args` or `config`. The task gets a
-`service_lookup` block, the task waits for the reference's `min` healthy instances, and the value is
-frozen when the task starts.
-
-```hcl
-args = ["--sentinels", join(",", service_addresses(var.redis))]
-```
-
-**2. Prometheus: a template that does not wait.** Monitoring must not depend on what it monitors, so
-the call says `wait = false`. The task starts at once and the template follows the catalog:
-
-```hcl
-locals {
-  prometheus = {
-    scrape_configs = [{
-      job_name       = "shop-api"
-      static_configs = [{ targets = service_addresses(var.api, { wait = false }) }]
-    }]
-  }
-}
-
-template {
-  data          = yamlencode(local.prometheus)
-  destination   = "local/prometheus.yml"
-  change_mode   = "signal"
-  change_signal = "SIGHUP"
-}
-```
-
-**3. nginx: a gate and a dynamic list.** The task must not start with an empty upstream, but the list
-must follow the API while nginx runs. A `service_ref` in a template adds a gate to the task, and the
-template stays a dynamic range:
-
-```hcl
-template {
-  data          = templatefile("files/upstream.conf.tftpl", { api = service_addresses(var.api, { timeout = "10m" }) })
-  destination   = "local/upstream.conf"
-  change_mode   = "signal"
-  change_signal = "SIGHUP"
-}
-```
-
-```text {filename="files/upstream.conf.tftpl"}
-upstream shop_api {
-  server ${join(";\n  server ", api)};
-}
-```
-
-| Moment | What happens |
-| --- | --- |
-| First install, the API is not there | The task stays pending, with `Service` events |
-| The first instance of the API is healthy | The task starts and the template renders one `server` line |
-| The API scales | The template renders again, and nginx gets `SIGHUP` |
-| nginx restarts while the API is down | The task waits again, as at the first start |
-| No instance within `timeout` | The task fails with `Task hook failed` and follows its restart policy |
-
-**The rule.** In a task template, a call with a `service_ref` adds the gate unless it gives
-`wait = false`. A call with a plain service name adds it only when the call gives `wait = true`, `min` or
-`timeout`: its `datacenters` and `tag` alone only filter the list. So the routes of a module's own cluster,
-`service_addresses("kv-cluster", { exclude_self = true })`, get no gate, and the members do not wait for each
-other; and `service_addresses("orders-db", { tag = "primary" })` lists the primaries without waiting for one
-(add `wait = true` to wait). `wait = false` with
-`min` or `timeout` in one call is an error, and `wait = false` in a job attribute is an error too (a job
-attribute always waits).
-
-**What the gate waits for.** For a `service_ref`, the gate takes the `min` and the `datacenters` of the
-reference, unless the call gives its own; for a service name, those of the call. The `tag`, `timeout`
-and `exclude_self` always come from the call. The `datacenters` and `tag` also filter the template's
-list.
-
-**Not on a service of the own group.** A gate on a service that the task's own group registers, in a
-task or in a group service with checks, can never be met: the service registers only once the task
-runs. Rigger refuses such a call when it renders the job and asks for `wait = false`, which reads the
-service without waiting.
-
-**Two differences between the gate and the list:**
-
-- **Health.** The gate counts **healthy** instances. The template lists what `nomadService` gives: every
-  instance, unless the client sets `default_healthy_only`. So the list may hold an unhealthy instance
-  that the gate did not count.
-- **Failover.** When the local region has no eligible instance, the gate can be met by the instances of
-  a region in the service's `failover` list (see [the `service_lookup` block](#the-service_lookup-block)).
-  The template lists the local region only, so it may render no address although the gate was met.
-
-**Use `join`, not `%{ for }`, over the addresses in a template file.** In a template file the list is
-one runtime value, not a list of text items known at install time. `join` writes one line per instance. The rendered file:
-
-```text
-upstream shop_api {
-  server 10.0.1.5:8080;
-  server 10.0.1.6:8080;
-}
-```
-
-With `%{ for a in api }server ${a};%{ endfor }` as the `server` line, the loop runs once, over the single
-runtime item, and writes one line that holds all the addresses, comma-joined. The rendered file:
-
-```text
-upstream shop_api {
-  server 10.0.1.5:8080,10.0.1.6:8080;
-}
-```
+once, but all of them, use a lookup. A Rigger module can have both from one call: a template that
+follows the catalog and a task that does not start before the service is there
+([In a Rigger module](#in-a-rigger-module)).
 
 ## The `service_lookup` block
 
@@ -228,9 +128,13 @@ until three healthy instances are in `dc-1`. Then it starts the task with
 | `port` | `true` | `false` writes the host alone, without the port. |
 | `separator` | `","` | Joins the addresses of `addresses`; must not be empty. |
 
+`service`, `namespace`, `datacenters` and `tag` take **literal values**: a runtime interpolation such as
+`${node.datacenter}` is refused when the job is registered, while a variable of the job file or of a
+Rigger module is resolved before the job is sent (`service = "${var.cluster}-peers"` works).
+
 Only **healthy** instances are counted, in the namespace of the job (or `namespace`). The count also
-includes the not-ready instances of a service whose `discovery` block sets `include_not_ready = true`. A lookup reads its own region; if the service has no eligible instance
-there, the `failover` list of the service's [`discovery`](/docs/job-specification/discovery) block applies,
+includes the not-ready instances of a service whose `discovery` block sets `include_not_ready = true`.
+A lookup reads its own region; if the service has no eligible instance there, the `failover` list of the service's [`discovery`](/docs/job-specification/discovery) block applies,
 as for other catalog reads, and the addresses may come from a failover region.
 
 ### The references
@@ -432,4 +336,116 @@ service_addresses() can be used only in a task's env, args and config: found in 
 [Rigger](/docs/rigger/expressions-and-functions#service-lookups) has functions of the same names with
 different options (it has no `separator`, it uses `join`; `port` belongs to `service_address` and
 `exclude_self` to `service_addresses`) and takes a `service_ref`; in a template they keep the dynamic
-range of `nomadService` and add a gate to the task ([in a Rigger module](#in-a-rigger-module)).
+range of `nomadService` and add a gate to the task, as the next section shows.
+
+## In a Rigger module
+
+A [Rigger](/docs/rigger/expressions-and-functions#service-lookups) module writes a lookup and a template
+with one function, `service_addresses()` (or `service_address()`), and the place of the call decides which one
+it is. There are three modes. In the examples, `var.redis` and `var.api` are references: the consumer
+module declares each one as `variable "api" { type = service_ref }`, and the stack wires it from the
+`service_ref()` output of the module that registers the service (see
+[Wiring a service between releases](/docs/rigger/writing-a-stack#wiring-a-service-between-releases)).
+
+**1. A worker: a job attribute.** The addresses go into `env`, `args` or `config`. The task gets a
+`service_lookup` block, the task waits for the reference's `min` healthy instances, and the value is
+frozen when the task starts.
+
+```hcl
+args = ["--sentinels", join(",", service_addresses(var.redis))]
+```
+
+**2. Prometheus: a template that does not wait.** Monitoring must not depend on what it monitors, so
+the call says `wait = false`. The task starts at once and the template follows the catalog:
+
+```hcl
+locals {
+  prometheus = {
+    scrape_configs = [{
+      job_name       = "shop-api"
+      static_configs = [{ targets = service_addresses(var.api, { wait = false }) }]
+    }]
+  }
+}
+
+template {
+  data          = yamlencode(local.prometheus)
+  destination   = "local/prometheus.yml"
+  change_mode   = "signal"
+  change_signal = "SIGHUP"
+}
+```
+
+**3. nginx: a gate and a dynamic list.** The task must not start with an empty upstream, but the list
+must follow the API while nginx runs. A `service_ref` in a template adds a gate to the task, and the
+template stays a dynamic range:
+
+```hcl
+template {
+  data          = templatefile("files/upstream.conf.tftpl", { api = service_addresses(var.api, { timeout = "10m" }) })
+  destination   = "local/upstream.conf"
+  change_mode   = "signal"
+  change_signal = "SIGHUP"
+}
+```
+
+```text {filename="files/upstream.conf.tftpl"}
+upstream shop_api {
+  server ${join(";\n  server ", api)};
+}
+```
+
+| Moment | What happens |
+| --- | --- |
+| First install, the API is not there | The task stays pending, with `Service` events |
+| The first instance of the API is healthy | The task starts and the template renders one `server` line |
+| The API scales | The template renders again, and nginx gets `SIGHUP` |
+| nginx restarts while the API is down | The task waits again, as at the first start |
+| No instance within `timeout` | The task fails with `Task hook failed` and follows its restart policy |
+
+**The rule.** In a task template, a call with a `service_ref` adds the gate unless it gives
+`wait = false`. A call with a plain service name adds it only when the call gives `wait = true`, `min` or
+`timeout`: its `datacenters` and `tag` alone only filter the list. So the routes of a module's own cluster,
+`service_addresses("kv-cluster", { exclude_self = true })`, get no gate, and the members do not wait for each
+other; and `service_addresses("orders-db", { tag = "primary" })` lists the primaries without waiting for one
+(add `wait = true` to wait). `wait = false` with
+`min` or `timeout` in one call is an error, and `wait = false` in a job attribute is an error too (a job
+attribute always waits).
+
+**What the gate waits for.** For a `service_ref`, the gate takes the `min` and the `datacenters` of the
+reference, unless the call gives its own; for a service name, those of the call. The `tag`, `timeout`
+and `exclude_self` always come from the call. The `datacenters` and `tag` also filter the template's
+list.
+
+**Not on a service of the own group.** A gate on a service that the task's own group registers, in a
+task or in a group service with checks, can never be met: the service registers only once the task
+runs. Rigger refuses such a call when it renders the job and asks for `wait = false`, which reads the
+service without waiting.
+
+**Two differences between the gate and the list:**
+
+- **Health.** The gate counts **healthy** instances. The template lists what `nomadService` gives: every
+  instance, unless the client sets `default_healthy_only`. So the list may hold an unhealthy instance
+  that the gate did not count.
+- **Failover.** When the local region has no eligible instance, the gate can be met by the instances of
+  a region in the service's `failover` list (see [the `service_lookup` block](#the-service_lookup-block)).
+  The template lists the local region only, so it may render no address although the gate was met.
+
+**Use `join`, not `%{ for }`, over the addresses in a template file.** In a template file the list is
+one runtime value, not a list of text items known at install time. `join` writes one line per instance. The rendered file:
+
+```text
+upstream shop_api {
+  server 10.0.1.5:8080;
+  server 10.0.1.6:8080;
+}
+```
+
+With `%{ for a in api }server ${a};%{ endfor }` as the `server` line, the loop runs once, over the single
+runtime item, and writes one line that holds all the addresses, comma-joined. The rendered file:
+
+```text
+upstream shop_api {
+  server 10.0.1.5:8080,10.0.1.6:8080;
+}
+```

@@ -69,7 +69,8 @@ On top of the tiers:
   cluster, managed databases and DNS aliases appear in the catalog, the DNS and the Consul-compatible API
   like the services of allocations.
 - [Service lookups](/docs/features/service-discovery/lookups): a task waits at its start for the healthy
-  instances of a service and reads their addresses from its environment, arguments and configuration.
+  instances of a service and reads their addresses from its environment, arguments and configuration;
+  in a Rigger module the same wait can gate a task whose template follows the catalog.
 
 {{< cards >}}
   {{< card link="/docs/features/service-discovery/catalog" title="Health-based catalog" >}}

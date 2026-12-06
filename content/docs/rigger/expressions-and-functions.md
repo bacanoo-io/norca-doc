@@ -140,7 +140,8 @@ node attribute, an item of a secret or of a Variable, the address of a service. 
 return a placeholder that the job decoder writes for where it lands:
 
 - in an attribute of a job, as `${NAME}`, which the client interpolates;
-- in the `data` of a task template, as a template action that reads the value when the task starts.
+- in the `data` of a task template, as a template action that the template renders when the task
+  starts and again when the value changes (a service list follows the catalog).
 
 | Function | Gives | Where |
 | --- | --- | --- |
