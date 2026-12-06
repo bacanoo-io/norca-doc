@@ -123,8 +123,7 @@ template {
 
 ```text {filename="files/upstream.conf.tftpl"}
 upstream shop_api {
-  server ${join(";
-  server ", api)};
+  server ${join(";\n  server ", api)};
 }
 ```
 
