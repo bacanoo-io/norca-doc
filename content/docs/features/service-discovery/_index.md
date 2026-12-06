@@ -65,19 +65,19 @@ On top of the tiers:
 - [Topology-aware routing](/docs/features/service-discovery/topology): a `discovery` block on a service
   makes lookups prefer instances in the caller's datacenter, with an overflow rule and a regional
   failover list.
-- [Service lookups](/docs/features/service-discovery/lookups): a task waits at its start for the healthy
-  instances of a service and reads their addresses from its environment, arguments and configuration.
 - [External services](/docs/features/service-discovery/external-services): machines outside the
   cluster, managed databases and DNS aliases appear in the catalog, the DNS and the Consul-compatible API
   like the services of allocations.
+- [Service lookups](/docs/features/service-discovery/lookups): a task waits at its start for the healthy
+  instances of a service and reads their addresses from its environment, arguments and configuration.
 
 {{< cards >}}
   {{< card link="/docs/features/service-discovery/catalog" title="Health-based catalog" >}}
   {{< card link="/docs/features/service-discovery/dns" title="Built-in DNS" >}}
   {{< card link="/docs/features/service-discovery/consul-compatible-api" title="Consul-compatible API" >}}
   {{< card link="/docs/features/service-discovery/topology" title="Topology-aware routing" >}}
-  {{< card link="/docs/features/service-discovery/lookups" title="Service lookups" >}}
   {{< card link="/docs/features/service-discovery/external-services" title="External services" >}}
+  {{< card link="/docs/features/service-discovery/lookups" title="Service lookups" >}}
   {{< card link="/docs/features/service-discovery/consul-module" title="Full Consul (consul module)" >}}
 {{< /cards >}}
 

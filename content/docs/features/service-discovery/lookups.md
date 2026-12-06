@@ -59,7 +59,7 @@ until three healthy instances are in `dc-1`. Then it starts the task with
 | --- | --- | --- |
 | `service` | required | The name of the service in the catalog. |
 | `namespace` | the namespace of the job | The namespace of the service. |
-| `datacenters` | all datacenters of the region | Only the instances in these datacenters count. |
+| `datacenters` | all datacenters of the region | A list of glob patterns (`"dc-*"`); only the instances in a matching datacenter count. |
 | `tag` | none | Only the instances that carry this tag count. |
 | `min` | `1` | The number of healthy instances to wait for; at least 1. |
 | `timeout` | `"5m"` | How long the task waits for `min` instances; positive. |
@@ -68,8 +68,10 @@ until three healthy instances are in `dc-1`. Then it starts the task with
 | `port` | `true` | `false` writes the host alone, without the port. |
 | `separator` | `","` | Joins the addresses of `addresses`; must not be empty. |
 
-Only **healthy** instances are counted, in the namespace and region of the job. A lookup stays in its
-region.
+Only **healthy** instances are counted, in the namespace of the job (or `namespace`). The count also
+includes the not-ready instances of a service whose `discovery` block sets `include_not_ready = true`. A lookup reads its own region; if the service has no eligible instance
+there, the `failover` list of the service's [`discovery`](/docs/job-specification/discovery) block applies,
+as for other catalog reads, and the addresses may come from a failover region.
 
 ### The references
 
@@ -102,11 +104,15 @@ into the process environment under their own names; they exist as the text you p
 ## Datacenters and order
 
 Without `datacenters` a lookup takes the healthy instances of **the whole region**; with it, only the
-instances in those datacenters. The instances come in the order of
-[topology-aware routing](/docs/features/service-discovery/topology): the same preference that the
-DNS applies, from the datacenter of the task, according to the [`discovery`](/docs/job-specification/discovery)
-block of the service. With `discovery { prefer = "datacenter" }` the instances of the task's own datacenter
-come first.
+instances in a datacenter that matches one of the glob patterns. The order depends on the
+[`discovery`](/docs/job-specification/discovery) block of the service:
+
+- **With `prefer = "datacenter"`**, the instances in the datacenter of the client node that starts the
+  task come first, then the rest of the region, each group in catalog order.
+- **Without it** there is no ordering: the instances come in catalog order.
+
+Unlike the [DNS](/docs/features/service-discovery/topology), a lookup **drops nothing**: there is no
+overflow cut, and every eligible instance is in `addresses`.
 
 Two independent installations of a service in one region (for example one Redis in `dc-1` and an
 unrelated one in `dc-2`) must have **different service names**: the catalog of a region is shared by its
@@ -263,5 +269,7 @@ example `meta` or a service) the job is refused:
 service_addresses() can be used only in a task's env, args and config: found in ...
 ```
 
-In [Rigger](/docs/rigger/expressions-and-functions#runtime-references) the same functions take more options
-and a `service_ref`; in a template they stay the catalog read of `nomadService`.
+[Rigger](/docs/rigger/expressions-and-functions#service-lookups) has functions of the same names with
+different options (it has no `separator`, it uses `join`; `port` belongs to `service_address` and
+`exclude_self` to `service_addresses`) and takes a `service_ref`; in a template they stay the catalog read
+of `nomadService`.

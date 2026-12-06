@@ -207,7 +207,7 @@ The options of both functions, besides `scheme` and the function's own (`port`, 
 - `args = ["--peers", service_addresses(x)]` gives one argument that holds all the addresses.
 - `env { A = service_addresses(x) }` without `join` fails with the type error of `env` (a string is
   expected); use `join()` or `service_address()`.
-- A `service_ref` of another region is refused in a job attribute: a lookup stays in its region.
+- A `service_ref` of another region is refused, in a job attribute and in a task template: a lookup reads its own region.
 
 ```hcl
 env {

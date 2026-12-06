@@ -37,8 +37,10 @@ task "app" {
 - `namespace` `(string: "")` - The namespace of the service. Empty is the namespace of the job. Reading
   another namespace needs `read-job` there.
 
-- `datacenters` `(array<string>: [])` - Only the instances in these datacenters count. Empty is every
-  datacenter of the region.
+- `datacenters` `(array<string>: [])` - Glob patterns (`"dc-*"`); only the instances in a matching
+  datacenter count. Empty is every datacenter of the region. The lookup reads its own region; the
+  `failover` list of the service's [`discovery`](/docs/job-specification/discovery) block applies when the
+  region has no eligible instance.
 
 - `tag` `(string: "")` - Only the instances that carry the tag count.
 

@@ -219,7 +219,7 @@ for a machine. An apply on the servers keeps its full log with its operation:
   datacenter of the service.
 
 **`the service_ref is of region "...", the job runs in "..."; a lookup reads only its own region`**
-: A `service_ref` of another region was used in a job attribute.
+: A `service_ref` of another region was used in a job attribute or in a task template.
 
 **`runtime_env("X") is known only when the task runs, so == can't read it at install time; ...`**
 : The module compares a runtime value, or gives it to a function that reads its text. It can only go
