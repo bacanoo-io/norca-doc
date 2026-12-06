@@ -54,6 +54,7 @@ supports them ([version gate](/docs/introduction/compatibility#version-gate-of-t
 | Embedded secret store: sealed keyring, versioned and audited secrets, `secret` block, Vault compatibility without a Vault | In progress (phases 0–4 available) | [Secret store](/docs/features/secrets) |
 | New web UI | Available (phases 1–4) | [Web UI](/docs/features/web-ui) |
 | Deployer: clusters on your own machines from a declarative plan (`norca-deployer`, a separate tool) | Available | [Deployer](/docs/features/deployer) |
+| Deployer libvirt block: prepares VM hosts for the coming built-in VM driver (libvirt, QEMU/KVM, RBD drivers, live migration over TLS with a CA per region) | Available | [libvirt on the hosts](/docs/deployer/libvirt) |
 | Deployer GitOps: Rigger stacks applied from Forgejo, Gitea, GitHub and GitLab repositories, on demand, on `apply` and on webhooks, from signed commits and tags | Available | [GitOps](/docs/gitops) |
 | Platform workbook: the objects of a running platform (namespaces, quotas, node pools, ACL kinds, network and admission policies, intentions, object kinds, jobs, Variables, Consul KV keys, CSI volumes, secrets, external services, objects, the scheduler and autopilot configuration) kept in a directory of files and applied as Rigger stacks, by hand or by the `workbook watch` watcher | Available | [Platform workbook](/docs/gitops/platform-workbook) |
 

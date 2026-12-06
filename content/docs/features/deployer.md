@@ -43,6 +43,7 @@ applies the Rigger stack of the plan.
 | Security | Internal CA with mTLS certificates, optional SPIFFE IDs, gossip encryption, ACL bootstrap, encrypted secrets in the plan |
 | Artifacts | Norca and CNI downloaded once and checksum-verified on the operator's machine, or local files; copied to the nodes |
 | Host setup | APT repositories and `.deb` packages, scripts in install phases, sysctl, kernel modules, log rotation |
+| VM hosts | The `libvirt` block: libvirt, QEMU/KVM and RBD drivers for the coming built-in VM driver, live migration over TLS with a CA per region |
 | Network | Agents listen on the cluster address only; firewall rules (ufw, firewalld, iptables) for the API, cluster and allocation ports |
 | Scheduling labels | Node meta and class, node pools, host networks, reserved resources, drain on shutdown |
 | Lifecycle | Adding nodes, decommissioning (drain, Raft removal, uninstall), a record of the installed nodes |

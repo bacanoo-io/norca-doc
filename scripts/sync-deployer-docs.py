@@ -61,23 +61,24 @@ PAGES = [
     ('configuration.md', 'configuration', 3, 'Configuration reference'),
     ('security.md', 'security', 4, 'Security'),
     ('host-packages-and-scripts.md', 'host-packages-and-scripts', 5, 'Host packages and scripts'),
-    ('networking-and-tuning.md', 'networking-and-tuning', 6, 'Networking and tuning'),
-    ('node-labels-and-pools.md', 'node-labels-and-pools', 7, 'Node labels and pools'),
-    ('adding-and-removing-nodes.md', 'adding-and-removing-nodes', 8, 'Adding and removing nodes'),
-    ('secrets-and-policies.md', 'secrets-and-policies', 9, 'Secrets and ACL policies'),
-    ('rigger.md', 'rigger', 10, 'Rigger stacks'),
+    ('libvirt.md', 'libvirt', 6, 'libvirt on the hosts'),
+    ('networking-and-tuning.md', 'networking-and-tuning', 7, 'Networking and tuning'),
+    ('node-labels-and-pools.md', 'node-labels-and-pools', 8, 'Node labels and pools'),
+    ('adding-and-removing-nodes.md', 'adding-and-removing-nodes', 9, 'Adding and removing nodes'),
+    ('secrets-and-policies.md', 'secrets-and-policies', 10, 'Secrets and ACL policies'),
+    ('rigger.md', 'rigger', 11, 'Rigger stacks'),
     # Weight 11 was the GitOps page: GitOps is a section of its own now.
-    ('multi-datacenter.md', 'multi-datacenter', 12, 'Several datacenters'),
-    ('multi-region.md', 'multi-region', 13, 'Multi-region'),
-    ('windows.md', 'windows', 14, 'Windows nodes'),
-    ('node-scaling-machines.md', 'node-scaling-machines', 15, 'Scaled machines'),
-    ('supported-platforms.md', 'supported-platforms', 16, 'Supported systems'),
+    ('multi-datacenter.md', 'multi-datacenter', 13, 'Several datacenters'),
+    ('multi-region.md', 'multi-region', 14, 'Multi-region'),
+    ('windows.md', 'windows', 15, 'Windows nodes'),
+    ('node-scaling-machines.md', 'node-scaling-machines', 16, 'Scaled machines'),
+    ('supported-platforms.md', 'supported-platforms', 17, 'Supported systems'),
 ]
 PAGE_OF = {src: slug for src, slug, _, _ in PAGES}
 # The order of the cards on the index: the supported systems come right
 # after the security page.
 CARD_ORDER = ['getting-started', 'how-apply-works', 'configuration', 'security', 'supported-platforms',
-              'host-packages-and-scripts', 'networking-and-tuning', 'node-labels-and-pools',
+              'host-packages-and-scripts', 'libvirt', 'networking-and-tuning', 'node-labels-and-pools',
               'adding-and-removing-nodes', 'secrets-and-policies', 'rigger', 'multi-datacenter',
               'multi-region', 'windows', 'node-scaling-machines']
 assert sorted(CARD_ORDER) == sorted(PAGE_OF.values()), 'one card per page'
@@ -312,7 +313,7 @@ def build():
 
     cards = ['{{< cards >}}']
     # The icon of each card, in the order of CARD_ORDER.
-    icons = ['play', 'refresh', 'adjustments', 'shield-check', 'server', 'cube', 'globe-alt', 'tag',
+    icons = ['play', 'refresh', 'adjustments', 'shield-check', 'server', 'cube', 'chip', 'globe-alt', 'tag',
              'switch-horizontal', 'key', 'cube', 'server', 'globe', 'desktop-computer', 'cloud-upload']
     assert len(icons) == len(PAGES), 'one icon per page'
     parts = {}
