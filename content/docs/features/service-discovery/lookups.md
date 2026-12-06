@@ -139,9 +139,11 @@ upstream shop_api {
 | No instance within `timeout` | The task fails with `Task hook failed` and follows its restart policy |
 
 **The rule.** In a task template, a call with a `service_ref` adds the gate unless it gives
-`wait = false`. A call with a plain service name adds it only when the call gives `wait = true`, `min`,
-`timeout`, `datacenters` or `tag`. So the routes of a module's own cluster, `service_addresses("kv-cluster", {
-exclude_self = true })`, get no gate, and the members do not wait for each other. `wait = false` with
+`wait = false`. A call with a plain service name adds it only when the call gives `wait = true`, `min` or
+`timeout`: its `datacenters` and `tag` alone only filter the list. So the routes of a module's own cluster,
+`service_addresses("kv-cluster", { exclude_self = true })`, get no gate, and the members do not wait for each
+other; and `service_addresses("orders-db", { tag = "primary" })` lists the primaries without waiting for one
+(add `wait = true` to wait). `wait = false` with
 `min` or `timeout` in one call is an error, and `wait = false` in a job attribute is an error too (a job
 attribute always waits).
 
