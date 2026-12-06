@@ -218,8 +218,9 @@ for a machine. An apply on the servers keeps its full log with its operation:
 
 **`service "..." is registered by group "..." (in a task or in a group service with checks), so the task cannot wait for it before it starts; give wait = false to read it without waiting`**
 : A `service_address()` or `service_addresses()` call in a task template would add a gate (a
-  `service_ref`, `wait = true` or a lookup option) on a service that the same group registers. The
-  service registers only once the task runs, so the gate could never be met. Give the call
+  `service_ref`, or a service name with `wait = true`, a `min` or a `timeout`) on a service that the
+  same group registers. The service registers only once the task runs, so the gate could never be met.
+  Give the call
   `wait = false`: the template then reads the service without waiting. Only a group service without
   checks can be waited for by its own group.
 

@@ -183,7 +183,8 @@ they may do:
   with a `service_ref` adds the gate unless it gives `wait = false`; a call with a plain service name adds
   it only when the call gives `wait = true`, `min` or `timeout` (its `datacenters` and `tag` alone only
   filter the list). A gate on a service that the task's own group registers is refused, as it could
-  never be met. A `namespace` other than the job's is refused (a `service_ref` carries its namespace; one equal to the job's is fine). See
+  never be met. A `namespace` other than the job's is refused (a `service_ref` carries its namespace;
+  one equal to the job's is fine). See
   [In a Rigger module](/docs/features/service-discovery/lookups#in-a-rigger-module).
 - **In a job attribute** (a task's `env`, `args` or `config`) the job decoder writes a
   [`service_lookup`](/docs/job-specification/service_lookup) block on that task and puts the reference
