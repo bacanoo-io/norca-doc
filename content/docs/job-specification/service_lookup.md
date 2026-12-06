@@ -61,6 +61,11 @@ task "app" {
 
 - `separator` `(string: ",")` - Joins the addresses of `addresses`; must not be empty.
 
+`service`, `namespace`, `datacenters` and `tag` take literal values: a runtime interpolation such as
+`${NOMAD_JOB_NAME}` or `${node.datacenter}` is refused when the job is registered. A variable of the job
+file (`var.cluster`) or of a Rigger module is resolved before the job is sent, so `service =
+"${var.cluster}-peers"` works.
+
 ## References
 
 | Reference | Value |
