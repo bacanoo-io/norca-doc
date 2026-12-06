@@ -148,8 +148,8 @@ return a placeholder that the job decoder writes for where it lands:
 | `runtime_env("<NAME>")` | An environment variable of the task: `runtime_env("NORCA_TASK_DIR")`, `runtime_env("NORCA_ADDR_metrics")`. | Job attributes and templates |
 | `secret_ref(path, item, { quote, trim })` | An item of a secret of the built-in secret store. The task fails when the secret has no such item. | Templates only |
 | `variable_ref(path, item, { quote, trim })` | An item of a Norca Variable. | Templates only |
-| `service_address(service, { scheme, port, min, datacenters, namespace, tag, timeout })` | The address of one instance of a service of the native catalog, `host:port` (`port = false`: the host alone; `scheme = "nats"`: `nats://host:port`). `service` is a name or a [`service_ref`](#service-lookups). | A task template, or a task's `env`, `args` and `config` |
-| `service_addresses(service, { scheme, exclude_self, min, datacenters, namespace, tag, timeout })` | The addresses of all instances, as a list (`exclude_self = true` leaves out the task's own allocation). | A task template, in an encoder or a string; or a task's `env`, `args` and `config`, [joined](#service-lookups) into one string |
+| `service_address(service, { scheme, port, wait, min, datacenters, namespace, tag, timeout })` | The address of one instance of a service of the native catalog, `host:port` (`port = false`: the host alone; `scheme = "nats"`: `nats://host:port`). `service` is a name or a [`service_ref`](#service-lookups). | A task template, or a task's `env`, `args` and `config` |
+| `service_addresses(service, { scheme, exclude_self, wait, min, datacenters, namespace, tag, timeout })` | The addresses of all instances, as a list (`exclude_self = true` leaves out the task's own allocation). | A task template, in an encoder or a string; or a task's `env`, `args` and `config`, [joined](#service-lookups) into one string |
 
 Options:
 
@@ -177,10 +177,13 @@ task's env, args and config, or a task template").
 `service_address()` and `service_addresses()` land in one of two places, and the place decides what
 they may do:
 
-- **In a task template** they read the catalog when the template renders, as `nomadService` does:
-  no minimum, no datacenter filter, no tag and no wait. `min`, `datacenters`, `tag` and `timeout` are
-  **refused there**. A `namespace` other than the job's is refused too (a `service_ref` carries its
-  namespace; one equal to the job's is fine).
+- **In a task template** they stay a dynamic `nomadService` range: the template renders again when the
+  catalog changes, filtered by `datacenters` and `tag`. A template cannot wait, so the job decoder adds a
+  `service_lookup` block, a **gate**, to the task: the task does not start before the gate is met. A call
+  with a `service_ref` adds the gate unless it gives `wait = false`; a call with a plain service name adds
+  it only when the call gives `min`, `timeout`, `datacenters` or `tag`. A `namespace` other than the job's
+  is refused (a `service_ref` carries its namespace; one equal to the job's is fine). See
+  [In a Rigger module](/docs/features/service-discovery/lookups#in-a-rigger-module).
 - **In a job attribute** (a task's `env`, `args` or `config`) the job decoder writes a
   [`service_lookup`](/docs/job-specification/service_lookup) block on that task and puts the reference
   `${service.<label>.addresses}` (or `.address`) in the attribute. The client resolves it **once, when the
@@ -188,7 +191,7 @@ they may do:
   frozen afterwards: a service with discovery of its own handles later changes. Two calls with the
   same options in one task share one block. See [Service lookups](/docs/features/service-discovery/lookups).
 
-The options of both functions, besides `scheme` and the function's own (`port`, `exclude_self`):
+The options of both functions, besides `scheme` and the function's own (`port`, `exclude_self`) and `wait`:
 
 | Option | Meaning |
 | --- | --- |
@@ -197,6 +200,7 @@ The options of both functions, besides `scheme` and the function's own (`port`, 
 | `namespace` | The namespace of the service. |
 | `tag` | Only the instances that carry the tag. |
 | `timeout` | How long the task waits, as a duration: `"5m"`. |
+| `wait` | A bool, default `true`. `wait = false` leaves the gate out of a task template, so the task starts at once and the template follows the catalog. It is an error with `min` or `timeout` in the same call, and in a job attribute, which always waits. |
 
 **In a job attribute the addresses are one string**, so a list is joined first:
 

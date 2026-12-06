@@ -217,7 +217,8 @@ env {
 ```
 
 The task is started only when the servers are healthy; see
-[Service lookups](/docs/features/service-discovery/lookups). The plan
+[Service lookups](/docs/features/service-discovery/lookups). In a task template the same `service_ref` adds a gate to the task and keeps
+the list dynamic; `wait = false` leaves the gate out. The plan
 [checks](/docs/rigger/expressions-and-functions#plan-checks-of-service-references) a reference that the
 producing module gives in an output. **A reference built in the stack, as above, is not checked**, and a
 typo in it shows at task start as a lookup timeout.

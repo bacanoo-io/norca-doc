@@ -211,6 +211,11 @@ for a machine. An apply on the servers keeps its full log with its operation:
 : `service_addresses()` is an item of a list in a task attribute, where the client gives the addresses as
   one string. Join them: `join(",", service_addresses(x))`.
 
+**`wait = false is for a task template; a job attribute always waits`**, **`wait = false leaves the wait out; min and timeout are for the wait`**
+: `wait = false` was given in a task's `env`, `args` or `config`, where the task always waits; or in one
+  call together with `min` or `timeout`. Drop one of them. In a task template `wait = false` leaves the
+  gate out (see [In a Rigger module](/docs/features/service-discovery/lookups#in-a-rigger-module)).
+
 **`No such service`**, **`Service name taken`** (errors), **`Datacenters apart`** (warning)
 : The plan's [checks of service references](/docs/rigger/expressions-and-functions#plan-checks-of-service-references).
   The first: a `service_ref()` in an output names a service that no job of the module registers in the
