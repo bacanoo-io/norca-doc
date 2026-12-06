@@ -216,6 +216,19 @@ for a machine. An apply on the servers keeps its full log with its operation:
   call together with `min` or `timeout`. Drop one of them. In a task template `wait = false` leaves the
   gate out (see [In a Rigger module](/docs/features/service-discovery/lookups#in-a-rigger-module)).
 
+**`service "..." is registered by group "..." (in a task or in a group service with checks), so the task cannot wait for it before it starts; give wait = false to read it without waiting`**
+: A `service_address()` or `service_addresses()` call in a task template would add a gate (a
+  `service_ref`, `wait = true` or a lookup option) on a service that the same group registers. The
+  service registers only once the task runs, so the gate could never be met. Give the call
+  `wait = false`: the template then reads the service without waiting. Only a group service without
+  checks can be waited for by its own group.
+
+**`service_lookup "svc-..." of task "..." waits for service "...", which group "..." registers in a task or in a group service with checks, so it can never be met`**
+: Norca refused the job. A label `svc-` and six hex characters is one Rigger generated: in a Rigger
+  module it comes from the gate of a task template (or from a lookup in a job attribute). For a template,
+  give the call `wait = false`; a job attribute always waits, so read the service from a template
+  instead.
+
 **`No such service`**, **`Service name taken`** (errors), **`Datacenters apart`** (warning)
 : The plan's [checks of service references](/docs/rigger/expressions-and-functions#plan-checks-of-service-references).
   The first: a `service_ref()` in an output names a service that no job of the module registers in the

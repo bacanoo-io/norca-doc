@@ -181,8 +181,9 @@ they may do:
   catalog changes, filtered by `datacenters` and `tag`. A template cannot wait, so the job decoder adds a
   `service_lookup` block, a **gate**, to the task: the task does not start before the gate is met. A call
   with a `service_ref` adds the gate unless it gives `wait = false`; a call with a plain service name adds
-  it only when the call gives `min`, `timeout`, `datacenters` or `tag`. A `namespace` other than the job's
-  is refused (a `service_ref` carries its namespace; one equal to the job's is fine). See
+  it only when the call gives `wait = true`, `min`, `timeout`, `datacenters` or `tag`. A gate on a service
+  that the task's own group registers is refused, as it could never be met. A `namespace` other than the
+  job's is refused (a `service_ref` carries its namespace; one equal to the job's is fine). See
   [In a Rigger module](/docs/features/service-discovery/lookups#in-a-rigger-module).
 - **In a job attribute** (a task's `env`, `args` or `config`) the job decoder writes a
   [`service_lookup`](/docs/job-specification/service_lookup) block on that task and puts the reference
@@ -200,7 +201,7 @@ The options of both functions, besides `scheme` and the function's own (`port`, 
 | `namespace` | The namespace of the service. |
 | `tag` | Only the instances that carry the tag. |
 | `timeout` | How long the task waits, as a duration: `"5m"`. |
-| `wait` | A bool, default `true`. `wait = false` leaves the gate out of a task template, so the task starts at once and the template follows the catalog. It is an error with `min` or `timeout` in the same call, and in a job attribute, which always waits. |
+| `wait` | A bool. Default: waits for a `service_ref`; for a service name only when `wait = true` or a `min`, `timeout`, `datacenters` or `tag` is given. In a task template the wait is the gate of the task; `wait = false` leaves it out, so the task starts at once and the template follows the catalog. `wait = false` is an error with `min` or `timeout` in the same call, and in a job attribute, which always waits (`wait = true` is accepted there). |
 
 **In a job attribute the addresses are one string**, so a list is joined first:
 

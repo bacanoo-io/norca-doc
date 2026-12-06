@@ -82,7 +82,7 @@ module declares each one as `variable "api" { type = service_ref }`, and the sta
 `service_ref()` output of the module that registers the service (see
 [Wiring a service between releases](/docs/rigger/writing-a-stack#wiring-a-service-between-releases)).
 
-**1. A worker: a job attribute.** The addresses go into `env`, `args` or `config`. The job gets a
+**1. A worker: a job attribute.** The addresses go into `env`, `args` or `config`. The task gets a
 `service_lookup` block, the task waits for the reference's `min` healthy instances, and the value is
 frozen when the task starts.
 
@@ -139,30 +139,48 @@ upstream shop_api {
 | No instance within `timeout` | The task fails with `Task hook failed` and follows its restart policy |
 
 **The rule.** In a task template, a call with a `service_ref` adds the gate unless it gives
-`wait = false`. A call with a plain service name adds it only when the call gives `min`, `timeout`,
-`datacenters` or `tag`. So the routes of a module's own cluster, `service_addresses("kv-cluster", {
+`wait = false`. A call with a plain service name adds it only when the call gives `wait = true`, `min`,
+`timeout`, `datacenters` or `tag`. So the routes of a module's own cluster, `service_addresses("kv-cluster", {
 exclude_self = true })`, get no gate, and the members do not wait for each other. `wait = false` with
 `min` or `timeout` in one call is an error, and `wait = false` in a job attribute is an error too (a job
-attribute always waits). The gate has the `min`, `datacenters`, `tag`, `timeout` and `exclude_self` of
-the call; the `datacenters` and `tag` also filter the template's list.
+attribute always waits).
 
-**Health.** The gate counts **healthy** instances. The template lists what `nomadService` gives: every
-instance, unless the client sets `default_healthy_only`. So the list may hold an unhealthy instance
-that the gate did not count.
+**What the gate waits for.** For a `service_ref`, the gate takes the `min` and the `datacenters` of the
+reference, unless the call gives its own; for a service name, those of the call. The `tag`, `timeout`
+and `exclude_self` always come from the call. The `datacenters` and `tag` also filter the template's
+list.
+
+**Not on a service of the own group.** A gate on a service that the task's own group registers, in a
+task or in a group service with checks, can never be met: the service registers only once the task
+runs. Rigger refuses such a call when it renders the job and asks for `wait = false`, which reads the
+service without waiting.
+
+**Two differences between the gate and the list:**
+
+- **Health.** The gate counts **healthy** instances. The template lists what `nomadService` gives: every
+  instance, unless the client sets `default_healthy_only`. So the list may hold an unhealthy instance
+  that the gate did not count.
+- **Failover.** When the local region has no eligible instance, the gate can be met by the instances of
+  a region in the service's `failover` list (see [the `service_lookup` block](#the-service_lookup-block)).
+  The template lists the local region only, so it may render no address although the gate was met.
 
 **Use `join`, not `%{ for }`, over the addresses in a template file.** In a template file the list is
 one runtime value, not a list of text items known at install time. `join` writes one line per instance. The rendered file:
 
 ```text
-server 10.0.1.5:8080;
+upstream shop_api {
+  server 10.0.1.5:8080;
   server 10.0.1.6:8080;
+}
 ```
 
-`%{ for a in api }server ${a};%{ endfor }` runs once, over the single runtime item, and writes one line
-that holds all the addresses, comma-joined. The rendered file:
+With `%{ for a in api }server ${a};%{ endfor }` as the `server` line, the loop runs once, over the single
+runtime item, and writes one line that holds all the addresses, comma-joined. The rendered file:
 
 ```text
-server 10.0.1.5:8080,10.0.1.6:8080;
+upstream shop_api {
+  server 10.0.1.5:8080,10.0.1.6:8080;
+}
 ```
 
 ## The `service_lookup` block
