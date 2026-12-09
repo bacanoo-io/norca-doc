@@ -100,7 +100,32 @@ capability.
 
 - `-t` : Format and display node using a Go template.
 
+(Norca) While a node has an open resync mark, the single-node view has a
+`Resync` line, also without `-verbose`: the reason (`lineage` or `index`),
+when the mark was made and the cluster history the client must adopt, and
+`manual` for a client with `auto_resync = false`, which the servers leave
+unchanged until it is reset by hand. A client that resyncs by itself shows the
+node as `initializing`. See the
+[disaster recovery runbook](/docs/operations/backup-restore#join-the-other-servers-and-the-clients).
+
 ## Examples
+
+A node that resyncs itself, in short mode:
+
+```shell
+$ norca node status -short 4d2ba53b
+ID              = 4d2ba53b-0b5c-4c65-8e65-4c6ed7d1ee6a
+Name            = node1
+Node Pool       = default
+Class           = <none>
+DC              = dc1
+Drain           = false
+Eligibility     = eligible
+Status          = initializing
+CSI Controllers = <none>
+CSI Drivers     = <none>
+Resync          = lineage (requested 2026-10-24T14:12:09Z, cluster history 5b0f1c3e-8d2a-4a57-9a6e-1d7c3f0e8b42)
+```
 
 List view:
 

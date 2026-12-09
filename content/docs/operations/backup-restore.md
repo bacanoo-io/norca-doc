@@ -486,13 +486,87 @@ allocations of the restored jobs.
 minutes) unless their clients join, and the allocations on them are replaced
 then. A check that a node is down must wait longer than that.
 
-**A client that survived the loss of the old servers needs a reset.** It saw
-the indexes of the old cluster, above the new cluster's, so it does not
-converge by itself. Left running, it gets nothing, not even new work, while its
-heartbeats keep its node ready: work placed on it stays pending. A client
-restarted with its state gets new work but misses the changes to the
-allocations it already runs, so **a plain restart of the agent is not enough**.
-For each such client, in this order:
+**A client that survived the loss of the old servers resyncs itself.** It
+saw the indexes of the old cluster, above the new cluster's, so it could not
+follow the new cluster by itself. (Norca) It does not have to: nothing is done
+on the client hosts except to make the new servers reachable (their addresses
+in `servers`, or the discovery the clients use) and their CA trusted by the
+clients. Then:
+
+1. At its next heartbeat the client reports the cluster history of its state.
+   The leader sees another history than its own. It marks the node
+   `initializing`, so nothing is placed on it, marks the node's allocations
+   that are not terminal lost, and creates the evaluations. The scheduler
+   replaces the lost allocations on other nodes at once, whatever their
+   reschedule policy, as for a node that went down. A lost `sysbatch`
+   allocation is not run again while the job is unchanged, also as for a node
+   that went down.
+2. The client stops its allocations in order (tasks with their
+   `kill_timeout`, mounts, networks, CSI volumes, and the allocations that
+   provide a CSI plugin last), removes their state and their alloc
+   directories, and registers again. It keeps its node ID, its secret, its
+   dynamic node metadata and its driver and device plugin state.
+3. The node becomes `ready` at its next heartbeat and receives work again, as
+   a new node would.
+
+[`norca node status`](/docs/commands/node/status) shows a `Resync` line with
+the reason, the time of the mark and the cluster history while the mark is
+open. The node's events tell the story: `NodeResyncRequired` (with the reason
+and the number of allocations) and `NodeResyncCompleted`, both of the `Node`
+topic of the [event stream](/docs/api/events). The lost allocations show the
+client description "the client resynced with this cluster (state of another
+history)". The servers always drop later updates a client sends for them.
+
+What it costs: every task on a surviving client is restarted as a replacement
+elsewhere, data in `ephemeral_disk` is lost, and the node takes no work while
+it resyncs. A node that registers again under a new ID instead is marked down
+after `failover_heartbeat_ttl`, and its allocations are replaced.
+
+The [client setting `auto_resync`](/docs/configuration/client)
+turns this on or off per client. It is `true` by default when the client's RPC
+uses TLS and `false` without TLS, where an answer of a server is not
+authenticated. Without ACLs, anyone who can reach the RPC port of the servers
+can report a foreign cluster history for a node and so force a resync mark, as
+anyone with that access can mark a node down today; keep that port on a
+trusted network.
+
+| Situation | How it shows | What happens, and what to do |
+| :--- | :--- | :--- |
+| The client cannot reach or does not trust the new servers | The node stays `down` in the new cluster; the client log shows RPC or TLS errors | Outside the resync: fix the server addresses or the CA the client trusts. The resync starts at the first heartbeat that gets through |
+| `auto_resync` is `false` (also the default without TLS) | The node has an open `Resync` mark with `manual` and keeps its status; a node event says it must be resynced by hand; the client logs an Error with the procedure | Run the [manual procedure](#with-auto_resync--false), or set `auto_resync = true` and restart the agent. Nothing is marked lost until the client resyncs |
+| A task does not stop | The node stays `initializing`; the node event "resync blocked: allocation `<id>`, task `<name>` does not stop" (once per stuck runner); the client logs an Error every 30 seconds | Kill the process or restart the host; the resync goes on by itself, also after a host restart. The replacement already runs elsewhere |
+| The client crashes or the host reboots during the resync | The node is `initializing` with an open mark | Nothing: at start the client finds the interrupted resync and finishes it |
+| The leader changes during the resync | Nothing beyond a delay | The new leader answers from the open mark; the client finishes |
+| The restore of the new cluster did not finish its reconcile (the restore mark is pending) | No resync starts; the gauge `norca.server.restore.mark_pending` is 1; the leader logs it | The leader retries at each leadership; until then clients stay as they are. Check the leader log of the restore |
+| A client was moved here from an unrelated cluster | A resync with reason `lineage`; the servers had no allocations of it to lose | Intended: its old work is stopped and it joins clean |
+| A restore of the same cluster whose restore mark was lost (rare) | A resync with reason `index` on every client that saw newer indexes | Intended: those clients converge instead of staying blind; their work is replaced |
+| A second resync into the same cluster history within 10 minutes | The client logs an Error "refusing a repeated resync" | This points at a fault on the servers, for example a cluster history that keeps changing; check the leader log and the node events before you restart the client |
+| A normal full or snapshot restore of the same cluster | No resync | Intended: the [restore reconcile](#restore-a-whole-region) already brings those clients up to date |
+
+The resync does not keep tasks running across it, does not move data, does
+not make the client trust the new servers, and cannot be started on a healthy
+node on request.
+
+The metrics are `norca.server.node_resync.marks`,
+`norca.server.node_resync.open` and `norca.server.restore.mark_pending` on the
+servers and `norca.client.resync.total` and `norca.client.resync.duration` on
+the clients; see the [metrics reference](/docs/operations/metrics-reference).
+
+{{% /steps %}}
+
+A backup of another region can be restored with `-allow-region-change`, for
+example to clone a region; the region references inside the jobs are not
+rewritten.
+
+### With `auto_resync = false`
+
+A client with `auto_resync = false` is not changed by the servers. They mark
+the node (it keeps its status, and `norca node status` shows the `Resync` line
+with `manual`), record the node event that it must be resynced by hand, and
+mark no allocation lost. Left running, such a client gets nothing, not even
+new work, while its heartbeats keep its node ready; restarted with its state
+it misses the changes to the allocations it already runs, so **a plain restart
+of the agent is not enough**. For each such client, in this order:
 
 1. Save the dynamic node metadata: `norca node meta read -json`.
 2. Stop the agent.
@@ -509,14 +583,7 @@ For each such client, in this order:
 7. Apply the saved metadata again: `norca node meta apply`.
 
 The client then runs the restored allocations of its node and follows the new
-cluster from then on. A node that registers again under a new ID instead is
-marked down after `failover_heartbeat_ttl`, and its allocations are replaced.
-
-{{% /steps %}}
-
-A backup of another region can be restored with `-allow-region-change`, for
-example to clone a region; the region references inside the jobs are not
-rewritten.
+cluster from then on.
 
 ## Inspect a backup offline
 

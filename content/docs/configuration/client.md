@@ -39,6 +39,26 @@ client {
 - `disable_remote_exec` `(bool: false)` - Specifies if the client should disable
   remote task execution to tasks running on this client.
 
+- `auto_resync` `(bool: true with TLS, false without)` - (Norca) Specifies if the
+  client resyncs itself when the servers tell it that its state is of another
+  cluster history, as after a
+  [`restore-bootstrap`](/docs/operations/backup-restore#join-the-other-servers-and-the-clients)
+  of a new cluster that the client survived. The servers then mark the node
+  `initializing` and its allocations lost (the scheduler replaces them whatever
+  their reschedule policy), and the client stops its allocations, removes their
+  state and registers again with the same node ID. **Every task on the client is
+  restarted as a replacement, and data in `ephemeral_disk` is lost.** The default
+  is `true` when the client's RPC uses TLS (`tls { rpc = true }`) and `false`
+  without TLS. With `false` the servers only mark the node and record a node
+  event that it must be resynced by hand; the client logs the procedure. A client
+  refuses a repeated resync into the same cluster history within 10 minutes.
+  **Without TLS an answer of a server is not authenticated**, and a forged
+  "resync required" could stop the client's work, so `true` without TLS logs the
+  warning "auto_resync is on without TLS: server answers are not authenticated".
+  Without ACLs, anyone who can reach the RPC port of the servers can report a
+  foreign cluster history for a node and force a resync mark, as they can mark a
+  node down today; keep the port on a trusted network.
+
 - `dynamic_user_min` `(int: 80000)` and `dynamic_user_max` `(int: 89999)` -
   The range of user IDs (inclusive) that the client hands out to tasks without
   a `user` on drivers that run such tasks as anonymous users, such as

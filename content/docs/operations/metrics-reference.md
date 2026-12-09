@@ -270,6 +270,21 @@ are enabled.
 | `norca.client.allocs.restart`                 | Number of task restarts                                           | Integer     | Counter | alloc_id, host, job, namespace, task, task_group |
 | `norca.client.allocs.running`                 | Number of running allocations                                     | Integer     | Counter | alloc_id, host, job, namespace, task, task_group |
 
+## Resync Metrics
+
+(Norca) A client that survived a restore into a new cluster resyncs itself; see
+[disaster recovery](/docs/operations/backup-restore#join-the-other-servers-and-the-clients).
+The server metrics are emitted by the leader, the client metrics by each client
+that resyncs.
+
+| Metric                               | Description                                                                                          | Unit         | Type    | Labels |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------- | ------------ | ------- | ------ |
+| `norca.server.node_resync.marks`      | Number of resync marks the leader committed                                                          | Integer      | Counter | host, reason (`lineage` or `index`) |
+| `norca.server.node_resync.open`       | Number of nodes with an open mark of a client that resyncs itself (marks that wait for a manual reset are not counted) | Integer | Gauge | host |
+| `norca.server.restore.mark_pending`   | 1 while the restore mark of a restore is not yet applied, so that no resync starts; otherwise 0        | Integer      | Gauge   | host   |
+| `norca.client.resync.total`           | Number of resyncs the client completed                                                               | Integer      | Counter | host   |
+| `norca.client.resync.duration`        | Time elapsed for a resync of the client, from the start to the registration with the new cluster history | Milliseconds | Summary | host   |
+
 ## Job Summary Metrics
 
 Job summary metrics are emitted by the Norca leader server.
@@ -420,6 +435,7 @@ those listed in [Key Metrics](#key-metrics) above.
 | `norca.server.fsm.deregister_vault_accessor`          | Time elapsed to apply `DeregisterVaultAccessor` raft entry                     | Milliseconds         | Summary | host                                                    |
 | `norca.server.fsm.node_drain_update`                  | Time elapsed to apply `NodeDrainUpdate` raft entry                             | Milliseconds         | Summary | host                                                    |
 | `norca.server.fsm.node_eligibility_update`            | Time elapsed to apply `NodeEligibilityUpdate` raft entry                       | Milliseconds         | Summary | host                                                    |
+| `norca.server.fsm.node_resync`                        | (Norca) Time elapsed to apply `NodeResyncRequest` raft entry                   | Milliseconds         | Summary | host                                                    |
 | `norca.server.fsm.node_status_update`                 | Time elapsed to apply `NodeStatusUpdate` raft entry                            | Milliseconds         | Summary | host                                                    |
 | `norca.server.fsm.persist`                            | Time elapsed to apply `Persist` raft entry                                     | Milliseconds         | Summary | host                                                    |
 | `norca.server.fsm.register_job`                       | Time elapsed to apply `RegisterJob` raft entry                                 | Milliseconds         | Summary | host                                                    |

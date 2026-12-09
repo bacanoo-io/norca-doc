@@ -115,6 +115,8 @@ The topics added by Norca and their ACLs are listed under
 | NodeEligibility               |
 | NodeDrain                     |
 | NodeEvent                     |
+| NodeResyncRequired            |
+| NodeResyncCompleted           |
 | NodePoolUpserted              |
 | NodePoolDeleted               |
 | PlanResult                    |
@@ -127,6 +129,18 @@ payload carries its `Gate`, with `Decision` (`approved` or `rejected`),
 `DecidedBy` (the accessor ID of the token, `alloc:<allocation ID>` for a
 workload identity) and `DecidedAt`. A deployment that
 waits carries `Gate.WaitingSince` and an empty `Decision`.
+
+(Norca) **A client that survived a restore into a new cluster resyncs itself**
+(see [disaster recovery](/docs/operations/backup-restore#join-the-other-servers-and-the-clients)).
+`NodeResyncRequired` is the event of the `Node` topic when the servers mark the
+node: its payload is the node, with its `Resync` field and a node event of the
+`Cluster` subsystem that gives the reason, the reported and the cluster history
+and the number of allocations marked lost. The marked allocations follow as
+`AllocationUpdated` events, the evaluations as `EvaluationUpdated`, and the
+deleted service registrations as `ServiceDeregistration`. For a client with
+`auto_resync = false` the event only carries the node event that it must be
+resynced by hand. `NodeResyncCompleted` is the event of the registration with
+which the client clears the mark.
 
 ### Sample Request
 

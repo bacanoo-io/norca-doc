@@ -54,11 +54,21 @@ them are replaced then.
 
 ## Clients that survived the old servers
 
-Clients that survived the loss of the old servers do not converge to the new
-cluster by themselves: they saw the indexes of the old cluster, above the new
-cluster's. Left running, such a client gets nothing, not even new work, while
-its heartbeats keep its node ready; restarted with its state, it misses the
-changes to the allocations it already runs. A plain restart is not enough. For
+Clients that survived the loss of the old servers saw the indexes of the old
+cluster, above the new cluster's. (Norca) They resync themselves once they
+reach the new servers and trust their CA: the servers mark the node
+`initializing` and its allocations lost, the scheduler replaces them on other
+nodes, and the client stops its allocations, removes their state and registers
+again, keeping its node ID, secret, node metadata and plugin state. Every task
+on such a client is restarted as a replacement, and data in `ephemeral_disk`
+is lost. `norca node status <node>` shows the `Resync` line while it runs, and
+the node events `NodeResyncRequired` and `NodeResyncCompleted` tell the story.
+The runbook has the
+[failure cases](/docs/operations/backup-restore#join-the-other-servers-and-the-clients)
+and the [`auto_resync`](/docs/configuration/client) client setting.
+
+A client with `auto_resync = false` (the default without TLS) is not touched:
+its node shows the `Resync` line as manual, and it must be reset by hand. For
 each one, in this order:
 
 1. Save the dynamic node metadata: `norca node meta read -json`.
@@ -76,8 +86,7 @@ each one, in this order:
 7. Apply the saved metadata again: `norca node meta apply`.
 
 The client then runs the restored allocations of its node and follows the new
-cluster from then on. A node that registers again under a new ID instead is
-marked down after `failover_heartbeat_ttl`, and its allocations are replaced.
+cluster from then on.
 
 ## Usage
 

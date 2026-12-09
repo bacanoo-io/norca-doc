@@ -294,14 +294,15 @@ servers then join and replicate state and keys from the first one.
 
 **The nodes of the backup go down** after `failover_heartbeat_ttl` (default 5
 minutes) unless their clients join the new cluster, and the allocations on them
-are replaced then. **Clients that survived the loss of the old servers do not
-converge by themselves**: they saw the indexes of the old cluster, above the
-new cluster's. Left running, such a client gets nothing, not even new work,
-while its heartbeats keep its node ready; restarted with its state, it misses
-the changes to the allocations it already runs. A plain restart of the agent
-is not enough. The
+are replaced then. **Clients that survived the loss of the old servers resync
+themselves** (Norca): they saw the indexes of the old cluster, above the new
+cluster's, so at their next heartbeat the leader marks the node `initializing`
+and its allocations lost, the scheduler replaces them elsewhere, and the
+client stops its allocations, removes their state and registers again with the
+same node ID. It only has to reach the new servers and trust their CA. A client
+with `auto_resync = false` is reset by hand instead. The
 [runbook](/docs/operations/backup-restore#join-the-other-servers-and-the-clients)
-has the procedure.
+has the failure cases and the manual procedure.
 
 ```mermaid
 flowchart TB

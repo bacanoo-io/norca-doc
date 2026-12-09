@@ -502,6 +502,7 @@ $ curl \
       }
     ]
   },
+  "Resync": null,
   "SchedulingEligibility": "eligible",
   "SecretID": "",
   "Status": "ready",
@@ -537,6 +538,25 @@ $ curl \
   - `Timestamp` - Each node event has an ISO 8601 timestamp.
 
   - `CreateIndex` - The Raft index at which the event was committed.
+
+- `Resync` - (Norca) The open resync mark of the node, `null` without one. The
+  servers mark a node whose client reports a state of another cluster history,
+  for example a client that survived a
+  [restore into a new cluster](/docs/operations/backup-restore#join-the-other-servers-and-the-clients).
+  The mark is cleared when the client has resynced. It has the fields:
+
+  - `Reason` - `lineage` when the client's state is of another cluster history,
+    `index` when it is of this history but ahead of the cluster's.
+
+  - `Lineage` - The cluster history the client must adopt.
+
+  - `RequestedIndex` - The Raft index of the entry that committed the mark.
+
+  - `RequestedAt` - The time of the mark, in Unix nanoseconds.
+
+  - `Manual` - `true` when the client does not resync itself (`auto_resync` is
+    `false`): the node keeps its status and waits for the manual procedure.
+    Otherwise the node is `initializing` while the mark is open.
 
 ## List Node Allocations
 
