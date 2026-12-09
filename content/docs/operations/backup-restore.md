@@ -511,10 +511,12 @@ clients. Then:
 
 [`norca node status`](/docs/commands/node/status) shows a `Resync` line with
 the reason, the time of the mark and the cluster history while the mark is
-open. The node's events tell the story: `NodeResyncRequired` (with the reason
-and the number of allocations) and `NodeResyncCompleted`, both of the `Node`
-topic of the [event stream](/docs/api/events). The lost allocations show the
-client description "the client resynced with this cluster (state of another
+open. The [event stream](/docs/api/events) carries the events
+`NodeResyncRequired` and `NodeResyncCompleted` of the `Node` topic, and the
+node's own events (the last ones are in `norca node status`) name the reason
+and the number of allocations. The lost allocations have client status `lost`
+and desired status `stop`, as those of a node that went down, with the
+description "the client resynced with this cluster (state of another
 history)". The servers always drop later updates a client sends for them.
 
 What it costs: every task on a surviving client is restarted as a replacement

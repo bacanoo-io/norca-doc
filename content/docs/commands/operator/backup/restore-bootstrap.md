@@ -62,7 +62,8 @@ nodes, and the client stops its allocations, removes their state and registers
 again, keeping its node ID, secret, node metadata and plugin state. Every task
 on such a client is restarted as a replacement, and data in `ephemeral_disk`
 is lost. `norca node status <node>` shows the `Resync` line while it runs, and
-the node events `NodeResyncRequired` and `NodeResyncCompleted` tell the story.
+the events `NodeResyncRequired` and `NodeResyncCompleted` of the `Node` topic
+tell the story.
 The runbook has the
 [failure cases](/docs/operations/backup-restore#join-the-other-servers-and-the-clients)
 and the [`auto_resync`](/docs/configuration/client) client setting.
