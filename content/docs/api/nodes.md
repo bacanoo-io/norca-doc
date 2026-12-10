@@ -543,7 +543,9 @@ $ curl \
   servers mark a node whose client reports a state of another cluster history,
   for example a client that survived a
   [restore into a new cluster](/docs/operations/backup-restore#join-the-other-servers-and-the-clients).
-  The mark is cleared when the client has resynced. It has the fields:
+  The mark is cleared when the client has resynced: by its registration with
+  the new cluster history, or by a later heartbeat in which it reports the
+  completed resync. It has the fields:
 
   - `Reason` - `lineage` when the client's state is of another cluster history,
     `index` when it is of this history but ahead of the cluster's.

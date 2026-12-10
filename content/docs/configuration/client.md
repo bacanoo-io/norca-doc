@@ -57,7 +57,12 @@ client {
   warning "auto_resync is on without TLS: server answers are not authenticated".
   Without ACLs, anyone who can reach the RPC port of the servers can report a
   foreign cluster history for a node and force a resync mark, as they can mark a
-  node down today; keep the port on a trusted network.
+  node down. Both get the node's allocations replaced elsewhere, but a forged
+  mark lasts longer: a forged `down` status ends at the client's next
+  heartbeat, while a node with a forged mark stays `initializing` until its
+  client registers again, for example when its agent restarts (a client that
+  resynced into this cluster history before ends it at its next heartbeat).
+  Keep the port on a trusted network.
 
 - `dynamic_user_min` `(int: 80000)` and `dynamic_user_max` `(int: 89999)` -
   The range of user IDs (inclusive) that the client hands out to tasks without

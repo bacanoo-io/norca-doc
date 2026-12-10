@@ -506,8 +506,12 @@ clients. Then:
    provide a CSI plugin last), removes their state and their alloc
    directories, and registers again. It keeps its node ID, its secret, its
    dynamic node metadata and its driver and device plugin state.
-3. The node becomes `ready` at its next heartbeat and receives work again, as
-   a new node would.
+3. The registration with the new cluster history completes the resync. The
+   node becomes `ready` at the next heartbeat and receives work again, as a
+   new node would. If that registration reached a leader that could not
+   decide yet (just elected, or with a restore running), the next heartbeat
+   completes the resync instead: once its resync is done, and never before,
+   the client reports in its heartbeats the cluster history it resynced into.
 
 [`norca node status`](/docs/commands/node/status) shows a `Resync` line with
 the reason, the time of the mark and the cluster history while the mark is
@@ -528,17 +532,21 @@ The [client setting `auto_resync`](/docs/configuration/client)
 turns this on or off per client. It is `true` by default when the client's RPC
 uses TLS and `false` without TLS, where an answer of a server is not
 authenticated. Without ACLs, anyone who can reach the RPC port of the servers
-can report a foreign cluster history for a node and so force a resync mark, as
-anyone with that access can mark a node down today; keep that port on a
-trusted network.
+can report a foreign cluster history for a node and so force a resync mark,
+as they can mark a node down. Both get the node's allocations replaced
+elsewhere, but a forged mark lasts longer: a forged `down` status ends at the
+client's next heartbeat, while a node with a forged mark stays `initializing`
+until its client registers again, for example when its agent restarts (a
+client that resynced into this cluster history before ends it at its next
+heartbeat). Keep that port on a trusted network.
 
 | Situation | How it shows | What happens, and what to do |
 | :--- | :--- | :--- |
 | The client cannot reach or does not trust the new servers | The node stays `down` in the new cluster; the client log shows RPC or TLS errors | Outside the resync: fix the server addresses or the CA the client trusts. The resync starts at the first heartbeat that gets through |
 | `auto_resync` is `false` (also the default without TLS) | The node has an open `Resync` mark with `manual` and keeps its status; a node event says it must be resynced by hand; the client logs an Error with the procedure | Run the [manual procedure](#with-auto_resync--false), or set `auto_resync = true` and restart the agent. Nothing is marked lost until the client resyncs |
-| A task does not stop | The node stays `initializing`; the node event "resync blocked: allocation `<id>`, task `<name>` does not stop" (once per stuck runner); the client logs an Error every 30 seconds | Kill the process or restart the host; the resync goes on by itself, also after a host restart. The replacement already runs elsewhere |
-| The client crashes or the host reboots during the resync | The node is `initializing` with an open mark | Nothing: at start the client finds the interrupted resync and finishes it |
-| The leader changes during the resync | Nothing beyond a delay | The new leader answers from the open mark; the client finishes |
+| A task does not stop | The node stays `initializing`; the node event "resync blocked: allocation `<id>`, task `<name>` does not stop" (once per stuck runner); the client logs an Error every 30 seconds | Kill the process or restart the host; the resync goes on by itself, also after a host restart. The replacement already runs elsewhere. A restart does not help an allocation with a CSI volume whose claim the replacement now holds (a single-writer volume): restored after the restart, it retries the claim for up to 24 hours, and the resync waits with the same node event although no task runs. Run the [manual procedure](#with-auto_resync--false) for that client instead |
+| The client crashes or the host reboots during the resync | The node is `initializing` with an open mark | Nothing: at start the client finds the interrupted resync and finishes it (except for the CSI case of the row above) |
+| The leader changes during the resync | Nothing beyond a delay | The new leader answers from the open mark; the client finishes. If the registration that ends the resync reaches the new leader before it can decide, the client's next heartbeat completes the resync |
 | The restore of the new cluster did not finish its reconcile (the restore mark is pending) | No resync starts; the gauge `norca.server.restore.mark_pending` is 1; the leader logs it | The leader retries at each leadership; until then clients stay as they are. Check the leader log of the restore |
 | A client was moved here from an unrelated cluster | A resync with reason `lineage`; the servers had no allocations of it to lose | Intended: its old work is stopped and it joins clean |
 | A restore of the same cluster whose restore mark was lost (rare) | A resync with reason `index` on every client that saw newer indexes | Intended: those clients converge instead of staying blind; their work is replaced |

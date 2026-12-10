@@ -140,7 +140,10 @@ and the number of allocations marked lost. The marked allocations follow as
 deleted service registrations as `ServiceDeregistration`. For a client with
 `auto_resync = false` the event only carries the node event that it must be
 resynced by hand. `NodeResyncCompleted` is the event of the registration with
-which the client clears the mark.
+which the client clears the mark, or of the later heartbeat that clears it when
+that registration reached a leader that could not decide yet: once its resync
+is done, the client reports in its heartbeats the cluster history it resynced
+into.
 
 ### Sample Request
 
