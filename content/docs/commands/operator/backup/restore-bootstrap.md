@@ -73,7 +73,8 @@ its node shows the `Resync` line as manual, and it must be reset by hand. For
 each one, in this order:
 
 1. Save the dynamic node metadata: `norca node meta read -json`.
-2. Stop the agent.
+2. Stop the agent and keep it from starting when the host restarts, as it
+   would start with the old state: `sudo systemctl disable --now norca`.
 3. Restart the host. Or stop the tasks the agent left running and unmount
    their alloc directory mounts; external driver plugins lose their reattach
    state.
@@ -83,11 +84,15 @@ each one, in this order:
    state.
 5. Remove the alloc directory: `client.alloc_dir`, by default
    `<data_dir>/alloc`.
-6. Point the agent at the new servers and start it.
+6. Point the agent at the new servers, then enable and start it:
+   `sudo systemctl enable --now norca`.
 7. Apply the saved metadata again: `norca node meta apply`.
 
 The client then runs the restored allocations of its node and follows the new
-cluster from then on.
+cluster from then on. If the `Resync` line stays in `norca node status`, the
+registration reached a leader that could not decide yet: restart the agent
+once (see the
+[runbook](/docs/operations/backup-restore#with-auto_resync--false)).
 
 ## Usage
 
