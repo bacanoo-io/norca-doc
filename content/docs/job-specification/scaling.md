@@ -175,8 +175,14 @@ check "latency" {
 ```
 
 - `metric` `(string: "")` - A built-in metric: `norca.cpu`, `norca.memory`
-  (percent of the reservation), `norca.cpu_mhz` or `norca.memory_mb`. Cannot be
-  combined with `query`.
+  (percent of the reservation), `norca.cpu_mhz` or `norca.memory_mb`. The
+  other forms are the `group.*` names of these and of more usage values (for
+  example `group.cpu_throttled` and `group.allocs_running`), `app.<name>` and
+  `group.app.<name>` for a value of the application, `reported.<name>` and
+  `group.reported.<name>` for a value an operator reported, and a suffix
+  `/<group>/<job>@<namespace>` on any of them to read another group. They are
+  listed in [Application values](/docs/features/autoscaler#application-values).
+  Cannot be combined with `query`.
 
 - `source` `(string: "nomad-apm")` - The APM that runs `query`: `nomad-apm` or
   the name of an `apm` block of the server configuration.

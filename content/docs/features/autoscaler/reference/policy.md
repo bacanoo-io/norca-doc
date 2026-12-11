@@ -82,8 +82,14 @@ parameters. **Both forms can be mixed in one policy, but not in one check.**
 
 - `metric` - (Norca) A built-in metric computed by the leader from the usage the
   clients report: `norca.cpu`, `norca.memory`, `norca.cpu_mhz` or
-  `norca.memory_mb`. It needs no query and cannot be combined with `query`.
-  See the [`nomad-apm`][nomad_apm] page.
+  `norca.memory_mb`. The other forms are the `group.*` names of these and of
+  more usage values, `app.<name>` and `group.app.<name>` for a value of the
+  application, `reported.<name>` and `group.reported.<name>` for a value an
+  operator reported, and a suffix `/<group>/<job>@<namespace>` on any of them to
+  read another group; see
+  [Application values](/docs/features/autoscaler#application-values). It needs no
+  query and cannot be combined with `query`. See the [`nomad-apm`][nomad_apm]
+  page.
 
 - `source` - The APM that should handle the metric query: `nomad-apm` (the
   default) or the name of an [`apm` block][server_block] of the server
