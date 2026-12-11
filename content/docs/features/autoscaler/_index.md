@@ -625,9 +625,17 @@ check as `no data`.
 > [!NOTE]
 > After a leader change the new leader fills its window of reported values from
 > its [metrics store](/docs/configuration/metrics_store#application-values-and-scaling-series).
-> A value it takes from the store is current for the default time to live,
-> counted from the end of the interval it was stored in; the reporter's next
-> report replaces it.
+> A value it takes from the store is current as long as the report that brought
+> it asked, counted from the time of that report; the reporter's next report
+> replaces it.
+>
+> **The store keeps the time of a report and its time to live in memory only.**
+> A server that has restarted has none until each name reports again. If it
+> becomes leader within one report period of a slow reporter (in a rolling
+> restart, leadership often moves to a server that has just restarted), a value
+> it takes from the store counts the default time to live from the end of its
+> interval, not the time to live the report asked for. The check can then have
+> **no data for a short time, until the next report.**
 
 ### Values reported for a custom object
 

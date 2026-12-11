@@ -57,6 +57,15 @@ default telemetry settings their names start with `norca.autoscaler.`.
 | `norca.autoscaler.usage.groups` | Task groups with usage data on the leader | Number of task groups | Gauge |
 | `norca.autoscaler.usage.dropped` | Usage reports dropped because the collector holds its maximum of 100,000 task groups | Number of reports | Counter |
 | `norca.autoscaler.usage.dropped_reported_names` | Reported values dropped because the group already holds 16 reported names | Number of values | Counter |
+| `norca.autoscaler.usage.dropped_late_reported` | Reported values dropped because they arrived too late: their time slot in the window of the collector already holds a newer report | Number of values | Counter |
+
+The clients that feed the collector emit these, on every node that runs task
+groups:
+
+| Metric | Description | Unit | Type |
+| --- | --- | --- | --- |
+| `norca.client.taskgroup_usage.dropped_groups` | Task groups left out of a usage report because a value of the group cannot be encoded (for example a sum that is not finite); the client also logs a warning | Number of task groups | Counter |
+| `norca.client.app_metrics.read_failed` | Reads of the [`metrics` endpoint](/docs/job-specification/metrics) of an allocation that failed | Number of reads | Counter |
 
 ## Admission control metrics
 
