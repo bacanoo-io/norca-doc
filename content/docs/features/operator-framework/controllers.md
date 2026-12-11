@@ -277,13 +277,15 @@ if controller.IsThrottled(err) {
 - **A target is a task group or a custom object.** The limits and the status
   codes are in the [API](/docs/api/reported-metrics).
 - **In tests,** the in-memory backend of `controller/fake` records the reports
-  (`Reports()`), and `FailNext("ReportMetrics")` makes the next one fail.
+  (`Reports()`), and `FailNext("ReportMetrics", err)` makes the next one fail
+  with `err`.
 
 #### A custom object as the target
 
 `MetricsTarget.Object` is an `*ObjectRef`, the kind and the name of a custom
-object. It replaces `Job` and `Group`; **giving both is an error** from the
-servers (`400`). A policy that scales the object reads the values as
+object. It replaces `Job` and `Group`; **giving both is an error:**
+`ReportMetrics` returns it without sending anything, and
+`ReportMetricsShare` does the same. A policy that scales the object reads the values as
 `reported.<name>`:
 
 ```go

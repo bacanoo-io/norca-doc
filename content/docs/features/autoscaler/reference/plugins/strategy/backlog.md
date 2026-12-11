@@ -99,9 +99,12 @@ name; it needs no `strategy` block in the server's
 [`autoscaler` block](/docs/configuration/autoscaler).
 
 > [!NOTE]
-> **`backlog` is a reserved name.** A plugin of the same name in the
-> `plugin_dir` of the autoscaler is shadowed by the built-in strategy: a check
-> that names `backlog` always gets the built-in one.
+> **`backlog` is a reserved name.** **A `strategy` block named `backlog` is
+> refused** when the server configuration is validated, whatever its `driver`
+> (`backlog is a built-in strategy name; give the block another name`), so a
+> check that names `backlog` always gets the built-in one. A plugin binary of
+> that name in the `plugin_dir` of the autoscaler is shadowed by the built-in
+> strategy too.
 
 ## Policy Configuration Options
 
