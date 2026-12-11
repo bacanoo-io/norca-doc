@@ -92,6 +92,15 @@ an ACL rule covers the whole pattern. Every event is also checked against the
 rules of its own path, so deny rules on a sub-path apply as they do for the
 Variables list API.
 
+### Job stability events
+
+The `Job` topic has two more types of events, published when a job version is
+marked stable or unstable (`POST /v1/job/:job_id/stable`): `JobStabilityUpdated`
+for the current version, with the job as payload, and `JobVersionUpdated` for an
+older version, with that version as payload and not the job. They need
+`read-job` in the namespace, like the other events of the topic. See the
+[event types](/docs/api/events#event-types).
+
 ### Topics of the Norca features
 
 | Topic | Event types | ACL required |

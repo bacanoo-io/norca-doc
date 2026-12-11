@@ -110,6 +110,8 @@ The topics added by Norca and their ACLs are listed under
 | JobRegistered                 |
 | JobDeregistered               |
 | JobBatchDeregistered          |
+| JobStabilityUpdated           |
+| JobVersionUpdated             |
 | NodeRegistration              |
 | NodeDeregistration            |
 | NodeEligibility               |
@@ -144,6 +146,15 @@ which the client clears the mark, or of the later heartbeat that clears it when
 that registration reached a leader that could not decide yet: once its resync
 is done, the client reports in its heartbeats the cluster history it resynced
 into.
+
+(Norca) **`JobStabilityUpdated` and `JobVersionUpdated`** are events of the `Job`
+topic that [`POST /v1/job/:job_id/stable`](/docs/api/jobs#set-job-stability)
+publishes. `JobStabilityUpdated` marks the current version of the job as stable
+or unstable, and its payload is the job. `JobVersionUpdated` is published when a
+version that is not the current one changes while the job does not (marking an
+older version, or the success of a deployment of one): **its payload is that
+version, never the job**, so a consumer that keeps the job from the `Job` events
+skips it, or reads the version from the versions endpoint.
 
 ### Sample Request
 

@@ -263,6 +263,12 @@ header `Norca-Redacted: true`. IDs, version, status, groups, counts, task names
 and drivers stay. The [event stream API](/docs/api/events) and the job API
 return the whole job, with `read-job`.
 
+**A `JobVersionUpdated` event** (an older version of a job marked stable or
+unstable) has the version as payload and not the job, and the version number in
+its message ID, so that two versions changed at one index are two messages. It
+is redacted like the other Job events. The
+[event types](/docs/api/events#event-types) list it with `JobStabilityUpdated`.
+
 **A Service event leaves out the outputs of the checks** of the instance:
 the beginning of what a check returned (for example the body of an HTTP
 check) may hold anything. The name, role and status of each check, `Ready`

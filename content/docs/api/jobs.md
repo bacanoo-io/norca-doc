@@ -1997,6 +1997,23 @@ The table below shows this endpoint's support for
 (Norca) For a job with ACL policies bound to it, the token must hold each of
 them, or be a management token: this request steers its automatic revert. See
 [changing a job with associated policies](/docs/concepts/workload-identity#changing-a-job-with-associated-policies).
+When the current version of the job, or an active deployment of it, has
+`auto_revert`, the token also needs the scaling rights, in other namespaces, of
+the version the revert goes to: see
+[the automatic revert follows the same rights](/docs/features/autoscaler#the-automatic-revert-follows-the-same-rights).
+
+(Norca) **Marking an older version stable or unstable changes only that
+version:** the job stays at its current version, with its own policies, and the
+next registration is numbered after it.
+
+(Norca) The request publishes an event of the `Job` topic of the
+[event stream](/docs/api/events): **`JobStabilityUpdated` when the version marked
+is the current one**, with the job as payload, and **`JobVersionUpdated` for an
+older version**, with that version as payload and not the job. A consumer that
+keeps the job from the `Job` events skips `JobVersionUpdated`, or reads the
+version with the [versions endpoint](#list-job-versions). The success of a
+deployment of an older version, which marks that version stable, publishes
+`JobVersionUpdated` too.
 
 ### Parameters
 
