@@ -99,6 +99,9 @@ job "docs" {
   the revert goes only to a stable version registered after those policies
   last changed. See [changing a job with associated
   policies](/docs/concepts/workload-identity#changing-a-job-with-associated-policies).
+  (Norca) A request that can steer the revert also needs the scaling rights
+  in other namespaces of the version the revert goes to; see
+  [the automatic revert follows the same rights](/docs/features/autoscaler#the-automatic-revert-follows-the-same-rights).
 
 - `auto_promote` `(bool: false)` - Specifies if the job should auto-promote to
   the canary version when all canaries become healthy during a

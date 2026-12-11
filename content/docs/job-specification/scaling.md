@@ -180,8 +180,9 @@ check "latency" {
   example `group.cpu_throttled` and `group.allocs_running`), `app.<name>` and
   `group.app.<name>` for a value of the application, `reported.<name>` and
   `group.reported.<name>` for a value an operator reported, and a suffix
-  `/<group>/<job>@<namespace>` on any of them to read another group. They are
-  listed in [Application values](/docs/features/autoscaler#application-values).
+  `/<group>/<job>@<namespace>` on any of them to read another group (another
+  namespace needs `read-job` there, see [Other namespaces](#other-namespaces)).
+  They are listed in [Application values](/docs/features/autoscaler#application-values).
   Cannot be combined with `query`.
 
 - `source` `(string: "nomad-apm")` - The APM that runs `query`: `nomad-apm` or
@@ -208,6 +209,21 @@ check "latency" {
   name of a `strategy` block of the server configuration. In the typed form, the
   `threshold` strategy also accepts `upper` and `lower` as short names of
   `upper_bound` and `lower_bound`.
+
+### Other namespaces
+
+**A check that reads another namespace, a `target` block that names the group
+of another namespace and a custom object target in another namespace need
+rights in that namespace when the job is submitted**: `read-job` for a
+check, `read-job` and `scale-job` for a target block, `read-job` and the
+`write` capability on the kind for an object. The server sets the target of a
+group's policy to the job's own namespace, job and group. A job that arms
+[`auto_revert`](/docs/job-specification/update#auto_revert) needs the same
+rights for the version a revert would go to. The details, and the limits, are
+in [other namespaces and the rights they need](/docs/features/autoscaler#other-namespaces-and-the-rights-they-need).
+
+**A job that is dispatched or launched periodically writes no policy of its
+own**: the `scaling` block of the parameterized or periodic job applies.
 
 ### Validation
 

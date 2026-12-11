@@ -124,4 +124,5 @@ autoscaler are not supported: the built-in autoscaler does not scale clients.
 A query normally refers to the task group of its policy. The canonical form
 `<query>/<group>/<job>@<namespace>`, for example
 `avg_cpu-allocated/cache/example@default`, reads the usage of another task
-group.
+group. **A query of another namespace needs `read-job` there** when the job is
+submitted; see [other namespaces and the rights they need](/docs/features/autoscaler#other-namespaces-and-the-rights-they-need).

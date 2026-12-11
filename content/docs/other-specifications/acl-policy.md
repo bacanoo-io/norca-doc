@@ -130,8 +130,15 @@ of `capabilities`. This includes:
   precedence and prevent any capabilities.
 - `list-jobs` - Allows listing the jobs and seeing coarse grain status.
 - `parse-job` - Allows parsing a job from HCL to JSON.
-- `read-job` - Allows inspecting a job and seeing fine grain status.
-- `submit-job` - Allows jobs to be submitted, updated, or stopped.
+- `read-job` - Allows inspecting a job and seeing fine grain status. (Norca) It
+  is also the right a job needs in another namespace to read it through a
+  [scaling policy](/docs/features/autoscaler#other-namespaces-and-the-rights-they-need).
+- `submit-job` - Allows jobs to be submitted, updated, or stopped. (Norca) A job
+  whose scaling policies read or scale another namespace needs `read-job` there
+  too, and `scale-job` there for a `target` block that names a group of it; a
+  token that can steer the automatic revert of a job needs those rights for the
+  version the revert goes to (see
+  [other namespaces and the rights they need](/docs/features/autoscaler#other-namespaces-and-the-rights-they-need)).
 - `dispatch-job` - Allows jobs to be dispatched
 - `read-logs` - Allows the logs associated with a job to be viewed.
 - `read-fs` - Allows the filesystem of allocations associated to be viewed.

@@ -730,6 +730,94 @@ towards `max_series` for each name.
 50 reports per second per identity with a burst of 100. They and the status codes
 are in the [API](/docs/api/reported-metrics#limits).
 
+## Other namespaces and the rights they need
+
+A policy may read, and scale, something outside the namespace of its job. **Each
+way of doing so needs a right in that other namespace when the job is
+registered**, so that a token with `submit-job` in one namespace cannot read or
+steer another one through a policy:
+
+- **A check that reads another namespace** needs `read-job` there. It is every
+  check whose query ends in the suffix `/<group>/<job>@<namespace>`, in every
+  form: the CPU and memory metrics, `app.<name>`, `reported.<name>` and their
+  `group.*` forms, and a query of any source. `@*` needs `read-job` by the rules
+  of `namespace "*"`.
+- **A `target` block of the policy document that names another namespace's
+  group** needs `read-job` and `scale-job` there (`submit-job` also counts, as
+  for [`norca job scale`](/docs/commands/job/scale)). The block can make an
+  engine read and scale that group.
+- **A [custom object target](/docs/features/autoscaler/reference/plugins/target/nomad#custom-object-target)
+  in another namespace** needs `read-job` there and the scale operation of the
+  object (the `write` capability on its kind). **A cluster-scoped kind** needs
+  both in `namespace "*"`, whatever namespace the block names. **A target of a
+  kind that is not registered is refused** (`400`): register the kind first. A
+  [backup restore](/docs/commands/operator/backup/restore) or a release that
+  applies a job with such a target needs the kind first as well.
+- **The target of a group's policy is the job's own namespace, job and group.**
+  The server sets it, whatever a request says, so a client cannot point a group
+  policy at the group of another job.
+
+The rights are checked at `Job.Register` and in the same way at the plan, at
+the validation (which reports the refusal as an error of the job) and at the
+revert of a job. A refusal is `403`, and **it is the same whether or not the
+group, job or object exists** in the other namespace, so it tells nothing about
+what is there. Nothing is checked without ACLs or for a management token, and a
+job that a dispatch or the periodic launcher derives from a stored job is not
+checked again (its parent was). Disabled policies and policies of the external
+engine are checked too.
+
+> [!NOTE]
+> Known limits of these rights:
+>
+> - **A right revoked after the registration takes effect at the next
+>   registration of the job.** The policy keeps reading what it was allowed to
+>   read until then.
+> - **When several checks name other namespaces, the error names one of them.**
+> - **A query of a source other than `nomad-apm` that ends like a suffix is read
+>   as naming that namespace.** A Prometheus query that ends in
+>   `/<a>/<b>@<c>` needs `read-job` in `c`; rewrite the query when that is not
+>   meant.
+
+### The automatic revert follows the same rights
+
+[`auto_revert`](/docs/job-specification/update#auto_revert) registers the latest
+stable version of the job again, without a token. Such a version may have
+policies that read another namespace, and the token that steered the revert did
+not need rights there. **A token that can steer an automatic revert therefore
+needs the scaling rights of the version the revert would go to**, as listed
+above, or must be a management token. Otherwise the request is refused with
+`403` and the text `the automatic revert of job "<id>" would register version
+<n> again`. These requests are checked:
+
+- **`Job.Register` of a version that arms `auto_revert`** (in the `update` block
+  of a group or of the job), and `Job.Revert`;
+- **`Job.Scale` that starts a deployment of a version with `auto_revert`**: a
+  scale up of a group that runs no allocation of that version, for example from
+  count 0;
+- **`Job.Stable`**, when the current version of the job has `auto_revert` or an
+  active deployment of the job has it;
+- **`Deployment.Fail`, and `Deployment.SetAllocHealth` that marks an allocation
+  unhealthy**, when the deployment or the current version has `auto_revert`;
+- **`Deployment.SetAllocHealth` that marks healthy allocations only, and
+  `Deployment.Promote`**, which can make the deployment succeed and so mark its
+  version stable, which moves the version a revert goes to.
+
+A request that would revert to a version with the spec of the current one is not
+refused: such a revert registers nothing. **The scaling of the built-in
+autoscaler is not affected**: it scales for policies that were checked when
+their version was registered. The
+[bound policies](/docs/concepts/workload-identity#changing-a-job-with-associated-policies)
+of the job are checked by the same requests, as before.
+
+> [!NOTE]
+> Known limits of the revert rights:
+>
+> - **Two steering requests sent at the same time are each checked on their
+>   own.** A token that already holds `submit-job` may get both through.
+> - **A deployment approved with `norca deployment run`, and a scale of a group
+>   to 0 followed by the scale up of the autoscaler, are not checked.** The
+>   revert target was checked when its version was registered.
+
 ## Example
 
 The built-in autoscaler runs on the leader without any configuration, and it

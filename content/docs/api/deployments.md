@@ -348,6 +348,9 @@ The table below shows this endpoint's support for
 (Norca) For a job with ACL policies bound to it, the token must hold each of
 them, or be a management token: this request steers its automatic revert. See
 [changing a job with associated policies](/docs/concepts/workload-identity#changing-a-job-with-associated-policies).
+When the deployment or the job has `auto_revert`, the token also needs the
+scaling rights, in other namespaces, of the version the revert goes to: see
+[the automatic revert follows the same rights](/docs/features/autoscaler#the-automatic-revert-follows-the-same-rights).
 
 ### Parameters
 
@@ -449,6 +452,12 @@ The table below shows this endpoint's support for
 | ---------------- | ---------------------- |
 | `NO`             | `namespace:submit-job` |
 
+(Norca) A promotion can make the deployment succeed, which marks its version
+stable. For a job whose current version or active deployment has `auto_revert`,
+the token then also needs the scaling rights, in other namespaces, of the
+version a revert goes to: see
+[the automatic revert follows the same rights](/docs/features/autoscaler#the-automatic-revert-follows-the-same-rights).
+
 ### Parameters
 
 - `:deployment_id` `(string: <required>)`- Specifies the UUID of the deployment.
@@ -521,6 +530,9 @@ The table below shows this endpoint's support for
 (Norca) For a job with ACL policies bound to it, the token must hold each of
 them, or be a management token: this request steers its automatic revert. See
 [changing a job with associated policies](/docs/concepts/workload-identity#changing-a-job-with-associated-policies).
+When the deployment or the job has `auto_revert`, the token also needs the
+scaling rights, in other namespaces, of the version the revert goes to: see
+[the automatic revert follows the same rights](/docs/features/autoscaler#the-automatic-revert-follows-the-same-rights).
 
 ### Parameters
 

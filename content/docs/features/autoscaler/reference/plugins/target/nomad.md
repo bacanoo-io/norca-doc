@@ -10,7 +10,9 @@ upstream:
 
 The task group target indicates that the scalable resource is the task group
 that holds the `scaling` block. It is the default and needs no configuration:
-Norca fills in the namespace, the job and the group when the job is submitted.
+Norca fills in the namespace, the job and the group when the job is submitted:
+**the server sets the target of a group's policy to the namespace, job and group
+of the job itself**, also for a request that sent another one.
 
 A `target` block is only needed to enable a dry run:
 
@@ -78,6 +80,12 @@ group "postgres" {
 
 - `namespace` `(string: <job namespace>)` - The namespace of the object.
   Ignored for cluster-scoped kinds.
+
+**A target in another namespace needs rights there** when the job is
+submitted: `read-job`, and the `write` capability on the kind (the scale
+operation of the object). A cluster-scoped kind needs both in `namespace "*"`.
+A kind that is not registered is refused: register the kind before the job. See
+[other namespaces and the rights they need](/docs/features/autoscaler#other-namespaces-and-the-rights-they-need).
 
 The checks are evaluated on the task group of the policy (typically a group that
 the object's controller derives from the object), and the decision is written to

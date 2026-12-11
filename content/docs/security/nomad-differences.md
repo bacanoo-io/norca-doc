@@ -109,8 +109,15 @@ token. The revert still goes to the latest stable version by default; with the s
 goes only to a stable version registered after the bound policies last changed. See [changing a job
 with associated policies](/docs/concepts/workload-identity#changing-a-job-with-associated-policies).
 
+A job whose [scaling policies](/docs/features/autoscaler#other-namespaces-and-the-rights-they-need)
+read or scale another namespace is protected in the same way: **a token that can steer the automatic
+revert needs the scaling rights, in that namespace, of the version the revert goes to.** This holds
+for registering a version that arms `auto_revert`, for a scale that starts such a deployment, and for
+the requests above when a revert can follow.
+
 **What to do:** give the tokens and roles that fail deployments, set the health of allocations or
-mark versions stable for such a job the bound policies.
+mark versions stable for such a job the bound policies, and the `read-job` and `scale-job` rights of
+the namespaces its policies use.
 
 ## The file system API reads no secret through a link
 
