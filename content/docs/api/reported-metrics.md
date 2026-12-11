@@ -49,8 +49,9 @@ an RPC), the limits and the checks are the same.
   - `Object` `(string: <required for an object>)` - A custom object, as
     `"<group>/<Kind>/<name>"`, for example `db.example.com/PostgresCluster/billing`.
     **At most 446 characters.** The namespace is that of the request, and is
-    ignored for an object of a cluster-scoped kind. An `Object` takes no `Job`
-    and no `Group`. The kind of a release cannot be a target.
+    ignored for an object of a cluster-scoped kind, except that the token needs
+    `submit-metrics` in it and in `*` (see [Access](#access)). An `Object` takes
+    no `Job` and no `Group`. The kind of a release cannot be a target.
 
 - `Values` `(map<string, number>: <required>)` - The values. A name is 1 to 64
   characters of `a-z`, `0-9` and `_`; a value is a finite number. **At most 16
@@ -58,7 +59,9 @@ an RPC), the limits and the checks are the same.
 
 - `TTL` `(int: 0)` - How long the values stay current, **in nanoseconds** like
   every duration of the Go API client. `0` takes the default of the policy that
-  reads them: three times its `evaluation_interval`. A time to live longer than
+  reads them: three times its `evaluation_interval`. **A time to live of less
+  than one second is refused**, so a value like `60`, which is meant as seconds,
+  is an error and not a time to live of 60 nanoseconds. A time to live longer than
   the [`reported_ttl_max`](/docs/configuration/autoscaler#autoscaler-parameters)
   of the servers is refused; **a time to live is also capped at the metrics
   window.**
@@ -120,9 +123,10 @@ policy exists is not refused.
   both; an `Object` together with a `Job`; an `Object` that is longer than 446
   characters or not of the form `<group>/<Kind>/<name>`; the kind of a release;
   no value, more than 16, an invalid name or a value that is not a finite
-  number; a negative `TTL`, or a `TTL` above `reported_ttl_max`; an empty body.
+  number; a `TTL` that is negative or under one second, or above `reported_ttl_max`; an empty body.
 - `403` - The token lacks `submit-metrics` in the namespace, or, for an object,
-  lacks `read` on its kind. **The `403` comes before the `404`:** a token that
+  lacks `read` on its kind, or, for an object of a cluster-scoped kind, lacks
+  `submit-metrics` in the namespace `*`. **The `403` comes before the `404`:** a token that
   cannot read the kind is not told whether the kind or the object exists.
 - `404` - The job does not exist in the namespace, or has no such task group; or
   the kind or the object does not exist (or is being deleted).
@@ -200,6 +204,21 @@ namespace "prod" {
   }
 }
 ```
+
+> [!IMPORTANT]
+> **An object of a cluster-scoped kind needs `submit-metrics` in the namespace
+> `*` too,** not only in the namespace the request names, because its values
+> steer an object of the whole cluster. Only the block `namespace "*"` counts:
+> `submit-metrics` in one namespace, or in a glob such as `team-*`, does not,
+> even together with `read` on the kind in `*`, and a `deny` in the `*` block
+> denies. A token without it gets `403`, after the check of `read` on the kind,
+> so it learns nothing about the object.
+>
+> ```hcl
+> namespace "*" {
+>   capabilities = ["submit-metrics"]
+> }
+> ```
 
 ## Reading the Values
 
