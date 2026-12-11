@@ -148,6 +148,11 @@ The `nomad-apm` source is always available and serves the
 [built-in metrics](/docs/features/autoscaler/reference/plugins/apm/nomad); it
 does not need a block.
 
+**An `apm "norca"` block is refused** and the agent does not start: `norca` is the
+name of the built-in source of the cluster values, which needs no configuration
+and is always available. Give the block another name. A block with the driver
+`nomad-apm` under another name stays valid.
+
 - `driver` `(string: <label>)` - The plugin implementation. The built-in drivers
   are `nomad-apm` and [`prometheus`](/docs/features/autoscaler/reference/plugins/apm/prometheus).
   Any other value is the name of an executable in `plugin_dir`. Defaults to the
@@ -399,6 +404,13 @@ The built-in strategies `target-value`, `threshold`, `fixed-value`,
 [external strategy plugin](/docs/features/autoscaler/reference/concepts/plugins),
 or to register a built-in strategy under another name (not `backlog`, which is
 reserved). The parameters are the same as those of the `apm` block.
+
+**A `strategy` block named after a built-in strategy must use that strategy's
+driver, or none.** `strategy "threshold" {}` and
+`strategy "threshold" { driver = "threshold" }` are valid; `strategy "threshold"
+{ driver = "target-value" }`, or an external driver under the name of a built-in
+strategy, fails the agent configuration. A `strategy "backlog"` block stays
+refused.
 
 - **A built-in strategy registered under another name works as the built-in
   one.** Its driver decides, not its name: a `fixed-value` under another name
