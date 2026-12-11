@@ -249,6 +249,12 @@ policy); `norca job plan` shows it so. `norca job run -reset-counts` takes the
 count of the job file. A group without an enabled policy in both versions takes
 the count of the job file, as it always did.
 
+**A job that is dispatched or launched periodically writes no scaling policy.**
+The `scaling` block of a parameterized or periodic job belongs to the job itself
+and bounds the count of its template; a child (one run of the template) uses the
+policy of its parent and has none of its own. A child that is stopped or written
+again therefore never changes how the group of the parent is scaled.
+
 ### A count changed by hand
 
 `norca job scale` on a group that an enabled policy of the built-in engine
@@ -383,15 +389,22 @@ the check has no data: with `on_check_error = "ignore"` (the default) it is left
 out of the evaluation, and the policy is held with the reason `no data` when no
 check has a value; with `"fail"` the evaluation ends with an error. **A stopped
 endpoint therefore never scales a group down.** The client counts the failures in
-`norca.client.app_metrics.read_failed`.
+`norca.client.app_metrics.read_failed`, and logs **the first read error of an
+allocation, and each new kind of error, at `WARN`**; the same error again is
+logged at `DEBUG`.
 
 > [!NOTE]
 > The values are read for every group with a `metrics` block, and the servers
 > keep them for the groups a policy scales. After a leader change the new leader
 > fills its window of the values from its
-> [metrics store](/docs/configuration/metrics_store#autoscaler); without the
+> [metrics store](/docs/configuration/metrics_store#autoscaler); **a group whose
+> usage report for the window in progress has not reached the new leader yet is
+> seeded for that window too**, and the live reports add to it. Without the
 > store it starts with an empty window and the checks report insufficient data
-> until one `metrics_window` has been collected, like the CPU. A check with a
+> until one `metrics_window` has been collected, like the CPU. A usage report
+> that reaches the store before the seed is read, but the new leader's collector
+> after it, can be counted twice; this is narrow and the window it touches is
+> the one in progress. A check with a
 > `query_window` longer than `metrics_window` reads the stored values, at the
 > resolution of the store.
 
@@ -415,10 +428,15 @@ Under it the page draws a chart for every application value of the group, with
 its average and its maximum, and, under their own heading, one for every
 [value an operator reported](#values-reported-by-an-operator). The load on the
 page of a policy can be a reported value too: a check on `reported.<name>` draws
-the series of that name. **Each history is read on its own:** a series that fails
-to load is left out, and the other charts stay. A group that no policy scales shows
-no overview. The charts need the metrics store and the `read-job` right in the
-namespace; they stay hidden without them. The series behind them are in the
+the series of that name. **Each history is read on its own:** a value whose
+history fails to load shows an error with its name, and the other charts stay.
+**The overview of the task group page follows the current policy of the group**,
+also after the policy was replaced by a new version of the job, and **the page of
+the policy of a custom object shows the series of that object**: the desired,
+running and held series the leader recorded for it. A group that no policy scales
+shows no overview, and neither does an object without recorded series. The
+charts need the metrics store and the `read-job` right in the namespace; they
+stay hidden without them. The series behind them are in the
 [metrics store API](/docs/api/metrics-store).
 
 ## Values reported by an operator
@@ -720,7 +738,9 @@ region. A backlog that several regions share is handled by the operator, which
 The servers keep the values of the groups and the objects a policy scales and
 drop the others (`norca.server.bus.telemetry.unscaled_values`; the report itself
 is accepted, so a reporter may start before its policy). A group or an object
-keeps 16 reported names; a further name is dropped and counted in
+keeps 16 reported names; **at the limit the name whose last value is the oldest
+is freed for the new one, if that value is older than the newest window**, for an
+object as for a group. A name that cannot be admitted is dropped and counted in
 `norca.autoscaler.usage.dropped_reported_names`. The values of a group are
 stored as the series `norca.group.reported.<name>` and those of an object as
 `norca.object.reported.<name>`, each with an average and a maximum, counting 2

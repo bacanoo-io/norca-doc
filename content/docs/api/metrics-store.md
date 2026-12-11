@@ -255,8 +255,8 @@ what the store left out are:
 - **`DroppedGroups`:** task groups no policy scales, and gauges that are not
   those of a scaled group, left out at the series limit less the reserve.
 - **`DroppedNames`:** application or reported values left out because their task
-  group or custom object has 16 names already. A task group first gives up
-  the name it stopped reporting, if there is one.
+  group or custom object has 16 names already. A task group or an object
+  first gives up the name it stopped reporting, if there is one.
 - **`DroppedScaledSeries`:** series of scaled task groups and of the scaling
   series refused at the series limit.
 

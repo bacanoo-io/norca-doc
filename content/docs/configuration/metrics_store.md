@@ -251,7 +251,9 @@ scales. Refused series of other groups are counted in `Dropped Groups` of the
 [store status](/docs/commands/operator/metrics-store/status); refused series of
 scaled groups (the reserve is used up too) in `Dropped Scaled Series`, and an
 application or reported value left out because its group or object has 16 names
-already in `Dropped Names`.
+already in `Dropped Names`. The Metrics store card of the Servers page of the
+web UI shows the same counters of each server, **including `Dropped names` and
+`Dropped scaled series`**.
 
 **Sizing.** **A large cluster (many jobs) sizes `metrics_store { max_series }`
 for 28 series per group, plus 2 per app or reported name, plus 4 per scaled
