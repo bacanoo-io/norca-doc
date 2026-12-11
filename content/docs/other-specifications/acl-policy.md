@@ -160,7 +160,8 @@ of `capabilities`. This includes:
 - `scale-job`: Allows scaling a job up or down.
 - `submit-metrics` (Norca) - Allows reporting
   [metric values](/docs/api/reported-metrics) for the task groups of the
-  namespace, which their scaling policies read as `reported.<name>`. It is part
+  namespace, which their scaling policies read as `reported.<name>`. A report for
+  a custom object needs `read` on the kind of the object too. It is part
   of the `write` policy and **not of `read` or `scale`: a reporter cannot scale.**
   A job that reports with its workload identity needs a policy with this
   capability [bound to the job](/docs/api/reported-metrics#access).

@@ -23,6 +23,7 @@ Norca ships with these built-in plugins:
 | Strategy | [`threshold`](/docs/features/autoscaler/reference/plugins/strategy/threshold) | Acts when a metric is within bounds |
 | Strategy | [`fixed-value`](/docs/features/autoscaler/reference/plugins/strategy/fixed-value) | Sets a fixed count |
 | Strategy | [`pass-through`](/docs/features/autoscaler/reference/plugins/strategy/pass-through) | Uses the metric as the count |
+| Strategy | [`backlog`](/docs/features/autoscaler/reference/plugins/strategy/backlog) | Divides a backlog that all instances share by what one instance carries |
 
 The flexibility of plugins allows the autoscaler to be extended to meet specific
 requirements: external APM and strategy plugins are loaded from the server's

@@ -90,24 +90,25 @@ does not include or that is not valid).
 
 ### Reported values
 
-The values an operator [reports](/docs/api/reported-metrics) for a task group
-travel on the same stream, on a **subject of their own that only the servers can
+The values an operator [reports](/docs/api/reported-metrics) for a task group or
+a custom object travel on the same stream, on a **subject of their own that only the servers can
 publish on**: `norca.telemetry.<region>.reported.<server_id>`. The server that
 takes a report checks the token, the target and the limits, then publishes a
 message with the namespace, the target, the values, the time to live, the time it
 took the report and its own ID. A node's grant is the one subject with its node
-ID, so **a node cannot publish a value for a group**, whatever ID it claims; the
+ID, so **a node cannot publish a value for a group or an object**, whatever ID it claims; the
 subject has one token more than the subject of a node for that reason.
 
 Every server reads every message, as it reads every usage report: it stores the
-values of the groups a policy scales in its metrics store, and the leader keeps
+values of the groups and objects a policy scales in its metrics store, and the leader keeps
 them for the autoscaler. **No forwarding to the leader is needed, and a leader
 change loses nothing.** Each server publishes on its own subject, so the history
 the stream keeps per subject is shared out between the servers. The path needs
-the bus: without one, the report is answered with `503`. A message that names no
-task group (an object, for example) is dropped and counted in
-`norca.server.bus.telemetry.dropped_reported_objects`; the values of a group no
-policy scales are counted in `norca.server.bus.telemetry.unscaled_values`.
+the bus: without one, the report is answered with `503`. A message that names
+neither a task group nor an object, or both, is dropped and counted in
+`norca.server.bus.telemetry.dropped_reported_objects`; the values of a group or
+an object no policy scales are counted in
+`norca.server.bus.telemetry.unscaled_values`.
 
 ## The event stream
 

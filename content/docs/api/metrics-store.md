@@ -23,7 +23,7 @@ The table below shows this endpoint's support for
 
 | Blocking Queries | ACL Required |
 | ---------------- | ------------ |
-| `NO`             | `namespace:read-job` for a metric of a task group (`norca.group.*`, an application value `norca.group.app.<name>` and a reported value `norca.group.reported.<name>` too) and, in the namespace of the label `ns`, for a scaling metric (`norca.scaling.*`; without `ns` only a management token), `node:read` for a cluster, nodes or node metric, `quota:read` for a quota metric, `operator:read` for the autopilot, scheduler, secrets, security, autoscaler, store, server (`norca.server.*`, `norca.bus.*`) and object count metrics, `namespace:list-jobs` in the namespace `ns` for the job metrics, `backup:read` for the backup metrics, `read` on the objects of the kind for the node group and load balancer metrics; see [Access](/docs/configuration/metrics_store#access) |
+| `NO`             | `namespace:read-job` for a metric of a task group (`norca.group.*`, an application value `norca.group.app.<name>` and a reported value `norca.group.reported.<name>` too) and, in the namespace of the label `ns`, for a scaling metric (`norca.scaling.*`; without `ns` only a management token), `node:read` for a cluster, nodes or node metric, `quota:read` for a quota metric, `operator:read` for the autopilot, scheduler, secrets, security, autoscaler, store, server (`norca.server.*`, `norca.bus.*`) and object count metrics, `namespace:list-jobs` in the namespace `ns` for the job metrics, `backup:read` for the backup metrics, `read` on the objects of the kind for the node group, load balancer and `norca.object.reported.<name>` metrics; see [Access](/docs/configuration/metrics_store#access) |
 
 ### Parameters
 
@@ -57,6 +57,10 @@ The table below shows this endpoint's support for
     group) and, for `norca.scaling.held`, `reason`. A request names all of the
     labels of a series, as the series list shows them,
   - `name` for `norca.lb.*`,
+  - `ns`, `kind` (as `<group>/<Kind>`) and `name` for the values an operator
+    reported for a custom object, `norca.object.reported.<name>` (`ns` is empty
+    for an object of a cluster-scoped kind); they need `read` on the kind,
+    in the namespace `ns` or, for an empty `ns`, in the namespace `*`,
   - `destination` for `norca.backup.size_bytes` and `duration_seconds`,
   - `webhook` for `norca.security.webhook_*`,
   - `group` for `norca.nodegroup.*` and `type` for `norca.nodegroup.condition`,

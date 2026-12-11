@@ -18,7 +18,7 @@ groups and custom objects through internal calls.
 ## Built-in and external plugins
 
 The `nomad-apm` and `prometheus` APMs and the `target-value`, `threshold`,
-`fixed-value` and `pass-through` strategies are built into the `norca` binary and
+`fixed-value`, `pass-through` and `backlog` strategies are built into the `norca` binary and
 run inside the server process.
 
 External plugins are separate executables in the server's

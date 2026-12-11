@@ -19,7 +19,8 @@ Norca moves the evaluation into the servers. The **built-in autoscaler** is a
 subsystem of the leader server, like the deployment watcher or the drainer: it
 starts when a server becomes leader and stops when it loses leadership. It
 evaluates the scaling policies of task groups with the strategies of the
-autoscaler (`target-value`, `threshold`, `fixed-value`, `pass-through`), reads
+autoscaler (`target-value`, `threshold`, `fixed-value`, `pass-through`,
+`backlog`), reads
 metrics from the CPU and memory usage that clients push to the servers, from
 Prometheus, or from external APM plugins, and changes the `count` of the group
 through the same internal path as `norca job scale`.
@@ -536,14 +537,35 @@ group "w" {
   any number: `target-value` multiplies the ratio of the value to the target by
   the current count.
 
-> [!NOTE]
-> A shared backlog is a total, not a value per instance. **With `target-value`,
-> a queue of 240 and a target of 100 asks for 3 workers from zero, then for
-> `ceil(3 x 240 / 100)` = 8 with 3 running, and so up to `max`.** The strategy
-> for shared backlogs is planned, see the
-> [plan](/docs/design/application-autoscaling-plan). Until then, use
-> `target-value` with a reported value that is per instance, and let `max` bound
-> the group.
+### A shared backlog: `backlog` and `target-value`
+
+A shared backlog is a total, not a value per instance, and **`target-value`
+overshoots on it**: it multiplies the ratio of the value to the target by the
+current count. A shared backlog of 1000 with a target of 100, at a count of 2:
+
+| Strategy | Calculation | Asks for |
+| --- | --- | --- |
+| [`backlog`](/docs/features/autoscaler/reference/plugins/strategy/backlog) | `ceil(1000 / 100)` | **10** |
+| `target-value` | `1000 / 100 x 2` | **20** |
+
+At 20 workers and a backlog of 900, `target-value` asks for 180, and so on up to
+`max`. **Use `backlog` for a total that every instance sees whole** (a queue, a
+consumer lag), and `target-value` for a value that more instances spread:
+
+```hcl
+check "queue" {
+  metric = "reported.queue_depth"
+  strategy "backlog" {
+    target = 100 # items one worker carries
+  }
+}
+```
+
+`backlog` asks for `ceil(value / target)` from any count, **including 0**, so a
+queue of 1240 takes the group from 0 to 13 and an empty queue takes it back to 0
+after the cooldown. It lowers the count only when the load of the instances is
+below `1 - threshold` (`0.1` by default), so a backlog that moves a little does
+not change the count on every evaluation.
 
 ### How long a value is current
 
@@ -589,19 +611,98 @@ check as `no data`.
 > counted from the end of the interval it was stored in; the reporter's next
 > report replaces it.
 
+### Values reported for a custom object
+
+A policy that scales a
+[custom object](/docs/features/autoscaler/reference/plugins/target/nomad#custom-object-target)
+can read what the operator knows **about the object itself**, such as the
+replication lag of one database. The target of the report is an `Object` and not
+a job and a group, in the form `"<group>/<Kind>/<name>"`:
+
+```json
+{
+  "Namespace": "prod",
+  "Target": { "Object": "db.example.com/PostgresCluster/billing" },
+  "Values": { "replication_lag_seconds": 3.5 }
+}
+```
+
+- **The token** needs `submit-metrics` in the namespace, **and `read` on the
+  kind of the object** (in the namespace `*` for a cluster-scoped kind). A
+  report is refused with `403` before the servers look for the object, so a token
+  that cannot read the kind learns nothing about which objects exist.
+- **The object must exist:** a missing kind or object is `404`. A target with a
+  `Job` or a `Group` next to the `Object` is `400`, like an object of more than
+  446 characters or one that is not of the form above, and so is the kind of a
+  release (a release and its revisions are written by the release API alone).
+- **Names, limits and time to live are those of a task group:** 16 names per
+  object, one report per second per object, and the same time to live.
+- **In the policy of the object,** `reported.<name>` is **the value reported
+  for the object** and `group.reported.<name>` the value reported for the task
+  group of the policy. **Neither falls back to the other:** an operator that
+  stopped reporting for the object shows as no data, even when the group still
+  has a value.
+
+```hcl
+scaling {
+  min = 1
+  max = 7
+
+  policy {
+    target "custom-object" {
+      kind = "db.example.com/PostgresCluster"
+      name = "billing"
+    }
+
+    check "lag" {
+      metric = "reported.replication_lag_seconds"
+      strategy "target-value" {
+        target = 5
+      }
+    }
+  }
+}
+```
+
+The servers store the values as the series
+`norca.object.reported.<name>`, with the labels `ns`, `kind` and `name` (the
+label `ns` is empty for an object of a cluster-scoped kind). Their
+[history](/docs/api/metrics-store#read-history) needs `read` on the kind, like
+the report. A new leader takes the values back from the store, so a leader
+change does not leave the policy without data.
+
+### Regions
+
+**Regions are independent.** A job belongs to one region, and the `min` and
+`max` of its policy are the bounds of that region; no check reads another
+region. A backlog that several regions share is handled by the operator, which
+**runs in every region and reports to its own region only that region's share**:
+
+- The Go SDK has the helper for it,
+  [`ReportMetricsShare`](/docs/features/operator-framework/controllers#a-backlog-shared-by-regions),
+  with the weights of the regions as the operator's own configuration. **Every
+  region scales within its own bounds** on its own share.
+- **There is no takeover of a silent region.** When the operator of a region
+  stops reporting, that region has no data: its checks fail with no data, the
+  `ScalingCheckNoData` event is raised, and **the count is held** (see
+  [no data](#no-data-and-the-count-held)). The other regions do not take over its
+  share, since that would need reads across regions.
+- There are no jobs that span regions.
+
 ### What the servers keep
 
-The servers keep the values of the groups a policy scales and drop the others
-(`norca.server.bus.telemetry.unscaled_values`; the report itself is accepted, so
-a reporter may start before its policy). A group keeps 16 reported names; a
-further name is dropped and counted in `norca.autoscaler.usage.dropped_reported_names`.
-The values are stored as the series `norca.group.reported.<name>` with an average
-and a maximum, counting 2 towards `max_series` for each name.
+The servers keep the values of the groups and the objects a policy scales and
+drop the others (`norca.server.bus.telemetry.unscaled_values`; the report itself
+is accepted, so a reporter may start before its policy). A group or an object
+keeps 16 reported names; a further name is dropped and counted in
+`norca.autoscaler.usage.dropped_reported_names`. The values of a group are
+stored as the series `norca.group.reported.<name>` and those of an object as
+`norca.object.reported.<name>`, each with an average and a maximum, counting 2
+towards `max_series` for each name.
 
 **The limits of reporting are per server:** one report per target per second, and
 50 reports per second per identity with a burst of 100. They and the status codes
-are in the [API](/docs/api/reported-metrics#limits). A target that is a custom
-object is not accepted yet.
+are in the [API](/docs/api/reported-metrics#limits).
 
 ## Example
 
@@ -722,7 +823,7 @@ Telemetry of the autoscaler is described in
 
 ## Limits and status
 
-- Available: the leader subsystem, the four built-in strategies, the built-in
+- Available: the leader subsystem, the five built-in strategies, the built-in
   `nomad` metrics pushed by clients, the Prometheus APM, external APM and
   strategy plugins, typed and validated policies, deployment and quota
   awareness, the `Scaling` event topic, scaling of
@@ -750,9 +851,13 @@ Telemetry of the autoscaler is described in
   the clients, with the `group.*` names and the scaling series of the metrics
   store.
 - Available: [values reported by an operator](#values-reported-by-an-operator)
-  for task groups, with the `ScalingCheckNoData` event. Reports on custom objects
-  and a strategy for shared backlogs are planned, see the
-  [application autoscaling plan](/docs/design/application-autoscaling-plan).
+  for task groups and
+  [custom objects](#values-reported-for-a-custom-object), with the
+  `ScalingCheckNoData` event, and the
+  [`backlog` strategy](#a-shared-backlog-backlog-and-target-value) for shared
+  backlogs.
+- [Regions](#regions) scale on their own: no check reads another region and a
+  silent region is not taken over.
 - The application values are read from an HTTP endpoint of the allocation; a
   file the task writes, and the statistics of an Envoy sidecar, are not read.
 - The `external` engine keeps the Nomad v1.6.5 behavior: an external autoscaler
@@ -764,7 +869,7 @@ Telemetry of the autoscaler is described in
 the decision model (what was asked for, what runs, what was measured), the
 holds, how the task group scaler and the node scaler depend on each other, and
 the application metrics (task metrics and operator-reported metrics for task
-groups built; reports on custom objects and the `backlog` strategy planned).
+groups and custom objects, the `backlog` strategy and the regions).
 
 [Development plan: built-in autoscaler](/docs/design/development-plan#target-architecture),
 with the [jobspec and data model](/docs/design/development-plan#jobspec-and-data-model),

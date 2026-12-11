@@ -274,11 +274,72 @@ if controller.IsThrottled(err) {
   (the servers answered `429`: the target was reported a moment ago, or the
   caller is over its budget of 50 reports per second per server). Report again on
   the next pass; the value that is current in the meantime is the last one.
-- **Only task groups are targets** for now; `MetricsTarget` has no object. The
-  limits and the status codes are in the
-  [API](/docs/api/reported-metrics).
+- **A target is a task group or a custom object.** The limits and the status
+  codes are in the [API](/docs/api/reported-metrics).
 - **In tests,** the in-memory backend of `controller/fake` records the reports
   (`Reports()`), and `FailNext("ReportMetrics")` makes the next one fail.
+
+#### A custom object as the target
+
+`MetricsTarget.Object` is an `*ObjectRef`, the kind and the name of a custom
+object. It replaces `Job` and `Group`; **giving both is an error** from the
+servers (`400`). A policy that scales the object reads the values as
+`reported.<name>`:
+
+```go
+err := r.ctrl.ReportMetrics(ctx,
+	controller.MetricsTarget{
+		Namespace: "prod",
+		Object: &controller.ObjectRef{
+			Kind: controller.Kind{Group: "db.example.com", Kind: "PostgresCluster"},
+			Name: "billing",
+		},
+	},
+	map[string]float64{"replication_lag_seconds": lag})
+```
+
+- **The token** needs `submit-metrics` in the namespace **and `read` on the
+  kind** (in the namespace `*` for a cluster-scoped kind, whose `Namespace` is
+  ignored). Without `read` the report is refused with `403`, before the servers
+  say whether the object exists; a missing object is `404`.
+- **The kind of a release** is refused with `400`.
+- The error of a throttled report names the target, as
+  `metrics prod/db.example.com/PostgresCluster/billing`.
+
+#### A backlog shared by regions
+
+A backlog that several regions share is split by the operator, which runs in
+every region and reports **its own region's share to its own region only.**
+`BacklogShare` computes the share, and `ReportMetricsShare` reports it:
+
+```go
+weights := map[string]float64{"eu": 3, "us": 1} // the operator's own configuration
+
+// 1000 items, the share of this operator's region "eu": 750.
+share, err := controller.BacklogShare(1000, weights, "eu")
+
+// Or in one call: every value is a total, and each is multiplied by the share.
+err = r.ctrl.ReportMetricsShare(ctx, target,
+	map[string]float64{"queue_depth": 1000}, weights, "eu",
+	controller.WithTTL(time.Minute))
+```
+
+- **`BacklogShare(total, weights, region)`** returns `total` times the weight of
+  `region` over the sum of the weights. **It validates every weight:** the total
+  and each weight must be finite and not negative, and the weight of `region`
+  must exist and be above 0. A region outside the share, or with weight 0, gets
+  an error and **not a zero**, so a configuration mistake is not read as an
+  empty queue. The errors name the region.
+- **`ReportMetricsShare(ctx, target, values, weights, region, opts...)`** checks
+  the weights and the region once, then makes one `ReportMetrics` call, through
+  the client of the controller. **The report goes to the region of that client;
+  the helper routes nowhere else.** It reports nothing and returns the error when
+  the region has no share, and wraps a failed report with `%w`, so
+  `IsThrottled` still works.
+- **Each region scales within its own bounds** (the `min` and `max` of the job of
+  that region). A region whose operator is silent has no data and holds its
+  count; no other region takes over its share. See
+  [regions](/docs/features/autoscaler#regions).
 
 ### Metrics
 

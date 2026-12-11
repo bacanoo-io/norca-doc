@@ -1,17 +1,17 @@
 ---
 title: "Horizontal autoscaling on application metrics – plan"
 weight: 9
-status: "In progress"
+status: "Done"
 ---
 
-**Status:** In progress · 2026-12-11 (the decision model, the fixes of the built scalers and the task metrics and the operator-reported metrics for task groups are implemented; reports on custom objects and the `backlog` strategy are planned) · Feature pages: [built-in autoscaler](/docs/features/autoscaler), [node scaling](/docs/features/node-scaling) · Related: [development plan](/docs/design/development-plan#target-architecture), [cluster scaling](/docs/design/cluster-scaling-plan)
+**Status:** Implemented · 2026-12-11 (the decision model, the fixes of the built scalers, the task metrics, the operator-reported metrics for task groups and custom objects, the `backlog` strategy and the shares of regions in the SDK) · Feature pages: [built-in autoscaler](/docs/features/autoscaler), [node scaling](/docs/features/node-scaling) · Related: [development plan](/docs/design/development-plan#target-architecture), [cluster scaling](/docs/design/cluster-scaling-plan)
 
 A task group or a custom object scales on **what the application is doing**, not only on its CPU and memory: requests in flight, the backlog of a queue, the lag of a consumer, or a state that only the operator of the application knows. No external metrics system is needed: the values travel on the usage report the clients already send, and the decision is made by the autoscaler that already runs on the leader, with all of its safeguards.
 
 | Way | Who measures | What it is for | Status |
 | --- | --- | --- | --- |
 | **Task metrics** | The client, from each allocation (an HTTP endpoint of the allocation, later a file) | Load per instance: in-flight requests, sessions, a local queue | Implemented ([how to use](/docs/features/autoscaler#application-values)) |
-| **Operator-reported metrics** | An operator (controller) through the API | State outside the allocations or across them: a shared queue, replication lag, the view of a database; works at zero allocations | Implemented for task groups ([how to use](/docs/features/autoscaler#values-reported-by-an-operator)); custom objects planned |
+| **Operator-reported metrics** | An operator (controller) through the API | State outside the allocations or across them: a shared queue, replication lag, the view of a database; works at zero allocations | Implemented, for task groups and custom objects ([how to use](/docs/features/autoscaler#values-reported-by-an-operator)) |
 
 Whatever the source, a check names a metric, a strategy turns its value into a count, and the existing pipeline applies the minimum and maximum, the cooldowns, the oscillation guard, the deployment gate, the quota ceiling and the rate limit before it writes the count. **The decision is always the policy's:** an operator reports, it does not decide the count.
 
@@ -41,7 +41,7 @@ Horizontal scaling of task groups and custom objects by the built-in autoscaler 
 
 What the plan builds on, all of it available:
 
-- **The policy engine on the leader:** the policy syntax of the jobspec, the strategies `target-value`, `threshold`, `fixed-value` and `pass-through`, several checks per policy, cooldowns read from the scaling events, the oscillation guard, the deployment gate, the quota ceiling, the rate limit and the dry run.
+- **The policy engine on the leader:** the policy syntax of the jobspec, the strategies `target-value`, `threshold`, `fixed-value`, `pass-through` and `backlog`, several checks per policy, cooldowns read from the scaling events, the oscillation guard, the deployment gate, the quota ceiling, the rate limit and the dry run.
 - **The usage pipeline:** the clients measure every task group (samples every second, windows of 10 seconds) and send a usage report over the [system bus](/docs/features/system-bus); every server stores it in its [metrics store](/docs/configuration/metrics_store), and the leader keeps a short window in memory.
 - **Custom object targets:** a policy can write the scale of a custom object, and its controller derives the count from it.
 - **The plugin-based scaling:** policies of the external engine, external APM and strategy plugins, the Prometheus APM plugin. **It stays and keeps working when it is configured;** every change of this plan is an addition next to it, and no Norca feature depends on it.
@@ -80,7 +80,7 @@ The new parts reuse the path. Task metrics ride in the same report, and reported
 
 A query can name another group with the suffix `/<group>/<job>@<namespace>`. All of these stay as they are.
 
-**Implemented, next to them:** a check can name every group series of the store without the `norca.` prefix (`group.cpu`, `group.cpu_throttled`, `group.oom_kills`, `group.allocs_running`, `group.allocs_queued` and the others). The application values are `app.<name>` for the policy's own group (`group.app.<name>` in full), and the `/<group>/<job>@<namespace>` suffix works for all of them. *Planned:* `reported.<name>` for the reported values.
+**Implemented, next to them:** a check can name every group series of the store without the `norca.` prefix (`group.cpu`, `group.cpu_throttled`, `group.oom_kills`, `group.allocs_running`, `group.allocs_queued` and the others). The application values are `app.<name>` for the policy's own group (`group.app.<name>` in full), and the `/<group>/<job>@<namespace>` suffix works for all of them. The reported values are `reported.<name>` (`group.reported.<name>` in full).
 
 ### Cluster gauges (available)
 
@@ -131,9 +131,9 @@ Not supported as patterns:
 
 An operator that has to do steps around a count change (a database replica that joins, a shard that rebalances) gets the count from a policy on its custom object and does the steps itself. The count is still the policy's decision.
 
-### Reported metrics (implemented for task groups)
+### Reported metrics (implemented)
 
-An API call, also in the controller SDK, reports values for a target: a task group, or a custom object (planned: the servers refuse an object target for now). How to use it: [values reported by an operator](/docs/features/autoscaler#values-reported-by-an-operator) and the [API](/docs/api/reported-metrics).
+An API call, also in the controller SDK, reports values for a target: a task group, or a custom object (`"<group>/<Kind>/<name>"`). How to use it: [values reported by an operator](/docs/features/autoscaler#values-reported-by-an-operator) and the [API](/docs/api/reported-metrics).
 
 ```json
 {
@@ -176,6 +176,8 @@ group "worker" {
 
 The operator reports `queue_depth` every 10 seconds from the queue's own API; the group scales from 0 to `ceil(1240 / 100) = 13`, and back to 0 when the queue is empty.
 
+**Reports on custom objects.** The target of a report may be a custom object. The token needs `submit-metrics` in the namespace and `read` on the kind of the object (`403` comes before `404`), and the kind of a release is refused. In the policy of the object, `reported.<name>` is the value reported for the object and `group.reported.<name>` the value of the task group; **neither falls back to the other**, so a stopped operator shows as no data. The series are `norca.object.reported.<name>`, and the servers keep the values of the objects an enabled policy scales.
+
 ### Other writers of a count (available)
 
 The scale APIs stay as they are, for people and for the plugin-based scaling. A count changed by hand on the target of an enabled built-in policy is **allowed, not refused:** refusing would break emergency use. The reply carries a warning, the status of the policy shows it, and the policy decides again after its cooldown.
@@ -188,7 +190,7 @@ For a value that more instances spread (in-flight requests, sessions, CPU): `new
 
 Example: 4 instances at 75 in-flight requests on average, target 50: `ceil(4 × 75 / 50) = 6`. With 6 instances the average falls to 50 and the count stays.
 
-### Shared backlog: the `backlog` strategy (planned)
+### Shared backlog: the `backlog` strategy (available)
 
 For a value that every instance sees whole (the length of a shared queue, the lag of a consumer group), `target-value` overshoots: at count 2 and a queue of 1000 with target 100 it asks for 20, then at count 20 and a queue of 900 for 180. The `backlog` strategy divides the backlog itself:
 
@@ -198,7 +200,7 @@ direction: up   if new > desired
            down if new < desired and value / (desired × target) < 1 − threshold
 ```
 
-It is a strategy of its own, not an option of `target-value`: the formula and the direction rule differ. With `min = 0` the group empties when the backlog is 0 and wakes up on the first item.
+It is a strategy of its own, not an option of `target-value`: the formula and the direction rule differ. With `min = 0` the group empties when the backlog is 0 and wakes up on the first item. Options and details: the [`backlog` strategy](/docs/features/autoscaler/reference/plugins/strategy/backlog).
 
 ### Several checks (available)
 
@@ -337,8 +339,9 @@ One count and one average cover all datacenters of a group. **Where the datacent
 
 ## Regions
 
-- **Regions stay independent;** no check reads another region. A job runs in one region, so each region's job has its own policies and bounds.
-- *Planned:* for a backlog shared by several regions, the SDK reports each region its share. There is no takeover of the share of a silent region; that would need reads across regions.
+- **Regions stay independent;** no check reads another region. A job runs in one region, so each region's job has its own policies and its own `min` and `max`. There are no jobs that span regions.
+- **A backlog shared by several regions** is split by the operator, which runs in every region and reports **only its own region's share, to its own region.** The SDK has the helper, `BacklogShare(total, weights, region)` and `ReportMetricsShare(...)`; the weights are the operator's own configuration, and every weight is validated.
+- **There is no takeover of a silent region.** When the operator of a region stops reporting, the region has no data, raises `ScalingCheckNoData` and holds its count. Another region taking over its share would need reads across regions.
 
 ## Visibility
 
@@ -369,13 +372,7 @@ One count and one average cover all datacenters of a group. **Where the datacent
 
 Available, in the [`autoscaler` block](/docs/configuration/autoscaler): `settle_timeout`, `hold_warn`, and for node scaling `balance`, `max_nodes_counts` and `reserve_datacenter_loss` per pool. `norca job run` has `-reset-counts`.
 
-Implemented: the [`metrics` block](/docs/job-specification/metrics) of a task group (the endpoint and the names of the task metrics), the metric names `group.*` and `app.<name>` of a check, and `app_metrics` and `app_scrape_timeout` in the [`usage`](/docs/configuration/client) block of the client (switch and timeout of reading the task metrics). Also implemented: the metric names `reported.<name>` and `group.reported.<name>` of a check, and `reported_ttl_max` in the `autoscaler` block (`"5m"`, the upper bound of the time to live of a reported value).
-
-Planned:
-
-| Setting | Where | Meaning |
-| --- | --- | --- |
-| `backlog` | strategy of a check | The strategy for shared backlogs |
+Implemented: the [`metrics` block](/docs/job-specification/metrics) of a task group (the endpoint and the names of the task metrics), the metric names `group.*` and `app.<name>` of a check, and `app_metrics` and `app_scrape_timeout` in the [`usage`](/docs/configuration/client) block of the client (switch and timeout of reading the task metrics). Also implemented: the metric names `reported.<name>` and `group.reported.<name>` of a check, and `reported_ttl_max` in the `autoscaler` block (`"5m"`, the upper bound of the time to live of a reported value), and the strategy `backlog` (`target`, `threshold`, `max_scale_up`, `max_scale_down`). Nothing of this plan is left to set.
 
 ## Phases
 
@@ -390,7 +387,7 @@ Planned:
 | 6 | Lab case for the whole | Implemented (the lab case covers the status, the holds, counts kept and a scale by hand; load steps on a real metric are not in it) |
 | 7 | Task metrics: the `metrics` block with Prometheus text and flat JSON, the `group.*` and `app.*` names, store series of the scaled groups, the scaling series and the combined chart | Implemented |
 | 8 | Operator-reported metrics: API, SDK, time to live, `submit-metrics`, the event of a check without data | Implemented for task groups |
-| 9 | The `backlog` strategy; reports on custom objects; bounds per region and shares in the SDK | Planned |
+| 9 | The `backlog` strategy; reports on custom objects; bounds per region and shares in the SDK | Implemented |
 
 ## Decisions
 

@@ -393,8 +393,8 @@ strategy "<name>" {
 }
 ```
 
-The built-in strategies `target-value`, `threshold`, `fixed-value` and
-`pass-through` are always available under their own names. A `strategy` block is
+The built-in strategies `target-value`, `threshold`, `fixed-value`,
+`pass-through` and `backlog` are always available under their own names. A `strategy` block is
 only needed for an [external strategy plugin](/docs/features/autoscaler/reference/concepts/plugins),
 or to register a built-in strategy under another name. The parameters are the
 same as those of the `apm` block.

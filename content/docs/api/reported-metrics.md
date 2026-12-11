@@ -1,13 +1,13 @@
 ---
 title: "Reported Metrics HTTP API"
 linkTitle: "Reported Metrics"
-description: "The /v1/metrics/report endpoint takes the values an operator measured for a task group, for its scaling policies to read."
+description: "The /v1/metrics/report endpoint takes the values an operator measured for a task group or a custom object, for its scaling policies to read."
 ---
 
 The `/v1/metrics/report` endpoint (Norca) takes **values an operator measured
-for a task group**: the length of a shared queue, the lag of a consumer group,
-the replication delay of a database. A [scaling policy](/docs/features/autoscaler#values-reported-by-an-operator)
-of the group reads them as `reported.<name>`. This is the **only way** to bring
+for a task group or a custom object**: the length of a shared queue, the lag of a
+consumer group, the replication delay of a database. A [scaling policy](/docs/features/autoscaler#values-reported-by-an-operator)
+of the group or the object reads them as `reported.<name>`. This is the **only way** to bring
 such a value into scaling; the usage report of the clients and the plugins do not
 carry it.
 
@@ -23,11 +23,11 @@ The table below shows this endpoint's support for
 [blocking queries](/docs/api#blocking-queries) and
 [required ACLs](/docs/api#acls).
 
-| Blocking Queries | ACL Required               |
-| ---------------- | -------------------------- |
-| `NO`             | `namespace:submit-metrics` |
+| Blocking Queries | ACL Required                                                         |
+| ---------------- | -------------------------------------------------------------------- |
+| `NO`             | `namespace:submit-metrics`; for an object also `read` on its kind    |
 
-The capability is [described below](#access). Whatever way the call comes by
+The capabilities are [described below](#access). Whatever way the call comes by
 (the HTTP API of an agent, the [task API](/docs/api/task-api) of an allocation,
 an RPC), the limits and the checks are the same.
 
@@ -41,15 +41,20 @@ an RPC), the limits and the checks are the same.
 
 ### Request Body
 
-- `Target` `(object: <required>)` - What the values belong to:
-  - `Job` `(string: <required>)` - The ID of the job.
-  - `Group` `(string: <required>)` - The name of a task group of the job.
-    A target with an `Object` instead of a `Group` is refused for now (see
-    [the codes](#status-codes)).
+- `Target` `(object: <required>)` - What the values belong to, **a task group or
+  a custom object, not both**:
+  - `Job` `(string: <required for a group>)` - The ID of the job.
+  - `Group` `(string: <required for a group>)` - The name of a task group of the
+    job.
+  - `Object` `(string: <required for an object>)` - A custom object, as
+    `"<group>/<Kind>/<name>"`, for example `db.example.com/PostgresCluster/billing`.
+    **At most 446 characters.** The namespace is that of the request, and is
+    ignored for an object of a cluster-scoped kind. An `Object` takes no `Job`
+    and no `Group`. The kind of a release cannot be a target.
 
 - `Values` `(map<string, number>: <required>)` - The values. A name is 1 to 64
   characters of `a-z`, `0-9` and `_`; a value is a finite number. **At most 16
-  names per report**, and a group keeps at most 16 reported names.
+  names per report**, and a group or an object keeps at most 16 reported names.
 
 - `TTL` `(int: 0)` - How long the values stay current, **in nanoseconds** like
   every duration of the Go API client. `0` takes the default of the policy that
@@ -93,20 +98,34 @@ $ curl \
     http://localhost/v1/metrics/report
 ```
 
-A group that no enabled scaling policy scales **is accepted, and its values are
-dropped** by the servers (counted in `norca.server.bus.telemetry.unscaled_values`):
-a reporter that starts before the policy exists is not refused.
+For a custom object:
+
+```json
+{
+  "Namespace": "prod",
+  "Target": { "Object": "db.example.com/PostgresCluster/billing" },
+  "Values": { "replication_lag_seconds": 3.5 }
+}
+```
+
+A group or an object that no enabled scaling policy scales **is accepted, and
+its values are dropped** by the servers (counted in
+`norca.server.bus.telemetry.unscaled_values`): a reporter that starts before the
+policy exists is not refused.
 
 ## Status Codes
 
 - `200` - The values were published on the system bus.
 - `400` - The request is not valid: no job, or neither a group nor an object, or
-  both; no value, more than 16, an invalid name or a value that is not a finite
+  both; an `Object` together with a `Job`; an `Object` that is longer than 446
+  characters or not of the form `<group>/<Kind>/<name>`; the kind of a release;
+  no value, more than 16, an invalid name or a value that is not a finite
   number; a negative `TTL`, or a `TTL` above `reported_ttl_max`; an empty body.
-  **A target with an `Object` is answered with `400` and `object targets are not
-  supported yet`.**
-- `403` - The token lacks `submit-metrics` in the namespace.
-- `404` - The job does not exist in the namespace, or has no such task group.
+- `403` - The token lacks `submit-metrics` in the namespace, or, for an object,
+  lacks `read` on its kind. **The `403` comes before the `404`:** a token that
+  cannot read the kind is not told whether the kind or the object exists.
+- `404` - The job does not exist in the namespace, or has no such task group; or
+  the kind or the object does not exist (or is being deleted).
 - `413` - The body is larger than **1 MiB**.
 - `429` - A limit was reached (see [the limits](#limits)). The answer has
   `Retry-After: 1`.
@@ -119,7 +138,7 @@ a reporter that starts before the policy exists is not refused.
 Two limits apply, **both per server**:
 
 - **One report per target per second.** A second report of the same job and
-  group within the second is refused with `429`.
+  group, or of the same object, within the second is refused with `429`.
 - **50 reports per second per identity, with a burst of 100.** The identity is
   the accessor of the ACL token or, for a workload identity, the job
   (`<namespace>/<job>`, shared by all its allocations).
@@ -168,6 +187,20 @@ $ norca acl policy apply \
 The token that registers the job must hold the capability too, like for every
 policy bound to a job.
 
+**A report for a custom object needs one more right:** `read` on the object's
+kind, in the namespace of the object (in the namespace `*` for a cluster-scoped
+kind), given by an [`object` block](/docs/other-specifications/acl-policy#custom-objects-norca):
+
+```hcl
+namespace "prod" {
+  capabilities = ["submit-metrics"]
+
+  object "db.example.com/PostgresCluster" {
+    capabilities = ["read"]
+  }
+}
+```
+
 ## Reading the Values
 
 The servers store the values in the [metrics store](/docs/configuration/metrics_store#application-values-and-scaling-series)
@@ -176,3 +209,10 @@ as the series `norca.group.reported.<name>.avg` and `.max` of the group, and the
 The history is the metric `norca.group.reported.<name>` of the
 [metrics API](/docs/api/metrics-store#read-history). Only the groups a policy
 scales have these series.
+
+The values reported for a custom object are the series
+`norca.object.reported.<name>.avg` and `.max`, with the labels `ns`, `kind` (as
+`<group>/<Kind>`) and `name`. **Their history needs `read` on the kind** in the
+namespace of the object, or in the namespace `*` when the kind is cluster-scoped
+(the label `ns` is then empty). Only the objects a policy scales have these
+series, and they are not part of the `Reported` list of a group.

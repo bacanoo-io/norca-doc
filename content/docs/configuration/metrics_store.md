@@ -204,6 +204,12 @@ soon as a policy for it is enabled. Only scaled groups get these series:
   application value: the origin of a value is in its name. The store keeps a
   reported value for its history whatever its time to live; the autoscaler alone
   reads it as current only until the time to live ends.
+- `norca.object.reported.<name>`, a value an operator reported for a **custom
+  object** that a policy scales, with the labels `ns` (empty for a cluster-scoped
+  kind), `kind` (`<group>/<Kind>`) and `name`. An average and a maximum, 2
+  towards `max_series` per name, at most 16 names per object, drawn from the
+  reserve of the scaled series. A new leader takes the values back from the
+  store.
 - The **scaling series** of each policy target, sampled by the leader every
   sample interval into its own store, so **only the store of the current leader
   has them** and the history continues in the store of a new leader. Each is
@@ -517,6 +523,7 @@ The history and the series list of a metric need, when ACLs are enabled:
 | Metrics | ACL |
 | --- | --- |
 | `norca.group.*`, including `norca.group.app.<name>` and `norca.group.reported.<name>` | `read-job` in the namespace of the job |
+| `norca.object.reported.<name>` | `read` on the kind (label `kind`) in the namespace of the label `ns`, or in the namespace `*` when `ns` is empty |
 | `norca.scaling.*` | `read-job` in the namespace of the label `ns`; a series without `ns` is for a management token only |
 | `norca.cluster.*`, `norca.nodes.*`, `norca.node.*` | `node:read`; `operator:read` for `norca.cluster.autopilot_*` |
 | `norca.quota.*` | `quota:read` |
