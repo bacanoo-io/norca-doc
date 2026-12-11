@@ -250,9 +250,9 @@ count of the job file. A group without an enabled policy in both versions takes
 the count of the job file, as it always did.
 
 **A job that is dispatched or launched periodically writes no scaling policy.**
-The `scaling` block of a parameterized or periodic job belongs to the job itself
-and bounds the count of its template; a child (one run of the template) uses the
-policy of its parent and has none of its own. A child that is stopped or written
+The `scaling` block of a parameterized or periodic job belongs to the job
+itself; a child (one run of the template) has no policy of its own, and the
+policy of its parent applies. A child that is stopped or written
 again therefore never changes how the group of the parent is scaled.
 
 ### A count changed by hand
@@ -777,9 +777,10 @@ steer another one through a policy:
   The server sets it, whatever a request says, so a client cannot point a group
   policy at the group of another job.
 
-The rights are checked at `Job.Register` and in the same way at the plan, at
-the validation (which reports the refusal as an error of the job) and at the
-revert of a job. A refusal is `403`, and **it is the same whether or not the
+The rights are checked at `Job.Register` and in the same way at the plan (a
+plan that only asks for the diff reads and writes nothing, and needs `read-job`
+only), at the validation (which reports the refusal as an error of the job) and
+at the revert of a job. A refusal is `403`, and **it is the same whether or not the
 group, job or object exists** in the other namespace, so it tells nothing about
 what is there. Nothing is checked without ACLs or for a management token, and a
 job that a dispatch or the periodic launcher derives from a stored job is not

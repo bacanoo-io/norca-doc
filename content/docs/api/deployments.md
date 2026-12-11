@@ -348,7 +348,7 @@ The table below shows this endpoint's support for
 (Norca) For a job with ACL policies bound to it, the token must hold each of
 them, or be a management token: this request steers its automatic revert. See
 [changing a job with associated policies](/docs/concepts/workload-identity#changing-a-job-with-associated-policies).
-When the deployment or the job has `auto_revert`, the token also needs the
+When the deployment or the current version of the job has `auto_revert`, the token also needs the
 scaling rights, in other namespaces, of the version the revert goes to: see
 [the automatic revert follows the same rights](/docs/features/autoscaler#the-automatic-revert-follows-the-same-rights).
 
@@ -530,9 +530,16 @@ The table below shows this endpoint's support for
 (Norca) For a job with ACL policies bound to it, the token must hold each of
 them, or be a management token: this request steers its automatic revert. See
 [changing a job with associated policies](/docs/concepts/workload-identity#changing-a-job-with-associated-policies).
-When the deployment or the job has `auto_revert`, the token also needs the
-scaling rights, in other namespaces, of the version the revert goes to: see
-[the automatic revert follows the same rights](/docs/features/autoscaler#the-automatic-revert-follows-the-same-rights).
+The token also needs the scaling rights, in other namespaces, of the version a
+revert goes to (see
+[the automatic revert follows the same rights](/docs/features/autoscaler#the-automatic-revert-follows-the-same-rights)):
+
+- **for a request that marks an allocation unhealthy**, when the deployment or
+  the current version of the job has `auto_revert`;
+- **for a request with healthy allocations only**, which can make the deployment
+  succeed and so mark its version stable, when the current version of the job or
+  an active deployment of the job has `auto_revert` (the rule of
+  [Job.Stable](/docs/api/jobs#set-job-stability), as for a promotion).
 
 ### Parameters
 
