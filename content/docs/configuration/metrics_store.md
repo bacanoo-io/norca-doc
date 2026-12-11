@@ -197,6 +197,13 @@ soon as a policy for it is enabled. Only scaled groups get these series:
   names are those the `metrics` block of the current job version includes, at
   most 16 per group; a name that is left out of a later version has no new
   points and is [forgotten](#forgotten-series) after the retention.
+- `norca.group.reported.<name>`, a value an operator
+  [reported](/docs/api/reported-metrics) for the group, stored the same way (an
+  average and a maximum, labels `ns`, `job` and `group`, **2 towards
+  `max_series` per name**, at most 16 names per group). It is never an
+  application value: the origin of a value is in its name. The store keeps a
+  reported value for its history whatever its time to live; the autoscaler alone
+  reads it as current only until the time to live ends.
 - The **scaling series** of each policy target, sampled by the leader every
   sample interval into its own store, so **only the store of the current leader
   has them** and the history continues in the store of a new leader. Each is
@@ -243,7 +250,8 @@ target.** The store counts 14 group metrics, each with an average and a
 maximum, for every task group: 28, whatever the group does. The 4 of a scaled
 target are the 3 counts (`desired`, `running`, `observed`) and 1 hold reason;
 every further hold reason a policy has seen within the retention adds 1. Reported
-names are those of operator-reported metrics, which are planned.
+names are those of the [values an operator reports](/docs/api/reported-metrics),
+at most 16 per group, in addition to the 16 application names.
 
 ### Cluster and quota metrics
 
@@ -508,7 +516,7 @@ The history and the series list of a metric need, when ACLs are enabled:
 
 | Metrics | ACL |
 | --- | --- |
-| `norca.group.*`, including `norca.group.app.<name>` | `read-job` in the namespace of the job |
+| `norca.group.*`, including `norca.group.app.<name>` and `norca.group.reported.<name>` | `read-job` in the namespace of the job |
 | `norca.scaling.*` | `read-job` in the namespace of the label `ns`; a series without `ns` is for a management token only |
 | `norca.cluster.*`, `norca.nodes.*`, `norca.node.*` | `node:read`; `operator:read` for `norca.cluster.autopilot_*` |
 | `norca.quota.*` | `quota:read` |

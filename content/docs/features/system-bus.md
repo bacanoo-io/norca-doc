@@ -83,10 +83,31 @@ does not include or that is not valid).
 | Item | Value |
 | --- | --- |
 | Stream | `NORCA_TELEMETRY_<region>` (file storage, S2 compression, created by the leader) |
-| Subjects | `norca.telemetry.<region>.<node_id>` |
+| Subjects | `norca.telemetry.<region>.<node_id>` for the usage of a node; `norca.telemetry.<region>.reported.<server_id>` for [reported values](#reported-values), which only servers publish |
 | Limits | 1 hour, a sixteenth of `max_storage`, 64KiB per message, 1024 reports per node; the oldest reports are dropped first, of a node that publishes too fast its own |
 | Checks | The node ID of a report is the node of its subject; of its task groups only those the node has an allocation of are kept (the others are counted in `norca.server.bus.telemetry.foreign_groups`) |
 | Consumers | `norca-usage-<server_id>`: every server reads every report into its [metrics store](/docs/configuration/metrics_store); the leader also keeps them for the autoscaler |
+
+### Reported values
+
+The values an operator [reports](/docs/api/reported-metrics) for a task group
+travel on the same stream, on a **subject of their own that only the servers can
+publish on**: `norca.telemetry.<region>.reported.<server_id>`. The server that
+takes a report checks the token, the target and the limits, then publishes a
+message with the namespace, the target, the values, the time to live, the time it
+took the report and its own ID. A node's grant is the one subject with its node
+ID, so **a node cannot publish a value for a group**, whatever ID it claims; the
+subject has one token more than the subject of a node for that reason.
+
+Every server reads every message, as it reads every usage report: it stores the
+values of the groups a policy scales in its metrics store, and the leader keeps
+them for the autoscaler. **No forwarding to the leader is needed, and a leader
+change loses nothing.** Each server publishes on its own subject, so the history
+the stream keeps per subject is shared out between the servers. The path needs
+the bus: without one, the report is answered with `503`. A message that names no
+task group (an object, for example) is dropped and counted in
+`norca.server.bus.telemetry.dropped_reported_objects`; the values of a group no
+policy scales are counted in `norca.server.bus.telemetry.unscaled_values`.
 
 ## The event stream
 

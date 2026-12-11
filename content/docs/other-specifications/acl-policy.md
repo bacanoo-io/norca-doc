@@ -158,6 +158,12 @@ of `capabilities`. This includes:
 - `read-scaling-policy` - Allows inspecting a scaling policy.
 - `read-job-scaling` - Allows inspecting the current scaling of a job.
 - `scale-job`: Allows scaling a job up or down.
+- `submit-metrics` (Norca) - Allows reporting
+  [metric values](/docs/api/reported-metrics) for the task groups of the
+  namespace, which their scaling policies read as `reported.<name>`. It is part
+  of the `write` policy and **not of `read` or `scale`: a reporter cannot scale.**
+  A job that reports with its workload identity needs a policy with this
+  capability [bound to the job](/docs/api/reported-metrics#access).
 - `sentinel-override` - Accepted so that existing policies keep loading; it has
   no effect.
 - `register-external-service` (Norca) - Allows registering, renewing and
@@ -186,7 +192,7 @@ grained namespace capabilities:
 | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `deny`  | deny                                                                                                                                                                                                                                                            |
 | `read`  | list-jobs<br />parse-job<br />read-job<br />csi-list-volume<br />csi-read-volume<br />list-scaling-policies<br />read-scaling-policy<br />read-job-scaling                                                                                                      |
-| `write` | list-jobs<br />parse-job<br />read-job<br />submit-job<br />dispatch-job<br />read-logs<br />read-fs<br />alloc-exec<br />alloc-lifecycle<br />csi-write-volume<br />csi-mount-volume<br />list-scaling-policies<br />read-scaling-policy<br />read-job-scaling<br />scale-job |
+| `write` | list-jobs<br />parse-job<br />read-job<br />submit-job<br />dispatch-job<br />read-logs<br />read-fs<br />alloc-exec<br />alloc-lifecycle<br />csi-write-volume<br />csi-mount-volume<br />list-scaling-policies<br />read-scaling-policy<br />read-job-scaling<br />scale-job<br />submit-metrics |
 | `scale` | list-scaling-policies<br />read-scaling-policy<br />read-job-scaling<br />scale-job                                                                                                                                                                             |
 
 <!-- markdownlint-enable -->

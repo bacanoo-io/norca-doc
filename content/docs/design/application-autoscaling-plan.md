@@ -4,14 +4,14 @@ weight: 9
 status: "In progress"
 ---
 
-**Status:** In progress · 2026-12-11 (the decision model, the fixes of the built scalers and the task metrics are implemented; the operator-reported metrics and the `backlog` strategy are planned) · Feature pages: [built-in autoscaler](/docs/features/autoscaler), [node scaling](/docs/features/node-scaling) · Related: [development plan](/docs/design/development-plan#target-architecture), [cluster scaling](/docs/design/cluster-scaling-plan)
+**Status:** In progress · 2026-12-11 (the decision model, the fixes of the built scalers and the task metrics and the operator-reported metrics for task groups are implemented; reports on custom objects and the `backlog` strategy are planned) · Feature pages: [built-in autoscaler](/docs/features/autoscaler), [node scaling](/docs/features/node-scaling) · Related: [development plan](/docs/design/development-plan#target-architecture), [cluster scaling](/docs/design/cluster-scaling-plan)
 
 A task group or a custom object scales on **what the application is doing**, not only on its CPU and memory: requests in flight, the backlog of a queue, the lag of a consumer, or a state that only the operator of the application knows. No external metrics system is needed: the values travel on the usage report the clients already send, and the decision is made by the autoscaler that already runs on the leader, with all of its safeguards.
 
 | Way | Who measures | What it is for | Status |
 | --- | --- | --- | --- |
 | **Task metrics** | The client, from each allocation (an HTTP endpoint of the allocation, later a file) | Load per instance: in-flight requests, sessions, a local queue | Implemented ([how to use](/docs/features/autoscaler#application-values)) |
-| **Operator-reported metrics** | An operator (controller) through the API | State outside the allocations or across them: a shared queue, replication lag, the view of a database; works at zero allocations | Planned |
+| **Operator-reported metrics** | An operator (controller) through the API | State outside the allocations or across them: a shared queue, replication lag, the view of a database; works at zero allocations | Implemented for task groups ([how to use](/docs/features/autoscaler#values-reported-by-an-operator)); custom objects planned |
 
 Whatever the source, a check names a metric, a strategy turns its value into a count, and the existing pipeline applies the minimum and maximum, the cooldowns, the oscillation guard, the deployment gate, the quota ceiling and the rate limit before it writes the count. **The decision is always the policy's:** an operator reports, it does not decide the count.
 
@@ -131,9 +131,9 @@ Not supported as patterns:
 
 An operator that has to do steps around a count change (a database replica that joins, a shard that rebalances) gets the count from a policy on its custom object and does the steps itself. The count is still the policy's decision.
 
-### Reported metrics (planned)
+### Reported metrics (implemented for task groups)
 
-An API call, also in the controller SDK, reports values for a target: a task group, or a custom object.
+An API call, also in the controller SDK, reports values for a target: a task group, or a custom object (planned: the servers refuse an object target for now). How to use it: [values reported by an operator](/docs/features/autoscaler#values-reported-by-an-operator) and the [API](/docs/api/reported-metrics).
 
 ```json
 {
@@ -146,7 +146,8 @@ An API call, also in the controller SDK, reports values for a target: a task gro
 - **Path.** The server that receives the report checks the token, the target and the limits, then publishes the values on the telemetry stream, which only servers can write. From there they go the same way as the client reports. No forwarding to the leader is needed, and a leader change loses nothing.
 - **Meaning.** A value is a gauge: the state at the time of the report. It is valid for its time to live (three evaluation intervals by default). **A check whose metric has no valid value fails like any check without data,** and `on_check_error` decides: no scaling, or the other checks decide.
 - **Names.** `reported.<name>` in checks, separate from the `app.` names, so the origin of a value is never in doubt. The same name rule and the same limit of 16 names per target as for task metrics.
-- **Access.** A new namespace capability, `submit-metrics`. **A reporter must not be able to scale,** so the capability for scaling is not reused. At most one report per target per second is accepted.
+- **Access.** A new namespace capability, `submit-metrics`. **A reporter must not be able to scale,** so the capability for scaling is not reused. At most one report per target per second is accepted, and 50 per second per identity (a burst of 100), **counted by each server for itself**.
+- **Time to live.** The report may ask for one; it is capped at the smaller of `reported_ttl_max` (5 minutes by default) and the metrics window. A value that expired is no data: with `on_check_error = "fail"` nothing is scaled and the count is held. The check that loses its data raises a `ScalingCheckNoData` event.
 
 No new check syntax is needed:
 
@@ -353,9 +354,9 @@ One count and one average cover all datacenters of a group. **Where the datacent
 | `quota`, `capacity` | Capped by the namespace quota; node scaling cannot help the work |
 | `rate limit` | Dropped by the limit of the cluster, tried again at the next interval |
 
-**Events.** `ScalingDecision`, `ScalingQuotaCapped`, and `ScalingHeld` with the reason: once when a hold has lasted `hold_warn`, and once when it ends. *Planned:* an event when a check loses its data, so that a stopped operator is noticed.
+**Events.** `ScalingDecision`, `ScalingQuotaCapped`, and `ScalingHeld` with the reason: once when a hold has lasted `hold_warn`, and once when it ends. A `ScalingCheckNoData` event comes once when a check loses its data (also at its first evaluation, and once more after a leader change), so that a stopped operator is noticed.
 
-**Series.** Every series of the store stays for every node, job and group. The groups a scaling policy scales get more: the application values (`norca.group.app.<name>`) and, from the leader, the scaling series `norca.scaling.desired`, `running`, `observed` and `held` per policy target, which the web UI draws in a combined chart. 5 % of `max_series` is kept for the scaled groups. The series are read with the [history API](/docs/api/metrics-store) of the metrics store. *Planned:* the reported values are stored the same way.
+**Series.** Every series of the store stays for every node, job and group. The groups a scaling policy scales get more: the application values (`norca.group.app.<name>`) and, from the leader, the scaling series `norca.scaling.desired`, `running`, `observed` and `held` per policy target, which the web UI draws in a combined chart. 5 % of `max_series` is kept for the scaled groups. The series are read with the [history API](/docs/api/metrics-store) of the metrics store. The reported values are stored the same way, as `norca.group.reported.<name>`, and the web UI draws a chart for each.
 
 ## Security
 
@@ -368,15 +369,13 @@ One count and one average cover all datacenters of a group. **Where the datacent
 
 Available, in the [`autoscaler` block](/docs/configuration/autoscaler): `settle_timeout`, `hold_warn`, and for node scaling `balance`, `max_nodes_counts` and `reserve_datacenter_loss` per pool. `norca job run` has `-reset-counts`.
 
-Implemented: the [`metrics` block](/docs/job-specification/metrics) of a task group (the endpoint and the names of the task metrics), the metric names `group.*` and `app.<name>` of a check, and `app_metrics` and `app_scrape_timeout` in the [`usage`](/docs/configuration/client) block of the client (switch and timeout of reading the task metrics).
+Implemented: the [`metrics` block](/docs/job-specification/metrics) of a task group (the endpoint and the names of the task metrics), the metric names `group.*` and `app.<name>` of a check, and `app_metrics` and `app_scrape_timeout` in the [`usage`](/docs/configuration/client) block of the client (switch and timeout of reading the task metrics). Also implemented: the metric names `reported.<name>` and `group.reported.<name>` of a check, and `reported_ttl_max` in the `autoscaler` block (`"5m"`, the upper bound of the time to live of a reported value).
 
 Planned:
 
 | Setting | Where | Meaning |
 | --- | --- | --- |
 | `backlog` | strategy of a check | The strategy for shared backlogs |
-| `reported.<name>` | metric of a check | The name of a reported value |
-| `reported_ttl_max` | `autoscaler` block | Upper bound of the time to live of a reported value |
 
 ## Phases
 
@@ -390,7 +389,7 @@ Planned:
 | 5 | Capacity link | Implemented |
 | 6 | Lab case for the whole | Implemented (the lab case covers the status, the holds, counts kept and a scale by hand; load steps on a real metric are not in it) |
 | 7 | Task metrics: the `metrics` block with Prometheus text and flat JSON, the `group.*` and `app.*` names, store series of the scaled groups, the scaling series and the combined chart | Implemented |
-| 8 | Operator-reported metrics: API, SDK, time to live, `submit-metrics`, the event of a check without data | Planned |
+| 8 | Operator-reported metrics: API, SDK, time to live, `submit-metrics`, the event of a check without data | Implemented for task groups |
 | 9 | The `backlog` strategy; reports on custom objects; bounds per region and shares in the SDK | Planned |
 
 ## Decisions

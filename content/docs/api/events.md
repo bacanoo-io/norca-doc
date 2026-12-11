@@ -474,7 +474,7 @@ these topics a `filter_key` containing `*` is a glob pattern, for example
 | `Variables`        | `VariableUpserted`, `VariableDeleted`                                                                  |
 | `Quota`            | `QuotaSpecUpserted`, `QuotaSpecDeleted`, `QuotaExhausted`, `QuotaFreed`                                |
 | `AdmissionPolicy`  | `AdmissionPolicyUpserted`, `AdmissionPolicyDeleted`, `JobAdmissionDenied`, `VariableAdmissionDenied`   |
-| `Scaling`          | `ScalingDecision`, `ScalingQuotaCapped`, `ScalingHeld`, `ScalingNodeBlocked`, `ScalingNodeUnverifiable`, `ScalingNodeAllocationTooLarge` |
+| `Scaling`          | `ScalingDecision`, `ScalingQuotaCapped`, `ScalingHeld`, `ScalingCheckNoData`, `ScalingNodeBlocked`, `ScalingNodeUnverifiable`, `ScalingNodeAllocationTooLarge` |
 | `NetworkPolicy`    | `NetworkPolicyUpserted`, `NetworkPolicyDeleted`, `AdminNetworkPolicyUpserted`, `AdminNetworkPolicyDeleted` |
 | `CustomObject`     | `ObjectKindUpserted`, `ObjectKindDeleted`, `CustomObjectUpserted`, `CustomObjectStatusUpdated`, `CustomObjectDeleted` |
 | `Secret`           | `SecretUpserted`, `SecretDeleted`, `SecretExpiring`, `SecretExpired`, `SecretRotationDue`, `SecretRotationDispatched`, `SecretRotationFailed` |
@@ -493,6 +493,19 @@ these topics a `filter_key` containing `*` is a glob pattern, for example
 the `SecretAccess` and `ConsulKV` events are **published only by the leader**. A
 subscription that asks for `SecretAccess` or `ConsulKV` is served by the leader:
 a follower forwards it.
+
+A `ScalingCheckNoData` event tells that **a check of a scaling policy has gone
+into "no data"**: its source has no valid value for it, for example a
+[reported value](/docs/features/autoscaler#values-reported-by-an-operator) that
+expired because the operator stopped reporting. The payload is the one of
+`ScalingDecision`: `Namespace`, `JobID`, `Group` and `PolicyID` name the policy,
+`Check` is the name of the check, and `Reason` names the metric (for example
+`reported.queue_depth: no valid value`). `Direction` is empty, and `Count` is the
+count that was asked for. The event is published **once per check** when it goes into
+no data, and again only after the check had a value in between. **A check that
+has no data at its first evaluation counts: the event comes then.** A new leader
+starts with no memory of it, so **it publishes the event once more** for a check
+that still has no data. A source that is still warming up is not "no data".
 
 A `VolumeRegistered` event comes when a volume is registered or created, or its
 registration is updated (`volume register`, `volume create`, a release, a volume

@@ -292,6 +292,7 @@ have only a `group.*` name.
 | `group.allocs_running` | allocations that run, the mean over the window | a total |
 | `group.allocs_queued` | allocations that wait for a placement, the mean over the window | a total |
 | `app.<name>`, `group.app.<name>` | the application value `<name>` | per instance |
+| `reported.<name>`, `group.reported.<name>` | the value `<name>` an [operator reported](#values-reported-by-an-operator) | as it is |
 
 - **`app.<name>`** is the average of the value over the allocations of the
   group and over the `query_window` of the check, weighted by the reads each
@@ -411,10 +412,196 @@ show **one chart of what the autoscaler did and why**, from the series of the
   reason (`cooldown`, `settling`, `no data`, ...).
 
 Under it the page draws a chart for every application value of the group, with
-its average and its maximum. A group that no policy scales shows no overview.
-The charts need the metrics store and the `read-job` right in the namespace; they
-stay hidden without them. The series behind them are in the
+its average and its maximum, and, under their own heading, one for every
+[value an operator reported](#values-reported-by-an-operator). The load on the
+page of a policy can be a reported value too: a check on `reported.<name>` draws
+the series of that name. **Each history is read on its own:** a series that fails
+to load is left out, and the other charts stay. A group that no policy scales shows
+no overview. The charts need the metrics store and the `read-job` right in the
+namespace; they stay hidden without them. The series behind them are in the
 [metrics store API](/docs/api/metrics-store).
+
+## Values reported by an operator
+
+Some of what a group should scale on **is not in its allocations**: the length of
+a queue the workers share, the lag of a consumer group, the replication delay of
+a database. An operator (a [controller](/docs/features/operator-framework/controllers)
+or any program with a token) measures it and **reports it to the servers**; a
+check of the group's policy reads it as `reported.<name>`. Every safeguard of the
+policy applies, and, unlike a value read from the allocations, **it works at
+zero allocations:** the queue fills while no worker runs, and the group scales
+from 0.
+
+**There is one way, and only one.** The operator reports, the policy decides:
+
+- **A reported value enters only through the
+  [`PUT /v1/metrics/report`](/docs/api/reported-metrics) endpoint.** It is not
+  part of the usage report of the clients, and no plugin or source produces one;
+  the servers publish it on a subject of the
+  [system bus](/docs/features/system-bus#reported-values) that only they can write.
+- **Two patterns are not supported:** the operator that scales the group itself
+  with the scale API, which skips the quota ceiling, the deployment gate, the
+  oscillation protection and the rate limit, and the operator that reports the
+  count it wants for a `pass-through` check, which is the same split in disguise.
+  The count is always the policy's decision.
+
+### Reporting, and reading
+
+The operator needs a token with the `submit-metrics` capability, which is part of
+the namespace policy `write` and **not of `read` or `scale`**. A job that reports
+with its workload identity gets it only from a policy bound to the job:
+
+```hcl
+# Allow the job "reporter" to report values, and nothing else.
+namespace "default" {
+  capabilities = ["submit-metrics"]
+}
+```
+
+```shell
+$ norca acl policy apply -namespace default -job reporter reporter reporter.policy.hcl
+```
+
+The reporter reports every few seconds; a target accepts one report per second.
+This one reads a number from a file, and reports it for the group `w` of the job
+`worker`:
+
+```hcl
+job "reporter" {
+  group "r" {
+    task "report" {
+      driver = "raw_exec"
+
+      config {
+        command = "/bin/sh"
+        args = ["-c", <<-EOT
+          while true; do
+            n=$(cat /tmp/queue-length)
+            curl -s --fail-with-body --unix-socket "$NORCA_SECRETS_DIR/api.sock" \
+              -H "Authorization: Bearer $NORCA_TOKEN" -X PUT \
+              -d "{\"Target\":{\"Job\":\"worker\",\"Group\":\"w\"},\"Values\":{\"queue_depth\":$n}}" \
+              http://localhost/v1/metrics/report
+            sleep 10
+          done
+        EOT
+        ]
+      }
+
+      identity {
+        env = true
+      }
+    }
+  }
+}
+```
+
+A controller written with the [Go SDK](/docs/features/operator-framework/controllers#reporting-values-for-scaling)
+calls `ReportMetrics`. The policy of the group names the value:
+
+```hcl
+group "w" {
+  count = 0
+
+  scaling {
+    enabled = true
+    min     = 0
+    max     = 5
+
+    policy {
+      evaluation_interval = "10s"
+      on_check_error      = "fail"
+
+      check "queue" {
+        metric   = "reported.queue_depth"
+        strategy = "target-value"
+        target   = 100
+      }
+    }
+  }
+
+  # ...
+}
+```
+
+- **The names:** `reported.<name>` for the policy's own group, `group.reported.<name>`
+  as the same value under the `group.*` forms, and either with the
+  `/<group>/<job>@<namespace>` suffix to read the values reported for another
+  group. A name is 1 to 64 characters of `a-z`, `0-9` and `_`, **at most 16 per
+  group**, and they are separate from the `app.<name>` values, so the origin of a
+  value is never in doubt.
+- **A value is a gauge:** the state at the time of the report. The checks read
+  its average over their `query_window`, from the reports that are still current.
+- **A reported value is used as it is,** not laid on the count that was asked for
+  as a value per instance is. The strategy then does with it what it does with
+  any number: `target-value` multiplies the ratio of the value to the target by
+  the current count.
+
+> [!NOTE]
+> A shared backlog is a total, not a value per instance. **With `target-value`,
+> a queue of 240 and a target of 100 asks for 3 workers from zero, then for
+> `ceil(3 x 240 / 100)` = 8 with 3 running, and so up to `max`.** The strategy
+> for shared backlogs is planned, see the
+> [plan](/docs/design/application-autoscaling-plan). Until then, use
+> `target-value` with a reported value that is per instance, and let `max` bound
+> the group.
+
+### How long a value is current
+
+A reported value has a **time to live**, from the report that brought it:
+
+- **The report may ask for one** (`TTL`). Without it the value is current for
+  **three evaluation intervals of the policy that reads it.**
+- **A time to live is capped** at the smaller of
+  [`reported_ttl_max`](/docs/configuration/autoscaler#autoscaler-parameters)
+  (`5m` by default) and the `metrics_window` of the autoscaler. A report that asks
+  for more than `reported_ttl_max` is refused with `400`.
+- **The clock of the server that took the report is not the leader's.** A report
+  taken within 5 seconds of the leader's clock, or ahead of it, counts as taken
+  now, so a few seconds of skew do not make a fresh value look expired.
+
+### No data, and the count held
+
+**A value that expired is no value, not a zero.** The check has no data, like a
+check on any source without a value, and `on_check_error` decides:
+
+- **`fail`:** the evaluation ends with an error. **No scaling happens and the
+  count is held:** a reporter that stopped (or a network that lost its reports)
+  never scales the group down by itself.
+- **`ignore` (the default):** the check is left out of the evaluation, the other
+  checks decide, and the policy is held with the reason `no data` when none of its
+  checks has a value.
+
+A reported value has **no warm-up:** it is valid from its first report, and a
+check on it gives no "insufficient data" error while the leader collects a window.
+The check that loses its data raises a
+[`ScalingCheckNoData`](/docs/api/events) event **once**, when it goes into no
+data, and **once more after a leader change**, since the new leader does not know
+what the old one told. A check that has no data at its very first evaluation
+raises it too, because a reporter that never reports is the case most worth
+hearing about. The status of the policy
+([`norca scaling policy info`](/docs/commands/scaling/policy-info)) shows the
+check as `no data`.
+
+> [!NOTE]
+> After a leader change the new leader fills its window of reported values from
+> its [metrics store](/docs/configuration/metrics_store#application-values-and-scaling-series).
+> A value it takes from the store is current for the default time to live,
+> counted from the end of the interval it was stored in; the reporter's next
+> report replaces it.
+
+### What the servers keep
+
+The servers keep the values of the groups a policy scales and drop the others
+(`norca.server.bus.telemetry.unscaled_values`; the report itself is accepted, so
+a reporter may start before its policy). A group keeps 16 reported names; a
+further name is dropped and counted in `norca.autoscaler.usage.dropped_reported_names`.
+The values are stored as the series `norca.group.reported.<name>` with an average
+and a maximum, counting 2 towards `max_series` for each name.
+
+**The limits of reporting are per server:** one report per target per second, and
+50 reports per second per identity with a burst of 100. They and the status codes
+are in the [API](/docs/api/reported-metrics#limits). A target that is a custom
+object is not accepted yet.
 
 ## Example
 
@@ -514,6 +701,9 @@ Job specification, `group -> scaling` (full reference:
 The values a group exposes are declared in its
 [`metrics` block](/docs/job-specification/metrics); a client reads them unless
 [`usage { app_metrics = false }`](/docs/configuration/client) turns it off.
+The values an operator reports are read as `reported.<name>`; the longest time
+they stay current is the server setting `reported_ttl_max` (`"5m"`), see
+[values reported by an operator](#values-reported-by-an-operator).
 
 ## CLI and API
 
@@ -525,6 +715,7 @@ The values a group exposes are declared in its
 | Scaling history of a job | [`norca job scaling-events`](/docs/commands/job/scaling-events) | `GET /v1/job/:job_id/scale` |
 | Scale manually | [`norca job scale`](/docs/commands/job/scale) | `POST /v1/job/:job_id/scale` |
 | Follow decisions | | [`GET /v1/event/stream?topic=Scaling`](/docs/api/events#norca-extensions) |
+| Report a value for a task group | | [`PUT /v1/metrics/report`](/docs/api/reported-metrics) |
 
 Telemetry of the autoscaler is described in
 [autoscaler telemetry](/docs/features/autoscaler/reference/telemetry).
@@ -557,8 +748,10 @@ Telemetry of the autoscaler is described in
   policy.
 - Available: [application values](#application-values) read from the tasks by
   the clients, with the `group.*` names and the scaling series of the metrics
-  store. Values reported by an operator and a strategy for shared backlogs are
-  planned, see the
+  store.
+- Available: [values reported by an operator](#values-reported-by-an-operator)
+  for task groups, with the `ScalingCheckNoData` event. Reports on custom objects
+  and a strategy for shared backlogs are planned, see the
   [application autoscaling plan](/docs/design/application-autoscaling-plan).
 - The application values are read from an HTTP endpoint of the allocation; a
   file the task writes, and the statistics of an Envoy sidecar, are not read.
@@ -570,8 +763,8 @@ Telemetry of the autoscaler is described in
 [Horizontal autoscaling on application metrics](/docs/design/application-autoscaling-plan):
 the decision model (what was asked for, what runs, what was measured), the
 holds, how the task group scaler and the node scaler depend on each other, and
-the application metrics (task metrics built; operator-reported metrics and the
-`backlog` strategy planned).
+the application metrics (task metrics and operator-reported metrics for task
+groups built; reports on custom objects and the `backlog` strategy planned).
 
 [Development plan: built-in autoscaler](/docs/design/development-plan#target-architecture),
 with the [jobspec and data model](/docs/design/development-plan#jobspec-and-data-model),

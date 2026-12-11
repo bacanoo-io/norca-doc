@@ -23,7 +23,7 @@ The table below shows this endpoint's support for
 
 | Blocking Queries | ACL Required |
 | ---------------- | ------------ |
-| `NO`             | `namespace:read-job` for a metric of a task group (`norca.group.*`, an application value `norca.group.app.<name>` too) and, in the namespace of the label `ns`, for a scaling metric (`norca.scaling.*`; without `ns` only a management token), `node:read` for a cluster, nodes or node metric, `quota:read` for a quota metric, `operator:read` for the autopilot, scheduler, secrets, security, autoscaler, store, server (`norca.server.*`, `norca.bus.*`) and object count metrics, `namespace:list-jobs` in the namespace `ns` for the job metrics, `backup:read` for the backup metrics, `read` on the objects of the kind for the node group and load balancer metrics; see [Access](/docs/configuration/metrics_store#access) |
+| `NO`             | `namespace:read-job` for a metric of a task group (`norca.group.*`, an application value `norca.group.app.<name>` and a reported value `norca.group.reported.<name>` too) and, in the namespace of the label `ns`, for a scaling metric (`norca.scaling.*`; without `ns` only a management token), `node:read` for a cluster, nodes or node metric, `quota:read` for a quota metric, `operator:read` for the autopilot, scheduler, secrets, security, autoscaler, store, server (`norca.server.*`, `norca.bus.*`) and object count metrics, `namespace:list-jobs` in the namespace `ns` for the job metrics, `backup:read` for the backup metrics, `read` on the objects of the kind for the node group and load balancer metrics; see [Access](/docs/configuration/metrics_store#access) |
 
 ### Parameters
 
@@ -31,7 +31,9 @@ The table below shows this endpoint's support for
   [metrics](/docs/configuration/metrics_store#metrics), or the
   [application value](/docs/configuration/metrics_store#application-values-and-scaling-series)
   `norca.group.app.<name>` of a scaled task group (it is listed in the `App` of
-  the group in the [series list](#list-series)), or a scaling metric,
+  the group in the [series list](#list-series)), a value an operator
+  [reported](/docs/api/reported-metrics), `norca.group.reported.<name>` (listed
+  in `Reported`), or a scaling metric,
   `norca.scaling.desired`, `running`, `observed` or `held`. A name of an
   application value that is not valid is refused as an unknown metric.
 - `job` `(string: "")` - The ID of the job; required for a metric of a task
@@ -144,7 +146,13 @@ For each task group:
   [scaling series](/docs/configuration/metrics_store#application-values-and-scaling-series).
 - `App` lists the names of its application values, sorted; the history of a name
   is the metric `norca.group.app.<name>` of the group. The field is left out when
-  the group has none. The scaling series of the group are in `Gauges`, with the
+  the group has none.
+- `Reported` lists the names of the values an operator reported for the group,
+  sorted; the history of a name is the metric `norca.group.reported.<name>`. The
+  field is left out when the group has none. A reported value is stored like an
+  application value, with an average and a maximum; the history keeps it after
+  its time to live ended, which only the autoscaler applies.
+- The scaling series of the group are in `Gauges`, with the
   labels to put in the history request.
 
 ```json

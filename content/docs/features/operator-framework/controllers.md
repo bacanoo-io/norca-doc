@@ -245,6 +245,41 @@ _, err := r.cloud.CreateMachine(ctx, req)
 elector passed to the function that runs while it leads, or one derived
 from it.
 
+### Reporting values for scaling
+
+A controller often knows what the allocations of a group cannot report: the
+length of a shared queue, the lag of a consumer group. `ReportMetrics` hands
+such values to the servers, and the scaling policy of the group reads them as
+[`reported.<name>`](/docs/features/autoscaler#values-reported-by-an-operator).
+**The controller reports, the policy decides the count.**
+
+```go
+err := r.ctrl.ReportMetrics(ctx,
+	controller.MetricsTarget{Namespace: "prod", Job: "orders", Group: "worker"},
+	map[string]float64{"queue_depth": depth},
+	controller.WithTTL(time.Minute))
+if controller.IsThrottled(err) {
+	// A target takes one report per second: report again on the next pass.
+}
+```
+
+- **The token** needs the `submit-metrics` capability in the namespace of the
+  target, or `write`. A controller that runs as a job gets it from a policy bound
+  to the job; `scale-job` is not enough, and a token without `submit-metrics`
+  gets a `403` error.
+- **`WithTTL`** sets how long the values stay current; without it the policy
+  that reads them decides (three evaluation intervals). A time to live above the
+  `reported_ttl_max` of the servers is refused with `400`.
+- **A throttled report** returns an error that wraps `controller.ErrThrottled`
+  (the servers answered `429`: the target was reported a moment ago, or the
+  caller is over its budget of 50 reports per second per server). Report again on
+  the next pass; the value that is current in the meantime is the last one.
+- **Only task groups are targets** for now; `MetricsTarget` has no object. The
+  limits and the status codes are in the
+  [API](/docs/api/reported-metrics).
+- **In tests,** the in-memory backend of `controller/fake` records the reports
+  (`Reports()`), and `FailNext("ReportMetrics")` makes the next one fail.
+
 ### Metrics
 
 `controller.NewTextMetrics()` serves Prometheus text metrics (for example on

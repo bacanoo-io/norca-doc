@@ -110,6 +110,14 @@ server {
   task group usage on the clients, which is also how often they send it. Must be
   at least `1s`.
 
+- `reported_ttl_max` `(string: "5m")` - The longest time the values an operator
+  [reports](/docs/api/reported-metrics) stay current. **A report that asks for a
+  longer `TTL` is refused with `400`** by the server that takes it, and a time to
+  live that is not set is three times the `evaluation_interval` of the policy that
+  reads the value. **Whatever a report asks for, the time to live counts at most
+  as long as the smaller of this setting and `metrics_window`.** Must be greater
+  than zero.
+
 - `plugin_dir` `(string: "")` - The directory of external plugin binaries: APM
   and strategy plugins built with the autoscaler plugin SDK. Required if an
   `apm` or `strategy` block uses a driver that is not built in.

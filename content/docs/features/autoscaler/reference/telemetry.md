@@ -56,6 +56,7 @@ default telemetry settings their names start with `norca.autoscaler.`.
 | --- | --- | --- | --- |
 | `norca.autoscaler.usage.groups` | Task groups with usage data on the leader | Number of task groups | Gauge |
 | `norca.autoscaler.usage.dropped` | Usage reports dropped because the collector holds its maximum of 100,000 task groups | Number of reports | Counter |
+| `norca.autoscaler.usage.dropped_reported_names` | Reported values dropped because the group already holds 16 reported names | Number of values | Counter |
 
 ## Admission control metrics
 
