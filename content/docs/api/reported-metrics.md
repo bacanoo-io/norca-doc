@@ -161,7 +161,7 @@ budget of that server.
 > forwarded from another region shares the budget of the connection of the
 > forwarding server. The `X-Forwarded-For` header is never read.
 
-A refused report is counted in `norca.metrics.report.refused`, with the label
+A refused report is counted in `norca.server.metrics.report.refused`, with the label
 `reason`: `acl`, `invalid`, `target`, `rate` or `bus`. A report that is not
 published (`503`) gives its one-per-second slot back, so it can be sent again at
 once.
