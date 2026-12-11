@@ -45,7 +45,9 @@ values and the group declares the few that matter.
   endpoint on this port; see [Where the client connects](#where-the-client-connects).
 
 - `path` `(string: "/metrics")` - The path of the request. It must start with
-  `/`.
+  `/`, and **it must not hold a query** (`?`) **or a fragment** (`#`): a path
+  like `/metrics?format=json` is refused when the job is planned or submitted
+  (`path must not hold a query`).
 
 - `format` `(string: "prometheus")` - The format of the response:
   - `"prometheus"`: the Prometheus text format.
@@ -76,7 +78,12 @@ group:
   and the `to` value of the port. The application has to listen on that
   address.
 - **Any other mode (`host`, the default):** the address of the node the port is
-  allocated on and the port number allocated on the node.
+  allocated on and the port number allocated on the node. The client reads from
+  the network of the node, so **a static port that is also used by another
+  service of the node** (an agent, an exporter) **would be read from that
+  service.** Reserve the ports of the agents in
+  [`reserved_ports`](/docs/configuration/client#reserved-parameters) of the
+  client, or use a dynamic port.
 
 > [!NOTE]
 > The request is plain HTTP and carries no credentials. **An application that

@@ -248,7 +248,10 @@ series of the scaled groups (their usage, the allocation counts, the application
 values and the scaling series) may use the whole cap. A cluster that fills
 `max_series` with unscaled groups so keeps room for the groups a policy newly
 scales. Refused series of other groups are counted in `Dropped Groups` of the
-[store status](/docs/commands/operator/metrics-store/status).
+[store status](/docs/commands/operator/metrics-store/status); refused series of
+scaled groups (the reserve is used up too) in `Dropped Scaled Series`, and an
+application or reported value left out because its group or object has 16 names
+already in `Dropped Names`.
 
 **Sizing.** **A large cluster (many jobs) sizes `metrics_store { max_series }`
 for 28 series per group, plus 2 per app or reported name, plus 4 per scaled

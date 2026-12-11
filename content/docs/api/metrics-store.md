@@ -247,7 +247,17 @@ the hosts store. `Retention`, `MaxDiskSize`, `Hosts.Retention`,
 [reload](/docs/configuration/metrics_store#reload) of the server changes. **An
 `Oldest` point younger than the retention of its store, on a store that has
 run for longer, means that its disk cap (`max_disk_size` or
-`host_max_disk_size`) removed partitions before their time.**
+`host_max_disk_size`) removed partitions before their time.** The counters of
+what the store left out are:
+
+- **`DroppedReports`:** usage reports too old to store.
+- **`DroppedGroups`:** series of task groups no policy scales, refused at the
+  series limit less the reserve.
+- **`DroppedNames`:** application or reported values left out because their task
+  group or custom object has 16 names already. A task group first gives up
+  the name it stopped reporting, if there is one.
+- **`DroppedScaledSeries`:** series of scaled task groups and of the scaling
+  series refused at the series limit.
 
 ```json
 {
@@ -263,6 +273,8 @@ run for longer, means that its disk cap (`max_disk_size` or
   "Newest": "2026-10-31T08:41:30Z",
   "DroppedReports": 0,
   "DroppedGroups": 0,
+  "DroppedNames": 0,
+  "DroppedScaledSeries": 0,
   "ForgottenSeries": 0,
   "Retention": 2592000000000000,
   "SampleInterval": 30000000000,
