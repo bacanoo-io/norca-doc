@@ -10,8 +10,8 @@ The `operator metrics-store status` command displays the state of the
 partitions, the disk use against `max_disk_size`, the series against
 `max_series`, the oldest and the newest point, the effective retention and
 sample interval, the reports, task groups, names and scaled series it dropped,
-and the series it forgot for having no point within the retention. A second part, `Hosts
-Store`, shows the hosts store, which keeps the node and server metrics
+and the series it forgot for having no point within the retention. A second
+part, `Hosts Store`, shows the hosts store, which keeps the node and server metrics
 (`norca.node.*`, `norca.server.*`, `norca.bus.*`): its partitions, its disk
 use against `host_max_disk_size`, its series (counted in the `Series` of the
 first part as well, which `max_series` limits), its oldest and newest point

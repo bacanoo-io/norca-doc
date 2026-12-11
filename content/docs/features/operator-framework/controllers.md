@@ -284,8 +284,8 @@ if controller.IsThrottled(err) {
 
 `MetricsTarget.Object` is an `*ObjectRef`, the kind and the name of a custom
 object. It replaces `Job` and `Group`; **giving both is an error:**
-`ReportMetrics` returns it without sending anything, and
-`ReportMetricsShare` does the same. A policy that scales the object reads the values as
+`ReportMetrics` returns it without sending anything, and `ReportMetricsShare`
+does the same. A policy that scales the object reads the values as
 `reported.<name>`:
 
 ```go

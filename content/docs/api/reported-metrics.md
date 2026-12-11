@@ -61,8 +61,8 @@ an RPC), the limits and the checks are the same.
   every duration of the Go API client. `0` takes the default of the policy that
   reads them: three times its `evaluation_interval`. **A time to live of less
   than one second is refused**, so a value like `60`, which is meant as seconds,
-  is an error and not a time to live of 60 nanoseconds. A time to live longer than
-  the [`reported_ttl_max`](/docs/configuration/autoscaler#autoscaler-parameters)
+  is an error and not a time to live of 60 nanoseconds. A time to live longer
+  than the [`reported_ttl_max`](/docs/configuration/autoscaler#autoscaler-parameters)
   of the servers is refused; **a time to live is also capped at the metrics
   window.**
 
@@ -123,11 +123,13 @@ policy exists is not refused.
   both; an `Object` together with a `Job`; an `Object` that is longer than 446
   characters or not of the form `<group>/<Kind>/<name>`; the kind of a release;
   no value, more than 16, an invalid name or a value that is not a finite
-  number; a `TTL` that is negative or under one second, or above `reported_ttl_max`; an empty body.
+  number; a `TTL` that is negative or under one second, or above
+  `reported_ttl_max`; an empty body.
 - `403` - The token lacks `submit-metrics` in the namespace, or, for an object,
   lacks `read` on its kind, or, for an object of a cluster-scoped kind, lacks
-  `submit-metrics` in the namespace `*`. **The `403` comes before the `404`:** a token that
-  cannot read the kind is not told whether the kind or the object exists.
+  `submit-metrics` in the namespace `*`. **The `403` comes before the `404`:** a
+  token that cannot read the kind is not told whether the kind or the object
+  exists.
 - `404` - The job does not exist in the namespace, or has no such task group; or
   the kind or the object does not exist (or is being deleted).
 - `413` - The body is larger than **1 MiB**.
