@@ -204,8 +204,8 @@ check "latency" {
   policy level `schedule`.
 
 - `strategy` `(string or block: <required>)` - A built-in strategy
-  (`target-value`, `threshold`, `fixed-value`, `pass-through`, `backlog`) or the name of a
-  `strategy` block of the server configuration. In the typed form, the
+  (`target-value`, `threshold`, `fixed-value`, `pass-through`, `backlog`) or the
+  name of a `strategy` block of the server configuration. In the typed form, the
   `threshold` strategy also accepts `upper` and `lower` as short names of
   `upper_bound` and `lower_bound`.
 

@@ -394,10 +394,11 @@ strategy "<name>" {
 ```
 
 The built-in strategies `target-value`, `threshold`, `fixed-value`,
-`pass-through` and `backlog` are always available under their own names. A `strategy` block is
-only needed for an [external strategy plugin](/docs/features/autoscaler/reference/concepts/plugins),
-or to register a built-in strategy under another name. The parameters are the
-same as those of the `apm` block.
+`pass-through` and `backlog` are always available under their own names. A
+`strategy` block is only needed for an
+[external strategy plugin](/docs/features/autoscaler/reference/concepts/plugins),
+or to register a built-in strategy under another name (not `backlog`, which is
+reserved). The parameters are the same as those of the `apm` block.
 
 - **A built-in strategy registered under another name works as the built-in
   one.** Its driver decides, not its name: a `fixed-value` under another name

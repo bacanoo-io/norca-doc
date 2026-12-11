@@ -20,10 +20,9 @@ subsystem of the leader server, like the deployment watcher or the drainer: it
 starts when a server becomes leader and stops when it loses leadership. It
 evaluates the scaling policies of task groups with the strategies of the
 autoscaler (`target-value`, `threshold`, `fixed-value`, `pass-through`,
-`backlog`), reads
-metrics from the CPU and memory usage that clients push to the servers, from
-Prometheus, or from external APM plugins, and changes the `count` of the group
-through the same internal path as `norca job scale`.
+`backlog`), reads metrics from the CPU and memory usage that clients push to the
+servers, from Prometheus, or from external APM plugins, and changes the `count`
+of the group through the same internal path as `norca job scale`.
 
 The `scaling` block becomes a **typed policy**: the servers parse it, fill in
 defaults and validate it when the job is planned or submitted, so `norca job
@@ -835,7 +834,7 @@ they stay current is the server setting `reported_ttl_max` (`"5m"`), see
 | Scaling history of a job | [`norca job scaling-events`](/docs/commands/job/scaling-events) | `GET /v1/job/:job_id/scale` |
 | Scale manually | [`norca job scale`](/docs/commands/job/scale) | `POST /v1/job/:job_id/scale` |
 | Follow decisions | | [`GET /v1/event/stream?topic=Scaling`](/docs/api/events#norca-extensions) |
-| Report a value for a task group | | [`PUT /v1/metrics/report`](/docs/api/reported-metrics) |
+| Report a value for a task group or a custom object | | [`PUT /v1/metrics/report`](/docs/api/reported-metrics) |
 
 Telemetry of the autoscaler is described in
 [autoscaler telemetry](/docs/features/autoscaler/reference/telemetry).
