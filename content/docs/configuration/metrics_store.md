@@ -100,7 +100,10 @@ server {
 - `max_series` `(int: 50000)` - The largest number of series, of both stores
   together. Every task group has 28 series (the average and the maximum of 14
   metrics), every series of the other metrics counts 2 (a node has up to 7,
-  so 14); **the series beyond the limit are not stored.** A series without a
+  so 14); **the series beyond the limit are not stored.** The
+  [scaled groups](#application-values-and-scaling-series) have 2 series more for
+  each application value, 4 for each scaling policy target, and 5 % of the limit
+  is kept for them. A series without a
   point within the retention of its store no longer counts (see
   [Forgotten series](#forgotten-series)). A [reload](#reload) applies it to
   new series.
@@ -176,6 +179,71 @@ the garbage collection drops out without lowering the sum.
 not measure the swap:** its task groups have no points of this metric rather
 than a zero. A kernel without swap accounting (cgroups v2 without
 `memory.swap.current`) reports zero.
+
+### Application values and scaling series
+
+Every series above stays for every node, job and group. **A scaled group gets
+more.** A task group is *scaled* when an enabled scaling policy of any engine
+(built-in or `external`) targets it, or when a check of an enabled policy names
+it with the suffix `/<group>/<job>@<namespace>`, as a built-in metric or in a
+`nomad-apm` query. Every server derives the set from the scaling policies of its
+own state, so a disabled policy scales nothing and a group is scaled again as
+soon as a policy for it is enabled. Only scaled groups get these series:
+
+- `norca.group.app.<name>`, an
+  [application value](/docs/job-specification/metrics) of the group, stored as
+  an average and a maximum like the other task group metrics. The labels are
+  `ns`, `job` and `group`. **Each name counts 2 towards `max_series`.** The
+  names are those the `metrics` block of the current job version includes, at
+  most 16 per group; a name that is left out of a later version has no new
+  points and is [forgotten](#forgotten-series) after the retention.
+- The **scaling series** of each policy target, sampled by the leader every
+  sample interval into its own store, so **only the store of the current leader
+  has them** and the history continues in the store of a new leader. Each is
+  one series (no average and maximum, the maximum of a point is its value), and
+  counts 1 towards `max_series`. The labels are `ns`, `job`, `group` and
+  `policy` (the ID of the policy), and `kind` and `name` (the `group/Kind` and
+  the name of the custom object a policy scales, empty for a task group):
+  - `norca.scaling.desired` is the count the group was asked to have.
+  - `norca.scaling.running` is the number of its allocations that run.
+  - `norca.scaling.observed` is the average number of running instances over
+    the longest `query_window` of the policy's checks, the number the
+    strategies multiply with. Where no average applies (`query_window =
+    "instant"`, a window longer than 15 minutes, a custom object), it is the
+    running count.
+  - `norca.scaling.held` has the label `reason` too. It is 1 in every sample
+    while the policy is held for that reason (`cooldown`, `deployment`,
+    `settling`, `no data`, `quota`, `capacity` and the other
+    [hold reasons](/docs/features/autoscaler#how-a-policy-decides)), and 0 once
+    in the sample after the hold has ended. **A series that is 1 can also stop
+    without a 0**, when the server stops being the leader or the policy is
+    removed.
+
+  A policy that has not read its target yet (the hold came before, for example
+  `schedule`) has no point of `desired`, `running` and `observed`, instead of a
+  0 that would read as no instances.
+
+The history of these series is read with the
+[history request](/docs/api/metrics-store#read-history), and the web UI draws
+them in a [combined chart](/docs/features/autoscaler#the-combined-chart) on the
+task group page and the policy page.
+
+**The reserve.** 5 % of `max_series` (rounded down, so none below 20) is
+reserved for the scaled groups. The series of the other task groups and the
+other gauges are refused when `max_series` less the reserve is reached; the
+series of the scaled groups (their usage, the allocation counts, the application
+values and the scaling series) may use the whole cap. A cluster that fills
+`max_series` with unscaled groups so keeps room for the groups a policy newly
+scales. Refused series of other groups are counted in `Dropped Groups` of the
+[store status](/docs/commands/operator/metrics-store/status).
+
+**Sizing.** **A large cluster (many jobs) sizes `metrics_store { max_series }`
+for 28 series per group, plus 2 per app or reported name, plus 4 per scaled
+target.** The store counts 14 group metrics, each with an average and a
+maximum, for every task group: 28, whatever the group does. The 4 of a scaled
+target are the 3 counts (`desired`, `running`, `observed`) and 1 hold reason;
+every further hold reason a policy has seen within the retention adds 1. Reported
+names are those of operator-reported metrics, which are planned.
 
 ### Cluster and quota metrics
 
@@ -440,7 +508,8 @@ The history and the series list of a metric need, when ACLs are enabled:
 
 | Metrics | ACL |
 | --- | --- |
-| `norca.group.*` | `read-job` in the namespace of the job |
+| `norca.group.*`, including `norca.group.app.<name>` | `read-job` in the namespace of the job |
+| `norca.scaling.*` | `read-job` in the namespace of the label `ns`; a series without `ns` is for a management token only |
 | `norca.cluster.*`, `norca.nodes.*`, `norca.node.*` | `node:read`; `operator:read` for `norca.cluster.autopilot_*` |
 | `norca.quota.*` | `quota:read` |
 | `norca.sched.*`, `norca.secrets.*`, `norca.security.*`, `norca.autoscaler.*`, `norca.store.*`, `norca.server.*`, `norca.bus.*`, `norca.objects.*` | `operator:read` |
@@ -477,7 +546,9 @@ A new leader fills the usage window of the
 [built-in autoscaler](/docs/configuration/autoscaler) (`metrics_window`, 5
 minutes by default) from its store, so the built-in metrics do not wait one
 window after a leader change. Checks whose `query_window` is longer than
-`metrics_window` read the built-in metrics from the store.
+`metrics_window` read the built-in metrics from the store. The same holds for
+the [application values](#application-values-and-scaling-series) of a scaled
+group (`app.<name>`), which the store keeps for this purpose.
 
 The cluster gauges are the data of the [`norca`](/docs/features/autoscaler/reference/plugins/apm/norca) source: a check with `source = "norca"` scales a job on the allocated or used share of a datacenter and node pool (and node class).
 

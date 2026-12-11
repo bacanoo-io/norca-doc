@@ -4,13 +4,13 @@ weight: 9
 status: "In progress"
 ---
 
-**Status:** In progress · 2026-11-12 (the decision model and the fixes of the built scalers are implemented; the application metrics, the operator-reported metrics and the `backlog` strategy are planned) · Feature pages: [built-in autoscaler](/docs/features/autoscaler), [node scaling](/docs/features/node-scaling) · Related: [development plan](/docs/design/development-plan#target-architecture), [cluster scaling](/docs/design/cluster-scaling-plan)
+**Status:** In progress · 2026-12-11 (the decision model, the fixes of the built scalers and the task metrics are implemented; the operator-reported metrics and the `backlog` strategy are planned) · Feature pages: [built-in autoscaler](/docs/features/autoscaler), [node scaling](/docs/features/node-scaling) · Related: [development plan](/docs/design/development-plan#target-architecture), [cluster scaling](/docs/design/cluster-scaling-plan)
 
 A task group or a custom object scales on **what the application is doing**, not only on its CPU and memory: requests in flight, the backlog of a queue, the lag of a consumer, or a state that only the operator of the application knows. No external metrics system is needed: the values travel on the usage report the clients already send, and the decision is made by the autoscaler that already runs on the leader, with all of its safeguards.
 
 | Way | Who measures | What it is for | Status |
 | --- | --- | --- | --- |
-| **Task metrics** | The client, from each allocation (a loopback endpoint, later a file) | Load per instance: in-flight requests, sessions, a local queue | Planned |
+| **Task metrics** | The client, from each allocation (an HTTP endpoint of the allocation, later a file) | Load per instance: in-flight requests, sessions, a local queue | Implemented ([how to use](/docs/features/autoscaler#application-values)) |
 | **Operator-reported metrics** | An operator (controller) through the API | State outside the allocations or across them: a shared queue, replication lag, the view of a database; works at zero allocations | Planned |
 
 Whatever the source, a check names a metric, a strategy turns its value into a count, and the existing pipeline applies the minimum and maximum, the cooldowns, the oscillation guard, the deployment gate, the quota ceiling and the rate limit before it writes the count. **The decision is always the policy's:** an operator reports, it does not decide the count.
@@ -52,7 +52,7 @@ What the plan builds on, all of it available:
  ALLOCATION                   CLIENT NODE                        EVERY SERVER              LEADER
  ----------                   -----------                        ------------              ------
  cgroup stats ────────────┐
- loopback /metrics (new) ─┼─► usage per task group ─► usage report ─► system bus ─► metrics store
+ task /metrics (done)    ─┼─► usage per task group ─► usage report ─► system bus ─► metrics store
  metrics file (later) ────┘   (average and maximum,    (RPC as the      stream       (norca.group.*)
                               application values: new)  fallback)          │
                                                                            └────────► window in memory ─┐
@@ -80,15 +80,15 @@ The new parts reuse the path. Task metrics ride in the same report, and reported
 
 A query can name another group with the suffix `/<group>/<job>@<namespace>`. All of these stay as they are.
 
-**Planned, next to them:** a check can name every group series of the store without the `norca.` prefix (`group.cpu`, `group.cpu_throttled`, `group.oom_kills`, `group.allocs_running`, `group.allocs_queued` and the others). The application values are `app.<name>` and `reported.<name>` for the policy's own group.
+**Implemented, next to them:** a check can name every group series of the store without the `norca.` prefix (`group.cpu`, `group.cpu_throttled`, `group.oom_kills`, `group.allocs_running`, `group.allocs_queued` and the others). The application values are `app.<name>` for the policy's own group (`group.app.<name>` in full), and the `/<group>/<job>@<namespace>` suffix works for all of them. *Planned:* `reported.<name>` for the reported values.
 
 ### Cluster gauges (available)
 
 The source `norca` reads the capacity gauges of the cluster by datacenter, pool and class. Node scaling uses them; a task group policy can read them too, for example to hold a scale-up when the pool is full.
 
-### Task metrics from a loopback endpoint (planned)
+### Task metrics from an HTTP endpoint (implemented)
 
-The group declares which values it exposes, and the client reads only those.
+The group declares which values it exposes, and the client reads only those. The [`metrics` block](/docs/job-specification/metrics) is the reference.
 
 ```hcl
 group "api" {
@@ -109,8 +109,8 @@ group "api" {
 
 - **Allowlist only.** At most 16 names per group; a name is `[a-z0-9_]{1,64}`. Lines of other names are skipped.
 - **Types.** A gauge is taken as it is. A counter becomes its increase per second between two reads; a decrease is a restart and gives no value for that read. Histograms and summaries are ignored. Several series of one name are summed.
-- **Where the client connects.** The allocation's own address and port; never the address of another allocation.
-- **Limits.** A timeout of 2 seconds, a body of at most 64 KiB, one read per allocation per interval, no redirects. **A failed read gives no value, not zero.**
+- **Where the client connects.** In bridge mode the allocation's own address and the `to` value of the port; in host mode the address of the node and the port allocated on it. Never the address of another allocation.
+- **Limits.** A timeout of 2 seconds (`app_scrape_timeout`), a body of at most 64 KiB, one read per allocation per interval, no redirects. **A failed read gives no value, not zero.**
 - **Aggregation.** Like the resource usage: the average and the maximum over the samples of the window.
 - **Formats.** Prometheus text, or a flat JSON object of numbers: `{"checkout_queue": 180, "http_requests_in_flight": 42}`.
 
@@ -355,7 +355,7 @@ One count and one average cover all datacenters of a group. **Where the datacent
 
 **Events.** `ScalingDecision`, `ScalingQuotaCapped`, and `ScalingHeld` with the reason: once when a hold has lasted `hold_warn`, and once when it ends. *Planned:* an event when a check loses its data, so that a stopped operator is noticed.
 
-**Series.** *Planned:* the application and the reported values are stored like the other series of a group and read with the history API of the metrics store.
+**Series.** Every series of the store stays for every node, job and group. The groups a scaling policy scales get more: the application values (`norca.group.app.<name>`) and, from the leader, the scaling series `norca.scaling.desired`, `running`, `observed` and `held` per policy target, which the web UI draws in a combined chart. 5 % of `max_series` is kept for the scaled groups. The series are read with the [history API](/docs/api/metrics-store) of the metrics store. *Planned:* the reported values are stored the same way.
 
 ## Security
 
@@ -368,15 +368,15 @@ One count and one average cover all datacenters of a group. **Where the datacent
 
 Available, in the [`autoscaler` block](/docs/configuration/autoscaler): `settle_timeout`, `hold_warn`, and for node scaling `balance`, `max_nodes_counts` and `reserve_datacenter_loss` per pool. `norca job run` has `-reset-counts`.
 
+Implemented: the [`metrics` block](/docs/job-specification/metrics) of a task group (the endpoint and the names of the task metrics), the metric names `group.*` and `app.<name>` of a check, and `app_metrics` and `app_scrape_timeout` in the [`usage`](/docs/configuration/client) block of the client (switch and timeout of reading the task metrics).
+
 Planned:
 
 | Setting | Where | Meaning |
 | --- | --- | --- |
-| `metrics` block | task group | The endpoint and the names of the task metrics |
 | `backlog` | strategy of a check | The strategy for shared backlogs |
-| `group.*`, `app.<name>`, `reported.<name>` | metric of a check | The new metric names |
+| `reported.<name>` | metric of a check | The name of a reported value |
 | `reported_ttl_max` | `autoscaler` block | Upper bound of the time to live of a reported value |
-| `app_metrics`, `app_scrape_timeout` | client configuration | Switch and timeout of reading the task metrics |
 
 ## Phases
 
@@ -389,7 +389,7 @@ Planned:
 | 4b | Reserve for the loss of a datacenter, optional | Implemented |
 | 5 | Capacity link | Implemented |
 | 6 | Lab case for the whole | Implemented (the lab case covers the status, the holds, counts kept and a scale by hand; load steps on a real metric are not in it) |
-| 7 | Task metrics: the `metrics` block with Prometheus text and flat JSON, the `group.*` and `app.*` names, store series | Planned |
+| 7 | Task metrics: the `metrics` block with Prometheus text and flat JSON, the `group.*` and `app.*` names, store series of the scaled groups, the scaling series and the combined chart | Implemented |
 | 8 | Operator-reported metrics: API, SDK, time to live, `submit-metrics`, the event of a check without data | Planned |
 | 9 | The `backlog` strategy; reports on custom objects; bounds per region and shares in the SDK | Planned |
 
@@ -416,6 +416,6 @@ Planned:
 | --- | --- |
 | Pre-warm: a scheduled `fixed-value` policy gives its coming allocations to node scaling before its window | No defect; the windows of a node group cover it by hand |
 | A datacenter label on the group usage | More series and a change of the report; one group per datacenter works today |
-| Task metrics from a file, for tasks without an HTTP server | The loopback endpoint covers most tasks |
+| Task metrics from a file, for tasks without an HTTP server | The HTTP endpoint covers most tasks |
 | Sidecar and network values per allocation | Not until asked; the sidecar has no statistics endpoint today |
 | A count per datacenter inside one group; reading the metrics of another region | Not planned: against the region-local design |

@@ -49,7 +49,7 @@ system is needed for it.**
 
 | Item | In Norca | Why |
 | --- | --- | --- |
-| Application metrics (the jobs' own metrics) | Not collected | Planned for later; an external system collects them today |
+| Application metrics (the jobs' own metrics) | Only the values a group declares in its [`metrics`](/docs/job-specification/metrics) block, and only the groups a scaling policy scales keep them (up to 16 names per group) | The store is for scaling decisions and right-sizing, not a general metrics system; an external system collects the rest |
 | Device (GPU) statistics | Not stored | Not needed yet |
 | Series per allocation | Not stored; the task group series hold the mean of its allocations | Keeps the number of series bounded |
 | Peak memory of a task | Not stored | Only `exec` and `java` report it, on cgroups v2 with Linux 5.19 or later |

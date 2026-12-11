@@ -62,6 +62,11 @@ job "docs" {
 - `meta` <code>([Meta][]: nil)</code> - Specifies a key-value map that annotates
   with user-defined metadata.
 
+- `metrics` <code>([metrics](/docs/job-specification/metrics): nil)</code> -
+  (Norca) Names the values the group's tasks expose on an HTTP endpoint, so that
+  the client reads them and a [scaling policy](/docs/features/autoscaler#application-values)
+  can scale the group on them.
+
 - `migrate` <code>([Migrate][]: nil)</code> - Specifies the group strategy for
   migrating off of draining nodes. **Only service jobs with a count greater than
   1 support migrate blocks.**

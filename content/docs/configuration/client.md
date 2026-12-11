@@ -297,11 +297,22 @@ client {
     [node metrics](/docs/configuration/metrics_store#node-metrics).
   - A client off the bus
     (`bus { enabled = false }`) reports nothing either.
+  - `app_metrics` `(bool: true)` - Whether the client reads the metrics endpoints of the
+    allocations of its task groups that have a
+    [`metrics`](/docs/job-specification/metrics) block, and sends the values with its usage
+    report. **With `false` the groups on this node give no application values**, so a check on
+    `app.<name>` sees only the allocations of the other nodes. `enabled = false` stops the
+    reads too.
+  - `app_scrape_timeout` `(string: "2s")` - How long one read of a metrics endpoint may take,
+    the connection and the response together; it must be positive. A read that takes longer
+    gives no value for that allocation.
 
   ```hcl
   client {
     usage {
-      enabled = false
+      enabled            = true
+      app_metrics        = true
+      app_scrape_timeout = "2s"
     }
   }
   ```

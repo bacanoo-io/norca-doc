@@ -59,6 +59,27 @@ Each value is the average over the allocations of the task group and over the
 check (default `1m`, limited to `metrics_window`). With
 `query_window = "instant"` only the latest time bucket is used.
 
+The source accepts more names, which Norca adds next to these (the four above
+stay as they are). They work as the `metric` of a check and as the `query` of a
+check with this source:
+
+- `group.cpu`, `group.memory`, `group.cpu_mhz` and `group.memory_mb`: the same
+  values as the `norca.*` names.
+- `group.cpu_throttled`: percent of the time the tasks were throttled by their
+  CPU limit; `group.memory_cache_mb`: page cache, in MiB.
+- `group.oom_kills`: tasks killed for running out of memory in the window, of
+  all allocations.
+- `group.allocs_running` and `group.allocs_queued`: allocations that run, and
+  that wait for a placement; the mean over the window.
+- `app.<name>` and `group.app.<name>`: an
+  [application value](/docs/features/autoscaler#application-values) of the
+  group's [`metrics`](/docs/job-specification/metrics) block, the average over
+  the allocations.
+
+A name is 1 to 64 characters of `a-z`, `0-9` and `_`. Every name takes the suffix
+`/<group>/<job>@<namespace>` of the [query form](#query-form) to read another
+group.
+
 ## Query form
 
 For compatibility with policies written for the external autoscaler, a check can

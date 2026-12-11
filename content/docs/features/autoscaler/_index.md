@@ -75,8 +75,10 @@ flowchart LR
    setting is needed. The leader keeps the data only in memory, in a fixed ring of time
    buckets per task group. The built-in metrics `norca.cpu`, `norca.memory`,
    `norca.cpu_mhz` and `norca.memory_mb` are served from it without any RPC to
-   the clients. Application metrics come from a Prometheus APM or an external
-   APM plugin configured in the server's `autoscaler` block.
+   the clients. The [application values](#application-values) the tasks expose
+   travel with the same report; other application metrics come from a
+   Prometheus APM or an external APM plugin configured in the server's
+   `autoscaler` block.
 3. **Evaluation.** Every policy is evaluated at its `evaluation_interval` by a
    bounded pool of workers. An evaluation is skipped when the job is stopped or
    missing, the policy is outside its `schedule`, or the group is in its
@@ -254,6 +256,166 @@ scales is carried out, with a warning: the change starts the cooldown of the
 policy, and after it the policy decides the count again. Disable the policy or
 change its bounds to keep a count.
 
+## Application values
+
+A group scales on **what the application is doing**, not only on its CPU and
+memory: the requests in flight, the length of a queue the instance works on, the
+sessions it holds. No metrics system is needed. The group declares the values it
+exposes in a [`metrics`](/docs/job-specification/metrics) block, the client of
+each node reads them from the endpoint of every allocation, and they travel on
+the same [usage report](/docs/features/system-bus#task-group-usage) as the CPU
+and memory. A check then names the value, and the strategy and every safeguard
+of the policy apply as for any other metric.
+
+```hcl
+group "api" {
+  metrics {
+    port    = "http"
+    include = ["http_requests_in_flight"]
+  }
+}
+```
+
+**The metric names of a check:** the four built-in values keep their `norca.*`
+names and also have a `group.*` name; the values no check could read before
+have only a `group.*` name.
+
+| Metric | Value | How the check uses it |
+| --- | --- | --- |
+| `norca.cpu`, `group.cpu` | CPU used, % of the allocated CPU | per instance |
+| `norca.memory`, `group.memory` | memory used, % of the allocated memory | per instance |
+| `norca.cpu_mhz`, `group.cpu_mhz` | CPU used, in MHz | per instance |
+| `norca.memory_mb`, `group.memory_mb` | memory used, in MiB | per instance |
+| `group.cpu_throttled` | % of the time the tasks were throttled by their CPU limit | per instance |
+| `group.memory_cache_mb` | page cache, in MiB | per instance |
+| `group.oom_kills` | tasks killed for running out of memory, of all allocations, in the window | a total |
+| `group.allocs_running` | allocations that run, the mean over the window | a total |
+| `group.allocs_queued` | allocations that wait for a placement, the mean over the window | a total |
+| `app.<name>`, `group.app.<name>` | the application value `<name>` | per instance |
+
+- **`app.<name>`** is the average of the value over the allocations of the
+  group and over the `query_window` of the check, weighted by the reads each
+  allocation made. A name is 1 to 64 characters of `a-z`, `0-9` and `_`; only
+  the average is read.
+- **A value per instance is laid on the count that was asked for**, like the CPU
+  (see [how a policy decides](#how-a-policy-decides)): four instances that each
+  carry 150 requests in flight, with a target of 50, give `ceil(4 x 150 / 50)`
+  = 12, then the bounds of the policy apply. **A total** (a count of the
+  allocations, the kills) is used as it is.
+- **Another group:** every name takes the suffix `/<group>/<job>@<namespace>`,
+  for example `app.checkout_queue/worker/shop@default`. A value of another group
+  is used as it is, not laid on this group's count, and the group named is a
+  [scaled group](/docs/configuration/metrics_store#application-values-and-scaling-series)
+  from then on.
+- **A name the group's own `metrics` block does not include is refused** when the
+  job is planned, because nothing would report it.
+
+### Several checks
+
+The checks vote as always: the action that keeps the most capacity wins. So
+**a CPU check next to an application check is a safety net**: the group scales
+on the load the application reports, and it still grows when the CPU runs hot
+while the application's own value is low, and shrinks only when no check asks
+for more.
+
+```hcl
+group "api" {
+  count = 2
+
+  network {
+    mode = "bridge"
+    port "http" {
+      to = 8080
+    }
+  }
+
+  metrics {
+    port    = "http"
+    include = ["http_requests_in_flight"]
+  }
+
+  scaling {
+    enabled = true
+    min     = 2
+    max     = 20
+
+    policy {
+      evaluation_interval = "30s"
+      cooldown            = "2m"
+
+      check "in_flight" {
+        metric   = "app.http_requests_in_flight"
+        strategy = "target-value"
+        target   = 50
+      }
+
+      check "cpu" {
+        metric   = "norca.cpu"
+        strategy = "target-value"
+        target   = 80
+      }
+    }
+  }
+
+  # ...
+}
+```
+
+### Where the client reads, and a failed read
+
+The client connects to the allocation's own address and port, and never to
+another allocation:
+
+- **In `bridge` mode** (and `cni/...`) it reads the address of the allocation on
+  its network and the `to` value of the port.
+- **In host mode** it reads the address of the node and the port allocated on it.
+
+So an application has to listen on that address; one that listens only on
+`127.0.0.1` is not reachable. The limits of a read, the formats and what counts
+as a value are in the [`metrics` block](/docs/job-specification/metrics).
+
+**A failed read gives no value, not zero.** An allocation whose endpoint does
+not answer in time, answers with an error or sends too much is left out of that
+window, and the value is the average of the allocations that did answer. When
+no allocation gave a value (a group at count 0, an application that is down),
+the check has no data: with `on_check_error = "ignore"` (the default) it is left
+out of the evaluation, and the policy is held with the reason `no data` when no
+check has a value; with `"fail"` the evaluation ends with an error. **A stopped
+endpoint therefore never scales a group down.** The client counts the failures in
+`norca.client.app_metrics.read_failed`.
+
+> [!NOTE]
+> The values are read for every group with a `metrics` block, and the servers
+> keep them for the groups a policy scales. After a leader change the new leader
+> fills its window of the values from its
+> [metrics store](/docs/configuration/metrics_store#autoscaler); without the
+> store it starts with an empty window and the checks report insufficient data
+> until one `metrics_window` has been collected, like the CPU. A check with a
+> `query_window` longer than `metrics_window` reads the stored values, at the
+> resolution of the store.
+
+A client with [`usage { app_metrics = false }`](/docs/configuration/client)
+reads nothing; the groups on that node then add no values.
+
+### The combined chart
+
+For a scaled group the task group page of the web UI, and the page of its policy,
+show **one chart of what the autoscaler did and why**, from the series of the
+[metrics store](/docs/configuration/metrics_store#application-values-and-scaling-series):
+
+- the **desired** and the **running** count as two steps on the left axis;
+- the **load** on a second axis: the CPU of the group on the task group page,
+  the value of the first check on the policy page (an application value, or
+  the CPU or memory);
+- the **holds** as bands over the time they lasted, each labelled with its
+  reason (`cooldown`, `settling`, `no data`, ...).
+
+Under it the page draws a chart for every application value of the group, with
+its average and its maximum. A group that no policy scales shows no overview.
+The charts need the metrics store and the `read-job` right in the namespace; they
+stay hidden without them. The series behind them are in the
+[metrics store API](/docs/api/metrics-store).
+
 ## Example
 
 The built-in autoscaler runs on the leader without any configuration, and it
@@ -349,6 +511,10 @@ Job specification, `group -> scaling` (full reference:
 | `policy.scale_during_deployment` | string | `"up_only"` for the built-in engine | `never` or `up_only`. |
 | `policy.check "<name>"` | block | none | Metric (`metric`, or `source` and `query`) and strategy of a check. Without a check the policy only bounds the count. |
 
+The values a group exposes are declared in its
+[`metrics` block](/docs/job-specification/metrics); a client reads them unless
+[`usage { app_metrics = false }`](/docs/configuration/client) turns it off.
+
 ## CLI and API
 
 | Task | CLI | HTTP API |
@@ -389,10 +555,13 @@ Telemetry of the autoscaler is described in
 - **One count and one average cover all datacenters of a group.** Where the
   datacenters must scale apart, use one group per datacenter, each with its own
   policy.
-- Application metrics without a metrics system (values read from the tasks by
-  the clients, values reported by an operator, a strategy for shared backlogs)
-  are planned, see the
+- Available: [application values](#application-values) read from the tasks by
+  the clients, with the `group.*` names and the scaling series of the metrics
+  store. Values reported by an operator and a strategy for shared backlogs are
+  planned, see the
   [application autoscaling plan](/docs/design/application-autoscaling-plan).
+- The application values are read from an HTTP endpoint of the allocation; a
+  file the task writes, and the statistics of an Envoy sidecar, are not read.
 - The `external` engine keeps the Nomad v1.6.5 behavior: an external autoscaler
   agent can list only its own policies with `GET /v1/scaling/policies?engine=external`.
 
@@ -401,7 +570,8 @@ Telemetry of the autoscaler is described in
 [Horizontal autoscaling on application metrics](/docs/design/application-autoscaling-plan):
 the decision model (what was asked for, what runs, what was measured), the
 holds, how the task group scaler and the node scaler depend on each other, and
-the planned application metrics.
+the application metrics (task metrics built; operator-reported metrics and the
+`backlog` strategy planned).
 
 [Development plan: built-in autoscaler](/docs/design/development-plan#target-architecture),
 with the [jobspec and data model](/docs/design/development-plan#jobspec-and-data-model),

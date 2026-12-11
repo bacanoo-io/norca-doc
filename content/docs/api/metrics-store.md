@@ -23,14 +23,19 @@ The table below shows this endpoint's support for
 
 | Blocking Queries | ACL Required |
 | ---------------- | ------------ |
-| `NO`             | `namespace:read-job` for a metric of a task group, `node:read` for a cluster, nodes or node metric, `quota:read` for a quota metric, `operator:read` for the autopilot, scheduler, secrets, security, autoscaler, store, server (`norca.server.*`, `norca.bus.*`) and object count metrics, `namespace:list-jobs` in the namespace `ns` for the job metrics, `backup:read` for the backup metrics, `read` on the objects of the kind for the node group and load balancer metrics; see [Access](/docs/configuration/metrics_store#access) |
+| `NO`             | `namespace:read-job` for a metric of a task group (`norca.group.*`, an application value `norca.group.app.<name>` too) and, in the namespace of the label `ns`, for a scaling metric (`norca.scaling.*`; without `ns` only a management token), `node:read` for a cluster, nodes or node metric, `quota:read` for a quota metric, `operator:read` for the autopilot, scheduler, secrets, security, autoscaler, store, server (`norca.server.*`, `norca.bus.*`) and object count metrics, `namespace:list-jobs` in the namespace `ns` for the job metrics, `backup:read` for the backup metrics, `read` on the objects of the kind for the node group and load balancer metrics; see [Access](/docs/configuration/metrics_store#access) |
 
 ### Parameters
 
 - `metric` `(string: "norca.group.cpu")` - One of the
-  [metrics](/docs/configuration/metrics_store#metrics).
+  [metrics](/docs/configuration/metrics_store#metrics), or the
+  [application value](/docs/configuration/metrics_store#application-values-and-scaling-series)
+  `norca.group.app.<name>` of a scaled task group (it is listed in the `App` of
+  the group in the [series list](#list-series)), or a scaling metric,
+  `norca.scaling.desired`, `running`, `observed` or `held`. A name of an
+  application value that is not valid is refused as an unknown metric.
 - `job` `(string: "")` - The ID of the job; required for a metric of a task
-  group.
+  group. For a scaling metric it is the label of the same name.
 - `group` `(string: "")` - The name of the task group; required for a metric
   of a task group.
 - `namespace` `(string: "default")` - The namespace of the job.
@@ -44,7 +49,11 @@ The table below shows this endpoint's support for
   and the `dc`, `pool` and `class` of the node.
 - `quota` `(string: "")` - The quota of a quota metric.
 - The labels of the other metrics are parameters of the same name:
-  - `ns` for `norca.jobs.*` and `norca.lb.*`,
+  - `ns` for `norca.jobs.*`, `norca.lb.*` and `norca.scaling.*`; the scaling
+    metrics also take `job` and `group`, `policy` (the ID of the scaling
+    policy), `kind` and `name` (the custom object of a policy; empty for a task
+    group) and, for `norca.scaling.held`, `reason`. A request names all of the
+    labels of a series, as the series list shows them,
   - `name` for `norca.lb.*`,
   - `destination` for `norca.backup.size_bytes` and `duration_seconds`,
   - `webhook` for `norca.security.webhook_*`,
@@ -71,6 +80,17 @@ The table below shows this endpoint's support for
 ```shell-session
 $ curl -H "X-Nomad-Token: $NORCA_TOKEN" \
     "https://localhost:4646/v1/metrics/history?job=api&group=web&from=6h&max_points=3"
+```
+
+An application value and the count a policy asked for, of a scaled group (the
+labels of a scaling series are all given, `kind` and `name` empty for a task
+group):
+
+```shell-session
+$ curl -H "X-Nomad-Token: $NORCA_TOKEN" \
+    "https://localhost:4646/v1/metrics/history?metric=norca.group.app.http_requests_in_flight&job=api&group=web&from=1h"
+$ curl -H "X-Nomad-Token: $NORCA_TOKEN" \
+    "https://localhost:4646/v1/metrics/history?metric=norca.scaling.desired&ns=default&job=api&group=web&policy=$POLICY_ID&kind=&name=&from=1h"
 ```
 
 ### Sample Response
@@ -116,16 +136,29 @@ scheduler and control plane, objects) the token may read.
 `HostRetention` that of its hosts store (the node and server metrics), in
 nanoseconds.
 
+For each task group:
+
+- `Scaled` is `true` while an enabled scaling policy scales the group (see
+  [the scaled groups](/docs/configuration/metrics_store#application-values-and-scaling-series)).
+  Only a scaled group has application values and
+  [scaling series](/docs/configuration/metrics_store#application-values-and-scaling-series).
+- `App` lists the names of its application values, sorted; the history of a name
+  is the metric `norca.group.app.<name>` of the group. The field is left out when
+  the group has none. The scaling series of the group are in `Gauges`, with the
+  labels to put in the history request.
+
 ```json
 {
   "Enabled": true,
   "Retention": 2592000000000000,
   "HostRetention": 604800000000000,
   "Groups": [
-    { "Namespace": "default", "JobID": "api", "Group": "web" }
+    { "Namespace": "default", "JobID": "api", "Group": "web", "App": ["http_requests_in_flight"], "Scaled": true },
+    { "Namespace": "default", "JobID": "api", "Group": "batch", "Scaled": false }
   ],
   "Gauges": [
     { "Metric": "norca.cluster.cpu_used", "Labels": { "dc": "dc1", "pool": "default", "class": "" } },
+    { "Metric": "norca.scaling.desired", "Labels": { "ns": "default", "job": "api", "group": "web", "policy": "5ef1b0a2-4c1e-8d3b-7a69-0f2d1c4e8b37", "kind": "", "name": "" } },
     { "Metric": "norca.node.cpu_used", "Labels": { "node": "f7476465-4d6e-c0de-26d0-e383c49be941", "dc": "dc1", "pool": "default", "class": "" } }
   ]
 }

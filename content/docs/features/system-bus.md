@@ -65,6 +65,21 @@ has the statistics of the node's host (in the first message of a split
 report), so a node without running allocations still reports. **The reports travel
 on the bus only: without it the clients are not asked for usage.**
 
+**The report of a task group also carries its application values** (Norca): for
+every task group with a [`metrics`](/docs/job-specification/metrics) block, the
+`App` object has one entry per name that the client could read, with the
+average, the maximum and the number of reads in the window
+(`"App": {"http_requests_in_flight": {"Avg": 42, "Max": 61, "Samples": 10}}`).
+A name has its own number of reads, because a read can fail where the
+measurement of the CPU does not. At most 16 names are sent per group; a group
+whose reads all failed carries no `App`, and a group can carry `App` without any
+CPU measurement. The servers keep the values of the groups that a
+[scaling policy scales](/docs/features/autoscaler#application-values) only, and
+only the names the current version of the job includes; they drop and count
+the others (`norca.server.bus.telemetry.unscaled_values` for a group no policy
+scales, `norca.server.bus.telemetry.undeclared_app_metrics` for a name the job
+does not include or that is not valid).
+
 | Item | Value |
 | --- | --- |
 | Stream | `NORCA_TELEMETRY_<region>` (file storage, S2 compression, created by the leader) |
