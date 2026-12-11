@@ -530,8 +530,18 @@ group "w" {
   group. A name is 1 to 64 characters of `a-z`, `0-9` and `_`, **at most 16 per
   group**, and they are separate from the `app.<name>` values, so the origin of a
   value is never in doubt.
-- **A value is a gauge:** the state at the time of the report. The checks read
-  its average over their `query_window`, from the reports that are still current.
+- **A value is a gauge:** the state at the time of the report. A check reads
+  **the average of the reports taken within its `query_window`**, from the
+  reports that are still current. The window is cut to the time to live of the
+  value ([below](#how-long-a-value-is-current)), so it is at most that long, and
+  **`query_window = "instant"` averages over the whole time to live,** not over
+  the latest report. A value that is reported one step at a time therefore
+  reaches a check in steps, over about one time to live.
+- **A window shorter than the report period can miss a live value.** A
+  `query_window` of `1m` with a value that is reported every 5 minutes (and a
+  time to live of 5 minutes) finds no report in its window most of the time, and
+  the check has no data although the value is current. **Set the `query_window`
+  to at least the period of the reports,** or use `instant`.
 - **A reported value is used as it is,** not laid on the count that was asked for
   as a value per instance is. The strategy then does with it what it does with
   any number: `target-value` multiplies the ratio of the value to the target by
@@ -562,10 +572,19 @@ check "queue" {
 ```
 
 `backlog` asks for `ceil(value / target)` from any count, **including 0**, so a
-queue of 1240 takes the group from 0 to 13 and an empty queue takes it back to 0
-after the cooldown. It lowers the count only when the load of the instances is
-below `1 - threshold` (`0.1` by default), so a backlog that moves a little does
-not change the count on every evaluation.
+queue of 1240 settles the group at 13 and an empty queue takes it back to 0. It
+lowers the count only when the load of the instances is below `1 - threshold`
+(`0.1` by default), so a backlog that moves a little does not change the count on
+every evaluation.
+
+**The count follows a change of the backlog in steps.** The check reads the
+average of the reports of its `query_window`, at most one time to live (see
+[A reported value](#values-reported-by-an-operator)), so a backlog that jumps to
+1240 reaches the strategy as a mean that rises from report to report. The group
+may first go to 5, then to 10 and then to 13, each step after the
+`cooldown_on_scale_up`; on the way down it goes the same way, each step after the
+`cooldown`. **Allow about one time to live for the count to settle.** A reporter
+that wants a faster response sends a shorter `TTL` with its values.
 
 ### How long a value is current
 

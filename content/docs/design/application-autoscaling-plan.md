@@ -54,9 +54,9 @@ What the plan builds on, all of it available:
  cgroup stats ────────────┐
  task /metrics (done)    ─┼─► usage per task group ─► usage report ─► system bus ─► metrics store
  metrics file (later) ────┘   (average and maximum,    (RPC as the      stream       (norca.group.*)
-                              application values: new)  fallback)          │
+                              application values)       fallback)          │
                                                                            └────────► window in memory ─┐
- OPERATOR (new)                                                                                          │
+ OPERATOR                                                                                                │
  report ─► any server ─► published on the same stream ──────────────────────────────────────────────────┤
                                                                                                          ▼
                                       sources: group usage │ application values │ reported values │ cluster gauges
@@ -174,7 +174,7 @@ group "worker" {
 }
 ```
 
-The operator reports `queue_depth` every 10 seconds from the queue's own API; the group scales from 0 to `ceil(1240 / 100) = 13`, and back to 0 when the queue is empty.
+The operator reports `queue_depth` every 10 seconds from the queue's own API; the group settles at `ceil(1240 / 100) = 13`, and goes back to 0 when the queue is empty. The checks read the average of the reported values over their window, at most the time to live, so each change reaches the count in steps over about one time to live.
 
 **Reports on custom objects.** The target of a report may be a custom object. The token needs `submit-metrics` in the namespace and `read` on the kind of the object (`403` comes before `404`), and the kind of a release is refused. In the policy of the object, `reported.<name>` is the value reported for the object and `group.reported.<name>` the value of the task group; **neither falls back to the other**, so a stopped operator shows as no data. The series are `norca.object.reported.<name>`, and the servers keep the values of the objects an enabled policy scales.
 

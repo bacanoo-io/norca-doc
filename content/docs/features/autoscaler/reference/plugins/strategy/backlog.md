@@ -17,7 +17,9 @@ new_count = ceil(backlog / target)
 The result does not depend on the current count, **and it works from a count of
 0**: a group with `min = 0` empties when the backlog is `0` and wakes up on the
 first item. With a `target` of `100`, a backlog of `1240` asks for `13` instances
-(`ceil(12.4)`), whatever number run now.
+(`ceil(12.4)`), whatever number run now. **The backlog the strategy sees is an
+average,** so the count reaches `13` in steps; see
+[How fast the count follows](#how-fast-the-count-follows).
 
 ## Backlog and target-value
 
@@ -34,6 +36,24 @@ the instances are more, so `target-value` overshoots. A backlog of `1000` with a
 
 At 20 instances and a backlog of 900, `target-value` asks for `180`, and so on up
 to `max`. `backlog` asks for `9`.
+
+## How fast the count follows
+
+The `backlog` strategy gets the **average of the reported values** of the check's
+`query_window`, never longer than the time to live of the value (see
+[reported values](/docs/features/autoscaler#values-reported-by-an-operator)); with
+`query_window = "instant"` that is the average over the whole time to live. **A
+change of the backlog therefore reaches the new count over about one time to
+live, in steps:**
+
+- **Up:** a queue that jumps from 0 to 1240 may take the group to 5, then 10,
+  then 13. Each step waits for the `cooldown_on_scale_up` of the policy.
+- **Down:** an empty queue takes the group down the same way, for example 13, 10,
+  then 0, and each step waits for the `cooldown`. The last step to 0 comes
+  when the window holds no more of the old backlog.
+- **Faster:** a reporter that sends a shorter `TTL` with its values makes the
+  average follow sooner. The default time to live is three evaluation intervals
+  of the policy.
 
 ## Direction
 
@@ -152,6 +172,6 @@ group "queue-worker" {
 }
 ```
 
-The operator reports `queue_depth` every few seconds. A queue of `1240` takes the
-group from 0 to `13` instances; when the queue is empty the group goes back to 0
-after the cooldown.
+The operator reports `queue_depth` every few seconds. A queue of `1240` settles
+the group at `13` instances; when the queue is empty the group goes back to 0.
+Both changes reach the count in steps, as described above.
