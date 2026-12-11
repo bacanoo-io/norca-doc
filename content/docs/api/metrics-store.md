@@ -250,9 +250,10 @@ run for longer, means that its disk cap (`max_disk_size` or
 `host_max_disk_size`) removed partitions before their time.** The counters of
 what the store left out are:
 
-- **`DroppedReports`:** usage reports too old to store.
-- **`DroppedGroups`:** series of task groups no policy scales, refused at the
-  series limit less the reserve.
+- **`DroppedReports`:** reports too old to store, or late for a window that was
+  written already.
+- **`DroppedGroups`:** task groups no policy scales, and gauges that are not
+  those of a scaled group, left out at the series limit less the reserve.
 - **`DroppedNames`:** application or reported values left out because their task
   group or custom object has 16 names already. A task group first gives up
   the name it stopped reporting, if there is one.

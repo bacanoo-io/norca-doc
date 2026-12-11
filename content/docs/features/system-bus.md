@@ -106,11 +106,13 @@ change loses nothing.** Each server publishes on its own subject, so the history
 the stream keeps per subject is shared out between the servers. **The limit of
 1024 messages per subject is the one of a node, and a server subject carries
 every report that server takes:** at 200 targets reported once a second that is
-about 5 seconds of history. A server that restarts, or a reader that lags by more
-than that, loses those messages, which shows as a gap in the history of the
+about 5 seconds of history. The stream keeps the messages of a subject only up
+to that limit, so a reader (a restarted server included) that is down or lags
+by more than that loses the oldest ones. It shows as a gap in the history of the
 `norca.group.reported.*` and `norca.object.reported.*` series of that server's
 reports. The autoscaler is barely affected, because it needs only the newest
-value and its time to live. The path needs the bus: without one, the report is answered with `503`. A message that names
+value and its time to live. The path needs the bus: without one, the report is
+answered with `503`. A message that names
 neither a task group nor an object, or both, is dropped and counted in
 `norca.server.bus.telemetry.dropped_reported_objects`; the values of a group or
 an object no policy scales are counted in
