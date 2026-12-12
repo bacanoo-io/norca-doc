@@ -9,6 +9,11 @@ description: "How each region applies a configuration package on its own: the fe
 > **Planned.** The binding of kind `federation`, the `federation` stack runs of the servers and the held
 > deletions are not built yet. This page describes the agreed design; names and fields may still change
 > before it is built.
+>
+> **Built today:** a [published](/docs/federation/packages#publishing-a-version) version reaches every
+> region through its mirror, the `Federation` event announces it, and the package can be read there with
+> `GET /v1/federation/package/<name>`. The deployer's [regional mode](/docs/federation/deployer-and-rigger#the-regional-mode)
+> already makes each region's token for the binding. **Nothing applies the package in a region yet.**
 
 Every region applies a configuration package **by itself, from its own copy**, when it sees a new
 version. No component pushes a package into a region, and no region waits for another. The region's
@@ -44,7 +49,7 @@ spec {
 | --- | --- |
 | `federation.trusted_keys` | The public keys a package must be signed with; a package without a valid signature of one of them is refused |
 | `federation.adopt` | Whether the runs may take over a resource of the region that no release owns ([below](#the-first-apply-and-take-overs)) |
-| `tokens.default` | The secret with the region's token the runs apply with. The deployer creates it in each region |
+| `tokens.default` | The secret with the region's token the runs apply with. The deployer already makes that token in each region, a management token in the secret `norca-system/federation-binding`; the path the binding names is settled when the binding is built |
 | `policy.mode` | `apply`: every new version is applied. `plan-only`: every new version is planned and waits for a person of the region ([below](#a-region-that-only-plans)) |
 | `policy.drift` | `heal` sets a resource changed by hand back to the applied version |
 
@@ -178,6 +183,9 @@ runs in its region. **Nothing about the result is published to other regions.** 
 norca-gitops status -object federation           # in the region
 norca-federation status -region us               # from anywhere, with a token of us
 ```
+
+Today `norca-federation status -region us` prints the pointer that `us` holds; the binding status joins
+it with the binding.
 
 No component collects the results of several regions, and no decision is taken from them (the
 [third boundary](/docs/federation/boundaries)).

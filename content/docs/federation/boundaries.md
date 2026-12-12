@@ -9,7 +9,7 @@ A federation keeps **five rules**. A change that breaks one is out of scope, wha
 
 | # | Rule | Enforced by |
 | --- | --- | --- |
-| 1 | **A package carries data, never workload** | The servers of every region check the kinds and fields of a package at plan and at apply; changes that stop work are held for a person |
+| 1 | **A package carries data, never workload** | The origin's servers check the kinds and fields of a package for every region when it is published; the regions will check again at plan and at apply, and hold changes that stop work for a person (planned) |
 | 2 | **No order between regions** | Every region's binding reacts to its own copy; no component lists regions in a sequence or holds a version back |
 | 3 | **The result of an apply stays in its region** | The binding status is a regional object; nothing is published to the federation account about a result |
 | 4 | **Advice only** | `place` and `propose` write lists and files; they submit nothing and read no job state |
@@ -18,13 +18,14 @@ A federation keeps **five rules**. A change that breaks one is out of scope, wha
 ## 1. Data, never workload
 
 A [configuration package](/docs/federation/packages#what-a-package-may-hold) may hold configuration kinds
-only. A job, a volume, a hook, an operator module that runs a job, an application stack, a secret value, a
-generated value and a Variable are **refused by the servers of the region that applies the package**, not
-only by the tool that publishes it.
+only. A job, a volume, a hook, an object of an operator kind that is not allowed, a secret value, a
+generated value and a Variable are **refused by the servers of the origin when the package is published**,
+for every region of the federation, not only by the tool that publishes it. The regions will check the
+package again when they apply it (planned).
 
 A change whose effect is to stop workloads (deleting a node pool, a namespace, a `NodeGroup`, a
-`CertificateIssuer`) is never applied by itself: it [waits for a person](/docs/federation/applying#deletions-that-stop-work)
-in the region.
+`CertificateIssuer`) will never be applied by itself: it [waits for a person](/docs/federation/applying#deletions-that-stop-work)
+in the region (planned, with the apply).
 
 ## 2. No order between regions
 
@@ -37,9 +38,10 @@ test regions: a federation has no canary order of its own.
 
 ## 3. Results stay in their region
 
-Whether a region applied version N is shown **by that region**: its binding status, its events, and
-`norca-federation status -region r` read with a token of that region. No component collects the apply
-results of several regions, and no decision is taken from them.
+Whether a region holds version N is shown **by that region**: `norca-federation status -region r`, read
+with a token of that region, prints the pointer of its own copy, and its `Federation` events. Whether it
+applied the version will be shown the same way, by its binding status (planned). No component collects
+the results of several regions, and no decision is taken from them.
 
 ## 4. Advice only
 
@@ -103,11 +105,16 @@ RPC forwarding carries a request of a person or of the root exchange, **never a 
 
 - **An ACL token is valid in one region.** The auth methods and policies are the same everywhere through the
   package, so a person logs in to each region the same way.
-- **A secret is written in each region.** A package carries no secret value; an empty secret field of an
-  allowed kind keeps the live value of the region.
-- **A region changed by hand drifts** from the package and is healed or reported by its binding.
+- **A secret is written in each region.** A package carries no secret value: a secret, a generated value
+  and the OIDC client secret of an auth method are refused in it.
+- **A region changed by hand drifts** from the package, and will be healed or reported by its binding
+  (planned).
 - **A workload of a lost region is not started elsewhere by the system.** See
   [when a region is lost](/docs/federation/advice#when-a-region-is-lost).
+- **Deleting a namespace or a node pool fails today** when every region has its own ACLs: the delete asks
+  every region whether it is still in use there, with the caller's token, which only its own region
+  accepts. The planned [apply in each region](/docs/federation/applying#deletions-that-stop-work) makes
+  these checks local.
 
 ## Known limits
 
@@ -117,7 +124,8 @@ These limits remain after the link hardening, and are accepted:
   that pass the hub: stream and consumer information that it could request itself. It can't forge one,
   because the random reply subject is visible only after the real answer has passed.
 - **The hub is a trusted transit.** The origin carries the traffic between the spokes and could read or
-  forge it; a tree makes this unavoidable. Packages are signed, so a forged package is never applied.
+  forge it; a tree makes this unavoidable. Packages are signed, and the binding of each region will apply
+  only a package signed by a key it trusts (planned), so a forged package is never applied.
   Capacity summaries and registry notices are not signed: the origin is already the source of the
   configuration, and capacity is only advice.
 - **Every reader validates.** A pointer, summary or notice that does not decode and validate is ignored,

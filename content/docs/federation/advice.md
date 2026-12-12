@@ -6,10 +6,11 @@ description: "What a federation advises and how: the capacity summary each regio
 ---
 
 > [!IMPORTANT]
-> **Planned.** The capacity summaries, `place` and `propose` are not built yet. The streams that will
-> carry the summaries between the regions exist already
-> ([streams and buckets](/docs/federation/architecture#streams-and-buckets)). This page describes the
-> agreed design.
+> **Planned.** The capacity summaries, `GET /v1/federation/capacity`, `place` and `propose` are not built
+> yet; `norca-federation` has neither command today. The streams that will carry the summaries between the
+> regions exist already ([streams and buckets](/docs/federation/architecture#streams-and-buckets)), and the
+> `labels` and `weight` of the [`federation` block](/docs/federation/configuration) are checked and kept.
+> This page describes the agreed design.
 
 A federation **advises; it never decides**. It tells an operator how much each region has and uses, and in
 which region a job fits. A person reads the advice and acts in the region of their choice.
@@ -85,8 +86,8 @@ norca-federation propose -out ./proposal
 `propose` compares the summaries with the target of the federation: **each of N regions keeps room for
 1/(N-1) of the largest other one**, so that the workloads of a lost region could be started in the others.
 It writes changed region files next to the current package: quota limits, and the bounds of a
-`NodeGroup` when `NodeGroup` is on the allow list. A summary of what changed and why comes with them. A
-person reviews the files and [publishes](/docs/federation/packages#publishing-a-version) them.
+`NodeGroup`. A summary of what changed and why comes with them. A person reviews the files and
+[publishes](/docs/federation/packages#publishing-a-version) them.
 
 ## When a region is lost
 

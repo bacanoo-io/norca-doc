@@ -32,11 +32,13 @@ server {
 | `origin_servers` | `[]` | The leaf addresses of the origin's servers, `host:port` or `nats-leaf://host:port`. Empty: taken from the Serf tags of the origin's servers. Use it when Serf can't reach the origin, or to pin the addresses |
 | `labels` | `{}` | Labels of this region, for the [advice](/docs/federation/advice) (`place -label`) |
 | `weight` | `0` | Weight of this region in the ranking of the advice; not negative |
-| `allowed_kinds` | `[]` | Kinds of operators that a [package](/docs/federation/packages#what-a-package-may-hold) may hold, beyond the built-in ones. List only kinds whose operator writes data and starts no job |
+| `allowed_kinds` | `[]` | Object kinds of operators that a [package](/docs/federation/packages#what-a-package-may-hold) may hold, beyond the built-in configuration kinds. An entry is a bare kind name (`DNSRecord`) and allows that name in every group. List only kinds whose operator writes data and starts no job |
 
 > [!NOTE]
-> `labels`, `weight` and `allowed_kinds` are checked today and used by the packages and the advice, which
-> are planned.
+> **`allowed_kinds` is used today:** a publish checks the package against the `allowed_kinds` of the
+> origin's block. A built-in name in another group (`example.io/Tenant`) is an operator's kind and needs
+> its name (`Tenant`) in the list; the record and volume kinds stay refused even when listed. `labels` and
+> `weight` are checked and kept for the advice, which is planned.
 
 **What the agent refuses:**
 
@@ -45,6 +47,7 @@ server {
   `<source>_<destination>` text (`a_b` and `c`, `a` and `b_c`): they would share a durable consumer;
 - an entry of `origin_servers` with a user, a path, a query, a fragment, surrounding whitespace, another
   URL scheme, or no valid port, and one address given twice;
+- a negative `weight`, and an empty or repeated entry of `allowed_kinds`;
 - an unknown key (`server.federation: ...`).
 
 ## Requirements
@@ -111,7 +114,7 @@ it among the keys to lower. NATS counts the limit once per replica of every stre
 | `origin` | At once on SIGHUP: the remotes dial the new origin and the leaders [move the origin](/docs/federation/origin#moving-the-origin) |
 | `regions` | At once: the accounts of the bus are reloaded, **the clients of the bus reconnect once**, and every link is checked again under the new list |
 | `origin_servers` | At once: the remote dials the new addresses |
-| `labels`, `weight`, `allowed_kinds` | At once |
+| `labels`, `weight`, `allowed_kinds` | At once. A publish whose checks run while `regions`, `allowed_kinds` or `origin` change is refused with `409`, and nothing is published |
 | Adding or removing the whole block | **After a restart** of the server; a reload only warns: `the federation block applies only after a restart` |
 | `bus.federation_max_bytes`, `ports.bus_leafnode` | After a restart of the server |
 | The TLS certificates | At once: the hub closes links it now refuses, a spoke checks the hub of its open link again and dials it again when it is refused |
@@ -198,4 +201,6 @@ On a server of `eu`, the links of `us` and `ap` show with the direction `in`. Th
 `FEDERATION` are listed in the stream table with the account `FEDERATION`. See
 [operations](/docs/federation/operations).
 
-**With the deployer:** see [setting up the regions with the deployer](/docs/federation/deployer-and-rigger#what-it-does-today).
+**With the deployer:** its [regional mode](/docs/federation/deployer-and-rigger#the-regional-mode) writes
+this block from the plan's `federation` keys, opens the ports to the other regions and keeps a token file
+per region; the [regional federation example](/docs/deployer/examples/federation) sets up three regions.

@@ -17,7 +17,8 @@ their configuration by themselves. Only publishing a new version needs the origi
 | What | While the origin is down |
 | --- | --- |
 | Publishing | **No new version** can be published |
-| Applying | Every region keeps applying and healing the **last version it has** |
+| Reading | Every region still answers `status`, `history` and the packages from its own mirror |
+| Applying (planned) | Every region keeps applying and healing the **last version it has** |
 | Capacity and registry exchange | Stops too, because it passes through the hub: after 5 minutes the [advice](/docs/federation/advice) shows the other regions as stale, and registry notices stop |
 | Jobs, tokens, secrets | Unchanged: they never depended on the origin |
 
@@ -28,11 +29,10 @@ up from where they stopped. When it does not come back, an operator moves the or
 
 Moving the origin re-roots the tree. The order:
 
-1. **Pick the region.** Choose the region whose mirror of `fed-config` is the most advanced. With the
-   [planned commands](/docs/federation/packages#the-commands-of-norca-federation),
-   `norca-federation origin check -to us` prints the pointer of every mirror it can reach and warns when
-   `us` is not the most advanced. Until packages are published, the mirrors hold no pointer, and any
-   region with a mirror can take the role.
+1. **Pick the region.** Choose the region whose mirror of `fed-config` is the most advanced, and check it
+   with [`norca-federation origin check`](/docs/federation/packages#the-commands-of-norca-federation)
+   (below). Before the first publish no region holds a pointer, and any region with a mirror can take the
+   role.
 2. **Change the block in every region.** Set `federation { origin = "us" }` on every server of every region
    and reload (SIGHUP) or apply the deployer plans. The block must name the same origin everywhere.
 3. **The leaders do the rest:**
@@ -77,29 +77,71 @@ promoted without one; the epoch is still recorded, and the first publish there u
 **A new origin with no mirror at all** creates empty sources at epoch 1. Move only to a region that has a
 mirror.
 
+**After the move, publish on the new origin.** Its next pair is the version after its pointer in the
+recorded epoch, never below the history it holds ([the next pair](/docs/federation/packages#the-next-pair)).
+A publish that reaches the new origin before its leader finished the promotion is refused with `503`.
+
+### Checking the region first
+
+`origin check` asks every region it has a token for, because a token is valid only in its own region:
+
+```shell
+norca-federation origin check -to us \
+  -region-token eu=.norca-deployer/management-token-eu \
+  -region-token us=.norca-deployer/management-token-us \
+  -region-token ap=.norca-deployer/management-token-ap
+```
+
+```text
+ap: 1.8 mirror
+eu: 1.8 origin
+us: 1.7 mirror
+warning: us holds 1.7, below the highest pointer 1.8 (ap, eu); the origin would lose versions
+```
+
+- Each region answers with its own pointer through `POST /v1/federation/origin/check`, which needs the
+  `federation` rule `publish` in that region.
+- A region that is down or refuses its token is printed as `<region>: error: <error>` and does not fail
+  the check.
+- **It warns, and exits with `1`,** when `-to` holds a pointer below the highest one among the answers,
+  holds no pointer, answered with an error, or when no region answered. Without a warning it exits with
+  `0`.
+- The warnings of a region's own answer (a value on `current` that is no pointer, a next pair that would
+  overflow) follow its line as `warning: <region>: ...`.
+
 ### The old origin waits for the new one
 
 While a region still holds the sources of `fed-config` and its block names another origin, it keeps its
 sources **until the new origin proves that it promoted**:
 
-- every region writes the epoch of its `fed-config` into the metadata of its own `FED_CAPACITY_<region>`
-  while its `fed-config` is a source;
+- every region writes the epoch of its `fed-config` (`norca.federation.epoch`) and the version of its
+  valid pointer (`norca.federation.version`) into the metadata of its own `FED_CAPACITY_<region>` while
+  its `fed-config` is a source;
 - the old origin discards its sources and mirrors the new origin **only when** the new origin's
   `FED_CAPACITY_<new>` answers over the links with an epoch **above the epoch of the old origin's own
-  pointer**.
+  pointer** and a version **at least the version of that pointer**. No pointer counts as `(0, 0)`, and a
+  missing version as version 0.
 
-Until then it logs, once per change:
+Until then it logs, once per change, one of:
 
 ```text
 [ERROR] federation: the new origin has not promoted the config above the epoch of this region, keeping the sources of the old origin
+[ERROR] federation: the new origin is at a version below this region's: publish on the new origin until it reaches this region's version
 ```
 
-So **a mistyped origin, or a move to a region without a mirror, never destroys the only copy.** When it
-discards, it logs `federation: discarding the source of the old origin`.
+So **a mistyped origin, a move to a region without a mirror, or a move to a mirror that lags never
+destroys the only copy.** When it discards, it logs `federation: discarding the source of the old origin`.
 
-**Limit:** the wait does not cover a new origin whose mirror lags within the same epoch. It promotes to a
-higher epoch, and the tail it never received is dropped, as in a failover. Check the pointers before a
-move (step 1).
+**A new origin that lags.** When the new origin promoted a mirror behind the old origin (for example
+`1.7` while the old origin was at `1.8`), the old origin keeps its sources until the new origin has
+published up to its version: publish on the new origin until then. The versions the new origin never
+received are not carried over; the new origin's own versions take their place. Check the pointers before
+a move ([checking the region first](#checking-the-region-first)).
+
+> [!IMPORTANT]
+> **Do not move the origin back to the old origin while it still keeps its sources.** Its sources are not
+> promoted to a higher epoch, so each of the two regions would wait for the other. Finish the move first:
+> publish on the new origin until the old one logs that it discards its sources.
 
 ### Why the epoch
 

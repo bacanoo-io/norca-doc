@@ -47,9 +47,29 @@ The fields of the warnings: `stream`, `state` (`ok`, `error:<code>`, `stalled`, 
 `ack_floor`.
 
 > [!NOTE]
-> The federation has no metrics and emits no events of its own yet. The `Federation` event topic is
-> planned with the [packages](/docs/federation/packages#server-endpoints-and-acl). Watch the log messages
-> above.
+> **The health of the links and mirrors shows in the log only:** watch the messages above. The packages
+> have the [`Federation` event topic](/docs/federation/packages#server-endpoints-and-acl), whose
+> `FederationPointerChanged` tells in every region that its copy holds a new version, and the endpoints
+> report their timings as `norca.server.federation.publish`, `.current`, `.history`, `.package` and
+> `.origin_check`.
+
+## Looking at the published versions
+
+```shell
+norca-federation status                  # the region of NORCA_REGION, with NORCA_TOKEN
+norca-federation status -region us       # region us, with a token of us
+norca-federation history                 # the versions, newest first
+```
+
+- **`Region: us (mirror)`** is a region that follows the origin; the origin shows `(origin)`. A region
+  whose stream is still a mirror while its block names it the origin has not finished its
+  [promotion](/docs/federation/origin#moving-the-origin).
+- **`Pointer`** is the version the region holds, `none` before the first publish. A region whose pointer
+  stays behind the origin's has a mirror that lags: see the health checks above.
+- **`Next`** is the pair the next publish takes, as this region's copy computes it (at the origin, the
+  pair the publish must take); `none` when no version can be published.
+- **`warning:` lines** come from the server: a stream that does not exist yet, a value on `current` that
+  is no pointer, a next pair that would overflow.
 
 ## Other log messages
 
@@ -79,6 +99,11 @@ The fields of the warnings: `stream`, `state` (`ok`, `error:<code>`, `stalled`, 
 3. Start `sa` with the same block. Its servers dial the origin; the origin creates the durables
    `FEDM_<origin>_sa`, and every region mirrors `FED_CAPACITY_sa` and `FED_REGISTRY_sa`.
 4. Open the leaf port of the origin to the servers of `sa`.
+
+**With the deployer,** add `sa` to `federation.regions` and its network to `federation.cidrs` in every
+plan, and write the plan of `sa` in the same directory: `validate` refuses plans whose sets of regions
+differ. Apply the existing regions, then `sa`. From then on every publish checks the package for `sa`
+too.
 
 **Removing region `sa`:** remove it from `regions` everywhere and reload. The other regions delete their
 mirrors of `sa` and the durables `FEDM_<r>_sa`. A region that is only down keeps all of these, so removal
@@ -121,3 +146,10 @@ A federation shares configuration; **it moves no traffic.** For services across 
 | `the mirror makes no progress` with the remedy `raise bus.federation_max_bytes` | The account is full | Raise `bus.federation_max_bytes` (a restart), or find the stream that grows |
 | An old origin keeps its sources after a move | The new origin has not promoted yet, is unreachable, or was mistyped | Check the block in the new origin; check its leader's log for the promotion; fix the `origin` if it is wrong |
 | After a single server became clustered: `carrying the FEDERATION streams of the standalone bus over failed, retrying` | The snapshot or restore fails | See [a single-server region becomes clustered](/docs/federation/origin#a-single-server-region-becomes-clustered) |
+| `publish`: `region us is not the origin eu of the federation` | The region asked (`NORCA_REGION`, else the region of the agent at `NORCA_ADDR`) is not the origin | Publish with `NORCA_REGION` set to the origin and a token of the origin |
+| `publish` or `status` refused with `403` | The token is not valid in the region asked, or has no `federation` rule | Use a token of that region: a token is valid in its own region only. `publish` and `origin check` need `publish`, the reads `read` |
+| `publish` refused with `409` | Another publish took the pair, or a reload changed the `federation` block during the checks | Publish again; nothing was published ([the answers](/docs/federation/packages#the-answers-of-a-publish)) |
+| `publish` refused with `503` | The origin's leader changed, its promotion is not done, or its bus can't be used now | Publish again later |
+| `the package is refused: region <r>: ...` | The package holds a kind, field, secret, generated value or source that a package may not hold, with the values of region `r` | Fix the package; `publish` checks the same before it sends ([what a package may hold](/docs/federation/packages#what-a-package-may-hold)) |
+| `warning: regions/<x>.vars.hcl is the file of no region of the federation` | A region file whose name is not a region of `regions` | Rename it to the region it is for |
+| Deleting a namespace or a node pool fails in a federation | The delete asks every region with the caller's token, which only its own region accepts | A known limit until the [apply in each region](/docs/federation/applying#deletions-that-stop-work) makes the check local |

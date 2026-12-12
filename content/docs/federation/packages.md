@@ -2,89 +2,126 @@
 title: "Configuration packages"
 linkTitle: "Configuration packages"
 weight: 5
-description: "The configuration package of a federation: a vendored, signed Rigger stack of configuration kinds, what it may and may not hold, the values of each region, its format and signature, how it is published at the origin and the commands of norca-federation."
+description: "The configuration package of a federation: a vendored, signed Rigger stack of configuration kinds, what it may and may not hold, the values of each region, its format and signature, how it is published at the origin, the pointer and the history, the endpoints, the ACL rule, the event topic and the commands of norca-federation."
 ---
 
-> [!IMPORTANT]
-> **Planned.** Configuration packages, their server endpoints and the `norca-federation` program are not
-> built yet. The transport they travel on is available: see [how federation works](/docs/federation/architecture).
-> This page describes the agreed design; names and flags may still change before it is built.
+> [!NOTE]
+> **Publishing is built; applying is not yet.** A package is checked, signed and published at the origin,
+> and every region mirrors it within seconds and can read it. **No region applies it yet:** the binding
+> that applies a package in each region is planned ([applying in a region](/docs/federation/applying)).
+> The capacity endpoint and the advice commands `place` and `propose` are planned too.
 
 A **configuration package** is what a federation distributes: one version of the platform configuration
-that every region applies. It is called a configuration package to keep it apart from a
+for every region. It is called a configuration package to keep it apart from a
 [Rigger bundle](/docs/rigger/glossary), the offline form of Rigger modules.
 
 ## What a package is
 
 A package is a **self-contained [Rigger stack](/docs/rigger/writing-a-stack) directory**:
 
-- `stack.hcl`, its modules and its lock file, as any stack;
-- **vendored:** every module and part source that points at a registry, OCI or Git is fetched when the
-  package is published and rewritten to a local child directory. The stack digest then covers
-  everything that is applied, and a region fetches nothing when it applies a package. A remote source
-  left in a package is refused by the servers;
+- `stack.hcl` and its modules, as any stack;
+- **vendored:** every module and part of a source (a registry, OCI or Git) is fetched when the package is
+  published and copied into the files of the stack. The stack digest then covers everything a region
+  would apply, and a region fetches nothing. A source left in a package is refused by the servers;
 - **one values file per region**, `regions/<region>.vars.hcl`, for the values that differ between regions.
+
+You write the stack with its sources and sync it (`rigger stack sync`, which writes its lock file);
+`norca-federation publish` vendors it. The vendored form, which is what the servers receive, looks like
+this:
 
 ```text
 platform-config/
   stack.hcl
-  rigger.lock
-  modules/                 # vendored: the modules of registries, OCI and Git, copied in
-    namespaces/
-    acl/
-    quotas/
+  variables.hcl
+  modules/                     # local modules, kept where they are
+    team/
+  vendor/modules/              # the modules of sources, one directory per <source>@<version>
+    <source>@<version>/
+  parts/                       # the published parts, one directory per part
+    <part>/
   regions/
-    eu.vars.hcl
-    us.vars.hcl
-    ap.vars.hcl
+    us.vars.hcl                # the values of region us
 ```
 
-**The region file.** A region applies the package with its own file as the values of the stack run. A
-package without a file for a region applies its defaults there. A `Tenant`'s quota has a `region "<r>"`
-block per region: a package writes the block of every region it serves, or takes the limit from the
-region file.
+**What vendoring does:**
+
+- it fetches every module and part of a source as the lock file `rigger.lock.hcl` pins it, and rewrites its
+  block to the local copy: `./vendor/modules/<slug>` for a module, `./parts/<name>` for a part, where the
+  slug is `<source>@<version>` with every other character than letters, digits, `.`, `_` and `-` replaced
+  by `_`;
+- it leaves out the lock files and every file or directory whose name starts with a dot;
+- **it refuses** a local module or part outside the stack directory (the package could not carry it), a
+  stack with a `metadata.hcl` (a published stack: take it as a part instead), and a file that would
+  overwrite another, such as a stale `vendor/`.
+
+**The region file.** Each region of the federation is checked with its own file as the values of the
+stack, and a region without a file with the defaults. **Every variable therefore needs a default**:
+`publish` also checks the stack once without values. A file in `regions/` that no region of the federation
+reads, such as a misspelled region name, is a warning of the publish. A `Tenant`'s quota has a
+`region "<r>"` block per region: a package writes the block of every region it serves, or takes the limit
+from the region file.
+
+> [!NOTE]
+> A region file changes values only. It can't make something exist in one region and not in the others.
 
 ## What a package may hold
 
 A package carries **data, never workload** (the [first boundary](/docs/federation/boundaries)). Its
-resources must be of these Rigger resource kinds:
+releases may render only these Rigger resource kinds:
 
 | Allowed | Refused |
 | --- | --- |
-| `namespace`, `node-pool`, `quota`, `acl-policy`, `acl-role`, `acl-auth-method`, `acl-binding-rule`, `admin-network-policy`, `network-policy`, `service-intention`, `admission-policy`, `object-kind`, `scheduler-config` (without its emergency switches) | `job`, `volume`, hooks, `variable`, `kv-entry`, `external-service`, `autopilot-config` |
-| `object` of every built-in kind that holds configuration: `Tenant`, `CertificateIssuer`, `Certificate`, `NodeProvider`, `NodeGroup`, `Registry` | `object` of the built-in record kinds: `Release`, `ReleaseRevision`, `Operation`, `CertificateOrder` |
-| `object` of an operator's own kind **when the region's `federation` block lists it** in `allowed_kinds` | `object` of an operator's kind that is not listed |
+| `namespace`, `node-pool`, `quota`, `acl-policy`, `acl-role`, `acl-auth-method`, `acl-binding-rule`, `admin-network-policy`, `network-policy`, `service-intention`, `admission-policy`, `object-kind`, `scheduler-config` (without its switches that stop work) | `job` (a hook is a job too), `volume`, `variable`, `kv-entry`, `external-service`, `autopilot-config`, and every kind not in the first column |
+| `object` of a built-in configuration kind, matched by group and name: `norca.io/Tenant`, `norca.io/CertificateIssuer`, `norca.io/Certificate`, `norca.io/NodeProvider`, `norca.io/NodeGroup`, `rigger.norca.io/Registry` | `object` of a record kind (`Release`, `ReleaseRevision`, `Operation`, `CertificateOrder`) or a volume kind of one region (`VolumeSnapshotSchedule`, `CSIVolumeRequest`), refused by name in any group, **even when `allowed_kinds` lists it** |
+| `object` of an operator's own kind **when the origin's `federation` block lists its name** in `allowed_kinds` | `object` of any other kind |
+
+**How `allowed_kinds` matches.** An entry is a bare kind name, such as `DNSRecord`, and allows that name in
+every group. A built-in name in another group, for example `example.io/Tenant`, is an operator's kind: it
+passes only when `allowed_kinds` lists `Tenant`.
 
 Also refused in a package:
 
-- the stack's `secret` and `generate` blocks, and the secrets of a release;
-- a non-empty secret field of an allowed kind, for example the OIDC client secret of an auth method.
-  **Each region sets those itself:** an empty field keeps the live value of the region;
-- the `scheduler-config` fields that stop work in a region: rejecting job registration and pausing the
-  evaluation broker.
+- the stack's `secret` blocks, the secret items of a release, and every generated value: each region
+  keeps its own secrets and would generate its own values;
+- the OIDC client secret of an auth method (`oidc_client_secret`). **Each region sets its secrets itself;**
+- the `scheduler-config` switches that stop work in a region: `reject_job_registration` and
+  `pause_eval_broker`;
+- a module or part of a source, which vendoring should have copied in.
 
 **Why an operator's kind must be listed.** Norca can't tell from an object whether the operator of a kind
 it does not know starts jobs. A kind listed in `allowed_kinds` must have an operator that writes data
-only. The built-in kinds are allowed by default; their changes that stop work wait for a person in each
-region ([deletions that stop work](/docs/federation/applying#deletions-that-stop-work)).
+only.
 
-**Where it is checked.** The check is a function of Rigger over the rendered stack. The servers of every
-region call it when they render the plan and again when they render the apply, and `norca-federation
-publish` calls the same function for each region file to refuse early. **The servers' check is the
-authority:** a package that a modified publisher let through is still refused in every region.
+**Where it is checked.** The check is a function of Rigger over the evaluated stack:
+
+1. `norca-federation publish` calls it once without values and once with each region file, and stops at
+   the first refusal, naming the region.
+2. **The servers of the origin call it again for every region of the federation**, with the region's file
+   (or none) and the origin's `allowed_kinds`, and report the refusals of every region together, each with
+   its region. The stack is evaluated in a process of its own, never in the server's process.
+3. The regions will check it again when they apply a package (planned).
+
+**The servers' check is the authority:** a package that a modified publisher let through is still refused.
 
 ## Format and signature
 
-- **Digest:** the package is digested with the stack digest of Rigger, which covers every file,
-  vendored modules and region files included.
+- **Digest:** the stack digest of Rigger over the vendored stack, which covers every file, the vendored
+  modules and the region files included.
+- **Envelope:** an uncompressed tar with exactly one `stack.tar.gz` (the stack) and the signatures
+  `signatures/0.json`, `1.json` and on, at most 64; no other entry, directory or link.
 - **Signature:** a [cosign-format ECDSA P-256 key](/docs/rigger/publishing#keys-and-signatures) signs the
-  digest, with `module = "federation"` and `version = "<epoch>.<version>"` in the signed payload. A
-  region refuses a package whose signed epoch and version differ from the pointer it acts on, so **an
-  old signed package can't be replayed as a new version.** Several signatures are allowed.
-- **Name:** the object is named by its content, `<epoch>.<version>-<digest>`, and the pointer names it,
-  so two publishers can't overwrite each other's archive.
-- **Size:** at most 8 MiB. The object store splits it into chunks; the `max_payload` of the bus (1 MiB)
-  is unchanged.
+  digest, with `module = "federation"` and `version = "<epoch>.<version>"` in the signed payload. **A
+  signature counts only for the pair it names**, so an old signed package can't be published again as a
+  new version.
+- **Name:** the object is named by its content, `<epoch>.<version>-<digest>`, and the pointer names it.
+- **Size:** at most 8 MiB for the envelope; the body of the publish request at most 12 MiB (the envelope
+  travels as base64). The object store splits it into chunks; the `max_payload` of the bus (1 MiB) is
+  unchanged.
+
+**What the origin checks of the signature.** The publish request carries the public keys of its signers.
+The origin requires at least one signature by one of them over the digest, for the pair being published,
+and records the key IDs (`sha256:` and the SHA-256 of the key) in the history. **Which keys a region trusts
+is the region's own choice**, made in its binding when it applies a package (planned).
 
 ## Publishing a version
 
@@ -113,32 +150,91 @@ sequenceDiagram
     Note over K: the mirrors of every region receive the object and the pointer within seconds
 ```
 
-1. **Vendor and check locally.** `publish` fetches every remote source into the directory, checks the
-   kinds and fields for each region file and refuses early.
-2. **Sign.** The digest of the stack and the pair `(epoch, version)` are signed with the cosign key. The
-   key stays on the publisher's machine: no region and no deployer holds it.
-3. **Send.** The archive goes to `PUT /v1/federation/package` of an origin server, with a token whose
-   `federation` rule is `publish`.
-4. **Check on the servers.** The leader of the origin checks the size, the names, the vendoring and the
-   kinds again. It requires the new `(epoch, version)` to be the current pair plus one version, and
-   serializes publishes, so two publishers racing for the same version can't both win.
-5. **Write.** The object first, then the pointer `current` with the revision check of the KV bucket, then
-   the history entry. A pointer never names an object that was not written.
+### What norca-federation does
+
+1. **Reads the signing key** first, so a wrong password fails before anything else.
+2. **Vendors the stack** in memory. The stack is read from the root of the Git repository that holds the
+   directory, so a local module outside the directory is named as such. The directory is not changed;
+   `-vendor-out <dir>` also writes the vendored stack into a new or empty directory, for review.
+3. **Checks it** without values and with each region file. The program does not know the federation's
+   `allowed_kinds`: give each with `-allowed-kind`.
+4. **Reads the state** of the region it talks to (`NORCA_REGION`). It refuses when that region is not the
+   origin, and when the server reports no next pair.
+5. **Signs** the digest for the next pair `(epoch, version)`, with one key. The key stays on the
+   publisher's machine: no region and no deployer holds it.
+6. **Packs** the stack and the signature into the envelope, at most 8 MiB.
+7. **Sends** it to `PUT /v1/federation/package` with the pair, the digest, the public key and the message,
+   with a token of the origin whose `federation` rule is `publish`.
+
+### What the origin does
+
+The request goes to the Raft leader of the origin, which serializes its publishes and checks, in order:
+
+1. the pair, the digest and the object name, a message of at most 4 KiB, at most 64 public keys;
+2. the envelope, and that its stack loads at the root of its files with the digest of the request;
+3. a signature for the pair by one of the keys given;
+4. the package in **every region of the federation** ([where it is checked](#what-a-package-may-hold));
+5. the pair is **the next pair** ([below](#the-next-pair)), read right before the writes;
+6. that it still leads the region, and that the `federation` block was not changed by a reload meanwhile:
+   the origin, the regions and the allowed kinds the package was checked for.
+
+**Then it writes:** the object first, then the pointer `current` with the revision it read (a concurrent
+publish loses with a conflict), then the history key of the pair. A pointer never names an object that
+was not written. A history key written after the pointer is the last step: when it fails, the version is
+published and the answer carries a warning.
 
 **Where the directory comes from** (a Git checkout, a CI pipeline, an editor) is the operator's choice.
 Git is not on the path from the publish to the regions.
+
+### The answers of a publish
+
+| Code | When | What to do |
+| --- | --- | --- |
+| `200` | Published: the pointer and the warnings | |
+| `400` | Federation not configured, the region is not the origin, an invalid pair or digest, a message over 4 KiB, a package over 8 MiB, an invalid envelope or key, a stack that is not at the root or has another digest, no signature for the pair, a package refused in a region | Fix the package or the request |
+| `403` | The token has no `federation` rule `publish` | Use a token of the origin with `publish` |
+| `409` | The pair is not the next pair; no next pair exists (the version would overflow); another publish wrote the pointer meanwhile; a reload changed the origin, the regions or the allowed kinds during the checks | Publish again: `norca-federation` reads the next pair anew. **Nothing was published** |
+| `413` | The request body is over 12 MiB | Make the package smaller |
+| `503` | The server no longer leads the region, the origin's `fed-config` is still a mirror (a [promotion](/docs/federation/origin#moving-the-origin) is not done), or the bus can't be used now | Publish again later. **Nothing was published** |
+
+> [!NOTE]
+> An object written by a publish whose pointer was then refused stays in the store. It carries the pair
+> the publish tried, so the [pruning](/docs/federation/architecture#retention-and-storage) removes it once
+> ten newer versions exist.
 
 ## The pointer and the history
 
 The KV bucket `fed-config` holds:
 
-- the key **`current`**: the pointer `{epoch, version, digest, object}` of the version every region should
-  apply;
-- the keys **`history.<epoch>.<version>`**: who signed the version, its message and when.
+- the key **`current`**: the pointer `{epoch, version, digest, object}` of the newest version;
+- the keys **`history.<epoch>.<version>`**: who signed the version (the key IDs), its message and when.
 
 **Pointers are ordered by `(epoch, version)` as a pair.** The epoch rises by one when the origin moves
 ([moving the origin](/docs/federation/origin#moving-the-origin)); the version rises by one with every
-publish. A region never applies a pair that is not greater than the last pair it applied.
+publish.
+
+### The next pair
+
+The pair a publish must take is computed by the origin:
+
+- **with a pointer:** its version plus one, in the epoch of the pointer, or in the epoch a promotion
+  recorded when that is higher;
+- **without a pointer:** version 1 of the recorded epoch, or `(1, 1)` when none is recorded;
+- **never at or below the history:** when that pair is not above the highest pair among the history keys,
+  the next pair is that highest pair plus one version. **A pointer that is gone, invalid or lower than the
+  history can't lead a publish below the versions already published.**
+
+When the version to raise is already the highest number, no pair is next: every read reports the zero
+pair with a warning, and every publish is refused with `409`.
+
+### History keys are created once
+
+- A history key is **created, never overwritten:** when an entry exists for the pair already, it is kept
+  and the publish reports it as a warning.
+- A value on a history key that is no valid history entry is not counted, not listed, and replaced by the
+  next publish of that pair (the server logs it).
+- A value on `current` that is no valid pointer is shown as no pointer with a warning, and replaced by the
+  next publish.
 
 **Retention:** every region keeps the 10 newest objects and history keys, and always the object that
 `current` names ([retention](/docs/federation/architecture#retention-and-storage)).
@@ -149,38 +245,128 @@ No token connects to the bus account that carries the packages. The servers expo
 
 | Endpoint | Who | What |
 | --- | --- | --- |
-| `PUT /v1/federation/package` | `federation { policy = "publish" }`, origin only | publishes a version, as above |
-| `GET /v1/federation/current`, `/v1/federation/history` | `read` | the pointer and the history from the region's own bucket |
-| `GET /v1/federation/package/<name>` | `read` | the archive from the region's own store |
-| `GET /v1/federation/capacity` | `read` | the capacity summaries of every region ([advice](/docs/federation/advice)) |
-| `POST /v1/federation/origin/check` | `publish` | the pointer of this region, for `origin check` |
+| `PUT /v1/federation/package` | `federation { policy = "publish" }`, origin only | Publishes a version, as above. Answers `Pointer` and `Warnings` |
+| `GET /v1/federation/current` | `read` | The state of the region's copy: `Region`, `Origin`, `Regions`, `Pointer` (`null` without one), `Next` (the pair the next publish takes), `Mirror` (whether the copy is a mirror), `Warnings` |
+| `GET /v1/federation/history` | `read` | The history entries, newest first: `Pair`, the signer, the message and the time |
+| `GET /v1/federation/package/<name>` | `read` | The envelope, as `application/octet-stream`. `400` for a name that is not `<epoch>.<version>-<digest>`, `404` when the region's store does not hold it |
+| `POST /v1/federation/origin/check` | `publish` | The region, its pointer, whether its copy is a mirror and the warnings, for `origin check` |
+| `GET /v1/federation/capacity` | `read` | Planned, with the [capacity summaries](/docs/federation/advice) |
 
-- **A new ACL policy block:** `federation { policy = "read" | "publish" }`. A management token has
+```json
+{
+  "Region": "us",
+  "Origin": "eu",
+  "Regions": ["eu", "us", "ap"],
+  "Pointer": {"epoch": 1, "version": 3, "digest": "sha256:9f2c…", "object": "1.3-sha256:9f2c…"},
+  "Next": {"epoch": 1, "version": 4},
+  "Mirror": true,
+  "Warnings": []
+}
+```
+
+**Reading from any region.** The reads are answered by the server the request reaches, from **its own
+region's copy**: the sources in the origin, the mirrors elsewhere. A region whose stream does not exist yet
+answers no pointer, the next pair `(1, 1)` and a warning. A request for another region (`?region=`) is
+forwarded there, but **a token is valid only in the region that made it** when every region has its own
+ACLs: read a region with a token of that region.
+
+**Other answers:** `400` on a server without the `federation` block (`federation is not configured`), `503`
+when the bus or its federation streams can't be used now.
+
+**The ACL rule.** A policy grants the federation with an operator-level block, not scoped to a namespace:
+
+```hcl
+federation {
+  policy = "read"   # or "publish", "deny"
+}
+```
+
+- `read` reads the pointer, the history and the packages, and the `Federation` event topic;
+- `publish` includes `read`, and publishes and runs the origin check;
+- `deny` wins over the others when several policies of a token name the block; a management token has
   `publish`.
-- **A new event topic `Federation`:** the leader of each region follows its `fed-config` and emits
-  `FederationPointerChanged` with the pointer when `current` changes, and `FederationOriginPromoted`
-  when its region becomes the origin. A token with `federation { policy = "read" }` reads it from the
-  [event stream](/docs/features/event-stream).
+
+**The event topic `Federation`.** The leader of each region watches its own copy of `fed-config` and
+emits on the [event stream](/docs/features/event-stream):
+
+| Type | Key | When |
+| --- | --- | --- |
+| `FederationPointerChanged` | The object of the pointer | The pointer changed: a publish, or a promotion that wrote it with a new epoch |
+| `FederationOriginPromoted` | The region | The region became the origin: the epoch it recorded and the pointer it wrote |
+
+The payload holds `Region`, `Epoch` and `Pointer`. The events are in no namespace; subscribing takes a
+token whose `federation` rule is `read` or `publish`.
 
 ## The commands of norca-federation
 
+`norca-federation` is a program of the [deployer](/docs/deployer): `make build` in its repository writes
+`bin/norca-federation` beside `bin/norca-deployer`, as does
+`go build -o bin/norca-federation ./cmd/norca-federation`.
+
 ```text
-norca-federation publish <dir> -key <cosign key> [-message <text>]
+norca-federation publish <dir> -key <file> [-message <text>] [-allowed-kind <k>]... [-vendor-out <dir>]
 norca-federation status [-region <r>]
 norca-federation history
-norca-federation origin check -to <region>
-norca-federation place <job file> [-not-region <r>] [-label <k=v>] [-write <region> -out <file>]
-norca-federation propose -out <dir>
+norca-federation origin check -to <r> -region-token <r>=<file>...
+norca-federation version
 ```
 
 | Command | What it does |
 | --- | --- |
-| `publish` | Vendors, checks, signs and publishes a directory as the next version, at the origin |
-| `status` | The pointer of a region. With `-region r`, the binding status of region `r`, read with a token of that region: one region at a time, nothing kept |
-| `history` | The history entries: version, signer, message, time |
-| `origin check -to <r>` | Prints the pointer of every mirror it can reach and warns when `<r>` is not the most advanced ([moving the origin](/docs/federation/origin#moving-the-origin)) |
-| `place` | Ranks the regions where a job fits, and with `-write` writes the job's variant for one region ([advice](/docs/federation/advice#placing-a-job)) |
-| `propose` | Writes changed region files from the capacity of the regions, for a person to review and publish ([advice](/docs/federation/advice#proposals)) |
+| `publish` | Vendors, checks, signs and publishes the stack directory as the next version, at the origin. `-key` is the encrypted private signing key; `-message` goes into the history entry; `-allowed-kind` (repeatable) gives the federation's `allowed_kinds` to the local check; `-vendor-out` also writes the vendored stack for review |
+| `status` | The state of the federation as one region holds it. `-region r` asks region `r` with the token in use |
+| `history` | The published versions, newest first |
+| `origin check -to <r>` | Asks every region it has a token file for (`-region-token <region>=<file>`, repeatable, at least that of `-to`) for its pointer, and warns when `<r>` is not the most advanced ([moving the origin](/docs/federation/origin#moving-the-origin)) |
+| `version` | The version of the program |
 
-`norca-federation` **distributes configuration and gives advice only.** It submits no job, applies no
-package into a region, and reads no job, deployment or allocation.
+**The environment:**
+
+- the Norca API as the `norca` command reads it: `NORCA_ADDR`, `NORCA_TOKEN`, `NORCA_REGION` and the TLS
+  variables. **Every command needs a token of the region it asks;**
+- `NORCA_FEDERATION_KEY_PASSWORD`: the password of the signing key (empty: the key has none);
+- `RIGGER_CACHE_DIR` (default: `rigger` in the user's cache directory) and `RIGGER_GLOBAL_REGISTRY`, as for
+  the `rigger` command. A Git repository over SSH is read with the keys of the SSH agent, any other
+  anonymously.
+
+**Exit codes:** `0` done, `1` failed (or `origin check` warned), `2` a command line that is not one.
+
+### Output
+
+`publish` prints the pointer it wrote; the warnings of the servers go to standard error as `warning: ...`:
+
+```text
+Published 1.4
+  digest sha256:9f2c…
+  object 1.4-sha256:9f2c…
+```
+
+`status` prints the region and its role (`origin`, or `mirror` for a copy that is a mirror), the regions
+(sorted), the pointer or `none`, the next pair or `none`, and one `warning:` line per warning of the
+server:
+
+```text
+Region:  us (mirror)
+Origin:  eu
+Regions: ap, eu, us
+Pointer: 1.4
+  digest sha256:9f2c…
+  object 1.4-sha256:9f2c…
+Next:    1.5
+```
+
+`history` prints one line per version: the pair, the time (UTC), the signers and the message, or `no
+versions published`:
+
+```text
+1.4  2026-12-12T10:15:02Z  sha256:3b1e…  raise the quota of team
+1.3  2026-12-11T16:40:51Z  sha256:3b1e…  first package
+```
+
+`origin check` prints one line per region in name order: `<region>: <epoch>.<version> origin|mirror`,
+`<region>: no pointer origin|mirror`, or `<region>: error: <error>` for a region that is down or refused
+its token; the warnings of a region follow its line as `warning: <region>: ...`. See
+[moving the origin](/docs/federation/origin#moving-the-origin) for its warnings.
+
+`norca-federation` **distributes configuration only.** It submits no job, applies no package in a region,
+and reads no job, deployment or allocation. The advice commands `place` and `propose` are planned
+([advice](/docs/federation/advice)).
