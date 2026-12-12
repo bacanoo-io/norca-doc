@@ -136,13 +136,13 @@ sequenceDiagram
     participant O as fed-packages (object store)
     participant K as fed-config (KV bucket)
     Op->>F: publish #lt;dir#gt; -key #lt;cosign key#gt; -message "..."
-    F->>F: vendor the remote sources into the directory
+    F->>F: vendor the remote sources in memory
     F->>F: check the kinds and fields for every region file
     F->>F: digest the stack, sign {federation, epoch.version}
     F->>S: PUT /v1/federation/package (a publish token)
     S->>S: check size, names, vendoring, kinds and fields
     S->>K: read the pointer current
-    Note over S,K: the new pair must be the current one plus one version
+    Note over S,K: the new pair must be the next one: the current plus one version, never below the history
     S->>O: write the object #lt;epoch#gt;.#lt;version#gt;-#lt;digest#gt;
     S->>K: write current = {epoch, version, digest, object}, with the revision check
     S->>K: write history.#lt;epoch#gt;.#lt;version#gt; (signer, message, time)
