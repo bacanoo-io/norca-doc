@@ -61,7 +61,9 @@ norca-federation status -region us       # region us, with a token of us
 norca-federation history                 # the versions, newest first
 ```
 
-- **`Region: us (mirror)`** is a region that follows the origin; the origin shows `(origin)`. A region
+- **`Region: us (mirror)`** is a region whose copy is a mirror of the origin. Any other copy shows
+  `(origin)`: the origin's, but also that of a region whose stream does not exist yet, and that of an
+  old origin that still keeps its sources after a move. A region
   whose stream is still a mirror while its block names it the origin has not finished its
   [promotion](/docs/federation/origin#moving-the-origin).
 - **`Pointer`** is the version the region holds, `none` before the first publish. A region whose pointer

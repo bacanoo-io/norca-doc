@@ -105,10 +105,10 @@ federation:
 **What `validate` and `apply` check:**
 
 - in each plan: `regions` holds the `origin` and the own region; TLS and ACLs are on;
-  `security.pki.spiffe.trust_domain` is written out; a plan with `join` names its CA with
-  `security.pki.ca_cert_path` and `ca_key_path` (it must not generate a CA of its own, which the other
-  regions would not trust); `security.verify_server_hostname` defaults to `true`, and a written `false`
-  only warns;
+  `security.pki.spiffe.trust_domain` is written out; every plan, the origin's too, names the shared CA
+  certificate with `security.pki.ca_cert_path` (a region must not generate a CA of its own, which the
+  other regions would not trust); `security.verify_server_hostname` defaults to `true`, and a written
+  `false` only warns;
 - **across the plans of the directory** that set `federation.origin`: they must agree on the `origin`, the
   set of `regions`, the `trust_domain` and the content of the CA certificate, and **no two may keep their
   management tokens in one file**. The error names the plan files. A region of `regions` without a plan in

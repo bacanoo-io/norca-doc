@@ -57,11 +57,11 @@ sequenceDiagram
     US->>US: promote OBJ_fed-packages (mirror to source)
     US->>US: promote KV_fed-config, record epoch = e+1
     US->>US: rewrite current = {e+1, v, digest, object}
-    US->>US: write epoch e+1 into FED_CAPACITY_us metadata
+    US->>US: write epoch e+1 and version v into FED_CAPACITY_us metadata
     AP->>US: dial the new hub, recreate the mirrors of us
     loop every pass
         EU->>US: STREAM.INFO FED_CAPACITY_us
-        alt epoch in FED_CAPACITY_us greater than eu's own pointer epoch
+        alt epoch greater than eu's own and version not lower than eu's own
             EU->>EU: discard the old sources, mirror us
         else not yet, or us not reachable
             EU->>EU: keep the sources, log an error
@@ -83,7 +83,9 @@ A publish that reaches the new origin before its leader finished the promotion i
 
 ### Checking the region first
 
-`origin check` asks every region it has a token for, because a token is valid only in its own region:
+`origin check` asks every region it has a token for, because a token is valid only in its own region.
+**Each `-region-token` file is read as plain text:** the deployer's token files are encrypted when it
+has a master key, and then each region's token has to be put into a file of its own first.
 
 ```shell
 norca-federation origin check -to us \
