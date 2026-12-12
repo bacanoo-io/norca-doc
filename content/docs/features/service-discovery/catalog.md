@@ -59,7 +59,7 @@ passed (flapping protection). The leader counts the written changes in the metri
 `norca.server.service_registration.health_updates` and the held-back ones in
 `norca.server.service_registration.health_updates_deferred`, both labelled with the region.
 
-**Who filters.** Health filtering is opt-in where the Nomad API 1.6.5 behaviour must stay compatible,
+**Who filters.** Health filtering is opt-in on the interfaces that kept their Nomad 1.6.5 behaviour,
 and always on where Norca adds the interface:
 
 | Consumer | Returns |

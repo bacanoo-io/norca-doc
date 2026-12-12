@@ -52,7 +52,7 @@ $ sudo norca agent -dev
              Log Level: INFO
                 Region: global (DC: dc1)
                 Server: true
-               Version: 0.3.0 (Nomad API 1.6.5 compatible)
+               Version: 0.3.0
 
 ==> Norca agent started! Log data will stream in below:
 

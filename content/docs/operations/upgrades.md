@@ -12,29 +12,30 @@ is specific to Norca.
 
 ## Two versions
 
-Every Norca binary carries two versions:
+Every Norca binary carries two versions; `norca version` prints the Norca
+version:
 
 ```shell
 $ norca version
-Norca v0.3.0 (Nomad API 1.6.5 compatible)
+Norca v0.3.0
 ```
 
 | Version | Value | Used for |
 | --- | --- | --- |
 | Norca version | `0.3.0` | The product version. The Norca features gate on it. |
-| Compatibility version | `1.6.5` | The HTTP API and the protocols. Nomad's own feature gates, Autopilot and external API clients compare against it. |
+| Nomad base version | `1.6.5` | The version of the Nomad code base Norca derives from. The feature gates inherited from that code and Autopilot compare against it. It is not a compatibility promise. |
 
-The servers gossip both: the Serf tag `build` keeps the compatibility version,
+The servers gossip both: the Serf tag `build` keeps the Nomad base version,
 and the tag `norca_vsn` carries the Norca version. `norca server members`
-shows the compatibility version in its `Build` column; `-verbose` lists the
+shows the Nomad base version in its `Build` column; `-verbose` lists the
 tags, `norca_vsn` among them:
 
 ```shell
 norca server members -verbose
 ```
 
-See [Compatibility](/docs/introduction/compatibility) for what stays
-compatible with Nomad v1.6.5.
+See [Compatibility](/docs/introduction/compatibility) for how Norca relates to
+Nomad v1.6.5.
 
 ## Version gate of the Norca features
 
@@ -113,6 +114,7 @@ page of the UI. See [Web UI](/docs/features/web-ui).
 
 ## The `nomad` alias
 
-Scripts that call `nomad` keep working with a copy of the binary, or a
-symlink to it, named `nomad`. The CLI reads `NORCA_*` environment variables; see
+A copy of the binary, or a symlink to it, named `nomad` behaves exactly like
+`norca`. Norca's commands and flags are its own, so scripts written for the
+Nomad CLI may need changes. The CLI reads `NORCA_*` environment variables; see
 [Compatibility](/docs/introduction/compatibility#environment-variables-of-the-cli).

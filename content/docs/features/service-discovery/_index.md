@@ -56,8 +56,8 @@ flowchart LR
 ```
 
 Solid arrows are native integrations; dashed arrows are tools that only know Consul and read the
-Consul-compatible API instead of a Consul agent. **A tool that supports Norca's native API (the Nomad API
-1.6.5 compatible `/v1/service` endpoints) should use it**; the Consul-compatible API is for those that
+Consul-compatible API instead of a Consul agent. **A tool that supports Norca's native API (the `/v1/service`
+endpoints, whose shape comes from the Nomad 1.6.5 API) should use it**; the Consul-compatible API is for those that
 don't.
 
 On top of the tiers:

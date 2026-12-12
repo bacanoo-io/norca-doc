@@ -8,7 +8,7 @@ description: "An HTTP API on every client that serves the native catalog in the 
 
 Many tools discover services only through Consul's HTTP API: Traefik's `consulcatalog` provider,
 Prometheus `consul_sd_configs`, consul-template's service functions, and frameworks that register
-themselves at the local Consul agent. Some have a native integration with the Nomad API, but not all,
+themselves at the local Consul agent. Some also have a Nomad integration, but not all,
 and not every installation can switch.
 
 A Norca client can serve a small part of Consul's documented HTTP API on top of the native catalog: the

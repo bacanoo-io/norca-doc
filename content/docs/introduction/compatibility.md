@@ -1,31 +1,31 @@
 ---
 title: Compatibility
-description: How Norca stays compatible with the Nomad 1.6.5 HTTP API, CLI environment, workloads and tools.
+description: How Norca relates to Nomad 1.6.5, its HTTP API, CLI environment, workloads and tools.
 weight: 2
 ---
 
-Norca is **not a drop-in replacement** for Nomad. It keeps the HTTP API of Nomad v1.6.5, so existing API
-clients and tools built against that API keep working against it, and its new API features are additive:
-new endpoints, new blocks and new commands. Names around the API are Norca's own, for example the
+Norca is **not a drop-in replacement** for Nomad. It started from the Nomad v1.6.5 source code, and
+**its HTTP API is Norca's own**: it grew out of the Nomad 1.6.5 API and many endpoints keep that shape,
+but Norca has extended and changed it. Names around the API are Norca's own too, for example the
 `NORCA_*` environment variables, the `.norca.hcl` job file suffix and the `.norca` DNS and TLS domain.
 
 ## Versions
 
-Norca has its own product version; the Nomad version it is compatible with is kept as the compatibility
-version:
+Norca has its own product version, and `norca version` prints it:
 
 ```shell
 $ norca version
-Norca v0.1.0 (Nomad API 1.6.5 compatible)
+Norca v0.3.0
 ```
 
 | Version | Value | Used for |
 | --- | --- | --- |
-| Norca version | `0.1.0` | The product version; gates the Norca features |
-| Compatibility version | `1.6.5` | The HTTP API and the protocols; Nomad's own feature gates and external API clients compare against it |
+| Norca version | `0.3.0` | The product version; gates the Norca features |
+| Nomad base version | `1.6.5` | The version of the Nomad code base Norca derives from; the feature gates inherited from that code compare against it. It is **not a compatibility promise** |
 
-Norca's HTTP clients identify themselves with the User-Agent
-`Norca/<version> (Nomad API <version>; <go version>)`, for example `Norca/0.1.0 (Nomad API 1.6.5; go1.27.3)`.
+The agent reports both in [`/v1/agent/self`](/docs/api/agent) as `norca_version` and `nomad_version`.
+Norca's HTTP clients identify themselves with the User-Agent `Norca/<version> (<go version>)`, for
+example `Norca/0.3.0 (go1.27.5)`.
 
 
 ## Version gate of the Norca features
@@ -36,20 +36,25 @@ the gate, so **the new features stay off until every server of the region suppor
 
 ## HTTP API
 
-The HTTP API is the Nomad 1.6.5 API: the same paths, request and response bodies, blocking queries,
-the `X-Nomad-Token` header and the `X-Nomad-Index` response headers. Clients written for it, such as the
-Go `api` package of Nomad 1.6.5, Terraform providers or CI integrations, work unchanged. The Norca
-features add endpoints under `/v1/`; see the [HTTP API](/docs/api) section. With ACLs enabled, two
-access checks are stricter than in Nomad v1.6.5; see
-[Security differences from Nomad v1.6.5](/docs/security/nomad-differences).
+Norca's HTTP API grew out of the Nomad 1.6.5 API, and many endpoints keep that shape: the paths under
+`/v1/`, blocking queries, the `X-Nomad-Token` request header and the `X-Nomad-Index` response header.
+It is Norca's own API, extended and changed: the Norca features add endpoints and fields, and some
+behaviour differs (see the [HTTP API](/docs/api) section). With ACLs enabled, two access checks are
+stricter than in Nomad v1.6.5; see [Security differences from Nomad v1.6.5](/docs/security/nomad-differences).
+
+> [!NOTE]
+> **Clients written for the Nomad API are not tested with Norca.** They may work for endpoints that
+> kept their shape. The Go client of Norca is its own `api` package; see
+> [Libraries and SDKs](/docs/api/libraries-and-sdks).
 
 ## The `norca` binary and the `nomad` alias
 
 Norca is one binary, `norca`, for the agent and the CLI. Help and usage texts always say `norca`.
 
 A copy of the binary, or a symlink to it, named `nomad` (`nomad.exe` on Windows) behaves exactly like
-`norca`: the same commands, the same output and no extra text, so existing scripts keep working. **The
-alias is not shipped or installed by default**; create it yourself if you need it:
+`norca`: the same commands, the same output and no extra text, because the CLI does not look at the name
+it was started under. Norca's commands and flags are its own, so scripts written for the Nomad CLI may
+need changes. **The alias is not shipped or installed by default**; create it yourself if you need it:
 
 ```shell
 ln -s "$(command -v norca)" /usr/local/bin/nomad
@@ -84,9 +89,9 @@ evaluate), and `RIGGER_GIT_*` and `RIGGER_OCI_*` (the credentials of git and OCI
 
 ## Names that stay Nomad
 
-Names that are part of the compatibility surface are unchanged:
+Some names inherited from the Nomad code base are unchanged:
 
-- the `X-Nomad-Token` HTTP header,
+- the `X-Nomad-Token` request header and the `X-Nomad-Index` response header,
 - the service provider `provider = "nomad"`,
 - the agent's configuration keys and Raft/Serf names.
 
@@ -95,8 +100,9 @@ The agent's metric names start with `norca.` (see the
 
 ## Workloads and drivers
 
-The task drivers of Nomad 1.6.5 (Docker, Podman via
-its plugin, exec, raw_exec, Java, QEMU) and external driver and device plugins built against the 1.6.5
-plugin API keep working. Norca adds the [`exec2`](/docs/drivers/exec2/) driver (Landlock, cgroups v2,
-anonymous users) on Linux. The Consul and Vault integrations of Nomad 1.6.5 are still available; Norca adds
-[alternatives that need neither](/docs/features/service-discovery).
+The task drivers inherited from Nomad 1.6.5 (Docker, exec, raw_exec, Java, QEMU) are built into the
+agent. External driver and device plugins built against the Nomad 1.6.5 plugin packages, such as the
+Podman driver, pass the plugin handshake: the agent starts every plugin with the handshake cookie
+under their key too. Norca adds the [`exec2`](/docs/drivers/exec2/) driver (Landlock, cgroups v2,
+anonymous users) on Linux. The Consul and Vault integrations of Nomad 1.6.5 are still available; Norca
+adds [alternatives that need neither](/docs/features/service-discovery).

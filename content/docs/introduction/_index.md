@@ -14,9 +14,10 @@ IBM and is not affiliated with them.
 
 ## What Norca adds
 
-The core of Nomad v1.6.5 is there unchanged in behaviour: jobs, task groups and tasks, the service,
-batch, system and sysbatch schedulers, task drivers, node pools, namespaces, ACLs, Variables, workload
-identities, CSI and host volumes, federation of regions and the HTTP API. On top of that Norca adds:
+The core of Nomad v1.6.5 is there: jobs, task groups and tasks, the service, batch, system and sysbatch
+schedulers, task drivers, node pools, namespaces, ACLs, Variables, workload identities, CSI and host
+volumes and federation of regions. The HTTP API grew out of the Nomad 1.6.5 API and is Norca's own,
+extended and changed. On top of that Norca adds:
 
 | Area | Norca features |
 | --- | --- |
@@ -52,14 +53,14 @@ flowchart TB
     end
     servers <-->|"RPC"| clients
   end
-  cli["norca CLI, web UI, API clients"] -->|"HTTP API (Nomad API 1.6.5 compatible)"| servers
+  cli["norca CLI, web UI, API clients"] -->|"HTTP API"| servers
   region <-->|"federation"| other["Other regions"]
 ```
 
 ## Where to go next
 
 {{< cards >}}
-  {{< card link="/docs/introduction/compatibility" title="Compatibility" icon="switch-horizontal" subtitle="Nomad API 1.6.5 compatibility, environment variables, the nomad alias." >}}
+  {{< card link="/docs/introduction/compatibility" title="Compatibility" icon="switch-horizontal" subtitle="The HTTP API and Nomad 1.6.5, environment variables, the nomad alias." >}}
   {{< card link="/docs/introduction/license" title="Licence and attribution" icon="scale" subtitle="MPL 2.0, the starting code, what must not enter the project." >}}
   {{< card link="/docs/introduction/trademarks" title="Trademarks" icon="information-circle" subtitle="Names and logos of other projects." >}}
   {{< card link="/docs/getting-started" title="Getting started" icon="play" subtitle="Build the binary and run your first job." >}}
