@@ -26,6 +26,7 @@ IBM and is not affiliated with them.
   {{< card link="commands" title="Commands (CLI)" icon="terminal" subtitle="The `norca` command line." >}}
   {{< card link="api" title="HTTP API" icon="code" subtitle="The Nomad 1.6.5 compatible HTTP API and the Norca endpoints." >}}
   {{< card link="deployer" title="Deployer" icon="cloud-upload" subtitle="Install and maintain clusters from a declarative plan: servers and clients over SSH, rolling restarts, TLS, ACLs, packages, Rigger stacks, secrets." >}}
+  {{< card link="federation" title="Federation" icon="globe-alt" subtitle="Regions that share one platform configuration over the system bus: the leaf node tree, the origin, the boundaries, packages, the deployer and Rigger." >}}
   {{< card link="operations" title="Operations" icon="server" subtitle="Backups, seal and unseal, upgrades, monitoring." >}}
   {{< card link="design" title="Design" icon="pencil" subtitle="The design documents of the Norca features, with their status." >}}
 {{< /cards >}}

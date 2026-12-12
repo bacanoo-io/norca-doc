@@ -1,0 +1,123 @@
+---
+title: "Operating a federation"
+linkTitle: "Operations"
+weight: 9
+description: "Running a federation: the links and streams in norca operator bus status, the health checks of the mirrors, durables and storage with their remedies, the log messages, adding and removing a region, traffic between regions, and troubleshooting."
+---
+
+## Looking at the links and streams
+
+```shell
+norca operator bus status                 # the server you talk to
+norca operator bus status -server eu-2    # another server of the region
+norca operator bus status -json
+```
+
+The status is **local to the server** it is asked from (`GET /v1/operator/bus`, an `operator:read` token):
+
+| Part | What to look at |
+| --- | --- |
+| `JetStream Domain` | `fed-<region>` on every server |
+| `Leaf Node Port` | `4652` (or the configured port) on every server with the `federation` block |
+| **Federation Links** | Columns `Region`, `Server`, `Address`, `Direction`, `RTT`. On a spoke's server: one `out` link to an origin server. On an origin server: the `in` links of the spokes' servers. `No federation links` when there are none |
+| **Streams** | The column `Account` is `FEDERATION` for the federation streams: `OBJ_fed-packages`, `KV_fed-config`, `FED_CAPACITY_<r>`, `FED_REGISTRY_<r>` |
+| `Connections`, `Leaf nodes` | Counts the leaf readers of change data capture only, not the federation links |
+
+In the JSON form the links are `FederationLinks[]` with `Region`, `Server`, `Address`, `Outgoing` and `RTT`.
+`Region` is the origin for an outgoing link and the region of the certificate for an incoming one; it can be
+empty for a moment while a link is being set up.
+
+## Health checks
+
+The Raft leader of each region checks the federation streams on every pass (30 seconds) and **logs each
+change of state once**: a warning when something goes wrong, an info message when it is healthy again.
+
+| Message | When | What to do |
+| --- | --- | --- |
+| `federation: the mirror reports an error` | NATS reports an error on a mirror | Check the link and the source region (`remedy` in the log). The leader resets the mirror's durable once per pass |
+| `federation: the mirror makes no progress` | The mirror lags and its last sequence has not moved for 3 passes | Check the link and the source region. When the account storage is near its limit, the remedy says `raise bus.federation_max_bytes`: a full account shows only as a stall |
+| `federation: the durable of a region makes no progress` | In the source region: messages are pending for a region and the ack floor has not moved for 3 passes | Check the region named in the log, its link and its mirror's errors. The durable is kept; it is removed only when that region leaves the list |
+| `federation: the account FEDERATION stores more than its limit; NATS does not hold the mirrors of a clustered region to it` | The account stores more than `bus.federation_max_bytes` | Raise `bus.federation_max_bytes`, or find the mirror that grows |
+| `federation: the mirror lacks messages its source holds, rebuilding it from the first sequence` | A caught-up mirror lacks messages its source holds, twice in a row | Nothing: the mirror is rebuilt. Look for the cause when it repeats |
+| `federation: the mirror lacks messages its source holds; it was rebuilt within the heal interval, so it is kept as it is` | The same within 10 minutes of the last rebuild | Wait for `next_rebuild_after`; look at the link |
+| `federation: the mirror is healthy again`, `... makes progress again`, `... is within its limit again` | The state is back to `ok` | |
+
+The fields of the warnings: `stream`, `state` (`ok`, `error:<code>`, `stalled`, `stuck`), `lag`, `last_seq`,
+`account_store`, `account_max_store`, `remedy`, and for a durable `consumer`, `region`, `pending`,
+`ack_floor`.
+
+> [!NOTE]
+> The federation has no metrics and emits no events of its own yet. The `Federation` event topic is
+> planned with the [packages](/docs/federation/packages#server-endpoints-and-acl). Watch the log messages
+> above.
+
+## Other log messages
+
+| Level | Message | Meaning |
+| --- | --- | --- |
+| Info | `federation remote set` (`origin`, `urls`) | A spoke's server dials the origin at these addresses |
+| Info | `federation regions set; the clients of the bus reconnect` | The region list changed; every bus client reconnects once |
+| Info | `federation: mirror created`, `federation: created the durable of a region` | The leader made a mirror or a durable |
+| Info | `federation: deleted the mirror of a region no longer in the list`, `... the durable of a region no longer in the list` | A region was removed from `regions` |
+| Info | `federation: promoted the mirror to the source of the origin`, `... wrote the pointer with the epoch of the promotion`, `... the promotion of the origin is done` | The steps of an [origin move](/docs/federation/origin#moving-the-origin) |
+| Info | `federation: pruned old package versions` | The [pruning](/docs/federation/architecture#retention-and-storage) removed old objects and history keys |
+| Warn | `bus federation link refused` (`remote`, `error`) | A leaf link was refused; the error says why. Logged at most once a minute per remote host |
+| Warn | `federation: the stream is a source where a mirror belongs, leaving it` | A region holds a source where the configuration expects a mirror, for example after the block changed by hand. The leader does not delete it |
+| Warn | `the federation block applies only after a restart` | The block was added or removed by a reload |
+| Error | `federation: the new origin has not promoted the config above the epoch of this region, keeping the sources of the old origin` | The old origin waits for the new one ([the old origin waits](/docs/federation/origin#the-old-origin-waits-for-the-new-one)) |
+| Error | `federation: setting the leaf remote of the bus failed` | The remote could not be set; the loop retries every 30 seconds |
+| Error | `reloading the federation configuration failed` | A reload could not apply the block to the bus |
+| Warn | `system bus: an operation failed, retrying` (`keeping the federation streams`, `pruning the federation packages`) | A pass of the leader failed; it retries with a back-off from 1 to 30 seconds |
+
+## Adding and removing a region
+
+**Adding region `sa`:**
+
+1. Issue the certificates of `sa` from the federation's CA (`server.sa.norca`).
+2. Add `"sa"` to `regions` in the block of **every server of every region**, and reload. Each reload makes
+   the bus clients of that server reconnect once.
+3. Start `sa` with the same block. Its servers dial the origin; the origin creates the durables
+   `FEDM_<origin>_sa`, and every region mirrors `FED_CAPACITY_sa` and `FED_REGISTRY_sa`.
+4. Open the leaf port of the origin to the servers of `sa`.
+
+**Removing region `sa`:** remove it from `regions` everywhere and reload. The other regions delete their
+mirrors of `sa` and the durables `FEDM_<r>_sa`. A region that is only down keeps all of these, so removal
+from the list is the only way they are deleted.
+
+> [!IMPORTANT]
+> **A region in some lists but not in others** is refused by the servers that do not list it: their
+> certificate check takes only regions of their own list. Change the list in every region in the same
+> maintenance window.
+
+## Traffic between regions
+
+A federation shares configuration; **it moves no traffic.** For services across regions:
+
+- **Between services:** an upstream in another region is reached through that region's
+  [mTLS gateway](/docs/features/native-mtls/sidecar-and-gateway). Each region keeps its own workload CA;
+  the servers exchange the public roots over RPC, so certificates of other regions are trusted. A private
+  CA key never travels. A federation with one trust domain sets `mtls.trust_domain` the same in every
+  region.
+- **Planned:** an upstream may name several regions in a written order, and the sidecar uses the first
+  whose gateway accepts connections.
+- **From outside, planned:** each region keeps its own record of a shared DNS name in a weighted or
+  multi-value set of the DNS provider, with the provider's health check taking a region out of the
+  answers ([DNS records](/docs/features/dns-records)).
+
+## Troubleshooting
+
+| Symptom | Likely cause | What to do |
+| --- | --- | --- |
+| The agent does not start: `federation needs tls.rpc ...` | `tls { rpc = true }` is missing | Turn on the RPC TLS with a server certificate |
+| The agent does not start: `federation needs acl.enabled ...` | ACLs are off | Turn on ACLs |
+| The agent does not start: `server.federation needs the system bus ...` | `server.bus { enabled = false }` | Turn the bus on |
+| `federation.regions: ... both join to ...` | Two region pairs make the same durable name (`a_b` + `c`, `a` + `b_c`) | Rename a region |
+| `No federation links` on a spoke | The origin is not reachable on the leaf port, Serf does not know the origin's servers, or the link is refused | Check the firewall to port `4652` of the origin; check `norca server members` for the origin's servers; set `origin_servers`; look for `bus federation link refused` on the origin |
+| `bus federation link refused: ... no certificate` | The dialing server has no certificate | Give every server its certificate (RPC TLS) |
+| `... the certificate names no region of the federation other than <own>` | The spoke's region is missing from the origin's `regions`, or the certificate names the origin's own region | Align `regions` in every region; check the certificate's names |
+| `... names more than one region of the federation` | A certificate with names of several regions | Issue one certificate per region |
+| `a leaf node needs a token (a change data capture reader); a federation link needs the federation block, which this server has not` | A spoke dials a server without the block | Add the block to every server of the origin |
+| A CDC leaf reader is refused with `... the leaf listener runs only for the federation` | The listener runs only because of the federation | Set `bus { leafnodes { enabled = true } }` for change data capture |
+| `the mirror makes no progress` with the remedy `raise bus.federation_max_bytes` | The account is full | Raise `bus.federation_max_bytes` (a restart), or find the stream that grows |
+| An old origin keeps its sources after a move | The new origin has not promoted yet, is unreachable, or was mistyped | Check the block in the new origin; check its leader's log for the promotion; fix the `origin` if it is wrong |
+| After a single server became clustered: `carrying the FEDERATION streams of the standalone bus over failed, retrying` | The snapshot or restore fails | See [a single-server region becomes clustered](/docs/federation/origin#a-single-server-region-becomes-clustered) |
