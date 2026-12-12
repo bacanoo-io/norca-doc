@@ -177,7 +177,7 @@ See [Networking and tuning](/docs/deployer/networking-and-tuning#firewall) for t
 | `pki.distrusted_ca_files` | | PEM files of CA certificates the servers no longer trust (a node CA whose key was lost); see [security](/docs/deployer/security#shutting-out-a-node-ca) |
 | `acl.enabled` | `false` | Enable ACLs |
 | `acl.auto_bootstrap` | `false` | Bootstrap once and store the token |
-| `acl.management_token_output` | `.norca-deployer/management-token` | Token file |
+| `acl.management_token_output` | `.norca-deployer/management-token` (regional mode: `.norca-deployer/management-token-<region>`) | Token file; in the [regional mode](/docs/deployer/multi-region#regional-mode) each region needs a file of its own |
 | `acl.policies[]` | | `name`, `description`, `rules` (the policy; a block in HCL) or `rules_file`, `job` (`namespace`, `job_id`, `group`, `task`); see [ACL policies](/docs/deployer/secrets-and-policies#acl-policies) |
 | `auto_generate_certificates` | | Reserved; certificates are always generated when TLS is on |
 
@@ -253,9 +253,17 @@ bus:
 
 | Key | Description |
 | --- | --- |
-| `authoritative_region` | Region that owns the ACLs (required) |
+| `authoritative_region` | Region that owns the ACLs (required unless `origin` is set; with `origin`, empty or the own region) |
 | `join` | Servers of other regions: `host` or `host:serf_port` |
 | `replication_token_file` | Management token of the authoritative region; required in a replica region with ACLs, refused in the authoritative region (its servers get its own management token as `acl.replication_token`) |
+| `origin` | Region that publishes the configuration package. **Setting it turns the regional mode on**: every region is its own cluster and the other regions mirror the origin |
+| `regions` | Every region of the federation, the origin and this region included, without repeats. All plans of a directory list the same set |
+| `labels` | Labels of this region (a map of strings) |
+| `weight` | Weight of this region, 0 or more |
+| `allowed_kinds` | Object kinds, beyond the built-in ones, that the package may carry into this region; a built-in kind counts only in its own group, so a built-in kind name in another group (for example `example.io/Tenant`) must be listed here too, by its bare name (`Tenant`): an entry is a kind name and allows that name in every group |
+| `cidrs` | Networks of the other regions (CIDRs or addresses). They may reach Serf WAN (`ports.serf`), RPC (`ports.rpc`) and the bus leaf port (`ports.bus_leafnode`) of the servers, and nothing else; `cluster_cidrs` stays as it is. Empty with `tuning.apply_firewall_rules`: `validate` warns, because a firewall that denies by default then keeps the regions apart |
+
+The regional mode needs, in every plan: `security.tls_enabled`, `security.acl.enabled` and `security.pki.spiffe.trust_domain` written out (not derived from `metadata.name`), the same in every region. **`security.verify_server_hostname` defaults to `true` in this mode**; a written `false` is accepted with a warning. A plan with `join` also needs `security.pki.ca_cert_path` and `ca_key_path`: without them the region would generate a CA of its own, which the other regions do not trust.
 
 See [Multi-region](/docs/deployer/multi-region).
 

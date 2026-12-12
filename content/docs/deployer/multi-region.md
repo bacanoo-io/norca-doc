@@ -68,3 +68,68 @@ federation:
 2. Apply the replica regions. They start as new clusters and join the authoritative region.
 
 Check the result with `norca operator api /v1/regions` on any server: it lists every region.
+
+## Regional mode
+
+In the regional mode **every region is its own cluster**: one region, the **origin**, publishes the configuration package, and the other regions mirror it. Regions do not replicate ACLs, so there is no authoritative region and no replication token. Setting `federation.origin` turns the mode on.
+
+```yaml
+metadata:
+  region: us-east
+security:
+  tls_enabled: true
+  acl:
+    enabled: true
+  pki:
+    ca_cert_path: certs/ca.pem
+    ca_key_path: certs/ca.key
+    spiffe:
+      enabled: true
+      trust_domain: fed.example.com
+federation:
+  origin: eu-central
+  regions: [eu-central, us-east, ap-south]
+  weight: 1
+  labels:
+    tier: primary
+  cidrs:
+    - 10.8.0.0/16
+  join:
+    - 10.8.0.10
+```
+
+Each plan of the directory checks:
+
+- `regions` holds the `origin` and the region of the plan, each once;
+- `security.tls_enabled` and `security.acl.enabled` are on;
+- `security.pki.spiffe.trust_domain` is written out, not derived;
+- `weight` is 0 or more;
+- a plan with `join` names its CA with `security.pki.ca_cert_path`;
+- `security.verify_server_hostname` is `true` unless the plan writes `false`, which only warns.
+
+`validate` and `apply` also read the other plans of the directory (`*.yaml`, `*.yml`, `*.hcl`) that have `federation.origin`, and **refuse the plan when they disagree** on the `origin`, the set of `regions`, the `trust_domain` or the content of the CA certificate file, and **when two of them keep their management tokens in one file** (`security.acl.management_token_output`). The error names the plan files. A region of `regions` that has no plan in the directory is only a warning. A plan in the directory that is in the regional mode and does not load is an error that names its file; a file that is no plan of the federation is left alone.
+
+`cidrs` opens Serf WAN, RPC and the bus leaf port on the servers to the networks of the other regions, with `apply_firewall_rules`. With `apply_firewall_rules` and no `cidrs`, `validate` warns: where the firewall denies by default (firewalld, or `tuning.firewall.default_deny`), the regions cannot reach each other.
+
+What `apply` does in this mode:
+
+- The servers' `norca.hcl` gets a `federation` block in `server` with `origin`, `regions`, `labels`, `weight` and `allowed_kinds`, and the bus leaf port (`ports.bus_leafnode`), on which the regions link their buses. It has no `authoritative_region` and no `acl.replication_token`.
+- Every region bootstraps its own ACLs and writes its own policies, node pools and namespaces. **Each region's management token is in a file of its own:** `security.acl.management_token_output` defaults to `.norca-deployer/management-token-<region>` in this mode (the `.pending` file of the bootstrap follows it). A management token is valid in one region only, so a region never bootstraps with another region's token.
+- After the namespaces, `apply` makes what the configuration binding of the region uses: the ACL policy `federation-binding`, a **management token** named `federation-binding`, and the secret `norca-system/federation-binding` that holds it in its item `token`. The binding applies the package as a release (in a later release of Norca; today the regions only mirror the package), and a release writes namespaces and ACL objects only with a management token. The token is made once: while the secret holds a token the cluster accepts, a later `apply` makes nothing. When the cluster refuses the stored token (it was deleted, or the cluster was set up anew), `apply` makes a new one and overwrites the secret. The token is never printed. Name no policy of `security.acl.policies` `federation-binding`, and put no secret of `secrets.bootstrap` at `norca-system/federation-binding`: `validate` refuses both.
+
+> [!IMPORTANT]
+> **Reading the secrets of the namespace `norca-system` is full management of the region.** The secret `norca-system/federation-binding` holds a management token, so whoever can read it can do anything in that region. Grant secret read on `norca-system` to no one who should not have management.
+
+> [!NOTE]
+> `join` addresses and the CA are as in the [replica regions](#replica-regions): the regions share one CA, so keep it in a directory all plans reach.
+
+> [!NOTE]
+> **Deleting a namespace or a node pool currently fails in this mode.** The delete asks every region whether the namespace or the pool is still in use there, with the caller's token, and each region accepts only its own tokens. A later release lifts this limit.
+
+### The `norca-federation` program
+
+`norca-federation` publishes the configuration package to the origin and shows the state of the federation. It reads the Norca API from the environment as the `norca` command does (`NORCA_ADDR`, `NORCA_TOKEN`, `NORCA_REGION` and the TLS variables). **Every command needs the token of the region it asks**, because no token is valid in another region:
+
+- `publish` sends the package to the origin: use a token of the origin, such as its management token.
+- `status -region <r>` and `history` ask one region: use that region's token in `NORCA_TOKEN`, for example `NORCA_TOKEN=$(cat .norca-deployer/management-token-us-east)` (the file is encrypted when a master key exists).
+- `origin check -to <r>` asks every region it has a token for: give one `-region-token <region>=<file>` per region, each with that region's token. A region whose answer is an error (it is down, or it refused the token) is printed as `error:` with the error.
