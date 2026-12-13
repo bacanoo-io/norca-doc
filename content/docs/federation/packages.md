@@ -6,10 +6,9 @@ description: "The configuration package of a federation: a vendored, signed Rigg
 ---
 
 > [!NOTE]
-> **Publishing is built; applying is not yet.** A package is checked, signed and published at the origin,
-> and every region mirrors it within seconds and can read it. **No region applies it yet:** the binding
-> that applies a package in each region is planned ([applying in a region](/docs/federation/applying)).
-> The capacity endpoint and the advice commands `place` and `propose` are planned too.
+> A package is checked, signed and published at the origin; every region mirrors it within seconds and
+> **applies it by itself** ([applying in a region](/docs/federation/applying)). The capacity endpoint and
+> the advice commands `place` and `propose` are planned.
 
 A **configuration package** is what a federation distributes: one version of the platform configuration
 for every region. It is called a configuration package to keep it apart from a
@@ -19,7 +18,9 @@ for every region. It is called a configuration package to keep it apart from a
 
 A package is a **self-contained [Rigger stack](/docs/rigger/writing-a-stack) directory**:
 
-- `stack.hcl` and its modules, as any stack;
+- `stack.hcl` and its modules, as any stack. **The stack is the stack `federation` of the namespace
+  `norca-system`, and it names no region**: each region applies it with a federation run of its own
+  region, which runs only that stack;
 - **vendored:** every module and part of a source (a registry, OCI or Git) is fetched when the package is
   published and copied into the files of the stack. The stack digest then covers everything a region
   would apply, and a region fetches nothing. A source left in a package is refused by the servers;
@@ -61,6 +62,18 @@ reads, such as a misspelled region name, is a warning of the publish. A `Tenant`
 `region "<r>"` block per region: a package writes the block of every region it serves, or takes the limit
 from the region file.
 
+The `rigger` block of `stack.hcl`:
+
+```hcl
+rigger {
+  name      = "federation"
+  namespace = "norca-system"   # write it out: a block without a namespace is of default
+}
+```
+
+`norca-federation publish` refuses another name or namespace before it sends anything, and the origin
+refuses it too, and a stack that names a region (`a federation stack names no region`).
+
 > [!NOTE]
 > A region file changes values only. It can't make something exist in one region and not in the others.
 
@@ -97,9 +110,11 @@ only.
 1. `norca-federation publish` calls it once without values and once with each region file, and stops at
    the first refusal, naming the region.
 2. **The servers of the origin call it again for every region of the federation**, with the region's file
-   (or none) and the origin's `allowed_kinds`, and report the refusals of every region together, each with
-   its region. The stack is evaluated in a process of its own, never in the server's process.
-3. The regions will check it again when they apply a package (planned).
+   (or none), the region as `rigger.region` and the origin's `allowed_kinds`, and report the refusals of
+   every region together, each with its region. The stack is evaluated in a process of its own, never in
+   the server's process.
+3. **Each region checks it again** when it plans and applies the package, with its own `allowed_kinds`
+   ([what the servers check](/docs/federation/applying#what-the-servers-check)).
 
 **The servers' check is the authority:** a package that a modified publisher let through is still refused.
 
@@ -121,7 +136,7 @@ only.
 **What the origin checks of the signature.** The publish request carries the public keys of its signers.
 The origin requires at least one signature by one of them over the digest, for the pair being published,
 and records the key IDs (`sha256:` and the SHA-256 of the key) in the history. **Which keys a region trusts
-is the region's own choice**, made in its binding when it applies a package (planned).
+is the region's own choice**, made in the `trusted_keys` of its [binding](/docs/federation/applying#the-federation-binding).
 
 ## Publishing a version
 
@@ -171,7 +186,8 @@ sequenceDiagram
 The request goes to the Raft leader of the origin, which serializes its publishes and checks, in order:
 
 1. the pair, the digest and the object name, a message of at most 4 KiB, at most 64 public keys;
-2. the envelope, and that its stack loads at the root of its files with the digest of the request;
+2. the envelope, and that its stack loads at the root of its files, is the stack `federation` of
+   `norca-system`, names no region, and has the digest of the request;
 3. a signature for the pair by one of the keys given;
 4. the package in **every region of the federation** ([where it is checked](#what-a-package-may-hold));
 5. the pair is **the next pair** ([below](#the-next-pair)), read right before the writes;
@@ -191,7 +207,7 @@ Git is not on the path from the publish to the regions.
 | Code | When | What to do |
 | --- | --- | --- |
 | `200` | Published: the pointer and the warnings | |
-| `400` | Federation not configured, the region is not the origin, an invalid pair or digest, a message over 4 KiB, a package over 8 MiB, an invalid envelope or key, a stack that is not at the root or has another digest, no signature for the pair, a package refused in a region | Fix the package or the request |
+| `400` | Federation not configured, the region is not the origin, an invalid pair or digest, a message over 4 KiB, a package over 8 MiB, an invalid envelope or key, a stack that is not at the root, is not the stack `federation` of `norca-system`, names a region or has another digest, no signature for the pair, a package refused in a region | Fix the package or the request |
 | `403` | The token has no `federation` rule `publish` | Use a token of the origin with `publish` |
 | `409` | The pair is not the next pair; no next pair exists (the version would overflow); another publish wrote the pointer meanwhile; a reload changed the origin, the regions or the allowed kinds during the checks | Publish again: `norca-federation` reads the next pair anew. **Nothing was published** |
 | `413` | The request body is over 12 MiB | Make the package smaller |
@@ -207,7 +223,9 @@ Git is not on the path from the publish to the regions.
 The KV bucket `fed-config` holds:
 
 - the key **`current`**: the pointer `{epoch, version, digest, object}` of the newest version;
-- the keys **`history.<epoch>.<version>`**: who signed the version (the key IDs), its message and when.
+- the keys **`history.<epoch>.<version>`**: who signed the version (the key IDs), its message and when;
+- the key **`lineage`**: the [lineage](/docs/federation/origin#the-lineage-of-the-configuration) of the
+  configuration, written once when a region makes the bucket fresh. It is no pointer and no history key.
 
 **Pointers are ordered by `(epoch, version)` as a pair.** The epoch rises by one when the origin moves
 ([moving the origin](/docs/federation/origin#moving-the-origin)); the version rises by one with every
@@ -237,7 +255,7 @@ pair with a warning, and every publish is refused with `409`.
   next publish.
 
 **Retention:** every region keeps the 10 newest objects and history keys, and always the object that
-`current` names ([retention](/docs/federation/architecture#retention-and-storage)).
+`current` names and the object it last applied ([retention](/docs/federation/architecture#retention-and-storage)).
 
 ## Server endpoints and ACL
 
@@ -342,7 +360,14 @@ Published 1.4
 
 `status` prints the region and its role (`origin`, or `mirror` for a copy that is a mirror), the regions
 (sorted), the pointer or `none`, the next pair or `none`, and one `warning:` line per warning of the
-server:
+server. Then it shows the region's [configuration binding](/docs/federation/applying#status-and-events),
+the Binding `norca-system/federation`:
+
+- `Binding:` its phase, `not written yet` in a region without it, or `no status yet` before
+  `norca-gitops` ran it;
+- `Applied:` the revision it applied last, `e<epoch>.v<version>-<digest prefix>`, or `none`;
+- `Error:` its last error, when it has one;
+- one `Held:` line per resource its runs hold.
 
 ```text
 Region:  us (mirror)
@@ -352,7 +377,14 @@ Pointer: 1.4
   digest sha256:9f2c…
   object 1.4-sha256:9f2c…
 Next:    1.5
+Binding: InSync
+Applied: e1.v4-9f2c0a7b31d8
+Held:    namespace/team: namespace
 ```
+
+**A Binding that cannot be read does not fail the command:** its one line says why, for example
+`Binding: this token may not read gitops.norca.io/Binding objects in norca-system (the Binding norca-system/federation)`,
+and the state of the federation is printed as always.
 
 `history` prints one line per version: the pair, the time (UTC), the signers and the message, or `no
 versions published`:

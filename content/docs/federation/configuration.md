@@ -35,8 +35,9 @@ server {
 | `allowed_kinds` | `[]` | Object kinds of operators that a [package](/docs/federation/packages#what-a-package-may-hold) may hold, beyond the built-in configuration kinds. An entry is a bare kind name (`DNSRecord`) and allows that name in every group. List only kinds whose operator writes data and starts no job |
 
 > [!NOTE]
-> **`allowed_kinds` is used today:** a publish checks the package against the `allowed_kinds` of the
-> origin's block. A built-in name in another group (`example.io/Tenant`) is an operator's kind and needs
+> **`allowed_kinds` is used twice:** a publish checks the package against the `allowed_kinds` of the
+> origin's block, and each region checks it against its own block when it
+> [applies the package](/docs/federation/applying#what-the-servers-check). A built-in name in another group (`example.io/Tenant`) is an operator's kind and needs
 > its name (`Tenant`) in the list; the record and volume kinds stay refused even when listed. `labels` and
 > `weight` are checked and kept for the advice, which is planned.
 
@@ -202,5 +203,5 @@ On a server of `eu`, the links of `us` and `ap` show with the direction `in`. Th
 [operations](/docs/federation/operations).
 
 **With the deployer:** its [regional mode](/docs/federation/deployer-and-rigger#the-regional-mode) writes
-this block from the plan's `federation` keys, opens the ports to the other regions and keeps a token file
-per region; the [regional federation example](/docs/deployer/examples/federation) sets up three regions.
+this block from the plan's `federation` keys, opens the ports to the other regions, keeps a token file
+per region and writes the region's configuration binding; the [regional federation example](/docs/deployer/examples/federation) sets up three regions.

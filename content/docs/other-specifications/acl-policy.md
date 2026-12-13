@@ -557,6 +557,32 @@ The `policy` field for the backup rule can have one of the following values:
 
 **Full restores, their approval and the keyring restore need a management token.**
 
+## Federation rules
+
+(Norca) The `federation` rule controls access to the
+[federation](/docs/federation) endpoints of the region (`/v1/federation/*`) and
+to the `Federation` event topic. The rule is operator-level, not scoped to a
+namespace, and optional.
+
+```hcl
+federation {
+  policy = "read"
+}
+```
+
+The `policy` field for the federation rule can have one of the following values:
+- `read`: read the pointer, the history and the configuration packages of the
+  region's copy, and subscribe to the `Federation` event topic.
+- `publish`: the above, plus [publishing](/docs/federation/packages#publishing-a-version)
+  a package at the origin and the origin check.
+- `deny`: do not allow the federation to be read or published. Deny takes
+  precedence when multiple policies are associated with a token.
+
+A management token has `publish`. The ACL policy of the operator `norca-gitops`
+(the module `norca/norca-gitops`) has `read` when its release serves `*` or
+`norca-system`, so the `Federation` events start the runs of the region's
+[configuration binding](/docs/federation/applying).
+
 ## Bus rules
 
 (Norca) The `bus` rule allows a token to connect to the

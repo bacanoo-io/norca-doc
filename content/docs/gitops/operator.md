@@ -77,7 +77,7 @@ cluster, the plans, applies, heals and the markers of the image updates, goes wi
 
 ## A Binding
 
-A Binding has **exactly one source**, `repository` or `published`, and is written like any object:
+A Binding has **exactly one source**, `repository`, `published` or `federation`, and is written like any object:
 
 ```hcl
 kind      = "gitops.norca.io/Binding"
@@ -172,8 +172,9 @@ spec {
 | --- | --- |
 | `repository` | The Git repository: `url`, `branch` or `ref`, `subpath`, `provider` (`forgejo`, `gitea`, `github`, `gitlab`; guessed from the host when empty), `api_url` (GitHub Enterprise, GitLab), `project_path` (GitLab), `known_hosts`, `ca_cert_pem`, and `auth_secret`, the secret of its credential |
 | `published` | A published stack of a registry instead of a repository: `source`, `version`, `registry`, as [a published stack](/docs/gitops/stack-bindings#a-published-stack) |
+| `federation` | The configuration package of a [federation](/docs/federation/applying) instead of a repository: `trusted_keys` (PEM public keys) and `adopt`. Only the Binding `federation` of `norca-system`, with `tokens.default` and without `values`, `values_secret`, `key_secret` or `region` |
 | `workbook` | `{}` makes the Binding a workbook Binding (the workbook namespace only) |
-| `region` | Empty or the region of the operator; another one is refused |
+| `region` | Empty or the region of the operator; another one is refused. A federation Binding names no region: the operator fills in none for it, and refuses one it names |
 | `values` | Plain values of the variables of the stack or workbook |
 | `values_secret` | A secret whose every item is a value too (for sensitive ones); an item that is also in `values` is refused |
 | `key_secret` | The secret with the master key of the `!enc:` values |
@@ -188,6 +189,7 @@ spec {
 | `notifications[]` | `name`, `url_secret`, `format` (`json`, `slack`, `mattermost`) and `events`: outgoing webhooks of the Binding's events |
 | `paused`, `pause_reason` | Stop the runs, and say why: [below](#the-cli) |
 | `sync_request`, `resume_request` | A new value runs the Binding once, or clears its failures: the CLI sets them to the time |
+| `prune_guarded_request` | Only the federation Binding: a new value runs it once with prune-guarded, so the servers make the changes its runs hold (`norca-deployer gitops sync --object norca-system/federation --prune-guarded`) |
 
 **The schema and the rules of the kind refuse a bad spec when it is written** (a secret outside its prefix, two
 sources); the operator checks it again and shows a spec it cannot run as `Degraded` in the status of the object.
@@ -332,7 +334,16 @@ norca-deployer workbook resume --object norca-system/platform --config norca-wor
 - `pause` sets `spec.paused` and `spec.pause_reason`: the Binding goes `Paused`, and neither a push nor a poll runs
   it. `resume` ends the pause **and clears the failures**, so a Binding that stopped at `max_failures` runs again.
 - `sync` sets a new `spec.sync_request`, which has the operator run the Binding once. **A paused Binding does not
-  run** on it: `resume` first.
+  run** on it: `resume` first. The federation Binding applies the package of its pointer on a sync: its first
+  package, which a run only plans, and every package when its policy only plans (see
+  [applying in a region](/docs/federation/applying#the-first-apply-and-take-overs)).
+- `norca-deployer gitops sync --object norca-system/federation --prune-guarded` sets a new
+  `spec.prune_guarded_request` instead: the operator runs the Binding once with prune-guarded, and the servers delete
+  and change the resources its runs hold. Only `gitops sync` with `--object` takes the flag; a Binding without a
+  `federation` source is refused, and nothing is written. **A paused Binding takes the request without running**:
+  ask again after `resume`.
+- **A failed run does not keep the request it served**, a sync or a prune-guarded one: the operator records a
+  request as served when it takes it. Ask again with a new `gitops sync`.
 - **A rollback is a revert commit** in the repository: `gitops rollback --object` is refused. The operator applies
   the new head.
 
@@ -366,6 +377,13 @@ reason `AwaitingApproval`, the message names the releases and deployments that w
 after a rejection, or a deployment a newer version replaced, it is `OutOfSync`: `rejectedCommit` names the
 commit, which is not applied again until a new commit or a sync request, and `rejectedReason` says `Rejected` or
 `Superseded`.
+
+**The federation Binding has more fields.** `held` lists the resources its runs hold because their deletion or
+change stops work, `<kind>/<namespace>/<name>: <reason>`; a Binding whose plan has nothing else to do is `InSync`,
+and the message of `Ready` names them. `takesOver` is what a plan that was not applied would take over; the
+message of `Ready` repeats it while the Binding is `OutOfSync`. `lastAppliedDigest` is the whole digest of the
+package applied last, and `pruneGuardedRequestServed` the `prune_guarded_request` the last run that took one
+served. See [applying in a region](/docs/federation/applying#status-and-events).
 
 ## What differs from the watcher
 

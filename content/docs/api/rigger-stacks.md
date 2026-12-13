@@ -12,7 +12,8 @@ answer at once; **an apply and a destroy run on the leader as an operation**, an
 
 Every request is in the namespace of the stack (the `namespace` query parameter or
 `X-Nomad-Namespace`); a stack of another namespace is refused. **A stack runs on the servers of its
-region**: a stack of another region is refused (400), and a stack without a region is of `global`. The
+region**: a stack of another region is refused (400), and a stack without a region is of `global`
+(except in a [federation run](#a-federation-run), whose stack is of the servers' region). The
 releases are applied through the [release API](/docs/api/releases) with the caller's token.
 
 **The servers evaluate the stack in a process of their own**, one per plan, status, apply or destroy,
@@ -30,6 +31,9 @@ server; [`GET /v1/rigger/info`](/docs/api/rigger-info) reports the limits.
 | `Prune` | An apply uninstalls the releases the stack no longer has: those it owns whose block is gone. A release that is written with `enabled = false` is still of the stack: if it was installed before, it **stays installed** and is not pruned. The plan shows it once, as `disabled` with the revision that stays, and warns when the stack has another version of its module than the one installed. |
 | `Adopt` | An apply takes over the releases that its plan shows as taken over: those another manager applied or another stack owns, and the resources another release owns (the `owner` of a change). A release that became another's after the plan is refused (409), not taken over. |
 | `Origin` | Where a stack sent as files came from; only with `Files`. See [the origin](#the-origin-of-a-stack-sent-as-files). |
+| `Federation` | A [federation run](#a-federation-run): the configuration package of the federation, applied in the region of the servers. |
+| `PruneGuarded` | A federation run makes the deletions and changes that stop work, which it holds otherwise. Only with `Federation` (else `400`: `PruneGuarded is only for a federation run`). |
+| `FederationObject` | The package object the federation run applies, `<epoch>.<version>-<digest>`; the operation records it. Only with `Federation`, and only a valid object name (else `400`). |
 
 The token needs object `read` on `rigger.norca.io/Release` in the namespace for `plan` and `status`, and
 object `write` for `apply` and `destroy`. A plan writes nothing and reads with the caller's token what it
@@ -45,7 +49,7 @@ for a stack sent as files that takes anything from a registry or a bundle, it al
 
 | Method | Path | Answers |
 | --- | --- | --- |
-| `PUT`, `POST` | `/v1/rigger/stack/plan` | the plan: the action of each release (`install`, `upgrade`, `unchanged`, `remove`) with its `drift`, `warnings` and `changes` (each with its `namespace`, its `owner` when another release owns it, the `error` of a change the servers would refuse, and `not_checked` of one not checked for a right of the token), the values an apply generates, the secrets with their `namespace` |
+| `PUT`, `POST` | `/v1/rigger/stack/plan` | the plan: the action of each release (`install`, `upgrade`, `unchanged`, `remove`) with its `drift`, `warnings`, `takes_over`, `held`, `holding` and `changes` (each with its `namespace`, its `owner` when another release owns it, the `error` of a change the servers would refuse, `not_checked` of one not checked for a right of the token, and of a federation run `unowned`, `held` and `held_reason`), the values an apply generates, the secrets with their `namespace` |
 | `PUT`, `POST` | `/v1/rigger/stack/status` | the releases the stack owns, their current revision and their drift |
 | `PUT`, `POST` | `/v1/rigger/stack/apply` | the operation of the apply, started |
 | `PUT`, `POST` | `/v1/rigger/stack/destroy` | the operation of the uninstall of the releases of the stack, started |
@@ -132,6 +136,43 @@ of a module, so a module can't read it and it can't be the source of a module.
 - **The drift of each unchanged release.** A release that drifted is planned as an `upgrade`, with its
   `drift`, and the apply writes it again.
 
+## A federation run
+
+A request with `Federation` applies the configuration package of a
+[federation](/docs/federation/applying): each region's configuration binding sends it to its own
+servers. **A federation run is refused (400)**:
+
+- on servers without the [`federation` block](/docs/federation/configuration):
+  `this region is in no federation: a federation run needs the federation block in the configuration of the servers`;
+- in another namespace than `norca-system`, and for another stack than `federation`;
+- for a stack that names a region (`rigger.region`). **The stack is evaluated in the region of the
+  servers**, which takes the place of the region check of a stack;
+- when its plan, or the plan made again at the start of the apply, renders anything a
+  [configuration package](/docs/federation/packages#what-a-package-may-hold) may not hold, with the
+  `allowed_kinds` of the servers' block.
+
+**Every release request of the run carries `Federation`**, the dry runs of its plan included
+([the release API](/docs/api/releases#install-or-upgrade-release)), and the plan says what it means:
+
+| Field of the plan | Meaning |
+| --- | --- |
+| `changes[].unowned` | The resource exists and no release and no tenant owns it: the apply takes it over only with `Adopt`. |
+| `takes_over` | What an apply takes over, which needs `Adopt`: whose the release is, when it is another's, and `resources no release owns: <kind>/<namespace>/<name>, ...`. |
+| `changes[].held`, `changes[].held_reason` | A deletion or change the run holds because it stops work: the reason is `node pool`, `namespace`, `deleting it stops work` or `lowers the bounds of the NodeGroup below its size`. |
+| `held` | The resources the current revision of the release keeps held, `<kind>/<namespace>/<name>: <reason>` (`<kind>/<name>: <reason>` for a kind of the whole cluster). |
+| `holding` | An upgrade planned only because the current revision holds resources: an apply without `PruneGuarded` skips it when it would change nothing but them, so it makes no new revision. |
+
+- **Without `PruneGuarded` the run holds** the deletion of a node pool, of a namespace (with the quota it
+  names) and of an object whose deletion stops work, and a `NodeGroup` whose `max` falls below its size or
+  whose `min` rises above it. The resource stays as it is, and the release keeps it in its status marked
+  `held` ([release resources](/docs/api/releases#response-fields)). With `Prune`, a release the stack no
+  longer has is not uninstalled while it holds resources: it keeps only them.
+- **With `PruneGuarded`** the run makes these deletions and changes, and uninstalls such releases.
+- The operation records `federation`, `pruneGuarded` and `federationObject` in its `spec`; the step of a
+  release the run holds is marked `held` in its `plan`, and its outcome in `outcomes`.
+- **The pruning of the packages keeps the object** of the newest successful federation apply that names
+  one, and the retention of operations keeps that apply at any age ([operations](#operations)).
+
 ## Read a version of a published stack
 
 | Method | Path | Produces |
@@ -181,7 +222,9 @@ runs it and records it:
   `Interrupted`. Apply the stack again; the releases already done come back unchanged.
 - **The end is written until it is stored.** When that write fails, the leader tries again for up to a
   minute and the stack stays busy meanwhile; after that the operation is marked `Interrupted`.
-- **The last 10 operations of a stack are kept**; the leader deletes older finished ones. **The log of
+- **The last 10 operations of a stack are kept**; the leader deletes older finished ones. It keeps the
+  newest successful apply of the stack `federation` in `norca-system` that names a package object at any
+  age: it [pins](#a-federation-run) the package the region last applied. **The log of
   an operation goes with it**, also of one deleted through the object API: the leader purges it within
   a minute, as it does the log of a start that failed at its plan.
 - **The operations that have ended go with their namespace.** When the namespace of a stack is deleted

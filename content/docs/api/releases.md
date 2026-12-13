@@ -113,6 +113,9 @@ This endpoint reads a release.
   `Version`, `Hash`, for the scheduler and the autopilot configuration `Fields`, the fields the
   release owns, and for a key of the Consul KV `kvEntry` (`path`, the Variables path of the key space;
   `backend`, as the release asks for it; `createOnly`). The `Name` of a key is `<path>/<key>`.
+  `held` and `heldReason` mark a resource a federation run kept as it is: its revision deletes it, or
+  changes it in a way that stops work, and only a run with `PruneGuarded` makes that change (see
+  `Federation` of [install or upgrade](#install-or-upgrade-release)).
 
 - `Status.Conditions` - `Ready`, `HooksSucceeded` and `Drifted`, each with `Type`, `Status`
   (`True`, `False`, `Unknown`), `Reason`, `Message`, `LastTransitionTime`. (Norca) An operation
@@ -199,6 +202,26 @@ and uninstall endpoints:
 - `Adopt` `(bool: false)` - Take over a release whose newest revision the other package manager
   applied ([one manager](#one-manager-per-release)) or that another stack owns
   ([one owner](#one-owner-per-release)).
+
+- `Federation` `(bool: false)` - (Norca) Apply the release as part of the configuration package of a
+  [federation](/docs/federation/applying), as a [federation run](/docs/api/rigger-stacks#a-federation-run)
+  of Rigger does:
+  - **a resource that exists and that no release and no tenant owns is a `409 Conflict`** unless
+    `TakeOwnership` is set: `resources of the release exist and no release owns them; a federation run
+    takes them over only with TakeOwnership (adopt): <type>/<namespace>/<name>, ...`. Only resources the
+    token may read or write are checked; a dry run checks only what it may read, and marks such a
+    resource `Unowned`, also with `TakeOwnership`;
+  - **the deletions and changes that stop work are held**: the deletion of a node pool, of a namespace
+    (and of the quota a held namespace names) and of an object whose deletion stops work (it destroys,
+    takes a dependent that destroys, stops running jobs that depend on it, or is a `NodeProvider` a
+    `NodeGroup` names), and a `NodeGroup` whose `max` falls below its size (`status.replicas`) or whose
+    `min` rises above it. The resource stays as it is, the release keeps it in `Status.Resources` with
+    `held` and `heldReason`, its change is `Held`, and a warning says so;
+  - a request without resources (the removal of a release that holds some) skips admission, as an
+    uninstall does.
+
+- `PruneGuarded` `(bool: false)` - (Norca) Make the deletions and changes a federation run holds. Only with
+  `Federation`: without it the request is a `400` (`PruneGuarded is only for a federation run`).
 
 - `Resources` `(array: <required>)` - The rendered resources. Each has
 
@@ -309,7 +332,10 @@ and uninstall endpoints:
 - `Release` - The release after the operation.
 - `Revision` - The number of the new revision.
 - `Changes` - Per resource: `Type`, `Namespace`, `Name`, `Action` (`create`, `update`, `delete`,
-  `unchanged`, `hook`, `adopt`), `Hook`, `Owner`, `JobDiff` (plans), `Error` (the change failed). A resource the upgrade dropped and did not delete because
+  `unchanged`, `hook`, `adopt`), `Hook`, `Owner`, `JobDiff` (plans), `Error` (the change failed),
+  `NotChecked` ([plans](#plan-release)), and of a `Federation` request `Unowned` (the resource exists and
+  no release and no tenant owns it) and `Held` with `HeldReason` (`node pool`, `namespace`,
+  `deleting it stops work`, `lowers the bounds of the NodeGroup below its size`). A resource the upgrade dropped and did not delete because
   it is no longer the release's is a `delete` with `Error` `not deleted: <why>`
   ([install, upgrade, rollback, uninstall](/docs/rigger/releases#install-upgrade-rollback-uninstall)).
 - `Warnings` - Warnings, for example of admission policies with `action = "warn"`, or of a scheduler

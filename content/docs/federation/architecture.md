@@ -76,17 +76,20 @@ so a reply subject can't cause a write.
 | Name | What | Source | Elsewhere |
 | --- | --- | --- | --- |
 | Object store `fed-packages` (stream `OBJ_fed-packages`) | The envelopes of the [configuration packages](/docs/federation/packages), one object per version, named `<epoch>.<version>-<digest>` | Origin | Mirror |
-| KV bucket `fed-config` (stream `KV_fed-config`) | The key `current`: the pointer `{epoch, version, digest, object}`; the keys `history.<epoch>.<version>`, each created once: signer, message, time | Origin | Mirror |
+| KV bucket `fed-config` (stream `KV_fed-config`) | The key `current`: the pointer `{epoch, version, digest, object}`; the keys `history.<epoch>.<version>`, each created once: signer, message, time; the key `lineage`, the [lineage](/docs/federation/origin#the-lineage-of-the-configuration) of the configuration | Origin | Mirror |
 | Stream `FED_CAPACITY_<region>` | `norca.federation.capacity.<region>`: the [capacity summary](/docs/federation/advice#capacity-summaries) of the region, one message kept | The region itself | Mirror in every other region |
 | Stream `FED_REGISTRY_<region>` | `norca.federation.registry.<region>`: registry change notices, one message per subject kept | The region itself | Mirror in every other region |
 
 - **File storage**, with the replicas of the bus: 1 in a single-server region, otherwise the number of
   servers up to 3.
 - **`KV_fed-config`** keeps one message per key, denies deletes and detects duplicates within 2 minutes. It
-  records the epoch of the origin in its metadata (`norca.federation.epoch`).
+  records the epoch of the origin in its metadata (`norca.federation.epoch`), and the lineage it was made
+  with (`norca.federation.lineage`).
 - **The capacity source of a region whose `fed-config` is a source** records its epoch and the version of
   its pointer (`norca.federation.epoch`, `norca.federation.version`), for the
-  [move of the origin](/docs/federation/origin#the-old-origin-waits-for-the-new-one).
+  [move of the origin](/docs/federation/origin#the-old-origin-waits-for-the-new-one). **The capacity
+  source of every region** records the lineage of the `fed-config` it holds, source or mirror
+  (`norca.federation.lineage`).
 - **The capacity and registry sources** carry a generation (`norca.federation.generation`). A mirroring
   region that sees a new generation recreates its mirror, so a source that was made again is followed
   from its start.
@@ -97,9 +100,10 @@ so a reply subject can't cause a write.
   the last valid value is kept.
 
 > [!NOTE]
-> **The packages, the pointer and the history are written today** by
+> **The packages, the pointer and the history are written** by
 > [`norca-federation publish`](/docs/federation/packages#publishing-a-version), through the publish
-> endpoint of the origin's leader, and every region reads them from its own copy. The capacity and
+> endpoint of the origin's leader, and every region reads them from its own copy and
+> [applies](/docs/federation/applying) them. The capacity and
 > registry messages come with the [advice](/docs/federation/advice) and the registry notices, which are
 > planned: their streams exist, are linked, mirrored and kept healthy, and nothing writes into them yet.
 
@@ -183,7 +187,10 @@ every region prunes its own copy**, source or mirror, every minute:
 
 - it keeps the **10 newest** objects of `fed-packages` and the 10 newest `history.*` keys, ordered by
   `(epoch, version)`;
-- it **always keeps** the object that `current` names;
+- it **always keeps** the object that `current` names, and **the object the region last applied**: the
+  package object of the newest successful apply of the stack `federation` in `norca-system` that names
+  one, because healing a drift applies it again. The retention of Rigger operations keeps that apply at
+  any age;
 - it never removes a name or key it can't parse, nor a history entry that is not valid, and prunes nothing
   while `current` holds no valid pointer.
 

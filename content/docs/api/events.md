@@ -472,6 +472,7 @@ path-like topics, and resumable subscriptions. See
 | `SchedulerConfig`  | The scheduler configuration of the region written        | `operator:read`                                             |
 | `AutopilotConfig`  | The autopilot configuration of the region written        | `operator:read`                                             |
 | `ConsulKV`         | A key of the Consul KV of the system bus written or deleted (never its value) | a Variables rule in the namespace; each event Variables `read` on the path of its key |
+| `Federation`       | The pointer of the region's copy of the federation changed, or the region became the origin | `federation` rule `read` or `publish` |
 
 The keys of `Variables` and `Secret` events are paths, and the keys of
 `CustomObject` events are `group/Kind` and `group/Kind/name` references. For
@@ -498,12 +499,25 @@ these topics a `filter_key` containing `*` is a glob pattern, for example
 | `SchedulerConfig`  | `SchedulerConfigUpdated`                                                                               |
 | `AutopilotConfig`  | `AutopilotConfigUpdated`                                                                               |
 | `ConsulKV`         | `KeySet`, `KeyDeleted`                                                                                 |
+| `Federation`       | `FederationPointerChanged`, `FederationOriginPromoted`                                                 |
 
 `Scaling`, `Server`, `JobAdmissionDenied`, `VariableAdmissionDenied`, the
 `VolumeAbnormal`, `VolumeRecovered` and `VolumeDrift` events of `CSIVolume`, and
-the `SecretAccess` and `ConsulKV` events are **published only by the leader**. A
-subscription that asks for `SecretAccess` or `ConsulKV` is served by the leader:
+the `SecretAccess`, `ConsulKV` and `Federation` events are **published only by the leader**. A
+subscription that asks for `SecretAccess`, `ConsulKV` or `Federation` is served by the leader:
 a follower forwards it.
+
+The `Federation` events come from the leader of each region, which watches its
+own copy of the [federation](/docs/federation)'s bucket `fed-config`:
+`FederationPointerChanged` when the pointer changed (a publish, or a promotion
+that wrote it with a new epoch), `FederationOriginPromoted` when the region
+became the origin. The key is the object of the pointer, and the region for a
+promotion; the events are in no namespace. The payload is
+`{"Region", "Epoch", "Pointer"}`: the region, the epoch of the event (the one a
+promotion recorded) and the pointer (`epoch`, `version`, `digest`, `object`;
+`null` for a promotion without one). They are no Raft writes. The
+[configuration binding](/docs/federation/applying#a-run) of each region runs on
+them. See [the event topic](/docs/federation/packages#server-endpoints-and-acl).
 
 A `ScalingCheckNoData` event tells that **a check of a scaling policy has gone
 into "no data"**: its source has no valid value for it, for example a

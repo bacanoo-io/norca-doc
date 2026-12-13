@@ -8,7 +8,8 @@ weight: 9
 A **federation** joins several Norca regions that **share one platform configuration**: ACL policies and
 roles, auth methods, namespaces, node pools, quotas, network policies, service intentions, admission
 policies, object kinds, tenants. A change is published **once**, at the origin region, and every region
-sees it within seconds. Each region will apply it by itself; that apply is planned.
+sees it within seconds. **Each region applies it by itself**, with the configuration binding of its own
+GitOps operator.
 
 **Every region stays its own cluster.** Each region has its own Raft, schedules its own jobs, keeps its
 own tokens and secrets, and keeps working when the others are gone. **Jobs are single-region:** an
@@ -40,9 +41,9 @@ flowchart TB
 
 ## Status
 
-**Only the parts marked *Available* can be used.** The transport, the configuration packages and their
-publishing are built. **A published version is mirrored into every region, and no region applies it
-yet:** the apply in each region, the advice and the registry notices are being built.
+**Only the parts marked *Available* can be used.** The transport, the configuration packages, their
+publishing and **the apply in each region** are built. The advice, the registry notices and the traffic
+between regions are planned.
 
 | Part | Status | Page |
 | --- | --- | --- |
@@ -50,15 +51,16 @@ yet:** the apply in each region, the advice and the registry notices are being b
 | The bus account `FEDERATION`, the JetStream domain of each region, the storage budget | Available | [How it works](/docs/federation/architecture) |
 | The leaf node tree with the origin as hub, certificate checks on both sides, the link account and durable sourcing | Available | [How it works](/docs/federation/architecture) |
 | Sources and mirrors of the packages, the pointer, capacity and registry streams, reconciled by each leader; pruning | Available | [How it works](/docs/federation/architecture) |
-| Moving the origin: promotion with a raised epoch, the old origin's wait for the new origin's epoch and version | Available | [The origin region](/docs/federation/origin) |
+| Moving the origin: promotion with a raised epoch, the old origin's wait for the new origin's epoch and version, moving it back, the lineage of the configuration | Available | [The origin region](/docs/federation/origin) |
 | Health checks of the links and mirrors, `norca operator bus status` | Available | [Operations](/docs/federation/operations) |
 | Configuration packages: vendoring, the kind and field check, the signature, publishing at the origin, the next pair, the history | Available | [Configuration packages](/docs/federation/packages) |
 | The `/v1/federation/*` endpoints (`package`, `current`, `history`, `origin/check`), the `federation` ACL rule, the `Federation` event topic | Available | [Configuration packages](/docs/federation/packages#server-endpoints-and-acl) |
 | `norca-federation`: `publish`, `status`, `history`, `origin check` | Available | [Configuration packages](/docs/federation/packages#the-commands-of-norca-federation) |
 | The deployer's regional mode: `origin`, `regions`, `labels`, `weight`, `allowed_kinds`, `cidrs`, a token file per region, the binding's token | Available | [Deployer and Rigger](/docs/federation/deployer-and-rigger#the-regional-mode) |
-| The binding of kind `federation` of `norca-gitops`; stack runs with `federation = true`; held deletions; local namespace and node pool delete checks | Planned | [Applying in a region](/docs/federation/applying) |
+| The federation source of `norca-gitops` (the Binding `norca-system/federation`): verify, plan first, apply, `--prune-guarded`, the status | Available | [Applying in a region](/docs/federation/applying) |
+| Federation runs of the servers: the own region, the check at plan and apply, no take-over without `adopt`, held deletions, the pin of the applied package; local namespace and node pool delete checks | Available | [Applying in a region](/docs/federation/applying#what-the-servers-check) |
+| The deployer writes the binding in every region (`trusted_keys`, `apply_mode`, `adopt`) | Available | [Deployer and Rigger](/docs/federation/deployer-and-rigger#the-configuration-binding) |
 | Capacity summaries, `GET /v1/federation/capacity`, `place`, `propose` | Planned | [Advice](/docs/federation/advice) |
-| The deployer installs the binding in every region | Planned | [Deployer and Rigger](/docs/federation/deployer-and-rigger#what-it-will-do-planned) |
 | Registry notices between regions | Planned | [Deployer and Rigger](/docs/federation/deployer-and-rigger#rigger-bundles-and-registries) |
 | An upstream over several regions, weighted DNS records across regions | Planned | [Operations](/docs/federation/operations#traffic-between-regions) |
 
@@ -96,7 +98,7 @@ A federation keeps five rules, whatever it adds ([Boundaries](/docs/federation/b
   {{< card link="/docs/federation/origin" title="The origin region" subtitle="What the origin does, when it is lost, moving it, a lost store, a region that becomes clustered." >}}
   {{< card link="/docs/federation/boundaries" title="Boundaries" subtitle="The five rules and how each is enforced: topology, link permissions, server endpoints, known limits." >}}
   {{< card link="/docs/federation/packages" title="Configuration packages" subtitle="Content, allowed kinds, region files, signature, publishing, the history, the endpoints and the commands." >}}
-  {{< card link="/docs/federation/applying" title="Applying in a region" subtitle="The federation binding, a run step by step, take-overs, plan-only regions, held deletions. Planned." >}}
+  {{< card link="/docs/federation/applying" title="Applying in a region" subtitle="The federation binding, a run step by step, take-overs, plan-only regions, held deletions." >}}
   {{< card link="/docs/federation/advice" title="Advice" subtitle="Capacity summaries, place and the variant of a job for one region, propose, a lost region. Planned." >}}
   {{< card link="/docs/federation/deployer-and-rigger" title="Deployer and Rigger" subtitle="The deployer's regional mode, packages as Rigger stacks, federation and GitOps." >}}
   {{< card link="/docs/federation/operations" title="Operations and troubleshooting" subtitle="bus status, health checks and their remedies, storage, what crosses regions, what regions give up." >}}

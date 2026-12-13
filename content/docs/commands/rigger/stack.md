@@ -54,6 +54,14 @@ stack platform, region eu
   drifted is shown as `upgrade (drifted)` with what drifted, and the apply writes it again.
 - **A resource another release owns** (a release renamed in the stack keeps the ID of its job) is
   shown as `taken over from release <namespace>/<name>, with --adopt`.
+- **A release taken over** shows `(takes over: <what>; with --adopt)` after its action: `the stack
+  <namespace>/<name>` or `the package manager pack` for a release that is another's, and, in a
+  [federation run](/docs/api/rigger-stacks#a-federation-run), `resources no release owns: <kind>/<namespace>/<name>, ...`
+  for resources of the region that no release owns.
+- **What a federation run holds** shows as `holds <kind>/<namespace>/<name>: <reason>` under the release
+  (the resources its current revision keeps held), and on a change as `(held: <reason>)`, for example
+  `namespace team: delete (held: namespace)`. An apply prints `(held: keeps resources whose removal or
+  change stops work)` after the outcome of such a release.
 - **A release to remove** is a change only with `--prune`; without it the line says `(with --prune)`.
 - **Secrets** are shown with their namespace and what the apply does with them (`create`, `keep`,
   `overwrite`); a secret with `overwrite` whose items are those of the store is kept, not written again.
@@ -97,8 +105,9 @@ running.** See [`rigger operation`](/docs/commands/rigger/operation) and
   `--var` wins over it.
 
 - `--json`: `plan` and `status`: write the plan or the status as JSON. Each release of a plan has its
-  `warnings`, `drift` and `changes` (with the `namespace` and the `owner` of a resource, the `error` of a
-  refusal and the `not_checked` of a change not checked), and each
+  `warnings`, `drift`, `takes_over`, `held`, `holding` and `changes` (with the `namespace` and the `owner`
+  of a resource, the `error` of a refusal, the `not_checked` of a change not checked, and `unowned`,
+  `held` and `held_reason` of a federation run), and each
   secret its `namespace`. `apply`: write one document after the apply, `{"plan", "outcomes"}`, with
   `--server` `{"operation", "plan", "outcomes"}`; a plan the servers would refuse is written with no
   outcomes.
@@ -107,8 +116,9 @@ running.** See [`rigger operation`](/docs/commands/rigger/operation) and
   release as a change.
 
 - `--adopt`: `apply`: take over releases that another manager applied or another stack owns, and the
-  resources of a release that another release owns, each only where the plan showed it: a release
-  marked `takes it over`, a resource marked `taken over from release ...`. Without it such an apply is
+  resources of a release that another release owns (in a federation run also the resources no release
+  owns), each only where the plan showed it: a release marked `takes over: ...`, a resource marked
+  `taken over from release ...`. Without it such an apply is
   refused and nothing is applied.
 
 - `--upgrade`: `sync`: take the newest version that meets each constraint, not the locked one.

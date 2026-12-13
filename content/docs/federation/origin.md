@@ -18,7 +18,7 @@ their configuration by themselves. Only publishing a new version needs the origi
 | --- | --- |
 | Publishing | **No new version** can be published |
 | Reading | Every region still answers `status`, `history` and the packages from its own mirror |
-| Applying (planned) | Every region keeps applying and healing the **last version it has** |
+| Applying | Every region keeps applying and healing the **last version it has** |
 | Capacity and registry exchange | Stops too, because it passes through the hub: after 5 minutes the [advice](/docs/federation/advice) shows the other regions as stale, and registry notices stop |
 | Jobs, tokens, secrets | Unchanged: they never depended on the origin |
 
@@ -57,11 +57,11 @@ sequenceDiagram
     US->>US: promote OBJ_fed-packages (mirror to source)
     US->>US: promote KV_fed-config, record epoch = e+1
     US->>US: rewrite current = {e+1, v, digest, object}
-    US->>US: write epoch e+1 and version v into FED_CAPACITY_us metadata
+    US->>US: write epoch e+1, version v and the lineage into FED_CAPACITY_us metadata
     AP->>US: dial the new hub, recreate the mirrors of us
     loop every pass
         EU->>US: STREAM.INFO FED_CAPACITY_us
-        alt epoch greater than eu's own and version not lower than eu's own
+        alt same lineage, epoch greater than eu's own and version not lower than eu's own
             EU->>EU: discard the old sources, mirror us
         else not yet, or us not reachable
             EU->>EU: keep the sources, log an error
@@ -74,8 +74,9 @@ metadata before the pointer is rewritten. A leader that takes over after a crash
 epoch with the recorded one and raises it until they match. A mirror that never received a pointer is
 promoted without one; the epoch is still recorded, and the first publish there uses it.
 
-**A new origin with no mirror at all** creates empty sources at epoch 1. Move only to a region that has a
-mirror.
+**A new origin with no mirror at all** creates empty sources at epoch 1, with a new
+[lineage](#the-lineage-of-the-configuration). The old origin never discards its sources for it. Move only
+to a region that has a mirror.
 
 **After the move, publish on the new origin.** Its next pair is the version after its pointer in the
 recorded epoch, never below the history it holds ([the next pair](/docs/federation/packages#the-next-pair)).
@@ -118,21 +119,23 @@ sources **until the new origin proves that it promoted**:
 
 - every region writes the epoch of its `fed-config` (`norca.federation.epoch`) and the version of its
   valid pointer (`norca.federation.version`) into the metadata of its own `FED_CAPACITY_<region>` while
-  its `fed-config` is a source;
+  its `fed-config` is a source, and the [lineage](#the-lineage-of-the-configuration) of its `fed-config`
+  (`norca.federation.lineage`), source or mirror;
 - the old origin discards its sources and mirrors the new origin **only when** the new origin's
-  `FED_CAPACITY_<new>` answers over the links with an epoch **above the epoch of the old origin's own
-  pointer** and a version **at least the version of that pointer**. No pointer counts as `(0, 0)`, and a
-  missing version as version 0.
+  `FED_CAPACITY_<new>` answers over the links with **the same lineage**, an epoch **above the epoch of the
+  old origin's own pointer** and a version **at least the version of that pointer**. No pointer counts as
+  `(0, 0)`, and a missing version as version 0.
 
 Until then it logs, once per change, one of:
 
 ```text
+[ERROR] federation: the new origin holds another federation lineage, keeping the sources of the old origin
 [ERROR] federation: the new origin has not promoted the config above the epoch of this region, keeping the sources of the old origin
 [ERROR] federation: the new origin is at a version below this region's: publish on the new origin until it reaches this region's version
 ```
 
-So **a mistyped origin, a move to a region without a mirror, or a move to a mirror that lags never
-destroys the only copy.** When it discards, it logs `federation: discarding the source of the old origin`.
+So **a mistyped origin, a move to a region without a mirror, a move to a region whose configuration is
+not a copy of this one, or a move to a mirror that lags never destroys the only copy.** When it discards, it logs `federation: discarding the source of the old origin`.
 
 **A new origin that lags.** When the new origin promoted a mirror behind the old origin (for example
 `1.7` while the old origin was at `1.8`), the old origin keeps its sources until the new origin has
@@ -140,10 +143,46 @@ published up to its version: publish on the new origin until then. The versions 
 received are not carried over; the new origin's own versions take their place. Check the pointers before
 a move ([checking the region first](#checking-the-region-first)).
 
-> [!IMPORTANT]
-> **Do not move the origin back to the old origin while it still keeps its sources.** Its sources are not
-> promoted to a higher epoch, so each of the two regions would wait for the other. Finish the move first:
-> publish on the new origin until the old one logs that it discards its sources.
+### Moving the origin back
+
+The origin may move back to a region that still keeps its sources, for example because it was down or cut
+off while the others moved, and never saw the move. **Its configuration is still a source, at the epoch it
+had**, below the epoch of the region that took the role and now waits for it as an old origin. So on every
+pass, the leader of an origin whose `fed-config` is a source already:
+
+1. reads the epoch and the lineage that every other listed region reports on its own
+   `FED_CAPACITY_<region>`, over the links;
+2. when a region **of the same lineage** reports an epoch **strictly above** the one it records, records
+   an epoch one above the highest reported, with the same check-and-set as a promotion;
+3. writes the pointer `current` again with that epoch and emits `FederationOriginPromoted`, as for any
+   promotion.
+
+The region it took the role back from then sees an epoch above its own and, once the version gate opens,
+discards its sources and mirrors the origin again. Versions published there that the origin never received
+are not carried over, as for [a new origin that lags](#the-old-origin-waits-for-the-new-one).
+
+- **An equal epoch raises nothing**: a region that took the role on fresh sources at the same epoch keeps
+  waiting.
+- **A configuration without a lineage is never raised**, and a region of another lineage does not count.
+- A region that does not answer is left out: the epoch is raised above the epochs that answered, with the
+  warning `federation: the epoch of a listed region is unknown, raising above the epochs that answered`.
+  A raise logs `federation: raised the epoch of the origin above the epochs of the listed regions`.
+
+### The lineage of the configuration
+
+The epochs alone can't tell whether two copies of `fed-config` descend from one configuration. **A
+region that makes `fed-config` fresh writes a lineage into it:** the key `lineage`, a random ID written
+once, and recorded in the stream metadata, so a write that failed is done again with the same ID.
+
+- The mirrors carry the key, and a promotion keeps it, so every copy of one configuration holds the same
+  lineage. A promoted mirror that never received anything gets a new one.
+- Every region reports the lineage of the copy it holds, source or mirror, on its capacity source as
+  `norca.federation.lineage`.
+- **An old origin discards its sources only for a new origin of its own lineage**, and an origin moving
+  back raises its epoch only above regions of its own lineage. A new origin of another lineage, or one
+  without a lineage, leaves the old origin's sources in place; the old origin logs both lineages.
+- A value on the key `lineage` that is not the recorded lineage is overwritten with it, and the server
+  warns: `federation: the lineage key of the config held another value, wrote the recorded lineage over it`.
 
 ### Why the epoch
 
