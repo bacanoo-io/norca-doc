@@ -51,7 +51,7 @@ between regions are planned.
 | The bus account `FEDERATION`, the JetStream domain of each region, the storage budget | Available | [How it works](/docs/federation/architecture) |
 | The leaf node tree with the origin as hub, certificate checks on both sides, the link account and durable sourcing | Available | [How it works](/docs/federation/architecture) |
 | Sources and mirrors of the packages, the pointer, capacity and registry streams, reconciled by each leader; pruning | Available | [How it works](/docs/federation/architecture) |
-| Moving the origin: promotion with a raised epoch, the old origin's wait for the new origin's epoch and version, moving it back, the lineage of the configuration | Available | [The origin region](/docs/federation/origin) |
+| Moving the origin: promotion with a raised epoch, the wait of the old origin and of the spokes for the new origin's epoch and version, moving it back, the lineage of the configuration | Available | [The origin region](/docs/federation/origin) |
 | Health checks of the links and mirrors, `norca operator bus status` | Available | [Operations](/docs/federation/operations) |
 | Configuration packages: vendoring, the kind and field check, the signature, publishing at the origin, the next pair, the history | Available | [Configuration packages](/docs/federation/packages) |
 | The `/v1/federation/*` endpoints (`package`, `current`, `history`, `origin/check`), the `federation` ACL rule, the `Federation` event topic | Available | [Configuration packages](/docs/federation/packages#server-endpoints-and-acl) |

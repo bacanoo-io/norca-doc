@@ -85,11 +85,14 @@ so a reply subject can't cause a write.
 - **`KV_fed-config`** keeps one message per key, denies deletes and detects duplicates within 2 minutes. It
   records the epoch of the origin in its metadata (`norca.federation.epoch`), and the lineage it was made
   with (`norca.federation.lineage`).
-- **The capacity source of a region whose `fed-config` is a source** records its epoch and the version of
-  its pointer (`norca.federation.epoch`, `norca.federation.version`), for the
-  [move of the origin](/docs/federation/origin#the-old-origin-waits-for-the-new-one). **The capacity
-  source of every region** records the lineage of the `fed-config` it holds, source or mirror
-  (`norca.federation.lineage`).
+- **The capacity source of a region whose `fed-config` is a source** records its epoch, the version of
+  its pointer while it holds the object of that version, and the epoch that version was published in
+  (`norca.federation.epoch`, `norca.federation.version`, `norca.federation.version_epoch`), for the
+  [move of the origin](/docs/federation/origin#the-old-origin-and-the-spokes-wait-for-the-new-one). **The
+  capacity source of every region** records the lineage of the `fed-config` it holds, source or mirror
+  (`norca.federation.lineage`). A spoke whose copy does not follow the origin it names records the pair
+  of that copy and the region it follows (`norca.federation.copy_epoch`, `norca.federation.copy_version`,
+  `norca.federation.copy_of`).
 - **The capacity and registry sources** carry a generation (`norca.federation.generation`). A mirroring
   region that sees a new generation recreates its mirror, so a source that was made again is followed
   from its start.
@@ -179,6 +182,25 @@ come again. The leader therefore compares a caught-up mirror with its source: wh
 subjects its source holds (of those the pruning keeps) on **two passes in a row**, it is deleted and
 **rebuilt from the first sequence**. A mirror is rebuilt at most once in 10 minutes, and the check is
 skipped for a source with more than 10,000 subjects. See [operations](/docs/federation/operations#health-checks).
+
+**A rebuild holds only what the source holds.** The origin prunes by its own pins, so it may have removed
+the object a region still keeps because it applied it last. Before it rebuilds the mirror of the
+packages, the leader therefore looks at what the rebuild would drop:
+
+- **the mirror holds a kept object its source holds no more** (the object the region last applied, or the
+  object of `current`), and the loss is in another version than the current one: the mirror is **kept as
+  it is**, with a warning that names the objects. The loss heals once the region has applied a version
+  whose object the source holds;
+- **the mirror lacks messages of the current version:** the region can apply that version only from a
+  rebuilt mirror, so the mirror **is rebuilt**, and a warning names the objects the rebuild drops. The
+  heal of drift can't apply a dropped object again; the next apply moves the pin.
+
+> [!NOTE]
+> **Known limit: a region more than 10 versions behind.** The origin does not know which object a region
+> last applied, and removes it once ten newer versions exist. The mirror of such a region still holds it,
+> but a mirror that is made again (after a move of the origin, after a rebuild for the current version, or
+> in a region that comes back without its store) holds only what the source holds: until the region
+> applies a newer version, a drift of its configuration can't be healed from the package.
 
 ## Retention and storage
 

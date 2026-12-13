@@ -215,8 +215,15 @@ and uninstall endpoints:
     (and of the quota a held namespace names) and of an object whose deletion stops work (it destroys,
     takes a dependent that destroys, stops running jobs that depend on it, or is a `NodeProvider` a
     `NodeGroup` names), and a `NodeGroup` whose `max` falls below its size (`status.replicas`) or whose
-    `min` rises above it. The resource stays as it is, the release keeps it in `Status.Resources` with
-    `held` and `heldReason`, its change is `Held`, and a warning says so;
+    `min` rises above it, in its spec or in a window of its `schedule`, whose `replicas` are set below
+    its size, or whose `enabled` becomes `false`. A field the change leaves as it is holds nothing, and a
+    group without a reported size holds only the switch-off. The resource stays as it is, the release
+    keeps it in `Status.Resources` with `held` and `heldReason`, its change is `Held`, and a warning says
+    so;
+  - **a resource that changed while the request deleted it stays the release's**, held with the reason
+    `changed while the run deleted it`. No plan shows this hold: the next request deletes the resource
+    as it is then;
+  - a held resource is no drift of the release (`Drifted`), also when it is changed by hand or gone;
   - a request without resources (the removal of a release that holds some) skips admission, as an
     uninstall does.
 
@@ -335,7 +342,8 @@ and uninstall endpoints:
   `unchanged`, `hook`, `adopt`), `Hook`, `Owner`, `JobDiff` (plans), `Error` (the change failed),
   `NotChecked` ([plans](#plan-release)), and of a `Federation` request `Unowned` (the resource exists and
   no release and no tenant owns it) and `Held` with `HeldReason` (`node pool`, `namespace`,
-  `deleting it stops work`, `lowers the bounds of the NodeGroup below its size`). A resource the upgrade dropped and did not delete because
+  `deleting it stops work`, `lowers the bounds of the NodeGroup below its size`,
+  `lowers the replicas of the NodeGroup below its size`, `switches the NodeGroup off`). A resource the upgrade dropped and did not delete because
   it is no longer the release's is a `delete` with `Error` `not deleted: <why>`
   ([install, upgrade, rollback, uninstall](/docs/rigger/releases#install-upgrade-rollback-uninstall)).
 - `Warnings` - Warnings, for example of admission policies with `action = "warn"`, or of a scheduler

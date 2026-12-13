@@ -145,6 +145,11 @@ servers. **A federation run is refused (400)**:
 - on servers without the [`federation` block](/docs/federation/configuration):
   `this region is in no federation: a federation run needs the federation block in the configuration of the servers`;
 - in another namespace than `norca-system`, and for another stack than `federation`;
+- without `Files`: `a federation run is of a stack sent as files, not of the published stack "..."`. A
+  region fetches nothing when it applies a package;
+- for a stack that is not at the root of its files, and with a `FederationObject` whose digest is not the
+  digest of the stack sent (`the stack sent, of the digest ..., is not the stack of the federation object
+  "..."`);
 - for a stack that names a region (`rigger.region`). **The stack is evaluated in the region of the
   servers**, which takes the place of the region check of a stack;
 - when its plan, or the plan made again at the start of the apply, renders anything a
@@ -158,18 +163,26 @@ servers. **A federation run is refused (400)**:
 | --- | --- |
 | `changes[].unowned` | The resource exists and no release and no tenant owns it: the apply takes it over only with `Adopt`. |
 | `takes_over` | What an apply takes over, which needs `Adopt`: whose the release is, when it is another's, and `resources no release owns: <kind>/<namespace>/<name>, ...`. |
-| `changes[].held`, `changes[].held_reason` | A deletion or change the run holds because it stops work: the reason is `node pool`, `namespace`, `deleting it stops work` or `lowers the bounds of the NodeGroup below its size`. |
+| `changes[].held`, `changes[].held_reason` | A deletion or change the run holds because it stops work: the reason is `node pool`, `namespace`, `deleting it stops work`, `lowers the bounds of the NodeGroup below its size`, `lowers the replicas of the NodeGroup below its size` or `switches the NodeGroup off`. A deletion not held yet is shown as held only to a token that may read the resource; one the release holds already is shown to every caller of the plan. |
 | `held` | The resources the current revision of the release keeps held, `<kind>/<namespace>/<name>: <reason>` (`<kind>/<name>: <reason>` for a kind of the whole cluster). |
 | `holding` | An upgrade planned only because the current revision holds resources: an apply without `PruneGuarded` skips it when it would change nothing but them, so it makes no new revision. |
 
 - **Without `PruneGuarded` the run holds** the deletion of a node pool, of a namespace (with the quota it
-  names) and of an object whose deletion stops work, and a `NodeGroup` whose `max` falls below its size or
-  whose `min` rises above it. The resource stays as it is, and the release keeps it in its status marked
-  `held` ([release resources](/docs/api/releases#response-fields)). With `Prune`, a release the stack no
-  longer has is not uninstalled while it holds resources: it keeps only them.
+  names) and of an object whose deletion stops work, and every change of a `NodeGroup` that shrinks it or
+  switches it off: a `max` below its size or a `min` above it (in the spec or in a window of its
+  `schedule`), `replicas` below its size, and `enabled = false`. The resource stays as it is, and the
+  release keeps it in its status marked `held` ([release resources](/docs/api/releases#response-fields)).
+- **The servers decide each deletion when they make it**, so the holds of an apply can differ from what
+  the plan showed. A resource that was written while the run deleted it stays the release's, held with
+  the reason `changed while the run deleted it`; no plan shows that hold, and the next run deletes the
+  resource as it is then.
+- With `Prune`, a release the stack no longer has is not uninstalled while it holds resources: it keeps
+  only them. **A destroy with `Federation` holds in the same way**: the releases that hold something stay.
 - **With `PruneGuarded`** the run makes these deletions and changes, and uninstalls such releases.
 - The operation records `federation`, `pruneGuarded` and `federationObject` in its `spec`; the step of a
-  release the run holds is marked `held` in its `plan`, and its outcome in `outcomes`.
+  release the run holds is marked `held` in its `plan`, and its outcome in `outcomes`, for an apply and
+  for a destroy. **An outcome also has `holds`**, the resources the release holds after the operation,
+  `<kind>/<namespace>/<name>: <reason>` as its current revision records them.
 - **The pruning of the packages keeps the object** of the newest successful federation apply that names
   one, and the retention of operations keeps that apply at any age ([operations](#operations)).
 

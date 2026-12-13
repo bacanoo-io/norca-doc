@@ -303,9 +303,10 @@ Binding, one without a webhook and a wrong signature are all answered with the s
 
 ## The CLI
 
-The commands of `gitops` that take a binding name, and `workbook status`, `pause`, `resume` and `sync`, take
-**`--object <namespace>/<name>`** for a Binding object instead, over the HTTP API of the cluster; the token of the
-CLI needs `write` on the object.
+`gitops status`, `pause`, `resume`, `sync` and `destroy`, and `workbook status`, `pause`, `resume` and `sync`, take
+**`--object <namespace>/<name>`** for a Binding object instead of a binding name, over the HTTP API of the cluster;
+the token of the CLI needs `write` on the object, and for `destroy` also `write-status`, the right to write its
+status, beside what the destroy of the stacks needs.
 
 - **`gitops ... --object`** reaches the API with the cluster flags (`--server`, `--norca-token-env`, the CA and the
   client certificate, or `NORCA_ADDR`, `NORCA_TOKEN`, ...), directly: run it where the API is reachable.
@@ -339,16 +340,68 @@ norca-deployer workbook resume --object norca-system/platform --config norca-wor
   [applying in a region](/docs/federation/applying#the-first-apply-and-take-overs)).
 - `norca-deployer gitops sync --object norca-system/federation --prune-guarded` sets a new
   `spec.prune_guarded_request` instead: the operator runs the Binding once with prune-guarded, and the servers delete
-  and change the resources its runs hold. Only `gitops sync` with `--object` takes the flag; a Binding without a
+  and change the resources its runs hold (the status lists them in `held`, of the package `plannedObject` names;
+  the request is for that package). Only `gitops sync` with `--object` takes the flag; a Binding without a
   `federation` source is refused, and nothing is written. **A paused Binding takes the request without running**:
   ask again after `resume`.
-- **A failed run does not keep the request it served**, a sync or a prune-guarded one: the operator records a
-  request as served when it takes it. Ask again with a new `gitops sync`.
+- **A sync or prune-guarded request stays pending until a run ended it.** The operator records it in the status
+  (`syncRequestPending`, `pruneGuardedRequestPending`) before it starts a run, and every run of the Binding carries
+  what is pending: the retry of a run that failed and is retried, the run of a new leader, the run of a restarted
+  operator. The request is served (`syncRequestServed`, `pruneGuardedRequestServed`) when a run succeeded, and when
+  a run failed and is not retried (a refused package, a plan the servers refuse, a Binding that became `Degraded`):
+  fix the cause and ask again. A pause ends the pending requests too. A request the operator cannot record starts
+  no run; its reconcile is made again.
+- **A request you take back is dropped.** Removing `sync_request` or `prune_guarded_request` from the spec, or
+  setting it back to the served value, while it is pending drops it from the status: it is not served, and the
+  retries and later runs do not carry it. A run that already started with it is not stopped.
+- **The requests of the federation Binding are bound to what the status showed**: a sync to the pointer, a
+  prune-guarded request to the package whose plan the status shows. `requestEnded` says why a request ended without
+  what it asked for, in the status, in the message of `Ready` and in the `Request:` row of `gitops status`. See
+  [applying in a region](/docs/federation/applying#requests-stay-pending-until-a-run-ended-them).
 - **A rollback is a revert commit** in the repository: `gitops rollback --object` is refused. The operator applies
   the new head.
 
 All of them change the object with a check-and-set; they conflict, and say so, with someone who writes the spec at
 the same moment. Changing `paused` or a request does not restart the Binding.
+
+### Destroy
+
+```shell
+norca-deployer gitops destroy --object apps/shop            # lists the stacks and their releases, and asks
+norca-deployer gitops destroy --object apps/shop --yes
+norca-deployer gitops destroy --object norca-system/federation --prune-guarded
+```
+
+`gitops destroy --object <namespace>/<name>` uninstalls the releases of the Binding's stacks through the servers'
+stack destroy, as [`gitops destroy <binding>`](/docs/gitops/status-and-lifecycle#destroy) does for a binding of
+the daemon. **It runs in the CLI, with the token of the CLI** (`--norca-token-env`); no token of the Binding is
+read. Its steps, each refusing before the next:
+
+1. **It reads the object and tries the write of its status as a dry run.** That write comes last and needs
+   `write-status`: a token without it is refused here, before anything is paused or destroyed. A Binding that has
+   not run has no stack to destroy; one whose phase is `Applying` is refused (wait for the end of the run); a
+   stack the status names outside the namespace of the object is refused unless the Binding is a workbook
+   Binding, the only kind the operator lets write elsewhere.
+2. **It lists the stacks**, each as `<namespace>/<name>`, and the releases they own, and asks (or `--yes`).
+3. **It sets `spec.paused` and `spec.pause_reason`**, so the operator does not install the stack again. From here
+   on the object stays paused whatever fails; `gitops resume --object` ends the pause.
+4. **It waits, up to 30 seconds, until the status says the operator took the pause** and no run is under way, and
+   reads the object again. When the operator does not answer, when a run started before it saw the pause, or
+   when the stacks or their releases are not the ones that were listed, nothing is destroyed: run the command
+   again.
+5. **It destroys the stacks.** Stacks that own no release any more are not sent to the servers.
+6. **It writes the status of a destroyed binding** (`paused`, no `lastGoodCommit`, so the run after `resume`
+   installs the stack again) and leaves the other fields of the status as they are. When this write fails (it
+   is tried five times against other writers), the error says that the stacks are destroyed, the object is
+   paused and the status is not written: **run the command again**, which uninstalls nothing more and writes
+   it. Without that status a `resume` would not install the stacks again.
+
+**The stack of the federation Binding is destroyed as a federation destroy**, which holds what stops work (a
+namespace or a node pool in use): the servers keep those resources and the releases that hold them, the command
+lists them (`- node-pool/batch: node pool`) and writes them to `held`, and `--prune-guarded` has the servers
+remove them too. Only `norca-system/federation` is a federation Binding, as for the operator: `--prune-guarded`
+is refused for any other Binding and without `--object`, and an object elsewhere with a `federation` source is
+not destroyed at all; both before anything is written.
 
 ## Status
 
@@ -380,10 +433,25 @@ commit, which is not applied again until a new commit or a sync request, and `re
 
 **The federation Binding has more fields.** `held` lists the resources its runs hold because their deletion or
 change stops work, `<kind>/<namespace>/<name>: <reason>`; a Binding whose plan has nothing else to do is `InSync`,
-and the message of `Ready` names them. `takesOver` is what a plan that was not applied would take over; the
-message of `Ready` repeats it while the Binding is `OutOfSync`. `lastAppliedDigest` is the whole digest of the
-package applied last, and `pruneGuardedRequestServed` the `prune_guarded_request` the last run that took one
-served. See [applying in a region](/docs/federation/applying#status-and-events).
+and the message of `Ready` names them. After a run that only planned, `held` lists the holds the apply of the plan
+would make; after a run that applied, what the servers held when they applied. **The servers decide a hold when
+they delete**, so the two can differ: a deletion the plan showed as plain is held when the resource changed while
+the run deleted it (`job/team/web: changed while the run deleted it`), and the log of the run names it.
+`plannedObject` is the package `held` and `takesOver` are of. `takesOver` is what a plan that was not applied
+would take over; the message of `Ready` repeats it while the Binding is `OutOfSync`.
+
+| Field | Meaning |
+| --- | --- |
+| `lastAppliedDigest`, `lastAppliedObject`, `lastAppliedLineage` | The applied package: its whole digest, its object `<epoch>.<version>-<digest>` as it was published, and the lineage of the configuration of the federation it was published in |
+| `older`, `olderCommit` | The last run only planned the package of the pointer, because it was published as a pair that is not above the applied one, or in a configuration of another lineage; and the revision of that package |
+| `waits`, `waitSince` | The runs in a row that waited for a package the region does not hold yet, or for the lineage it is checked for (`lastError` says which), and since when. They are no failures of `consecutiveFailures`; the messages of `Ready` and `Progressing` repeat them |
+| `syncRequestPending`, `pruneGuardedRequestPending` | The requests no run has ended yet |
+| `syncRequestServed`, `pruneGuardedRequestServed` | The last requests a run ended |
+| `syncRequestCommit`, `syncRequestOlderCommit` | The revision the pending sync was asked for, and the package of `older` the status showed when it was taken |
+| `pruneGuardedRequestObject` | The package the pending prune-guarded request is for: `plannedObject` when it was taken |
+| `requestEnded` | Why the last request ended without what it asked for; a new request clears it |
+
+See [applying in a region](/docs/federation/applying#status-and-events).
 
 ## What differs from the watcher
 

@@ -106,6 +106,7 @@ module `norca/norca-gitops`), which runs the region's configuration binding.
 | `trusted_keys` | Files, relative to the plan, each with one PEM public key of a publisher (the `.pub` file of `rigger key generate`). **With them `apply` writes the region's configuration binding**; without them it writes none |
 | `apply_mode` | The policy mode of the binding: `apply` (the default) or `plan-only`. Needs `trusted_keys` |
 | `adopt` | `true` writes `adopt = true` into the binding; `false` (the default) leaves the binding's `adopt` as it is. Needs `trusted_keys` |
+| `binding_without_keys` | What `apply` does when the plan gives no `trusted_keys` and the region has a federation Binding: `warn` (the default) or `refuse` ([below](#the-configuration-binding)). Any other value is refused. Does not need `trusted_keys` |
 | `authoritative_region` | Empty or the plan's own region in this mode |
 
 **What `validate` and `apply` check:**
@@ -171,6 +172,20 @@ With `federation.trusted_keys`, `apply` writes the Binding `federation` of `norc
    work stays [held](/docs/federation/applying#deletions-that-stop-work) until `--prune-guarded`;
 4. `tokens.default`: `gitops/federation/token`, the secret `apply` stores the token in;
 5. `federation.adopt`, only when the plan sets `adopt = true`.
+
+**A plan without `trusted_keys` leaves a Binding the region has as it is**, and the region goes on
+applying the packages signed by the keys of that object: keys taken out of the plan stay trusted there.
+`federation.binding_without_keys` says what `apply` does when it finds such a Binding:
+
+| Value | What `apply` does |
+| --- | --- |
+| `"warn"` (the default) | Prints a `[WARN]` line and goes on, so a Binding written by hand works. The line names the object and the number of its keys |
+| `"refuse"` | Stops with an error, as the first step on the running cluster: after the nodes are set up and the ACLs bootstrapped, before the decommission, the policies, the namespaces, the secrets and the Rigger stack. A Binding read that fails is an error too |
+
+A region without that Binding passes without a line. Without a management token the Binding can't be
+read: `apply` warns that it did not check, in both modes, and goes on. `validate` and `plan` read no
+region, so they warn for every plan of the regional mode without `trusted_keys`
+([configuration](/docs/deployer/configuration), [multi-region](/docs/deployer/multi-region)).
 
 **Everything else on the object is kept:** `sync_request`, `prune_guarded_request`, the other keys of the
 spec, the labels, and an `adopt = true` set on the object (as the review of the first package may ask
