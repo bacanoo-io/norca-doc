@@ -270,6 +270,14 @@ if controller.IsThrottled(err) {
 - **`WithTTL`** sets how long the values stay current; without it the policy
   that reads them decides (three evaluation intervals). A time to live above the
   `reported_ttl_max` of the servers is refused with `400`.
+- **A value must be a finite number.** A `NaN` or an infinity given to
+  `ReportMetrics` is an error and is not sent. A reporter that writes the JSON
+  itself and sends a `null` (what many encoders write for a `NaN`) gets a `400`;
+  the `null` is never taken for 0.
+- **A report that returned no error was published, not stored:** the bus can
+  still lose it (see [a report that is lost](/docs/api/reported-metrics#a-report-that-is-lost)),
+  and the next report makes up for it. A `503` error means the report was not
+  published, or that the servers cannot tell; report again on the next pass.
 - **A throttled report** returns an error that wraps `controller.ErrThrottled`
   (the servers answered `429`: the target was reported a moment ago, or the
   caller is over its budget of 50 reports per second per server). Report again on

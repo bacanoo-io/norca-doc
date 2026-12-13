@@ -73,7 +73,14 @@ average, the maximum and the number of reads in the window
 A name has its own number of reads, because a read can fail where the
 measurement of the CPU does not. At most 16 names are sent per group; a group
 whose reads all failed carries no `App`, and a group can carry `App` without any
-CPU measurement. The servers keep the values of the groups that a
+CPU measurement. **The servers do not trust the numbers of a report:** a value
+counts with at most 2^20 (1,048,576) samples, the CPU and memory usage of a
+group like an application value, and a value that is not a number, or that
+would make a sum not finite, is left out (of the CPU and memory usage of a
+group, the autoscaler then leaves out that report of the group whole). This
+holds for the window of the autoscaler on the leader and for the windows and
+the current usage of the metrics store.
+The servers keep the values of the groups that a
 [scaling policy scales](/docs/features/autoscaler#application-values) only, and
 only the names the current version of the job includes; they drop and count
 the others (`norca.server.bus.telemetry.unscaled_values` for a group no policy
@@ -112,7 +119,11 @@ by more than that loses the oldest ones. It shows as a gap in the history of the
 `norca.group.reported.*` and `norca.object.reported.*` series of that server's
 reports. The autoscaler is barely affected, because it needs only the newest
 value and its time to live. The path needs the bus: without one, the report is
-answered with `503`. A message that names
+answered with `503`, and so is a report to a server that does not read the
+stream at that time, since nothing would keep its values. **An accepted report
+is published, not acknowledged by the stream,** and it
+[can be lost](/docs/api/reported-metrics#a-report-that-is-lost).
+A message that names
 neither a task group nor an object, or both, is dropped and counted in
 `norca.server.bus.telemetry.dropped_reported_objects`; the values of a group or
 an object no policy scales are counted in

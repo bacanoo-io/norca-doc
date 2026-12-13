@@ -302,7 +302,9 @@ client {
     [`metrics`](/docs/job-specification/metrics) block, and sends the values with its usage
     report. **With `false` the groups on this node give no application values**, so a check on
     `app.<name>` sees only the allocations of the other nodes. `enabled = false` stops the
-    reads too.
+    reads too. A client runs at most 8 reads at once, shared between its jobs; a read that
+    gets no slot within its interval is skipped (see
+    [the limits of a read](/docs/job-specification/metrics#what-the-client-reads)).
   - `app_scrape_timeout` `(string: "2s")` - How long one read of a metrics endpoint may take,
     the connection and the response together; it must be positive. A read that takes longer
     gives no value for that allocation.

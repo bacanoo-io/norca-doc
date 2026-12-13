@@ -393,6 +393,16 @@ endpoint therefore never scales a group down.** The client counts the failures i
 allocation, and each new kind of error, at `WARN`**; the same error again is
 logged at `DEBUG`.
 
+Two more cases give no value and have a counter of their own. **A name with a
+sample that cannot be read** (a malformed line, a `NaN`, a JSON `null`) has no
+value for that read, while the other names of the response are taken:
+`norca.client.app_metrics.unreadable`. **A read that got none of the 8 read
+slots of the client within its interval is skipped:**
+`norca.client.app_metrics.read_skipped`. The slots are shared between the jobs,
+so the endpoints of one job that hang do not hold up the reads of the others for
+longer than one read timeout. The rules are in the
+[`metrics` block](/docs/job-specification/metrics#what-the-client-reads).
+
 > [!NOTE]
 > The values are read for every group with a `metrics` block, and the servers
 > keep them for the groups a policy scales. After a leader change the new leader
@@ -550,15 +560,19 @@ group "w" {
 - **A value is a gauge:** the state at the time of the report. A check reads
   **the average of the reports taken within its `query_window`**, from the
   reports that are still current. The window is cut to the time to live of the
-  value ([below](#how-long-a-value-is-current)), so it is at most that long, and
-  **`query_window = "instant"` averages over the whole time to live,** not over
-  the latest report. A value that is reported one step at a time therefore
-  reaches a check in steps, over about one time to live.
-- **A window shorter than the report period can miss a live value.** A
-  `query_window` of `1m` with a value that is reported every 5 minutes (and a
-  time to live of 5 minutes) finds no report in its window most of the time, and
-  the check has no data although the value is current. **Set the `query_window`
-  to at least the period of the reports,** or use `instant`.
+  value ([below](#how-long-a-value-is-current)), so it is at most that long. A
+  value that jumps therefore reaches such a check in steps, over about the
+  length of its window.
+- **`query_window = "instant"` reads the newest report,** not an average over
+  the time to live. Reports that fall into the same time slot of the leader's
+  window (a thirtieth of `metrics_window`, 10 seconds by default) are averaged.
+- **A value is read until its time to live ends, also when its newest report is
+  older than the `query_window`.** A `query_window` of `1m` with a value that
+  is reported every 5 minutes (and a time to live of 5 minutes) holds no report
+  most of the time; the check then reads the newest report, and no older one.
+  So the `query_window` decides how many reports are averaged, not how long a
+  value counts. A window that ends before the newest report (a
+  `query_window_offset`) is not answered from that report.
 - **A reported value is used as it is,** not laid on the count that was asked for
   as a value per instance is. The strategy then does with it what it does with
   any number: `target-value` multiplies the ratio of the value to the target by
@@ -600,8 +614,10 @@ average of the reports of its `query_window`, at most one time to live (see
 1240 reaches the strategy as a mean that rises from report to report. The group
 may first go to 5, then to 10 and then to 13, each step after the
 `cooldown_on_scale_up`; on the way down it goes the same way, each step after the
-`cooldown`. **Allow about one time to live for the count to settle.** A reporter
-that wants a faster response sends a shorter `TTL` with its values.
+`cooldown`. **Allow about one `query_window`, at most one time to live, for the
+count to settle.** For a faster response, give the check a shorter
+`query_window`, or `instant` to read the newest report; a reporter that sends a
+shorter `TTL` with its values shortens the window too.
 
 ### How long a value is current
 
@@ -612,10 +628,26 @@ A reported value has a **time to live**, from the report that brought it:
 - **A time to live is capped** at the smaller of
   [`reported_ttl_max`](/docs/configuration/autoscaler#autoscaler-parameters)
   (`5m` by default) and the `metrics_window` of the autoscaler. A report that asks
-  for more than `reported_ttl_max` is refused with `400`.
+  for more than `reported_ttl_max` is refused with `400`. A configuration reload
+  that changes `reported_ttl_max` counts at once, for the reports a server takes
+  and for the checks of the running policies.
 - **The clock of the server that took the report is not the leader's.** A report
   taken within 5 seconds of the leader's clock, or ahead of it, counts as taken
   now, so a few seconds of skew do not make a fresh value look expired.
+- **The time of a report** is the later of two times: the one the server that
+  took it noted, and the one the system bus stored its message at. It is never
+  later than the moment the server that reads the message received it. So one
+  clock that runs behind does not make the reports look old, and a clock that
+  runs ahead does not move a report into the future.
+- **A report that is past its time to live when it reaches the leader is left
+  out, and that shows.** The leader counts the message in
+  `norca.autoscaler.usage.dropped_expired_reported` and logs a warning with the
+  server that took it and its age, at most once a minute. A check whose newest
+  report was older than the time to live of its policy on arrival says so in
+  its error (`the newest report was 40s old when it reached the leader, its
+  time to live is 30s`) and is counted in
+  `norca.autoscaler.usage.reported_expired_on_arrival`. **When this goes on,
+  compare the clocks of the servers.**
 
 ### No data, and the count held
 

@@ -56,6 +56,9 @@ an RPC), the limits and the checks are the same.
 - `Values` `(map<string, number>: <required>)` - The values. A name is 1 to 64
   characters of `a-z`, `0-9` and `_`; a value is a finite number. **At most 16
   names per report**, and a group or an object keeps at most 16 reported names.
+  **A value that is `null` is refused with `400`** and never taken for a `0`:
+  `null` is what a JSON encoder writes for a measurement that failed (`NaN`),
+  and a `0` would read as nothing to do.
 
 - `TTL` `(int: 0)` - How long the values stay current, **in nanoseconds** like
   every duration of the Go API client. `0` takes the default of the policy that
@@ -64,10 +67,16 @@ an RPC), the limits and the checks are the same.
   is an error and not a time to live of 60 nanoseconds. A time to live longer
   than the [`reported_ttl_max`](/docs/configuration/autoscaler#autoscaler-parameters)
   of the servers is refused; **a time to live is also capped at the metrics
-  window.**
+  window.** A configuration reload of a server that changes `reported_ttl_max`
+  counts for its next report.
 
 A value is a **gauge**: the state at the time of the report. It replaces the
 previous value of the name, and it stops counting when its time to live ends.
+**A check reads it until then,** also when the report is older than the
+`query_window` of the check, and a check with `query_window = "instant"` reads
+the newest report. How the time of a report is taken, between servers whose
+clocks differ, is in
+[how long a value is current](/docs/features/autoscaler#how-long-a-value-is-current).
 
 ### Sample Payload
 
@@ -118,12 +127,14 @@ policy exists is not refused.
 
 ## Status Codes
 
-- `200` - The values were published on the system bus.
+- `200` - The values were published on the system bus. **Published is not
+  stored:** see [a report that is lost](#a-report-that-is-lost).
 - `400` - The request is not valid: no job, or neither a group nor an object, or
   both; an `Object` together with a `Job`; an `Object` that is longer than 446
   characters or not of the form `<group>/<Kind>/<name>`; the kind of a release;
   no value, more than 16, an invalid name or a value that is not a finite
-  number; a `TTL` that is negative or under one second, or above
+  number (a `null` too: `value "queue_depth" is null, not a number`); a `TTL`
+  that is negative or under one second, or above
   `reported_ttl_max`; an empty body.
 - `403` - The token lacks `submit-metrics` in the namespace, or, for an object,
   lacks `read` on its kind, or, for an object of a cluster-scoped kind, lacks
@@ -135,9 +146,33 @@ policy exists is not refused.
 - `413` - The body is larger than **1 MiB**.
 - `429` - A limit was reached (see [the limits](#limits)). The answer has
   `Retry-After: 1`.
-- `503` - `reported metrics need the system bus`: the servers run no
-  [system bus](/docs/features/system-bus), which carries the values from the
-  server that took the report to the leader.
+- `503` - The values were not published, or the server cannot tell:
+  - `reported metrics need the system bus`: the servers run no
+    [system bus](/docs/features/system-bus), which carries the values from the
+    server that took the report to the leader.
+  - `this server does not read the telemetry stream now, the reported values
+    would be lost; retry in a moment`: the stream of the bus that keeps the
+    values is not there yet (the leader creates it), or the stream or this
+    server's reader of it is gone. A report taken then would be dropped, so it
+    is refused. A reader that only got no heartbeat of the bus for a while does
+    not refuse the reports.
+  - `reported metrics could not be published on the system bus`: the connection
+    of the server to the bus is down. Nothing was sent, and nothing is sent
+    later when the connection is back.
+  - `the system bus did not confirm the reported metrics; they may have been
+    published`: the bus took the message and did not confirm it within 5
+    seconds.
+
+### A report that is lost
+
+**`200` means published, not stored.** The stream that carries the values
+acknowledges no message, so the server that took a report cannot know that the
+stream kept it. It refuses a report with `503` while it does not read the stream
+itself, which is when a report would be lost for certain. **An accepted report
+can still be lost** when the stream loses its leader between two heartbeats of
+the server's reader, or when the stream refuses the message for its
+[limits](/docs/features/system-bus#task-group-usage). The servers cannot see
+such a loss, so no metric counts it; the next report makes up for it.
 
 ## Limits
 
@@ -162,9 +197,12 @@ budget of that server.
 > forwarding server. The `X-Forwarded-For` header is never read.
 
 A refused report is counted in `norca.server.metrics.report.refused`, with the label
-`reason`: `acl`, `invalid`, `target`, `rate` or `bus`. A report that is not
-published (`503`) gives its one-per-second slot back, so it can be sent again at
-once.
+`reason`: `acl`, `invalid`, `target`, `rate` or `bus` (every `503`). A report
+that is not published (`503`) gives its one-per-second slot back, so it can be
+sent again at once. **The one exception is the `503` that says the values may
+have been published:** the target keeps its slot, and a retry within the second
+is refused with `429`, so that the retry is not averaged with a message that did
+arrive.
 
 ## Access
 

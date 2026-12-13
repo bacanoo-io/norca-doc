@@ -42,18 +42,19 @@ to `max`. `backlog` asks for `9`.
 The `backlog` strategy gets the **average of the reported values** of the check's
 `query_window`, never longer than the time to live of the value (see
 [reported values](/docs/features/autoscaler#values-reported-by-an-operator)); with
-`query_window = "instant"` that is the average over the whole time to live. **A
-change of the backlog therefore reaches the new count over about one time to
-live, in steps:**
+`query_window = "instant"` it gets the newest report, without an average. **A
+change of the backlog therefore reaches the new count over about one
+`query_window`, at most one time to live, in steps:**
 
 - **Up:** a queue that jumps from 0 to 1240 may take the group to 5, then 10,
   then 13. Each step waits for the `cooldown_on_scale_up` of the policy.
 - **Down:** an empty queue takes the group down the same way, for example 13, 10,
   then 0, and each step waits for the `cooldown`. The last step to 0 comes
   when the window holds no more of the old backlog.
-- **Faster:** a reporter that sends a shorter `TTL` with its values makes the
-  average follow sooner. The default time to live is three evaluation intervals
-  of the policy.
+- **Faster:** a shorter `query_window` of the check, or `instant`, makes the
+  count follow sooner, and so does a reporter that sends a shorter `TTL` with
+  its values. The default time to live is three evaluation intervals of the
+  policy.
 
 ## Direction
 

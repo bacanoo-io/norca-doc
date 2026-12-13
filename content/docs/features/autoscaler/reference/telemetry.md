@@ -58,6 +58,8 @@ default telemetry settings their names start with `norca.autoscaler.`.
 | `norca.autoscaler.usage.dropped` | Usage reports dropped because the collector holds its maximum of 100,000 task groups | Number of reports | Counter |
 | `norca.autoscaler.usage.dropped_reported_names` | Reported values dropped because the group already holds 16 reported names | Number of values | Counter |
 | `norca.autoscaler.usage.dropped_late_reported` | Reported values dropped because they arrived too late: their time slot in the window of the collector already holds a newer report | Number of values | Counter |
+| `norca.autoscaler.usage.dropped_expired_reported` | Messages of reported values left out because they were past their time to live when they reached the leader; the leader also logs a warning, at most once a minute | Number of messages | Counter |
+| `norca.autoscaler.usage.reported_expired_on_arrival` | Reads of a reported value by a check that found the newest report already past the time to live of the policy when it reached the leader (its message was held up, or the clocks of the servers differ) | Number of reads | Counter |
 
 The clients that feed the collector emit these, on every node that runs task
 groups:
@@ -66,6 +68,8 @@ groups:
 | --- | --- | --- | --- |
 | `norca.client.taskgroup_usage.dropped_groups` | Task groups left out of a usage report because a value of the group cannot be encoded (for example a sum that is not finite); the client also logs a warning | Number of task groups | Counter |
 | `norca.client.app_metrics.read_failed` | Reads of the [`metrics` endpoint](/docs/job-specification/metrics) of an allocation that failed | Number of reads | Counter |
+| `norca.client.app_metrics.read_skipped` | Reads of the `metrics` endpoint of an allocation that were skipped because none of the 8 read slots of the client came free within the interval of the read | Number of reads | Counter |
+| `norca.client.app_metrics.unreadable` | Names of a `metrics` block that had no value in a read that succeeded, because a sample of the name could not be read | Number of names | Counter |
 
 ## Admission control metrics
 

@@ -116,7 +116,9 @@ server {
   live that is not set is three times the `evaluation_interval` of the policy that
   reads the value. **Whatever a report asks for, the time to live counts at most
   as long as the smaller of this setting and `metrics_window`.** Must be greater
-  than zero.
+  than zero. **A configuration reload changes it without a restart of the
+  evaluations:** the server takes its next report by the new value, and the
+  checks of the running policies read it at once.
 
 - `plugin_dir` `(string: "")` - The directory of external plugin binaries: APM
   and strategy plugins built with the autoscaler plugin SDK. Required if an

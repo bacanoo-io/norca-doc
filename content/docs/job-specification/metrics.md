@@ -97,13 +97,31 @@ group:
 - **Counters** (`# TYPE <family> counter`) become their **increase per second**
   between two reads. The first read of a counter, and the first read after the
   counter decreased (the application restarted), give no value.
+  **The previous reading of a counter is kept for three intervals, at least 10
+  seconds.** A read that follows an older one (the reads failed for longer than
+  that) gives no rate and starts the counter over, so the mean increase over a
+  long gap is never taken for the rate now.
 - **Several series of one name** (the same name with different labels) are
   summed.
 - **Histograms and summaries are ignored**: their `_bucket`, `_sum` and `_count`
   lines, and lines with a `le` or `quantile` label, give no value.
-- A line that cannot be read, and a value that is not a number (`NaN`, infinity)
-  is skipped. In the JSON format a member that is not a number is skipped, and a
-  response that is not a flat JSON object is an error.
+  **Without a `# TYPE` line too:** when the response has a series with a `le`
+  or `quantile` label, the `_sum`, `_count` and `_created` of that name are
+  not taken for gauges. A declared type decides, so a gauge that is declared
+  with a name ending in `_count` is read.
+- **A name with a sample line that cannot be read has no value for that read**,
+  not the sum of its other series: a malformed line, a line of more than 8 KiB,
+  a value that is not a number (`NaN`, infinity). A counter keeps its previous
+  reading then, and the next read gives its rate over the longer time.
+- The exemplars and the fractional timestamps of OpenMetrics are read, and so
+  is a sample with a blank between its name and its label set.
+- In the JSON format **an included member that is not a finite number** (`null`,
+  a text, an object) **has no value for that read**, and a response that is not
+  a flat JSON object is an error.
+
+The client counts the names that had no value for this reason in
+`norca.client.app_metrics.unreadable`, and logs them like a failed read (see
+below): `values with a sample that cannot be read: <names>`.
 
 **The limits of a read:**
 
@@ -111,15 +129,28 @@ group:
 | --- | --- |
 | Time | `2s` by default, set by [`usage { app_scrape_timeout }`](/docs/configuration/client) on the client; `app_metrics = false` stops the reads on a client |
 | Size | 64 KiB (65536 bytes) of response; a larger one is an error |
+| Headers | 16 KiB of status line and response headers; more is an error |
 | Redirects and proxies | none; a redirect is an error |
 | Concurrency | one read of an allocation at a time, and at most 8 reads at once on a client |
+
+**The 8 read slots of a client are shared between the jobs.** A free slot goes
+to the waiting read whose job runs the fewest reads, and among those to the one
+that waits longest. No slot stays free while a read waits, so a job alone uses
+all of them, and the read of another job gets the next slot that comes free.
+**A read waits for a slot for at most its interval.** After that it is skipped:
+the allocation gives no value for it, the client counts it in
+`norca.client.app_metrics.read_skipped`, and the next read is due at once. The
+interval of an allocation, and the time of a counter's rate, count from the
+start of a read, which is when it got its slot.
 
 **A failed read gives no value, not zero.** A timeout, an error status, a body
 that is too large or cannot be read, and an application that does not answer
 leave the allocation out of that interval: the average and the maximum are taken
 over the allocations that did answer. The client counts the failures in
-`norca.client.app_metrics.read_failed` and logs a failure at debug level, once
-for as long as its error does not change.
+`norca.client.app_metrics.read_failed`, and logs the first read error of an
+allocation, and each new error, at `WARN`; the same error again is logged at
+`DEBUG`. A skipped read is logged at `WARN` the first time since a read of the
+allocation succeeded, and at `DEBUG` after that.
 
 ## From the value to a decision
 
