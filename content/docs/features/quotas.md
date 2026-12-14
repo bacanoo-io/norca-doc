@@ -64,12 +64,10 @@ flowchart LR
   evaluations of the quota are retried automatically.
 - **Variables.** A write that would make the Variables of the quota's namespaces
   larger than `variables_limit` is rejected.
-- **Regions.** Quota specifications are written in the authoritative region and
-  replicated to the other regions; each region enforces its own `limit` block
-  and tracks its own usage. **A region without a `limit` block is not limited.**
-  The replication runs with the replication of the namespaces, which needs
-  ACLs to be enabled; a federation without ACLs has the quotas of the
-  authoritative region only.
+- **Regions.** A quota specification belongs to the region it is written in:
+  apply it in every region whose namespaces it limits. Each region enforces its
+  own `limit` block and tracks its own usage. **A region without a `limit` block
+  is not limited.**
 - **Preemption.** A placement that needs room in a full quota is not made by
   preempting allocations of the same quota: the quota is checked before the
   scheduler looks for allocations to preempt.
@@ -89,7 +87,7 @@ name        = "apps"
 description = "Resources of the example applications"
 
 # One limit per region. "global" is the default region name; add a limit
-# block for every region of a federation.
+# block for every region the specification is applied in.
 limit {
   region = "global"
 
@@ -189,7 +187,7 @@ the specification with the usage of every region.
 - Available: per-region limits on CPU, memory, `memory_max`, allocations and
   Variables size, task defaults and maximums, the `schedule` and `submit`
   enforcement modes, blocked evaluations that are retried when quota is freed,
-  replication from the authoritative region, the `Quota` event topic.
+  the `Quota` event topic.
 - The `memory` limit is compared with the reserved memory of the allocations,
   not with their `memory_max`; set `memory_max` in `region_limit` to limit
   memory oversubscription. Where memory oversubscription is disabled (the

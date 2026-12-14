@@ -70,7 +70,6 @@ Accessor ID  = 1b60edc8-e4ed-08ef-208d-ecc18a90ccc3
 Secret ID    = e4c7c80e-870b-c6a6-43d2-dbfa90130c06
 Name         = example-acl-token
 Type         = client
-Global       = false
 Create Time  = 2022-08-23 12:17:35.45067293 +0000 UTC
 Expiry Time  = 2022-08-23 20:17:35.45067293 +0000 UTC
 Create Index = 142

@@ -26,19 +26,6 @@ server {
 
 ## `server` Parameters
 
-- `authoritative_region` `(string: "")` - Specifies the authoritative region, which
-  provides a single source of truth for global configurations such as ACL Policies and
-  global ACL tokens. Non-authoritative regions will replicate from the authoritative
-  to act as a mirror. By default, the local region is assumed to be authoritative.
-
-- `replication_backoff` `(string: "30s")` - (Norca) Specifies how long the
-  replication from the authoritative region waits before it tries again after
-  a failure: of ACL policies, tokens, roles, auth methods and binding rules, of
-  namespaces, node pools and quotas, and of replicated secrets. It is also the
-  longest wait between two tries of a replicated namespace deletion that this
-  region refused. Must be greater than `0s`; another value is refused at start.
-  This is specified using a label suffix like "30s" or "1m".
-
 - `auto_revert_bound_policies` `(string: "any_stable")` - (Norca) Specifies
   which version the automatic revert of a deployment
   ([`auto_revert`](/docs/job-specification/update#auto_revert)) registers for a

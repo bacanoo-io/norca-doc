@@ -39,11 +39,9 @@ management or client types. **The `management` tokens are effectively "root" in
 the system and can perform any operation.** The `client` tokens are associated
 with one or more ACL policies or roles which grant specific capabilities.
 
-When ACL tokens are created, they can be optionally marked as `Global`. This
-causes them to be created in the authoritative region and replicated to all
-other regions. Otherwise, tokens are created locally in the region the request
-was made and not replicated. **`Local` tokens cannot be used for cross-region
-requests** since they are not replicated between regions.
+**A token belongs to the region it is created in** and is valid there only.
+A request sent to another region (`-region`) is forwarded there and checked
+against the tokens of that region, so it needs a token of that region.
 
 ### Workload Identity
 
@@ -98,15 +96,15 @@ generated will be a `management` token, rather than a client token. **This
 matcher supersedes role or policy assignments, and therefore should be used
 with caution.**
 
-## Replication
+## Regions
 
-Multi-region federated clusters run replication process to replicate ACL
-objects from the [authoritative region][]. The replication processes run on
-each federated leader and replicate ACL policies, roles, auth methods, binding
-rules, and token marked as `Global`.
+**Every region has its own ACL system:** its own bootstrap, policies, roles,
+auth methods, binding rules and tokens. Nothing is copied between regions; a
+login through an auth method makes a token of the region it is sent to. Keep
+the policies of several regions the same by applying them in each, for example
+from one [GitOps repository](/docs/deployer/multi-region).
 
 [ACL policy reference doc]: /docs/other-specifications/acl-policy/
-[authoritative region]: /docs/configuration/server#authoritative_region
 [jwt]: https://datatracker.ietf.org/doc/html/rfc7519
 [workload identity]: /docs/concepts/workload-identity/
 [oidc]: https://openid.net/connect/

@@ -67,9 +67,6 @@ The `acl token create` command requires no arguments.
 - `-type`: Sets the type of token. Must be one of `"client"` (default), or
   `"management"`.
 
-- `-global`: Toggles the global mode of the token. Global tokens are replicated
-  to all regions. Defaults `false`.
-
 - `-policy`: Specifies a policy to associate with the token. Can be specified
   multiple times, but only with client type tokens.
 
@@ -97,7 +94,6 @@ Accessor ID  = ef851ca0-b331-da5d-bbeb-7ede8f7c9151
 Secret ID    = 11d5348a-8768-5baa-6185-c154980e1488
 Name         = example-acl-token
 Type         = client
-Global       = false
 Create Time  = 2022-08-23 12:16:09.680699039 +0000 UTC
 Expiry Time  = <none>
 Create Index = 140
@@ -117,7 +113,6 @@ Accessor ID  = 1b60edc8-e4ed-08ef-208d-ecc18a90ccc3
 Secret ID    = e4c7c80e-870b-c6a6-43d2-dbfa90130c06
 Name         = example-acl-token
 Type         = client
-Global       = false
 Create Time  = 2022-08-23 12:17:35.45067293 +0000 UTC
 Expiry Time  = 2022-08-23 20:17:35.45067293 +0000 UTC
 Create Index = 142

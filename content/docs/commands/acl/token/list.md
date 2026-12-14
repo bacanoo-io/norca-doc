@@ -69,7 +69,7 @@ List all ACL tokens:
 
 ```shell
 $ norca acl token list
-Name               Type        Global  Accessor ID                           Expired
-Bootstrap Token    management  true    9c2d1b3a-cbc3-d9a0-3df9-5a382545a819  false
-example-acl-token  client      false   ef851ca0-b331-da5d-bbeb-7ede8f7c9151  false
+Name               Type        Accessor ID                           Expired
+Bootstrap Token    management  9c2d1b3a-cbc3-d9a0-3df9-5a382545a819  false
+example-acl-token  client      ef851ca0-b331-da5d-bbeb-7ede8f7c9151  false
 ```

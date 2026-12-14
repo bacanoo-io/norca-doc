@@ -6,9 +6,8 @@ Usage:
   python3 scripts/sync-deployer-docs.py [norca-deployer checkout]
   python3 scripts/sync-deployer-docs.py --check [norca-deployer checkout]
 
-The checkout defaults to ../norca-deployer. The deployer's README.md, doc/*.md,
-examples/nodes/ and examples/federation/ are the only source of
-content/docs/deployer: a sync is a
+The checkout defaults to ../norca-deployer. The deployer's README.md, doc/*.md
+and examples/nodes/ are the only source of content/docs/deployer: a sync is a
 plain overwrite of that directory, so never edit the pages here; change the
 deployer's files and sync again. --check builds every page in memory and
 exits 1 with the list of the files of content/docs/deployer that differ from
@@ -25,9 +24,7 @@ What a sync does:
 - generates the section index (_index.md) from README.md, the Architecture
   part of doc/README.md and one card per page;
 - generates the example pages from examples/nodes/ (the HCL and YAML plans
-  as tabs, HCL first, further files below them) and examples/federation/
-  (its README.md first, then the plan of each region as tabs and the files
-  of the package below them).
+  as tabs, HCL first, further files below them).
 
 Markers in the deployer's Markdown (GitHub-flavoured Markdown that renders on
 GitHub as it is) that a sync translates; nothing inside a fenced code block
@@ -107,20 +104,14 @@ GITOPS_ANCHORS = {
     ('gitops.md', 'status-retries-and-pause'): 'status-and-lifecycle',
     ('gitops.md', 'signed-commits-and-tags'): 'security#signed-commits-and-tags',
     ('gitops.md', 'unsigned-stacks'): 'stack-bindings#unsigned-stacks',
+    ('gitops.md', 'one-repository-for-several-regions'): 'stack-bindings#one-repository-for-several-regions',
     ('workbook.md', 'a-workbook-binding-of-the-gitops-daemon'): 'workbook-watch#workbook-bindings-of-the-gitops-daemon',
     ('workbook.md', 'placement-and-proxies'): 'placement-and-proxies',
 }
 
-# Example plans: slug, title, description, files (label, path, language), and
-# optionally a dict of options:
-# - 'intro': a Markdown file of the deployer (its H1 dropped, its links
-#   rewritten, its steps markers translated) that opens the page in place of
-#   the description; the plans follow under "## The plans";
-# - 'tabs': the labels of further files shown as plan tabs, beside the ones
-#   labelled YAML and HCL.
-# The plans are in examples/nodes/ and examples/federation/ of the deployer;
-# examples/platform/ describes a feature that is not built yet and is not
-# published.
+# Example plans: slug, title, description, files (label, path, language). The
+# plans are in examples/nodes/ of the deployer; examples/platform/ describes a
+# feature that is not built yet and is not published.
 EXAMPLES = [
     ('single-node', 'Single node', 'One machine running the Norca server and client: TLS, gossip encryption, ACLs, host packages, a script.',
      [('YAML', 'examples/nodes/single-node.yaml', 'yaml'), ('HCL', 'examples/nodes/single-node.hcl', 'hcl')]),
@@ -138,37 +129,11 @@ EXAMPLES = [
      [('YAML', 'examples/nodes/add-node.yaml', 'yaml')]),
     ('decommission-node', 'Removing nodes', 'Clients and servers taken out of a running cluster: drain, Raft removal, uninstall.',
      [('YAML', 'examples/nodes/decommission-node.yaml', 'yaml')]),
-    ('federation', 'Regional federation', 'Three regions in the regional mode, each its own cluster with its own ACLs: eu is the origin that publishes the configuration package, us and ap mirror it. The package is a Rigger stack with a local module that makes a namespace and an ACL policy, and a values file for one region.',
-     [('eu (origin)', 'examples/federation/eu.hcl', 'hcl'), ('us', 'examples/federation/us.hcl', 'hcl'),
-      ('ap', 'examples/federation/ap.hcl', 'hcl'),
-      ('package/stack.hcl', 'examples/federation/package/stack.hcl', 'hcl'),
-      ('package/variables.hcl', 'examples/federation/package/variables.hcl', 'hcl'),
-      ('package/regions/us.vars.hcl', 'examples/federation/package/regions/us.vars.hcl', 'hcl'),
-      ('package/modules/team/metadata.hcl', 'examples/federation/package/modules/team/metadata.hcl', 'hcl'),
-      ('package/modules/team/variables.hcl', 'examples/federation/package/modules/team/variables.hcl', 'hcl'),
-      ('package/modules/team/team.namespace.hcl', 'examples/federation/package/modules/team/team.namespace.hcl', 'hcl'),
-      ('package/modules/team/team.acl.hcl', 'examples/federation/package/modules/team/team.acl.hcl', 'hcl')],
-     {'intro': 'examples/federation/README.md', 'tabs': ('eu (origin)', 'us', 'ap')}),
 ]
-
-
-def example_parts(entry):
-    """slug, title, description, files and options of an EXAMPLES entry."""
-    slug, title, desc, files = entry[:4]
-    return slug, title, desc, files, (entry[4] if len(entry) > 4 else {})
-
-
 EXAMPLE_FILES = {}
-for _entry in EXAMPLES:
-    _slug, _, _, _files, _opts = example_parts(_entry)
-    for _, path, _ in _files:
-        EXAMPLE_FILES.setdefault(path.replace('examples/', '', 1), _slug)
-    if 'intro' in _opts:
-        # The intro and its directory (a link to examples/<dir>) lead to the page.
-        intro = _opts['intro'].replace('examples/', '', 1)
-        EXAMPLE_FILES.setdefault(intro, _slug)
-        EXAMPLE_FILES.setdefault(intro.rsplit('/', 1)[0], _slug)
-        EXAMPLE_FILES.setdefault(intro.rsplit('/', 1)[0] + '/', _slug)
+for slug, _, _, files in EXAMPLES:
+    for _, path, _ in files:
+        EXAMPLE_FILES.setdefault(path.replace('examples/', '', 1), slug)
 
 LINK_RE = re.compile(r'\]\(([^)\s]+)\)')
 
@@ -380,8 +345,7 @@ def build():
 
     # Examples section with the full plans.
     rows = ['| Example | Content |', '| --- | --- |']
-    for entry in EXAMPLES:
-        slug, title, desc, _, _ = example_parts(entry)
+    for slug, title, desc, _ in EXAMPLES:
         rows.append(f'| [{title}]({BASE}/examples/{slug}) | {desc} |')
     ex_index = front_matter('Deployer examples', 'Examples', len(PAGES) + 1, 'norca-deployer/examples/nodes',
                             'Complete deployment plans with a comment on every setting.')
@@ -394,22 +358,13 @@ def build():
                  'download it from <https://download.docker.com/linux/debian/gpg> next to the plan.\n')
     out['examples/_index.md'] = ex_index
 
-    for i, entry in enumerate(EXAMPLES, start=1):
-        slug, title, desc, files, opts = example_parts(entry)
-        tab_labels = ('YAML', 'HCL') + tuple(opts.get('tabs', ()))
-        if 'intro' in opts:
-            # The prose of the example, then the plans under a heading of
-            # their own.
-            _, intro = split_title(read(opts['intro']))
-            page = front_matter(title, None, i, 'norca-deployer/' + opts['intro'], desc.replace('"', "'"))
-            page += rewrite_links(convert_steps(intro, opts['intro'])).rstrip() + '\n\n## The plans\n\n'
-        else:
-            page = front_matter(title, None, i, 'norca-deployer/' + files[0][1], desc.replace('"', "'"))
-            page += desc + '\n\n'
+    for i, (slug, title, desc, files) in enumerate(EXAMPLES, start=1):
+        page = front_matter(title, None, i, 'norca-deployer/' + files[0][1], desc.replace('"', "'"))
+        page += desc + '\n\n'
         # HCL first: a stack, a policy and extra settings are blocks there,
         # text in YAML.
-        plans = sorted((f for f in files if f[0] in tab_labels), key=lambda f: f[0] != 'HCL')
-        extras = [f for f in files if f[0] not in tab_labels]
+        plans = sorted((f for f in files if f[0] in ('YAML', 'HCL')), key=lambda f: f[0] != 'HCL')
+        extras = [f for f in files if f[0] not in ('YAML', 'HCL')]
         if len(plans) > 1:
             page += '{{< tabs >}}\n'
             for label, path, lang in plans:

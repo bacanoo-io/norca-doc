@@ -71,7 +71,6 @@ Accessor ID  = 9c2d1b3a-cbc3-d9a0-3df9-5a382545a819
 Secret ID    = 85310d07-9afa-ef53-0933-0c043cd673c7
 Name         = Bootstrap Token
 Type         = management
-Global       = true
 Create Time  = 2022-08-23 10:35:32.371025521 +0000 UTC
 Expiry Time  = <none>
 Create Index = 8

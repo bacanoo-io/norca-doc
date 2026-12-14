@@ -74,7 +74,6 @@ Fetch information about an existing ACL Auth Method:
 $ norca acl auth-method info example-acl-auth-method
 Name           = example-acl-auth-method
 Type           = OIDC
-Locality       = local
 Max Token TTL  = 1h0m0s
 Default        = false
 Create Index   = 14

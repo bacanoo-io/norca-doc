@@ -66,8 +66,7 @@ $ curl \
 
 ## Complete OIDC Authentication
 
-This endpoint creates an ACL Token. The request is always forwarded to the
-authoritative region.
+This endpoint creates an ACL Token of the region the request is sent to.
 
 | Method | Path                         | Produces           |
 | ------ | ---------------------------- | ------------------ |
@@ -129,7 +128,6 @@ $ curl \
   "CreateTime": "2023-01-18T10:53:29.460987Z",
   "ExpirationTTL": 600000000000,
   "ExpirationTime": "2023-01-18T11:03:29.460987Z",
-  "Global": true,
   "ModifyIndex": 18,
   "Name": "OIDC-auth0",
   "Policies": [],

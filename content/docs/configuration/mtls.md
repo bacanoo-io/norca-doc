@@ -28,10 +28,9 @@ server {
 - `enabled` `(bool: true)` - Runs the certificate authority of the region. With `false`, **jobs with
   `mtls` blocks are rejected.**
 
-- `trust_domain` `(string: "<authoritative region>.norca")` - The SPIFFE trust domain of the region:
-  lowercase letters, digits, `.`, `-` and `_`. The default uses the
-  [`authoritative_region`](/docs/configuration/server) (or the region when it is not
-  set), so the regions of a federation share a trust domain. **Changing it rotates the CA.**
+- `trust_domain` `(string: "<region>.norca")` - The SPIFFE trust domain of the region:
+  lowercase letters, digits, `.`, `-` and `_`. The default uses the name of the region.
+  **Changing it rotates the CA.**
 
 - `leaf_cert_ttl` `(string: "24h")` - Lifetime of workload certificates. At least 10 minutes. Clients
   renew a certificate after two thirds of its lifetime.

@@ -69,7 +69,6 @@ $ curl \
       { "Name": "Ready", "Path": "status.conditions[?type=='Ready'].status" }
     ],
     "Scale": null,
-    "Replicated": false,
     "Version": 1,
     "Migration": null,
     "Webhooks": null,
@@ -165,8 +164,7 @@ others pending.
 ### Errors
 
 - `400` - the kind is invalid (name, schema, rules, columns, scale, webhooks,
-  limits, migration), the version is lower than the stored one, or
-  `Replicated` is `true`.
+  limits, migration), or the version is lower than the stored one.
 - `409` - stored objects would be invalid under the new definition, or the
   scope (`Namespaced`) changes while objects exist.
 

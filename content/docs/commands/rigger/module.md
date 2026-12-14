@@ -22,7 +22,7 @@ norca rigger module publish [dir] --to oci://host/repository
 
 | Command | What it does |
 | --- | --- |
-| `module validate` | Checks the files of the module, its icon and its tests, and renders its example values. A resource the host would refuse in a release is an error ("Resource not taken by the host"), as in `test` and `render`. |
+| `module validate` | Checks the files of the module, its icon and its tests, and renders its example values, also in the region of each file of [`regions/`](/docs/rigger/module-language#values-per-region), each file first checked alone against the variables. A resource the host would refuse in a release is an error ("Resource not taken by the host"), as in `test` and `render`. |
 | `module test` | Runs the tests of the module (`tests/*.riggertest.hcl`): values in, assertions over its resources. |
 | `module render` | Evaluates the module and prints its resources and outputs as JSON. **Secret items are named, not shown.** |
 | `module publish` | Validates the module as the commit of `HEAD` has it, signs it, commits the signature and tags the version in its git repository with the `git` program (the tag is not pushed). With `--to`, validates the module and pushes it to an OCI repository instead, with its child modules and signatures, tagged with its version: inside a git repository the commit of `HEAD` (uncommitted changes are refused), outside one the files on disk. A tag is never moved: a version the repository holds with other content is refused, the same content again pushes nothing. |

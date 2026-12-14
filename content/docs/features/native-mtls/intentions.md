@@ -68,8 +68,8 @@ a connection
 - and from `dev/probe` to
   `test-api` is **denied** (`dev/* -> test-api`).
 
-**Regional scope.** **Intentions are stored in the Raft state of one region and are not replicated** from the
-authoritative region, unlike ACL policies, tokens, namespaces and quotas. A write goes to the region of the
+**Regional scope.** **Intentions are stored in the Raft state of one region and are not copied to other
+regions**, like every object of a region. A write goes to the region of the
 request (`-region`), and the sidecars and applications of a region enforce the intentions stored there.
 For a connection across regions, the intentions of the **destination** region decide. The source of an
 intention has no region: it matches the source service in every region whose certificates the destination

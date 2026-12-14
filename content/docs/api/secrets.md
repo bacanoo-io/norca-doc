@@ -97,7 +97,6 @@ Reads the metadata and the retained versions of a secret, never its values.
   "RotateEvery": 2592000000000000,
   "Rotate": { "Job": "rotate-db-password" },
   "MaxVersions": 10,
-  "Replicate": false,
   "CurrentVersion": 2,
   "Deleted": false,
   "Destroyed": false,
@@ -115,26 +114,6 @@ Reads the metadata and the retained versions of a secret, never its values.
 ```
 
 A missing secret returns 404 with `secret not found`.
-
-A [replica](/docs/features/secrets/secrets#replication-between-regions) (a read-only copy of a secret of
-the authoritative region) also carries `Replica`, and each of its versions the value hash of the
-authoritative region as `SourceHash`; its own `ValueHash` is the keyed hash of its region:
-
-```json
-{
-  "Path": "app/db",
-  "Replicate": true,
-  "Replica": { "Region": "eu", "SourceCreateIndex": 1702, "SourceModifyIndex": 1873 },
-  "Versions": [
-    { "Version": 2, "CreateTime": 1761470042000000000, "Deleted": false, "Destroyed": false,
-      "ValueHash": "hmac-sha256:0d27...", "SourceHash": "hmac-sha256:5f0c..." }
-  ],
-  "...": "metadata as above"
-}
-```
-
-The list form (`GET /v1/secrets`) has `Replicate` and, for a replica, `ReplicatedFrom` (the
-authoritative region).
 
 ## Read a Secret Value
 
@@ -194,17 +173,10 @@ Writes a new version of a secret and/or its metadata.
   - `RotateEvery` (nanoseconds),
   - `Rotate` (`{"Job": "<job>"}`: the rotation job, a parameterized job of the secret's
     namespace; requires `RotateEvery`; `null` for none),
-  - `MaxVersions` (1–100, default 10),
-  - `Replicate` (`bool`: copy the secret to the other regions as a read-only replica; only in the
-    authoritative region, 400 elsewhere; `false` removes the replicas).
+  - `MaxVersions` (1–100, default 10).
 
   **`Meta` replaces all metadata fields; leave it out to keep the current metadata.** See
-  [expiry and rotation](/docs/features/secrets/secrets#expiry-and-rotation) and
-  [replication between regions](/docs/features/secrets/secrets#replication-between-regions).
-
-**A replica is read-only outside the authoritative region**: this endpoint and the delete, undelete and
-destroy endpoints fail there with status 409, `secret "<path>" is replicated from the authoritative
-region "<region>" and is read-only in region "<region>"; change it in region "<region>"`.
+  [expiry and rotation](/docs/features/secrets/secrets#expiry-and-rotation).
 
 ### Sample Payload
 
@@ -291,22 +263,10 @@ The [event stream](/docs/api/events) carries two topics of the store:
 | --- | --- | --- | --- |
 | `Secret` | `SecretUpserted`, `SecretDeleted` | `Secret`: the metadata and value hash, never values | `list-secrets` on the path |
 | `Secret` | `SecretExpiring`, `SecretExpired`, `SecretRotationDue`, `SecretRotationDispatched`, `SecretRotationFailed` | `Secret` (the list form of the metadata), `Version`, `ExpiresAt`, `RotationDueAt`, `Job`, `DispatchedJobID`, `EvalID`, `Error`, `Attempt`, `NextAttempt`; never values | `list-secrets` on the path |
-| `SecretAccess` | `SecretAccessed` | The audit record: time, region, namespace, path, version(s), operation, result, accessor, server, provider; for `rotate` also `Job` and `DispatchedJobID`; for `replicate` (and the `destroy` of a replica) `PeerRegion` | `operator:read` |
+| `SecretAccess` | `SecretAccessed` | The audit record: time, region, namespace, path, version(s), operation, result, accessor, server, provider; for `rotate` also `Job` and `DispatchedJobID` | `operator:read` |
 
 The lifecycle events of the `Secret` topic are published by the leader, not written to Raft; see
 [expiry and rotation](/docs/features/secrets/secrets#expiry-and-rotation) for when each is sent.
 A rotation dispatch is recorded on `SecretAccess` with the operation `rotate` and the accessor
-`{"System": "secret-rotation"}`. The replication between regions is recorded with the operation
-`replicate` and the accessor `{"System": "secret-replication"}`; replica changes are `SecretUpserted`
-and `SecretDeleted` events whose `Secret` carries `Replica`.
+`{"System": "secret-rotation"}`.
 
-## Internal RPCs
-
-The replication between regions uses three server-to-server RPCs over the region RPC, which have no
-HTTP endpoint and accept only servers (the server certificate of the requesting region with
-`verify_server_hostname`; with ACLs, a management token, the region's `replication_token`):
-
-- `Secret.ReplicationList` (blocking query on the metadata of the replicated secrets),
-- `Secret.Replicate` (the state of one secret and the values of requested versions, encrypted for the
-  requesting region; executed and audited by the authoritative leader) and
-- `Secret.ReplicationKey` (the replication public key of a region).

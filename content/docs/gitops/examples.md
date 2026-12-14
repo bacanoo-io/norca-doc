@@ -290,10 +290,9 @@ role "apps-developer" {
 # and sends it as a sensitive value. The servers apply it and never store
 # it in a release: it is in no plan, revision or answer.
 auth_method "sso" {
-  type           = "OIDC"
-  token_locality = "global"
-  max_token_ttl  = "8h"
-  default        = true
+  type          = "OIDC"
+  max_token_ttl = "8h"
+  default       = true
 
   config {
     oidc_discovery_url    = "https://sso.example.com"

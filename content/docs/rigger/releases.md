@@ -309,9 +309,7 @@ warning; for the other writes and deletions the one request after the read is th
 resource the restore wrote back or created again stays the release's: `status.resources` records it
 with its modify index and version after the restore. A quota the operation deleted with a
 namespace that named it comes back first: the restore creates the quota again, and then the
-namespace, with its quota, in one write. In a region that is not the authoritative
-region, a namespace, quota or ACL policy of a release is compared with its replicated copy, which
-has indexes of its own: the restore reports it as changed and leaves it.
+namespace, with its quota, in one write.
 
 Without a setting, the namespace decides: **a namespace is a production namespace when its meta
 `environment` is `production` or `prod`** (case insensitive), and operations on releases there are

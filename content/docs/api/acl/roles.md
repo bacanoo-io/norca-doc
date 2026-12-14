@@ -10,8 +10,7 @@ The `/acl/roles` and `/acl/role/` endpoints are used to manage ACL Roles.
 
 ## Create Role
 
-This endpoint creates an ACL Role. The request is always forwarded to the
-authoritative region.
+This endpoint creates an ACL Role in the region.
 
 | Method | Path        | Produces           |
 | ------ | ----------- | ------------------ |
@@ -100,8 +99,7 @@ $ curl \
 
 ## Update Role
 
-This endpoint updates an existing ACL Role. The request is always forwarded to the
-authoritative region.
+This endpoint updates an existing ACL Role.
 
 | Method | Path                 | Produces           |
 | ------ | -------------------- | ------------------ |
@@ -129,9 +127,7 @@ The table below shows this endpoint's support for
   changes its name. A mismatch writes nothing and fails with status 409 and a
   message naming the role by the name in the payload, for example
   `check-and-set conflict: ACL role "example-acl-role" has modify index 31,
-  expected 26`; a value that is not a number fails with status 400. **The
-  index must be the `ModifyIndex` that the authoritative region reports: the
-  index of the replica in another region does not match.** Query parameter.
+  expected 26`; a value that is not a number fails with status 400. Query parameter.
   In the Go API client: `ACLRoles().CheckedUpsert` with a role that has its
   ID, whose conflict error wraps `api.ErrIndexConflict`.
 
@@ -196,8 +192,7 @@ $ curl \
 
 ## List Roles
 
-This endpoint lists all ACL Roles. This lists the roles that have been replicated
-to the region, and may lag behind the authoritative region.
+This endpoint lists all ACL Roles of the region.
 
 | Method | Path         | Produces           |
 | ------ | ------------ | ------------------ |
@@ -254,8 +249,7 @@ $ curl \
 
 ## Read Role by ID
 
-This endpoint reads an ACL Role with the given ID. This queries the role that
-has been replicated to the region, and may lag behind the authoritative region.
+This endpoint reads an ACL Role with the given ID.
 
 | Method | Path                 | Produces           |
 | ------ | -------------------- | ------------------ |
@@ -302,8 +296,7 @@ $ curl \
 
 ## Read Role by Name
 
-This endpoint reads an ACL Role with the given name. This queries the role that
-has been replicated to the region, and may lag behind the authoritative region.
+This endpoint reads an ACL Role with the given name.
 
 | Method | Path                        | Produces           |
 | ------ | --------------------------- | ------------------ |
@@ -350,8 +343,7 @@ $ curl \
 
 ## Delete Role
 
-This endpoint deletes the ACL role as identified by the ID. This request is
-always forwarded to the authoritative region.
+This endpoint deletes the ACL role as identified by the ID.
 
 | Method   | Path                 | Produces       |
 | -------- | -------------------- | -------------- |

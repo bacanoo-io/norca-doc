@@ -9,14 +9,18 @@ upstream:
 The `/acl/bootstrap`, `/acl/tokens`, and `/acl/token/` endpoints are used to manage ACL tokens.
 For more details about ACLs, see the [ACL concepts](/docs/concepts/acl) page.
 
+**A token belongs to its region.** It is created, read, updated and deleted in the region the request is
+sent to, and is valid there only: a request forwarded to another region (`?region=`) is checked against
+the tokens of that region.
+
 ## Bootstrap Token
 
 This endpoint is used to bootstrap the ACL system and provide the initial management token.
 An operator created token can be provided in the body of the request to bootstrap the cluster
 if required. If no token is provided the cluster will return a generated management token.
 The provided token should be presented in a UUID format.
-This request is always forwarded to the authoritative region. **It can only be invoked once
-until a bootstrap reset is performed.**
+It bootstraps the ACLs of the region the request is sent to; each region is bootstrapped on its own.
+**It can only be invoked once until a bootstrap reset is performed.**
 
 | Method | Path             | Produces           |
 | ------ | ---------------- | ------------------ |
@@ -47,7 +51,6 @@ $ curl \
   "Name": "Bootstrap Token",
   "Type": "management",
   "Policies": null,
-  "Global": true,
   "CreateTime": "2017-08-23T22:47:14.695408057Z",
   "CreateIndex": 7,
   "ModifyIndex": 7
@@ -80,7 +83,6 @@ $ curl \
   "Name": "Bootstrap Token",
   "Type": "management",
   "Policies": null,
-  "Global": true,
   "CreateTime": "2017-08-23T22:47:14.695408057Z",
   "CreateIndex": 7,
   "ModifyIndex": 7
@@ -89,8 +91,7 @@ $ curl \
 
 ## List Tokens
 
-This endpoint lists all ACL tokens. This lists the local tokens and the global
-tokens which have been replicated to the region, and may lag behind the authoritative region.
+This endpoint lists all ACL tokens of the region.
 
 | Method | Path          | Produces           |
 | ------ | ------------- | ------------------ |
@@ -105,9 +106,6 @@ The table below shows this endpoint's support for
 | `YES`            | `all`             | `management` |
 
 ### Parameters
-
-- `global` `(bool: false)` - If `true`, only return ACL tokens that are
-  replicated globally to all regions.
 
 - `prefix` `(string: "")` - Specifies a string to filter ACL tokens based on an
   accessor ID prefix. Because the value is decoded to bytes, the prefix must
@@ -131,7 +129,7 @@ The table below shows this endpoint's support for
 - `reverse` `(bool: false)` - Specifies the list of returned ACL tokens should
   be sorted in the reverse order. By default ACL tokens are returned sorted in
   chronological order (older ACL tokens first), or in lexicographical order by
-  their ID if the `prefix` or `global` query parameters are used.
+  their ID if the `prefix` query parameter is used.
 
 ### Sample Request
 
@@ -155,7 +153,6 @@ $ curl \
     "Name": "Bootstrap Token",
     "Type": "management",
     "Policies": null,
-    "Global": true,
     "CreateTime": "2017-08-23T22:47:14.695408057Z",
     "CreateIndex": 7,
     "ModifyIndex": 7
@@ -165,8 +162,7 @@ $ curl \
 
 ## Create Token
 
-This endpoint creates an ACL Token. If the token is a global token, the request
-is forwarded to the authoritative region.
+This endpoint creates an ACL Token in the region.
 
 | Method | Path         | Produces           |
 | ------ | ------------ | ------------------ |
@@ -191,10 +187,6 @@ The table below shows this endpoint's support for
   `management` type tokens, otherwise must specify at least one policy for
   `client` type tokens.
 
-- `Global` `(bool: <optional>)` - If `true`, indicates this token should be
-  replicated globally to all regions. Otherwise, this token is created local to
-  the target region.
-
 - `ExpirationTime` `(time: "")` - If set, this represents the point after which
   a token should be considered revoked and is eligible for destruction. **The
   default unset value represents NO expiration.**
@@ -210,8 +202,7 @@ The table below shows this endpoint's support for
 {
   "Name": "Readonly token",
   "Type": "client",
-  "Policies": ["readonly"],
-  "Global": false
+  "Policies": ["readonly"]
 }
 ```
 
@@ -233,7 +224,6 @@ $ curl \
   "Name": "Readonly token",
   "Type": "client",
   "Policies": ["readonly"],
-  "Global": false,
   "CreateTime": "2017-08-23T23:25:41.429154233Z",
   "CreateIndex": 52,
   "ModifyIndex": 52
@@ -242,12 +232,7 @@ $ curl \
 
 ## Update Token
 
-This endpoint updates an existing ACL Token. If the token is a global token, the request
-is forwarded to the authoritative region.
-
-> [!NOTE]
-> Note that a token cannot be switched from global
-> to local or vice versa.
+This endpoint updates an existing ACL Token.
 
 | Method | Path                      | Produces           |
 | ------ | ------------------------- | ------------------ |
@@ -300,7 +285,6 @@ $ curl \
   "Name": "Read-write token",
   "Type": "client",
   "Policies": ["readwrite"],
-  "Global": false,
   "CreateTime": "2017-08-23T23:25:41.429154233Z",
   "CreateIndex": 52,
   "ModifyIndex": 64
@@ -309,8 +293,7 @@ $ curl \
 
 ## Read Token
 
-This endpoint reads an ACL token with the given accessor. If the token is a global token
-which has been replicated to the region it may lag behind the authoritative region.
+This endpoint reads an ACL token with the given accessor.
 
 | Method | Path                      | Produces           |
 | ------ | ------------------------- | ------------------ |
@@ -340,7 +323,6 @@ $ curl \
   "Name": "Read-write token",
   "Type": "client",
   "Policies": ["readwrite"],
-  "Global": false,
   "CreateTime": "2017-08-23T23:25:41.429154233Z",
   "CreateIndex": 52,
   "ModifyIndex": 64
@@ -349,8 +331,7 @@ $ curl \
 
 ## Read Self Token
 
-This endpoint reads the ACL token given by the passed SecretID. If the token is a global token
-which has been replicated to the region it may lag behind the authoritative region.
+This endpoint reads the ACL token given by the passed SecretID.
 
 | Method | Path              | Produces           |
 | ------ | ----------------- | ------------------ |
@@ -381,7 +362,6 @@ $ curl \
   "Name": "Read-write token",
   "Type": "client",
   "Policies": ["readwrite"],
-  "Global": false,
   "CreateTime": "2017-08-23T23:25:41.429154233Z",
   "CreateIndex": 52,
   "ModifyIndex": 64
@@ -390,8 +370,7 @@ $ curl \
 
 ## Delete Token
 
-This endpoint deletes the ACL token by accessor. This request is forwarded to the
-authoritative region for global tokens.
+This endpoint deletes the ACL token by accessor.
 
 | Method   | Path                      | Produces       |
 | -------- | ------------------------- | -------------- |
@@ -493,7 +472,6 @@ $ curl \
     "AccessorID": "b780e702-98ce-521f-2e5f-c6b87de05b24",
     "CreateIndex": 7,
     "CreateTime": "2017-08-23T22:47:14.695408057Z",
-    "Global": true,
     "Hash": "UhZESkSFGFfX7eBgq5Uwph30OctbUbpe8+dlH2i4whA=",
     "ModifyIndex": 7,
     "Name": "Developer token",

@@ -50,11 +50,6 @@ To help streamline this process, nodes can create node pools on demand. If a
 client configuration references a node pool that does not exist yet, **Norca
 creates the node pool automatically on client registration.**
 
-> [!NOTE]
-> This behavior does not apply to clients in non-authoritative regions. Refer
-> to <a href="#multi-region-clusters">Multi-region Clusters</a> for more
-> information.
-
 Jobs can then reference node pools using the [`node_pool`][job_np] attribute.
 
 ```hcl
@@ -72,17 +67,10 @@ is kept as pending until a client is added to the node pool.
 
 ## Multi-region Clusters
 
-In federated multi-region clusters, node pools are automatically replicated
-from the authoritative region to all non-authoritative regions, and requests to
-create or modify a new node pool are forwarded from non-authoritative to the
-authoritative region.
-
-Since the replication data only flows in one direction, **clients in
-non-authoritative regions are not able to create node pools on demand.**
-
-A client in a non-authoritative region that references a node pool that does
-not exist yet is kept in the `initializing` status until the node pool is
-created and replicated to all regions.
+**A node pool belongs to its region.** Each region creates, changes and deletes
+its own node pools, and a client creates the node pool it names in its own
+region on registration. A node pool with the same name in two regions is two
+node pools; nothing is copied between regions.
 
 ## Built-in Node Pools
 

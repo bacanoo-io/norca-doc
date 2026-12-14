@@ -90,7 +90,8 @@ sequenceDiagram
 - A stack directory can have **4096 files and 64 MiB** at most, and **16 MiB compressed**.
 - The `rigger` block of the stack names its namespace and region. The `namespace` and `region` of the
   binding are where the request is sent, and must be the same: the servers refuse a stack of another
-  namespace or region. A stack without a region is of `global`.
+  namespace or region. A stack without a region is of the region of the servers it is sent to, so one stack
+  serves every region (see [one repository for several regions](/docs/gitops/stack-bindings#one-repository-for-several-regions)).
 - **Where a stack came from** is recorded by the servers: the operation has the repository (without
   credentials), the branch or tag, the commit and, when the signature was checked, who signed. The
   releases of the stack's own modules have the commit.

@@ -18,15 +18,8 @@ The `namespace delete` command requires the name of the namespace to be deleted.
 
 If ACLs are enabled, this command requires a management ACL token.
 
-**You cannot delete a namespace that has non-terminal jobs.** In federated clusters,
-you cannot delete a namespace that has non-terminal jobs in any of the federated
-regions.
-
-(Norca) When a namespace deleted in the authoritative region still holds something
-in another region, that region keeps it and deletes the others deleted with it.
-Its leader tries the deletion again at least once every
-[`replication_backoff`](/docs/configuration/server#replication_backoff) (30 seconds by
-default), until what holds the namespace there is gone.
+**You cannot delete a namespace that has non-terminal jobs.** The namespace is
+deleted in the region of the request only, and only its jobs there count.
 
 (Norca) A namespace that still holds CSI volumes, variables or custom objects is
 not deleted either. The command fails and says what holds the namespace, for

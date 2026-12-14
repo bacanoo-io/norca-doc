@@ -29,7 +29,7 @@ flowchart LR
 
 | Concept | What it is | Scope | Feature |
 | --- | --- | --- | --- |
-| Quota specification | Limits and defaults of resources and allocations for the namespaces it is attached to | Global (replicated from the authoritative region), limits per region | [Quotas](/docs/features/quotas) |
+| Quota specification | Limits and defaults of resources and allocations for the namespaces it is attached to | Region (limits per region) | [Quotas](/docs/features/quotas) |
 | Admission policy | CEL rules (and webhooks) evaluated when a job or object is submitted | Region | [Admission control](/docs/features/admission-control) |
 | Scaling policy (typed) | A validated `scaling` block of a task group, evaluated by the built-in autoscaler | Job | [Autoscaler](/docs/features/autoscaler) |
 | Disruption budget | How many allocations of a group may be voluntarily disrupted at a time | Task group | [Disruption budget](/docs/features/disruption-budget) |

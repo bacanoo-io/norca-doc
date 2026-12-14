@@ -67,9 +67,6 @@ The `acl auth-method update` command requires an existing method's name.
 - `-max-token-ttl`: Updates the duration of time all tokens created by this auth
   method should be valid for.
 
-- `-token-locality`: Updates the kind of token that this auth method should
-  produce. This can be either `local` or `global`.
-
 - `-default`: Specifies whether this auth method should be treated as a default
   one in case no auth method is explicitly specified for a login command.
 
@@ -86,11 +83,10 @@ The `acl auth-method update` command requires an existing method's name.
 Update an existing ACL auth method:
 
 ```shell
-$ norca acl auth-method update -token-locality "global" -config @config.json example-acl-auth-method
+$ norca acl auth-method update -max-token-ttl "2h" -config @config.json example-acl-auth-method
 Name           = example-acl-auth-method
 Type           = OIDC
-Locality       = global
-Max Token TTL  = 1h0m0s
+Max Token TTL  = 2h0m0s
 Default        = false
 Create Index   = 14
 Modify Index   = 33

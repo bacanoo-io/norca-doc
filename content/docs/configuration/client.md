@@ -151,10 +151,8 @@ client {
   where [variable interpolation][runtime_var_interpolation] is supported.
 
 - `node_pool` `(string: "default")` - Specifies the node pool in which the
-  client is registered. If the node pool does not exist yet, it will be created
-  automatically if the node registers in the authoritative region. In
-  non-authoritative regions, the node is kept in the `initializing` status
-  until the node pool is created and replicated.
+  client is registered. If the node pool does not exist yet in the region, it
+  is created automatically when the node registers.
 
 - `options` <code>([Options](#options-parameters): nil)</code> - Specifies a
   key-value mapping of internal configuration for clients, such as for driver

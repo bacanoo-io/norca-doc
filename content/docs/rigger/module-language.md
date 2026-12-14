@@ -2,7 +2,7 @@
 title: "Module language reference"
 linkTitle: "Module language"
 weight: 4
-description: "Every file, block and attribute of a Rigger module: metadata.hcl with requirements and form tabs, variables with types, validation, form hints and secret paths, rules, locals and checks, child modules, resource files and their meta-arguments, hooks, outputs, example values and tests."
+description: "Every file, block and attribute of a Rigger module: metadata.hcl with requirements and form tabs, variables with types, validation, form hints and secret paths, rules, locals and checks, child modules, resource files and their meta-arguments, hooks, outputs, example values, the values of each region and tests."
 ---
 
 A module is a directory. **Every file is named after what it holds**, and a file or a directory that
@@ -22,6 +22,7 @@ link is refused ("not a regular file or directory: a symbolic link is not read, 
 | `files/...` | Data files, read with `file()`; `*.tftpl` files are templates for `templatefile()`. Any depth. |
 | `examples/*.vars.hcl` | Values of variables, evaluated by `rigger module validate`. Any other file of `examples/`, at any depth, is kept and not read. |
 | `tests/*.riggertest.hcl` | `test` blocks, run by `rigger module test`. Any other file of `tests/`, at any depth, is kept and not read. |
+| `regions/<region>.vars.hcl` | The values of one region: see [values per region](#values-per-region). |
 | `README.md`, `CHANGELOG.md`, `LICENSE`, `NOTICE` | Documentation. `rigger show --readme` and the catalog show the README. |
 | `icon.png` | The icon of the catalog: a PNG of 64 by 64 pixels, at most 32 KiB. |
 
@@ -284,7 +285,7 @@ The body of a resource block is the object as Norca reads it, with Rigger's expr
   and `job_acl` to bind it to a job.
 - **`role`**: an ACL role: `name`, `description`, `policies` (the names of its ACL policies). The
   release keeps the ID of the role, so the tokens linked to it keep it through an upgrade.
-- **`auth_method`**: an ACL auth method: `name`, `type` (`OIDC` or `JWT`), `token_locality`,
+- **`auth_method`**: an ACL auth method: `name`, `type` (`OIDC` or `JWT`),
   `max_token_ttl` (required), `default`, and `config { ... }` with the fields of the configuration in
   snake case (`oidc_discovery_url`, `oidc_client_id`, `oidc_client_secret`, `oidc_scopes`,
   `bound_audiences`, `bound_issuer`, `allowed_redirect_uris`, `discovery_ca_pem`, `signing_algs`,
@@ -520,6 +521,44 @@ The same files are given with `-f` to `install`, `module render`, `stack plan` a
 The [install API](/docs/api/rigger-install) takes them as `Values`, or as JSON (`ValuesJSON`). A name
 that is no variable of the module is an error with a hint for a misspelled name;
 `RIGGER_VAR_<name>` of no variable is a warning.
+
+## Values per region
+
+`regions/<region>.vars.hcl` sets values of the module's variables in one region: the region the
+release is installed in, which is the region of the stack, or that of the install request. The
+precedence, from the weakest:
+
+1. the default of the variable;
+2. the module's file of the region;
+3. the values the release is given: the `values` of the `module` block of a stack, the values files,
+   `RIGGER_VAR_<name>` and `--var` of [`rigger install`](/docs/commands/rigger/install), the values of
+   an install request to the servers.
+
+```text
+web/
+  metadata.hcl
+  variables.hcl          # variable "replicas" { default = 1 }
+  web.norca.hcl
+  regions/
+    eu.vars.hcl          # replicas = 3
+```
+
+A release of this module has 3 instances in `eu` and 1 elsewhere; a stack that gives
+`values = { replicas = 5 }` gets 5 in every region.
+
+The rules are those of [a stack's `regions/`](/docs/rigger/stack-language#values-per-region):
+
+- the name of the file is the name of the region, exactly, and the file of another region is never
+  read;
+- `regions/` holds only these files: any other entry is an error when the module is loaded ("Unknown
+  file of regions/"), and a name that starts with a dot is ignored;
+- a value of a variable the module does not declare is an error that names the file and the variable;
+- `rigger module validate`, `rigger module publish` and a registry check every file of `regions/`, each
+  alone against the variables, and evaluate the module in each region with its file under the values
+  of each example.
+
+`regions/` is part of the module: its tree digest and its signature cover it. A module of the stack
+itself (`./modules/<name>`) and a part of the stack have their `regions/` read the same way.
 
 ## Tests
 

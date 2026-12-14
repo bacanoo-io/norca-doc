@@ -54,7 +54,7 @@ flowchart TB
     servers <-->|"RPC"| clients
   end
   cli["norca CLI, web UI, API clients"] -->|"HTTP API"| servers
-  region <-->|"federation"| other["Other regions"]
+  region <-->|"gossip, requests forwarded by -region"| other["Other regions, each on its own"]
 ```
 
 ## Where to go next

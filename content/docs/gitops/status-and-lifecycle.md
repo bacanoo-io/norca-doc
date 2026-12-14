@@ -248,8 +248,7 @@ run. A destroy is never started by a push, a poll or a drift.
 its status are those of the object, and the servers are asked with the token of the command
 (`--norca-token-env`), not with one of the Binding. The object is paused in its spec before anything is
 uninstalled, and stays paused when the destroy fails; `gitops resume --object` lets the operator install it
-again. With `--object norca-system/federation` the stack is destroyed as a federation destroy, which keeps what
-stops work unless `--prune-guarded` is given. See [the operator's destroy](/docs/gitops/operator#destroy) for
+again. See [the operator's destroy](/docs/gitops/operator#destroy) for
 the steps and what each refusal leaves.
 
 ## Release tests

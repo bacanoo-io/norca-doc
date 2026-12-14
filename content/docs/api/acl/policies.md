@@ -11,8 +11,7 @@ For more details about ACLs, see the [ACL concepts](/docs/concepts/acl) page.
 
 ## List Policies
 
-This endpoint lists all ACL policies. This lists the policies that have been replicated
-to the region, and may lag behind the authoritative region.
+This endpoint lists all ACL policies of the region.
 
 | Method | Path            | Produces           |
 | ------ | --------------- | ------------------ |
@@ -58,8 +57,7 @@ $ curl \
 
 ## Create or Update Policy
 
-This endpoint creates or updates an ACL Policy. This request is always forwarded to the
-authoritative region.
+This endpoint creates or updates an ACL Policy in the region.
 
 | Method | Path                       | Produces       |
 | ------ | -------------------------- | -------------- |
@@ -83,9 +81,7 @@ The table below shows this endpoint's support for
   mismatch writes nothing and fails with status 409 and a message naming the
   policy, for example `check-and-set conflict: ACL policy "my-policy" has
   modify index 13, expected 12`; a value that is not a number fails with
-  status 400. **The index must be the `ModifyIndex` that the authoritative
-  region reports: the index of the replica in another region does not
-  match.** Query parameter. In the Go API client:
+  status 400. Query parameter. In the Go API client:
   `ACLPolicies().CheckedUpsert`, whose conflict error wraps
   `api.ErrIndexConflict`.
 
@@ -146,8 +142,7 @@ $ curl \
 
 ## Read Policy
 
-This endpoint reads an ACL policy with the given name. This queries the policy that have been
-replicated to the region, and may lag behind the authoritative region.
+This endpoint reads an ACL policy with the given name.
 
 | Method | Path                       | Produces           |
 | ------ | -------------------------- | ------------------ |
@@ -182,8 +177,7 @@ $ curl \
 
 ## Delete Policy
 
-This endpoint deletes the named ACL policy. This request is always forwarded to the
-authoritative region.
+This endpoint deletes the named ACL policy.
 
 | Method   | Path                       | Produces       |
 | -------- | -------------------------- | -------------- |

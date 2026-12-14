@@ -7,10 +7,9 @@ upstream:
 ---
 
 The `/quota` endpoints are used to query for and interact with quota
-specifications (see [namespace quotas](/docs/features/quotas)). **Quota
-specifications are written in the authoritative region and replicated to the
-other regions; the usage endpoints return the usage of the region that answers
-the request.**
+specifications (see [namespace quotas](/docs/features/quotas)). **A quota
+specification belongs to the region it is written in; the usage endpoints return
+the usage of the region that answers the request.**
 
 The examples below show the fields that quotas use; the `RegionLimit`,
 `TaskDefaults` and `TaskMax` objects of a response also contain the other
@@ -123,8 +122,7 @@ response above. A missing quota returns `404`.
 
 ## Create or Update Quota Specification
 
-This endpoint is used to create or update a quota specification. **The request is
-forwarded to the authoritative region.**
+This endpoint is used to create or update a quota specification in the region.
 
 | Method         | Path                                  | Produces           |
 | -------------- | ------------------------------------- | ------------------ |
@@ -145,9 +143,7 @@ The table below shows this endpoint's support for
   does not exist. A mismatch writes nothing and fails with status 409 and a
   message naming the quota, for example `check-and-set conflict: quota
   "shared-quota" exists (modify index 56), expected it not to exist`; a value
-  that is not a number fails with status 400. **The index must be the
-  `ModifyIndex` that the authoritative region reports: the index of the
-  replica in another region does not match.** Query parameter. In the Go API
+  that is not a number fails with status 400. Query parameter. In the Go API
   client: `Quotas().CheckedRegister`, whose conflict error wraps
   `api.ErrIndexConflict`.
 

@@ -28,7 +28,7 @@ A secret lives at a **path** in a **namespace**, for example `prod/db/postgres` 
 | Path | Letters, digits, `-`, `_`, `~` and `/`, at most 256 characters, no leading, trailing or double `/`. The Go API client and the CLI refuse a path with a `.` or `..` segment before sending it. |
 | Items | The value: key/value pairs of strings. Item keys use letters, digits, `_`, `.` and `-` (at most 128 characters). At most 64 KiB per version in total. |
 | Versions | Numbered from 1. The last `max_versions` (default 10, at most 100) are kept; older ones are destroyed on the next write. |
-| Metadata | `Description` (at most 1024 bytes), `Owner` (at most 256 bytes), `Labels` (at most 64), `ExpiresAt`, `RotateEvery`, `Rotate` (the rotation job), `MaxVersions`, `Replicate` ([replication](#replication-between-regions)). **Metadata is never secret: everyone who may list the secret sees it.** |
+| Metadata | `Description` (at most 1024 bytes), `Owner` (at most 256 bytes), `Labels` (at most 64), `ExpiresAt`, `RotateEvery`, `Rotate` (the rotation job), `MaxVersions`. **Metadata is never secret: everyone who may list the secret sees it.** |
 | Value hash | `hmac-sha256:...`, a keyed hash of the items per version, so changes are visible without the value and the value can't be guessed offline. |
 | State | A version can be **deleted** (soft; `undelete` restores it) or **destroyed** (permanent). Destroying the whole secret removes all versions and the metadata. |
 
@@ -111,81 +111,12 @@ job "rotate-db-password" {
 }
 ```
 
-### Replication between regions
+### Regions
 
-Secrets are **region-local**: every region has its own store, keyring and seal. In a
-[federation](/docs/concepts/architecture), a secret can be copied to all other regions by marking it
-`Replicate` in the **authoritative region** (the servers'
-[`authoritative_region`](/docs/configuration/server#authoritative_region), the region the ACL
-replication copies from): `norca secret put -replicate app/db` or `"Replicate": true` in the API
-metadata. Every other region then holds a **read-only replica** of it.
-
-```shell
-# In the authoritative region (eu):
-$ norca secret put -region eu -namespace apps -replicate app/db password=@pw.txt
-
-# In another region (us), the replica is read like any secret...
-$ norca secret get -region us -namespace apps -item password app/db
-
-# ...but not changed.
-$ norca secret put -region us -namespace apps app/db password=@new.txt
-Error writing secret: Unexpected response code: 409 (secret "app/db" is replicated from the
-authoritative region "eu" and is read-only in region "us"; change it in region "eu")
-```
-
-- **Read-only.** Outside the authoritative region, writes, metadata changes, delete, undelete, destroy
-  and the [selective restore](/docs/features/backup-restore) of a replica fail with status 409 and the
-  message above. `Replicate` can only be set in the authoritative region (400 elsewhere). Reads work as
-  for any secret, with `read-secret` in the replica's region; tasks read the replica of their own region
-  through the `norca` provider, never a secret of another region.
-- **What is copied.** All retained versions with their numbers and creation times, soft deletes and
-  destroys of versions, and the metadata (description, owner, labels, `ExpiresAt`, `RotateEvery`, the
-  rotation job, `MaxVersions`). The value of a soft deleted version is copied only once it is undeleted.
-  Expiry events are announced in every region; the rotation job runs **only in the authoritative region**,
-  which writes the new version that is then replicated.
-- **Removal.** Destroying the whole secret, or clearing `Replicate` (`-replicate=false`), in the
-  authoritative region removes the replicas: a tombstone confirmed by the authoritative leader.
-- **How.** The leader of every other region pulls over the region RPC (the server-to-server
-  connection that also carries the ACL replication): a blocking query on the metadata of the replicated
-  secrets returns at every change, and at least every 5 minutes; each time, the leader compares every
-  replicated path with its replicas by version numbers, version states and the value hashes of the
-  authoritative region, and fetches what differs from the authoritative leader. A leader change, an
-  offline period, a sealed store or a restore are therefore caught up by the next comparison. Changes
-  usually arrive within a second.
-- **Encryption.** In addition to the servers' mutual TLS, each value is encrypted by the authoritative
-  leader for the X25519 **replication key** of the requesting region (ECDH with a fresh key per value,
-  HKDF-SHA256, AES-256-GCM, bound to both regions, the path and the version). The private key is kept in
-  the region's secret store, protected by its seal, and replaced whenever the active root key of the
-  region's keyring changes (`norca operator root keyring rotate`); the authoritative region fetches the
-  public key from the region itself. A value is in plaintext only in the memory of the two leaders; the
-  replica is written re-encrypted by the barrier of its own region.
-- **Hashes.** A replica's `ValueHash` is the keyed hash of its own region and differs from the
-  authoritative one; each version also carries `SourceHash`, the hash in the authoritative region, and
-  the secret carries `Replica` (`Region`, `SourceCreateIndex`, `SourceModifyIndex`).
-  [`secret info`](/docs/commands/secret/info) shows `Replicated From`.
-- **Conflicts.** A replica never replaces a secret the region created itself at the same path: the leader
-  logs a warning and counts `norca.server.secrets.replication.conflict`; destroy the local secret to receive the
-  replica. An older state never replaces a newer one: if the authoritative region is restored to a backup
-  with a lower version of a secret, the replicas keep their newer version until the secret is written
-  again there.
-- **Permissions.** With ACLs, the other regions need a
-  [`replication_token`](/docs/configuration/acl#replication_token) (a management token of the
-  authoritative region, as for the ACL replication). The internal RPCs `Secret.ReplicationList`,
-  `Secret.Replicate` and `Secret.ReplicationKey` have no HTTP endpoint and accept only servers: with
-  `verify_server_hostname`, the server certificate of the requesting region.
-- **Audit and events.** In the authoritative region, each fetch of values is an audit record with the
-  operation `replicate`, the versions read, the accessor `{"System": "secret-replication"}` with the
-  replication token's accessor ID and `PeerRegion` (the region the values were encrypted for). In the
-  other region, each replica write is a `replicate` record with the versions whose values were written,
-  and each removal a `destroy` record, both with `PeerRegion` set to the authoritative region. Every
-  change of a replica is a `SecretUpserted` or `SecretDeleted` event of the `Secret` topic in its region,
-  whose payload carries `Replica`. Values never appear in either.
-- **Metrics.** `norca.server.secrets.replication.written`, `.removed`, `.failed` and `.conflict` on the leader of
-  each non-authoritative region.
-- **Backup and restore.** Replicas are part of the region's Raft snapshot like any secret. A replica
-  restored in a non-authoritative region (a full or snapshot restore) is overwritten by the replication
-  at the next comparison with the current state of the authoritative region, and replicas of secrets
-  that are gone there are removed. **Restore replicated secrets in the authoritative region.**
+**Secrets are region-local:** every region has its own store, keyring and seal, and a secret is
+written, read and rotated in its region only. A secret that several regions need is written in each
+of them; tasks read the secret of their own region through the `norca` provider, never a secret of
+another region.
 
 ### Permissions
 
@@ -224,12 +155,12 @@ never with the value:
 
 - On the **`SecretAccess`** event stream topic (event type `SecretAccessed`). Subscribing requires
   `operator:read`. A record holds the time, region, namespace, path, version or versions, operation
-  (`read`, `write`, `delete`, `undelete`, `destroy`, `restore`, `rotate`, `replicate`; for
+  (`read`, `write`, `delete`, `undelete`, `destroy`, `restore`, `rotate`; for
   [dynamic secrets](/docs/features/secrets/dynamic#observability) `engine-write`, `engine-delete`,
   `lease-create`, `lease-renew`, `lease-revoke`), result (`ok`, `denied`, `not-found`,
   `conflict`, `unavailable`, `invalid`, `error`), the accessor (token accessor ID, or the workload
   identity: namespace, job, group, task, allocation and node; or a server component such as
-  `{"System": "secret-replication"}`), the other region of a replication (`PeerRegion`) and the server
+  `{"System": "secret-rotation"}`) and the server
   that executed it. The records are not written to Raft: the leader, which executes the accesses,
   publishes them. **A subscription that names the topic is served by the leader**, whichever server
   it reaches; a subscription to `*` on a follower has no audit records. **For a complete, durable
@@ -311,8 +242,8 @@ version from a backup as a **new** version; see [backup and restore](/docs/featu
 
 - Available: everything on this page.
 - Not available yet: an audit query endpoint (the web UI takes the last access from the `SecretAccess`
-  stream); the web UI does not show whether a secret is a replica.
-- Secrets are region-local unless marked `Replicate` in the authoritative region.
+  stream).
+- Secrets are region-local.
 
 ## Design
 

@@ -43,7 +43,6 @@ Expires At       = <none>
 Rotate Every     = <none>
 Rotate Job       = <none>
 Max Versions     = 10
-Replicate        = false
 Create Time      = 2026-10-25T17:02:44Z
 Modify Time      = 2026-10-26T09:14:02Z
 Modify Index     = 1873
@@ -53,10 +52,6 @@ Version  Created               Deleted  Destroyed  Value Hash
 2        2026-10-26T09:14:02Z  false    false      hmac-sha256:5f0c...
 1        2026-10-25T17:02:44Z  false    false      hmac-sha256:a91e...
 ```
-
-A [replica](/docs/features/secrets/secrets#replication-between-regions) of a secret of the
-authoritative region also shows `Replicated From = <region> (read-only replica)`; its value hashes are
-the keyed hashes of its own region.
 
 The `Modify Index` is the value for `-check-index` of
 [`secret put`](/docs/commands/secret/put) and the other write commands.

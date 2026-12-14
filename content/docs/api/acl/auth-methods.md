@@ -10,8 +10,8 @@ The `/acl/auth-methods` and `/acl/auth-method` endpoints are used to manage ACL 
 
 ## Create Auth Method
 
-This endpoint creates an ACL Auth Method. The request is always forwarded to the
-authoritative region.
+This endpoint creates an ACL Auth Method in the region. Its logins make tokens of
+the region they are sent to.
 
 | Method | Path               | Produces           |
 | ------ | ------------------ | ------------------ |
@@ -32,10 +32,6 @@ The table below shows this endpoint's support for
   **This name must be unique and must not exceed 128 characters.**
 
 - `Type` `(string: <required>)` - ACL Auth Method SSO identifier.
-
-- `TokenLocality` `(string: <required>)` - Defines whether the ACL Auth Method
-  creates a local or global token when performing SSO login. This field must be
-  set to either `"local"` or `"global"`
 
 - `MaxTokenTTL` `(duration: <required>)` - Defines the maximum life of a token created
   by this method. When set, it will initialize the `ExpirationTime` field on all
@@ -91,7 +87,6 @@ The table below shows this endpoint's support for
 {
   "Name": "example-acl-auth-method",
   "Type": "OIDC",
-  "TokenLocality": "local",
   "MaxTokenTTL": "1h0m0s",
   "Default": false,
   "Config": {
@@ -135,7 +130,6 @@ $ curl \
     "MaxTokenTTL": "1h0m0s",
     "Name": "example-acl-auth-method",
     "Type": "OIDC",
-    "TokenLocality": "local",
     "Default": false,
     "Config": {
         "OIDCDiscoveryURL": "https://my-corp-app-name.auth0.com/",
@@ -169,8 +163,7 @@ $ curl \
 
 ## Update Auth Method
 
-This endpoint updates an existing ACL Auth Method. The request is always
-forwarded to the authoritative region.
+This endpoint updates an existing ACL Auth Method.
 
 | Method | Path                            | Produces           |
 | ------ | ------------------------------- | ------------------ |
@@ -191,10 +184,6 @@ queries](/docs/api#blocking-queries) and [required ACLs](/docs/api#acls).
 
 - `Type` `(string: <required>)` - ACL Auth Method SSO identifier. Currently, the
   supported types are "OIDC" and "JWT".
-
-- `TokenLocality` `(string: "")` - Defines whether the ACL Auth Method
-  creates a local or global token when performing SSO login. This field must be
-  set to either `"local"` or `"global"`
 
 - `MaxTokenTTL` `(duration: <required>)` - Defines the maximum life of a token created
   by this method. When set it will initialize the `ExpirationTime` field on all
@@ -250,7 +239,6 @@ queries](/docs/api#blocking-queries) and [required ACLs](/docs/api#acls).
 {
   "Name": "example-acl-auth-method",
   "Type": "OIDC",
-  "Tokenlocality": "global",
   "Maxtokenttl": "1h0m0s",
   "Default": true,
   "Config": {
@@ -294,7 +282,6 @@ $ curl \
     "MaxTokenTTL": "1h0m0s",
     "Name": "example-acl-auth-method",
     "Type": "OIDC",
-    "TokenLocality": "global",
     "Default": true,
     "Config": {
         "OIDCDiscoveryURL": "https://my-corp-app-name.auth0.com/",
@@ -326,8 +313,7 @@ $ curl \
 
 ## List Auth Methods
 
-This endpoint lists all ACL Auth Methods. This lists the auth methods that have
-been replicated to the region, and may lag behind the authoritative region.
+This endpoint lists all ACL Auth Methods of the region.
 
 | Method | Path                | Produces           |
 | ------ | ------------------- | ------------------ |
@@ -366,9 +352,7 @@ $ curl \
 
 ## Read Auth Method by Name
 
-This endpoint reads an ACL Auth Method with the given name. This queries the
-auth method that has been replicated to the region, and may lag behind the
-authoritative region.
+This endpoint reads an ACL Auth Method with the given name.
 
 | Method | Path                            | Produces           |
 | ------ | ------------------------------- | ------------------ |
@@ -403,7 +387,6 @@ $ curl \
     "MaxTokenTTL": "1h0m0s",
     "Name": "example-acl-auth-method",
     "Type": "OIDC",
-    "TokenLocality": "global",
     "Default": true,
     "Config": {
       "OIDCDiscoveryURL": "https://my-corp-app-name.auth0.com/",
@@ -435,8 +418,7 @@ $ curl \
 
 ## Delete Auth Method
 
-This endpoint deletes the ACL Auth Method as identified by its name. This
-request is always forwarded to the authoritative region.
+This endpoint deletes the ACL Auth Method as identified by its name.
 
 | Method   | Path                            | Produces       |
 | -------- | ------------------------------- | -------------- |

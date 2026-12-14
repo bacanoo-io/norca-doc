@@ -10,9 +10,7 @@ The `/acl/binding-rules` and `/acl/binding-rule` endpoints are used to manage AC
 
 ## Read Binding Rule by Name
 
-This endpoint reads an ACL Binding Rule with the given name. This queries the
-Binding Rule that has been replicated to the region, and may lag behind the
-authoritative region.
+This endpoint reads an ACL Binding Rule with the given name.
 
 | Method | Path                         | Produces           |
 | ------ | ---------------------------- | ------------------ |
@@ -59,8 +57,7 @@ $ curl \
 
 ## List Binding Rules
 
-This endpoint lists all ACL Binding Rules. This lists the Binding Rules that have
-been replicated to the region, and may lag behind the authoritative region.
+This endpoint lists all ACL Binding Rules of the region.
 
 | Method | Path                | Produces           |
 | ------ | ------------------- | ------------------ |
@@ -100,8 +97,7 @@ $ curl \
 
 ## Create Binding Rule
 
-This endpoint creates an ACL Binding Rule. The request is always forwarded to the
-authoritative region.
+This endpoint creates an ACL Binding Rule in the region.
 
 | Method | Path                | Produces           |
 | ------ | ------------------- | ------------------ |
@@ -187,8 +183,7 @@ $ curl \
 
 ## Update Binding Rule
 
-This endpoint updates an existing ACL Binding Rule. The request is always
-forwarded to the authoritative region.
+This endpoint updates an existing ACL Binding Rule.
 
 | Method | Path                           | Produces           |
 | ------ | ------------------------------ | ------------------ |
@@ -258,8 +253,7 @@ $ curl \
 
 ## Delete Binding Rule
 
-This endpoint deletes the ACL Binding Rule as identified by its ID. This request
-is always forwarded to the authoritative region.
+This endpoint deletes the ACL Binding Rule as identified by its ID.
 
 | Method   | Path                         | Produces       |
 | -------- | ---------------------------- | -------------- |

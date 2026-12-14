@@ -17,15 +17,6 @@ equivalent number of allocations must exist to map the work to client
 machines. Allocations are created by the Norca servers as part of scheduling
 decisions made during an evaluation.
 
-## Authoritative and Non-Authoritative Regions
-
-The authoritative region is the region in a federated multi-region cluster that
-holds the source of true for entities replicated across regions, such as ACL
-tokens, policies, and roles, namespaces, and node pools.
-
-All other regions are considered non-authoritative regions and replicate these
-entities by pulling them from the authoritative region.
-
 ## Bin Packing
 
 Bin Packing is the process of filling bins with items in a way that maximizes
@@ -96,10 +87,13 @@ support), or by functionality (databases, ingress proxy, applications).
 
 Norca models infrastructure as regions and datacenters. A region will contain
 one or more datacenters. A set of servers joined together will represent a
-single region. Servers federate across regions to make Norca globally aware.
+single region. The servers of several regions join one gossip pool, so a request
+sent to any region can name another (`-region`) and is forwarded there.
 
-In federated clusters one of the regions must be defined as the [authoritative
-region](#authoritative-and-non-authoritative-regions).
+**Every region is on its own:** its ACL tokens and policies, namespaces, node
+pools, quotas and secrets belong to it, and nothing is copied between regions. One
+GitOps repository bound in every region keeps them alike, with the values of each
+region in `regions/<region>.vars.hcl` (see [multi-region](/docs/deployer/multi-region)).
 
 ## Rigger
 

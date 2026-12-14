@@ -376,8 +376,7 @@ The request waits for [`approval_ttl`](/docs/configuration/backup#approval_ttl)
 ### Review and approve
 
 A second administrator, with another management token, reviews the preview
-and the warnings (an authoritative region rolls the global ACL objects back in
-every region), then approves:
+and the warnings, then approves:
 
 ```shell
 norca operator backup restores

@@ -122,7 +122,7 @@ flowchart TB
   rollback to such a revision. When a server passes the request on to another
   server, the mark holds only when the servers verify each other's names
   (`verify_server_hostname` with TLS for RPC): a server takes the word of a
-  server of its federation for the rendering, and of nobody else.
+  server of the regions it is joined with for the rendering, and of nobody else.
 - **Denials.** A rejection publishes a `JobAdmissionDenied` (or
   `VariableAdmissionDenied`) event on the `AdmissionPolicy` topic of the
   [event stream](/docs/features/event-stream): namespace, job, operation, the
@@ -301,8 +301,8 @@ Telemetry: `norca.server.admission.denied`, `norca.server.admission.webhook.call
   CRD-style Variables, denial events.
 - There is no mutating CEL; modifications are made by mutating webhooks only.
   Mutating webhooks do not apply to Variables writes.
-- Admission policies are stored per region; apply them in every region of a
-  federation. Webhooks are read when a server starts; configure them on every
+- Admission policies are stored per region; apply them in every region.
+  Webhooks are read when a server starts; configure them on every
   server and restart the servers to change them.
 - A slow webhook slows down job submission (the chain runs on the leader for
   every `job run` and `job plan`; the validating webhooks also for every scale

@@ -136,9 +136,7 @@ The table below shows this endpoint's support for
   does not exist. A mismatch writes nothing and fails with status 409 and a
   message naming the namespace, for example `check-and-set conflict: namespace
   "api-prod" has modify index 12, expected 10`; a value that is not a number
-  fails with status 400. **Namespaces are written in the authoritative region,
-  so the index must be the `ModifyIndex` that region reports: the index of the
-  replica in another region does not match.** Query parameter. In the Go API
+  fails with status 400. Query parameter. In the Go API
   client: `Namespaces().CheckedRegister`, whose conflict error wraps
   `api.ErrIndexConflict`.
 

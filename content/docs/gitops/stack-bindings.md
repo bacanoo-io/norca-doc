@@ -124,11 +124,11 @@ different values, or a notification name in both, are an error. A disabled block
 | Key | Default | Description |
 | --- | --- | --- |
 | `namespace` | `default` | Namespace the stack is sent to: the one of the `rigger` block of its `stack.hcl` |
-| `region` | the region of the server asked | Region the stack is sent to: the one of its `rigger` block |
+| `region` | the region of the server asked | Region the stack is sent to: the one of its `rigger` block. A `region` of other servers is forwarded there, and needs a token of that region ([Multi-region](/docs/deployer/multi-region)) |
 | `forgejo`, `gitea`, `github`, `gitlab` | | The repository; exactly one of them ([below](#the-repository)) |
 | `provider` | the repository block's | `forgejo`, `gitea`, `github` or `gitlab`: the forge API of the binding (the archive of a fetch, the status, the webhook signature). **Any provider goes with any repository block**: the block only gives the URL, the credentials and the other repository settings. It only needs to be set when it differs from the block, such as a Gitea server in a `forgejo` block |
 | `values` | | Values of the variables of the stack; they win over `values_files` per variable. `!enc:` values are decrypted; generated values (`!generate:`, `!nkey-seed:`, `!nkey-public:`) are [made by `apply`](#generated-values) |
-| `values_files` | | Values files (`*.vars.hcl`) of the fetched subpath, merged in their order |
+| `values_files` | | Values files (`*.vars.hcl`) of the fetched subpath, merged in their order; an entry may name `${region}` and end in `?` ([below](#one-repository-for-several-regions)) |
 | `sync_registries` | | Registries the servers sync before the plan, in this order; a failed sync stops the run |
 | `source`, `version`, `registry` | | A [published stack](#a-published-stack) instead of a repository |
 | `verify` | | The keys a commit or tag must be signed with ([Security](/docs/gitops/security#signed-commits-and-tags)) |
@@ -349,10 +349,49 @@ binding "shop" {
 - **`values_files`** are files of the fetched subpath (`*.vars.hcl`), merged in their order; `values` of
   the binding win per variable. A values file holds plain values only, no secrets: those belong in the
   secret store or in a `secret` block of the stack (see [stack language](/docs/rigger/stack-language)).
+  - **`${region}`** in an entry is the region of the run: the binding's `region`, else the region of the
+    servers. The servers' region is read (`GET /v1/agent/self`) only when an entry names it and the binding
+    names no region; a token without `agent:read` then fails the run: set `region` on the binding. No other
+    `${...}` is accepted.
+  - **An entry that ends in `?` is optional**: a missing file is skipped. Without `?` a missing file fails
+    the run.
 - **`sync_registries`** has the servers sync these registries before the plan; a sync that fails stops the
   run. Syncing moves what a registry offers, never the versions of the stack: its lock file names them.
 - **Outputs.** After an apply the outputs of the stack are logged, the sensitive ones left out, and an output
   `next_steps` is shown as text, as `rigger` does after an install. The binding status keeps them.
+
+### One repository for several regions
+
+**Rigger reads `regions/<region>.vars.hcl` of a stack by itself**, without an entry in `values_files`: the
+servers apply it below every value of the run ([values per region](/docs/rigger/stack-language#values-per-region)).
+A stack whose `rigger` block names no region is of the region of the servers it is sent to, so the same
+repository, bound in the plan of every region, serves them all. It needs no `${region}` for that file. The
+placeholder is for values files kept outside that convention, or for making the region file a value of the
+run, which then wins over the entries before it:
+
+```hcl
+# the same binding in the plan of each region
+binding "shop" {
+  namespace    = "shop"
+  # no region: ${region} is the region of the servers of the plan (the token needs agent:read)
+  values_files = ["values/prod.vars.hcl", "regions/${region}.vars.hcl?"]
+
+  forgejo {
+    url     = "https://git.example.com/apps/shop.git"
+    branch  = "main"
+    subpath = "stack"
+  }
+}
+```
+
+In region `eu`, `regions/eu.vars.hcl` wins over `values/prod.vars.hcl`; a region without a file of its own
+runs with `values/prod.vars.hcl` alone. Without the entry, the region file still applies, but below
+`values/prod.vars.hcl`.
+
+The region of the servers is read before the repository is fetched: a token without `agent:read` fails the
+run there, and so does a region that is no region name (letters, digits, `_`, `.` and `-`, not first). An
+entry has no empty or `..` element and ends with the file, so it names a file below the subpath whatever the
+region is. See [Multi-region](/docs/deployer/multi-region) for the plans of the regions.
 
 ## A published stack
 

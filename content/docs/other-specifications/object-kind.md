@@ -101,9 +101,6 @@ name that starts with a letter, at most 63 characters.
 - `limits` <code>([Limits](#limits-parameters): nil)</code> - Server-side load
   management of the kind's objects.
 
-- `replicated` `(bool: false)` - Reserved for replication of the kind across
-  regions. Not implemented; `true` is rejected.
-
 ### `rule` Parameters
 
 - `expression` `(string: <required>)` - A CEL expression (at most 8192

@@ -18,8 +18,8 @@ The `quota apply` command requires the path to the
 [specification file](/docs/other-specifications/quota). The specification can be
 read from stdin by setting the path to "-".
 
-Quotas are written in the authoritative region and replicated to the other
-regions. The servers validate the specification and reject it if, for example,
+A quota is written in the region of the request only; apply it in every region
+whose namespaces it limits. The servers validate the specification and reject it if, for example,
 two limits are for the same region or `task_defaults` exceeds `task_max`.
 
 If ACLs are enabled, this command requires a token with the `quota:write`

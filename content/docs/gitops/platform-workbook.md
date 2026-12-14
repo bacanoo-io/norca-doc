@@ -434,8 +434,8 @@ flowchart LR
   `metadata.hcl`. The region of the stack is the region of the run. `workbook build --out DIR` writes them, to read
   or to validate.
 - **Written stacks** are sent as they are. The directory name is the stack's name and must be the `name` of its
-  `rigger` block. Its namespace is the block's `namespace` (default `default`), its region the block's `region`
-  (default `global`), which must be the region of the run. A module used as `source = "./modules/<name>"` that
+  `rigger` block. Its namespace is the block's `namespace` (default `default`), its region the block's `region`,
+  which must be the region of the run; a block without one is of the region of the run. A module used as `source = "./modules/<name>"` that
   the stack does not have is copied from the workbook's `modules/`; a module in both places is an error.
 - **Values of a written stack** are its `values/default.vars.hcl`, then the `values` of the region block for
   the variables the stack declares; a later source wins per variable. A value of the region that no written
@@ -586,9 +586,8 @@ norca-deployer workbook apply -d cluster-config
   `default.autopilot.hcl`) only with `--kind scheduler-config` or `autopilot-config`, with every field (the autopilot options Norca refuses left out),
   because a file of them makes the workbook own each field it sets. Remove the fields the workbook should leave
   alone before the first apply. The two switches an operator sets by hand, `reject_job_registration` and
-  `pause_eval_broker`, are never written, on or off: the file leaves them as they are, and a
-  [configuration package](/docs/federation/packages#what-a-package-may-hold) of a federation that names one is
-  refused, so the imported block can go into a package as it is. A switch that is on gets a warning.
+  `pause_eval_broker`, are never written, on or off: the file leaves them as they are. A switch that is on gets a
+  warning.
 - An object kind is written as `global/object-kinds/<kind>-<group>.kind.hcl` with `name = "<Kind>"`; one with
   webhooks is left for you to write (its URLs and certificates). The kinds of Norca and its operators
   (`norca.io`, `*.norca.io`) and their objects are never written. An object is written as

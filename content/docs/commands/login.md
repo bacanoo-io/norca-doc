@@ -91,7 +91,6 @@ Accessor ID  = 68123fee-1e8b-7ecc-5b34-505ecd2dcb80
 Secret ID    = a47ed236-5a51-cadf-2ad0-4cd0fd5bc393
 Name         = OIDC-auth0
 Type         = client
-Global       = false
 Create Time  = 2023-01-12 14:13:04.863238 +0000 UTC
 Expiry Time  = 2023-01-12 14:23:04.863238 +0000 UTC
 Create Index = 30

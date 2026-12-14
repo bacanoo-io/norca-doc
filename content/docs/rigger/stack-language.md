@@ -2,7 +2,7 @@
 title: "Stack language reference"
 linkTitle: "Stack language"
 weight: 5
-description: "Every file, block and attribute of a Rigger stack: the rigger block with registries and trust, module blocks, stack blocks (parts), variables, locals, checks and outputs, secrets.hcl and generated values, values files, metadata.hcl of a published stack, and the lock file rigger.lock.hcl."
+description: "Every file, block and attribute of a Rigger stack: the rigger block with registries and trust, module blocks, stack blocks (parts), variables, locals, checks and outputs, secrets.hcl and generated values, values files, the values of each region, metadata.hcl of a published stack, and the lock file rigger.lock.hcl."
 ---
 
 A stack is a directory with a `stack.hcl`. Walk-through: [writing a stack](/docs/rigger/writing-a-stack).
@@ -17,7 +17,10 @@ A stack is a directory with a `stack.hcl`. Walk-through: [writing a stack](/docs
 | `metadata.hcl` | A `stack` block and an optional `ui` block: the stack is a published stack. |
 | `rigger.lock.hcl` | The lock file, written by `rigger stack sync`. |
 | `modules/` | The stack's own modules (`source = "./modules/<name>"`). |
+| `parts/<part>/` | Local parts (`source = "./parts/<part>"`): a stack directory each. |
+| `vendor/modules/` | The modules of sources that [`rigger stack vendor`](/docs/commands/rigger/stack#vendor) copied into the stack. |
 | `values/*.vars.hcl` | Values per environment. |
+| `regions/<region>.vars.hcl` | The values of one region: see [values per region](#values-per-region). |
 | `keys/` | Public keys for `trust`. |
 | `examples/`, `files/` | Example values (`examples/*.vars.hcl`) and any other file; files read with `file()`. |
 
@@ -33,7 +36,7 @@ not part of the stack, and are never sent to the servers.
 ```hcl
 rigger {
   name             = "platform"     # required: the owner of the releases; lower case, digits, -
-  region           = "eu"           # default global
+  region           = "eu"           # default: the region of the servers
   namespace        = "shop"         # default namespace of the releases; default default
   required_version = ">= 0.3.0"     # a constraint on the Norca version of the cluster
 
@@ -50,8 +53,10 @@ rigger {
 ```
 
 - `stack.hcl` has exactly one `rigger` block ("One rigger block").
-- **A stack is applied in its region**, and a stack without `region` is of `global`. A stack sent to
-  the servers of another region is refused.
+- **A stack is applied in its region.** A stack without `region` is of the region of the servers it
+  is applied by (of the cluster the `rigger` program talks to), so one stack serves every region;
+  `rigger stack validate`, which talks to no cluster, evaluates it in `global`. A stack that names a
+  region is refused by the servers of another region.
 - A `registry` block names a **git** repository; each name once ("Duplicate registry"). A source
   `<name>/<module>` whose `<name>` is no registry of the stack is the module of the global registry.
 - One `trust` block per registry, and one without `registry` ("Duplicate trust"). The keys are PEM
@@ -110,6 +115,9 @@ stack "data" {
 ```
 
 - A part takes `source`, `version`, `values` and `depends_on`.
+- **A part may be local**: `source = "./parts/<part>"`, a stack directory under `parts/`, without a
+  version. It takes only local modules, of its own `modules/`. [`rigger stack vendor`](/docs/commands/rigger/stack#vendor) writes the published
+  parts of a stack this way.
 - **The releases of a part are named `<part>-<release>`**, in the region of the stack. A release of
   the stack and one of a part of the same name are an error ("Duplicate release").
 - **A part keeps its secrets and generated values in its own namespace**, when its `rigger` block
@@ -199,6 +207,50 @@ validate` without `-f` evaluates the stack with each of its value files: `values
 
 A value from outside the stack (a value file, `--var`, `RIGGER_VAR_<name>`, a request to the servers)
 may not hold the characters U+E000 and U+E001, which Rigger uses to mark runtime values.
+
+## Values per region
+
+`regions/<region>.vars.hcl` sets values of the stack's variables in one region: the region of the
+stack, as [the rigger block](#the-rigger-block) gives it. The precedence, from the weakest:
+
+1. the default of the variable;
+2. the file of the region;
+3. the values of the run: the files of `-f`, `RIGGER_VAR_<name>` and `--var`, the `values_files` and
+   `values` of a [GitOps binding](/docs/gitops/stack-bindings#one-repository-for-several-regions), the
+   values of a request to the servers.
+
+A value of the run wins over the file variable by variable; the file of another region is never read,
+and a region without a file has no values of its own.
+
+```text
+shop/
+  stack.hcl            # no region: the region of the servers
+  variables.hcl        # replicas, default 2; domain, no default
+  regions/
+    eu.vars.hcl        # replicas = 5, domain = "shop.eu.example.com"
+    us.vars.hcl        # domain = "shop.us.example.com"
+```
+
+Applied in `eu` the stack runs with 5 replicas, in `us` with the default 2; `--var replicas=3` gives 3
+in both. A plan names the file it took: `Region values: regions/eu.vars.hcl`.
+
+- **The name of the file is the name of the region, exactly**: `regions/eu.vars.hcl` is the file of
+  `eu`. `regions/EU.vars.hcl` is the file of `EU`, never of `eu`, also on a file system that ignores
+  case.
+- **`regions/` holds these files and nothing else.** Any other entry (`regions/notes.md`,
+  `regions/eu.hcl`, `regions/e.u.vars.hcl`, a directory) is an error when the stack is loaded
+  ("Unknown file of regions/"). A region name is letters, digits, `-` and `_`, at most 63, and starts
+  with a letter or a digit. A name that starts with a dot (`regions/.keep`) is ignored, as everywhere
+  in a stack.
+- **A value of a variable the stack does not declare is an error** that names the file and the
+  variable: `on regions/us.vars.hcl line 1: Undeclared variable ... has no variable "colour"`.
+- **`rigger stack validate`, `rigger stack publish` and a registry check every file of `regions/`**,
+  each alone against the variables, and evaluate the stack in each region with its file, as they do
+  `values/*.vars.hcl`. A part's own `regions/` is checked the same way.
+- The digest of the stack covers `regions/`.
+
+A module has [its own `regions/`](/docs/rigger/module-language#values-per-region), under the values the
+stack gives it.
 
 ## metadata.hcl of a published stack
 

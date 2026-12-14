@@ -9,7 +9,7 @@ description: "A built-in, sealed, versioned and audited secret store that delive
 > **Status: everything planned is available except what is built on demand.** Phases 0–4, 6 and 7 of
 > the [plan](/docs/design/secrets-plan): the store itself, the `shares` seal, versioned secrets with
 > audit, delivery to tasks with the `norca` and `vault` providers, Vault compatibility without a Vault,
-> the web UI, expiry and rotation events, rotation jobs, the replication of secrets between regions, and
+> the web UI, expiry and rotation events, rotation jobs, and
 > dynamic secrets served by operators. Built only when someone needs them:
 > external providers (OpenBao, AWS, GCP and Scaleway secret managers, plugins) and the KMS and transit
 > seals. See [Limits and status](#limits-and-status).
@@ -183,10 +183,6 @@ Available (phases 0–4, 6 and 7):
   gauges from the leader, rotation jobs dispatched once per version
   ([expiry and rotation](/docs/features/secrets/secrets#expiry-and-rotation)); the web UI's Secrets
   pages.
-- Replication between regions (phase 6): secrets marked `Replicate` in the authoritative region are
-  pulled by the leaders of the other regions over the region RPC, encrypted for each region's replication
-  key, and are read-only replicas there
-  ([replication between regions](/docs/features/secrets/secrets#replication-between-regions)).
 - Dynamic secrets (phase 7): `SecretEngine` objects with roles, leases in Raft with renewal by the
   clients and revocation by the leader's lease watcher, the `secret` block with `engine` and `role`, ACL
   capabilities `read-secret-engine` and `write-secret-engine`; credentials are created by operators, built on

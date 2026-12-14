@@ -593,11 +593,10 @@ inventory {
   }
 }
 
-# Multi-region: a replica region adds
+# Multi-region: a plan per region, each region on its own (its own ACLs and
+# tokens). Joined over Serf, a request can name another region.
 # federation {
-#   authoritative_region   = "eu-central"
-#   join                   = ["10.8.0.10", "10.8.0.11", "10.8.0.12"]
-#   replication_token_file = "../eu-central/.norca-deployer/management-token"
+#   join = ["10.9.0.10", "10.9.0.11", "10.9.0.12"]   # Servers of another region (Serf port by default).
 # }
 ```
 
@@ -726,7 +725,7 @@ security:
     enabled: true
     auto_bootstrap: true            # Bootstrap once; the token goes to management_token_output.
     management_token_output: .norca-deployer/management-token   # Default location.
-    policies:                       # Created after the bootstrap (replicated to other regions).
+    policies:                       # Created after the bootstrap, in this region.
       - name: events-reader
         description: Reads the event stream from the system bus
         rules_file: policies/events-reader.hcl   # Relative to this file; or rules: | inline.
@@ -1110,12 +1109,10 @@ inventory:
         # extra: |                  # Settings the deployer does not model, inside the client block.
         #   max_kill_timeout = "60s"
 
-# Multi-region: a plan per region. A replica region adds this block; ACLs are
-# bootstrapped only in the authoritative region and replicated from it.
+# Multi-region: a plan per region, each region on its own (its own ACLs and
+# tokens). Joined over Serf, a request can name another region.
 # federation:
-#   authoritative_region: eu-central
-#   join: [10.8.0.10, 10.8.0.11, 10.8.0.12]   # Servers of the other region (Serf port by default).
-#   replication_token_file: ../eu-central/.norca-deployer/management-token
+#   join: [10.9.0.10, 10.9.0.11, 10.9.0.12]   # Servers of another region (Serf port by default).
 ```
 
 {{< /tab >}}

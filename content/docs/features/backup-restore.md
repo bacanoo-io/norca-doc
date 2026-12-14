@@ -176,7 +176,7 @@ caller's token:
 | --- | --- |
 | Job | Registered as a new version, through the admission chain and the quotas. Any version kept in the backup can be chosen, so the backups extend the job's version history. A job with an [approval gate](/docs/job-specification/gate) restored into a cluster that does not have it is a gated first version: nothing of it runs until its deployment is approved. |
 | Variables entry | Re-encrypted with the current keys, with a check-and-set write: an existing entry is only overwritten with its current modify index. |
-| Secret | The items of one version in the backup are written as a new version of the secret; its history stays. A [replica](/docs/features/secrets/secrets#replication-between-regions) of the authoritative region's secret is read-only and refused; restore it in the authoritative region. |
+| Secret | The items of one version in the backup are written as a new version of the secret; its history stays. |
 | Namespace | Upserted. A namespace whose quota no longer exists is refused unless the quota is restored with it; the quota goes first. |
 | ACL policy, ACL role, quota, admission policy, network policy, admin network policy, service intention | Upserted. |
 | Custom object | Its spec, labels and owners are applied; the status is left to its controller. Its type definition must exist. |
@@ -241,18 +241,10 @@ It is guarded:
   warns about the live ones: their credentials can't be revoked and stay valid
   until their `max_ttl`, at the latest until the time it names.
 
-#### Global objects and replicated secrets
+#### One region at a time
 
-**Restoring the authoritative region rolls the global ACL policies and tokens
-back in every region**; the preview warns about it. After a restore of another
-region, ACL replication brings the global objects back to the state of the
-authoritative region. The same holds for
-[replicated secrets](/docs/features/secrets/secrets#replication-between-regions):
-a replica restored in another region is overwritten by the replication with the
-current state of the authoritative region (and removed if the secret is no
-longer replicated there). A restore of the authoritative region does not roll
-the replicas back to a lower version: they keep their newer version until the
-secret is written again there.
+**A restore touches the region it runs in only.** Its ACL policies, tokens,
+namespaces, quotas and secrets are its own; the other regions keep theirs.
 
 #### What the clients do afterwards
 
@@ -490,7 +482,7 @@ destination); see [Monitoring](/docs/operations/monitoring#backups).
   encryption with a cloud KMS, so the servers could decrypt for browsing
   without an administrator) is reserved and rejected by the configuration.
 - Backups capture one region: restoring several regions gives no common point
-  in time across the federation.
+  in time across them.
 - Server configuration, the local state of clients, allocation directories,
   CSI volume contents and the state of Consul or Vault are not backed up.
 - **Norca never creates the bucket.** It creates the directory of a directory

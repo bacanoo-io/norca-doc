@@ -219,8 +219,8 @@ name is registered.
   [web UI](/docs/features/web-ui).
 - One stored version per kind. There are no multiple served versions and no
   conversion webhooks.
-- `replicated = true` is reserved: replication of kinds across regions is not
-  implemented and the servers reject it. Controllers run per region.
+- A kind, its objects and its controllers belong to one region: apply the kind
+  in every region that needs it.
 - Leader election of controllers uses a lease Variable written with
   check-and-set; there is no native lease object. A call outside the
   servers (a cloud or DNS API) carries no fencing token the other system

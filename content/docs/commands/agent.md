@@ -30,9 +30,6 @@ via CLI arguments. The `agent` command accepts the following arguments:
 
 - `-acl-enabled`: Equivalent to the ACL [enabled] config option.
 
-- `-acl-replication-token`: Equivalent to the ACL [replication_token] config
-  option.
-
 - `-bind=<address>`: Equivalent to the [bind_addr] config option.
 
 - `-bootstrap-expect=<num>`: Equivalent to the
@@ -217,7 +214,6 @@ via CLI arguments. The `agent` command accepts the following arguments:
 [plugin_dir]: /docs/configuration#plugin_dir
 [region]: /docs/configuration#region
 [rejoin_after_leave]: /docs/configuration/server#rejoin_after_leave
-[replication_token]: /docs/configuration/acl#replication_token
 [retry_interval]: /docs/configuration/server#retry_interval
 [retry_max]: /docs/configuration/server#retry_max
 [server_auto_join]: /docs/configuration/consul#server_auto_join

@@ -10,7 +10,7 @@ A single-binary installer and lifecycle tool for [Norca](https://github.com/baca
 
 ## Features
 
-- **Servers and clients** on Linux (Debian, Ubuntu, RHEL and its rebuilds, Alpine) and Windows nodes, per-node datacenter, multi-region federation (`authoritative_region`, ACL replication). The deployer finds out each node's family, package manager and init system (systemd, OpenRC) before it changes anything.
+- **Servers and clients** on Linux (Debian, Ubuntu, RHEL and its rebuilds, Alpine) and Windows nodes, per-node datacenter, several regions joined over Serf, each on its own. The deployer finds out each node's family, package manager and init system (systemd, OpenRC) before it changes anything.
 - **Rolling restarts:** only changed nodes restart. Servers restart one at a time, only while all other servers are healthy, and the deployer waits until each one is healthy, has a leader and sees all Raft peers. Clients restart in batches. A new cluster starts all servers at once.
 - **Security:** an internal CA with mTLS certificates (`server.<region>.norca`, `client.<region>.norca`), gossip encryption (`AUTO_GENERATE`), ACL bootstrap with the management token stored locally, encrypted with AES-256-GCM when a master key exists. Optional SPIFFE IDs in all certificates, and intermediate CAs for systems with a PKI of their own. Secrets in the plan can be inline `!enc:v1:...` values.
 - **Artifacts:** the Norca binary (the musl build on Alpine) and the CNI plugins are downloaded on the deployer machine (SHA-256 verified and cached) or taken from local files, then copied to the nodes. The nodes need no internet access.
@@ -97,7 +97,7 @@ Complete plans with a comment on every setting are in the [examples](/docs/deplo
 | --- | --- |
 | `certs/` | The cluster CA, the client pool and operator certificates |
 | `.norca-deployer/gossip.key` | Gossip encryption key |
-| `.norca-deployer/management-token` | ACL management token (encrypted when a master key exists); in the regional federation mode `.norca-deployer/management-token-<region>`, one per region |
+| `.norca-deployer/management-token` | ACL management token (encrypted when a master key exists) |
 | `.norca-deployer/nodes-<region>.json` | Installed nodes (role, node definition, release, state) |
 | `.norca-deployer/generated/`, `nkeys/` | Generated passwords and NATS NKeys |
 | `.norca-deployer/known_hosts` | Trusted SSH host keys |

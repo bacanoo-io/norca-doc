@@ -71,9 +71,6 @@ via flags detailed below.
 - `-max-token-ttl`: Sets the duration of time all tokens created by this auth
   method should be valid for.
 
-- `-token-locality`: Defines the kind of token that this auth method should
-  produce. This can be either `local` or `global`.
-
 - `-default`: Specifies whether this auth method should be treated as a default
   one in case no auth method is explicitly specified for a login command.
 
@@ -90,10 +87,9 @@ via flags detailed below.
 Create a new ACL Auth Method:
 
 ```shell
-$ norca acl auth-method create -name "example-acl-auth-method" -type "OIDC" -max-token-ttl "1h" -token-locality "local" -config "@config.json"
+$ norca acl auth-method create -name "example-acl-auth-method" -type "OIDC" -max-token-ttl "1h" -config "@config.json"
 Name           = example-acl-auth-method
 Type           = OIDC
-Locality       = local
 Max Token TTL  = 1h0m0s
 Default        = false
 Create Index   = 14

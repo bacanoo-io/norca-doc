@@ -23,7 +23,6 @@ origin: "norca-deployer/doc/how-apply-works.md"
 - Loads the list of installed nodes and compares it with the plan. A node that was installed but is neither in the inventory nor under `decommission`, or that changed its role, stops the run before anything changes (see [Adding and removing nodes](/docs/deployer/adding-and-removing-nodes)).
 - Loads or creates the CA (see [Security](/docs/deployer/security)).
 - Loads or generates the gossip key.
-- For a replica region, reads the replication token of the authoritative region.
 - Connects to every node and finds out what it is: the family of its operating system, its package manager, its init system and how commands get root (`sudo` or `doas`). Each node prints a `Host:` line. Then the plan is checked against the nodes: the block of `host_packages` of each node's package manager, the package of `release.source: host-package`, the interpreter of the scripts. A node that cannot be reached or driven, or a plan that does not fit a node, stops the run **before anything changes** (a client that cannot be reached is reported and skipped, as before).
 - Compares the CA of the nodes with its own (see **Lost state** under [Local state](#local-state)).
 - Resolves the artifacts for the platforms of the nodes (operating system, architecture, C library): the Norca binary and the CNI archive are downloaded once, verified with SHA-256 and cached in `.norca-deployer/cache/`. A wrong `release.version`, a checksum that does not match or no network stops the run **before anything changes** on a node.
@@ -77,7 +76,7 @@ Clients are prepared in parallel like the servers, then restarted in batches of 
 
 ### 5. Post-cluster tasks (through the first server)
 
-- **ACL bootstrap** once, when `security.acl.auto_bootstrap` is set; the token is stored locally. A replica region does not bootstrap; it uses the authoritative region's token.
+- **ACL bootstrap** once, when `security.acl.auto_bootstrap` is set; the token is stored locally.
 - **Decommission:** clients under `inventory.decommission` are drained, uninstalled and purged; servers leave Raft while they still run, then they are uninstalled (see [Adding and removing nodes](/docs/deployer/adding-and-removing-nodes)).
 - **Autopilot:** the keys of the `autopilot` section that differ from the autopilot configuration of the region are written into it (see [Server roles](/docs/deployer/server-roles)).
 - The **ACL policies** of `security.acl.policies`, optionally bound to jobs, and the **node pools** of `node_pools` (description and meta).
@@ -113,7 +112,7 @@ A node whose agent is not running is always started. A node is recorded in the l
 | `certs/client-pool.pem` | Reusable client certificate (`pki.generate_worker_pool_cert`) |
 | `certs/cli.pem` | Operator certificate (`security.verify_https_client`) |
 | `.norca-deployer/gossip.key` | Gossip key (`AUTO_GENERATE`) |
-| `.norca-deployer/management-token` | ACL management token (`management-token.pending`: the secret chosen for the bootstrap, until the token is stored); in the regional mode of a federation `management-token-<region>`, one per region |
+| `.norca-deployer/management-token` | ACL management token (`management-token.pending`: the secret chosen for the bootstrap, until the token is stored) |
 | `.norca-deployer/nodes-<region>.json` | Installed nodes with role, node definition, release and state (encrypted when a master key exists) |
 | `.norca-deployer/known_hosts` | Host keys trusted on first use |
 | `.norca-deployer/rigger-stack/` | The stack of `rigger.stack` (the `stack.hcl` written in the plan) and its lock file |
@@ -133,7 +132,7 @@ The same check stops an `apply` whose `ca_cert_path` names another CA than the c
 
 **State of an earlier cluster.** The digests in `.norca-deployer/` (`acl-policies/`, `secrets/`, `node-pools/`, `namespaces/`, `nodescaler/`) record what was written to the cluster. They are set aside as `<directory>.before-<time>`, and everything is written again, when an `apply` starts the servers from none running (the nodes may have been set up anew, for example after Norca was removed from them) and right before an ACL bootstrap. They are set aside before the servers start, so an `apply` that stops before the post-cluster phase leaves none of them to the next one. A cluster that was only stopped gets the same writes again, which change nothing.
 
-The stored management token is never set aside or replaced: the servers may carry it as `acl.replication_token`, and the replica regions hold it. Every `apply` asks the cluster whether it accepts the token. Only the answer that the token is not found counts as a refusal; a cluster that cannot answer yet (no leader, an agent that does not answer) is asked again for up to `upgrade.health_timeout` seconds, and then the `apply` stops. A cluster that refuses the token is bootstrapped with it as the bootstrap secret (with `auto_bootstrap: true`; without it the `apply` stops):
+The stored management token is never set aside or replaced. Every `apply` asks the cluster whether it accepts the token. Only the answer that the token is not found counts as a refusal; a cluster that cannot answer yet (no leader, an agent that does not answer) is asked again for up to `upgrade.health_timeout` seconds, and then the `apply` stops. A cluster that refuses the token is bootstrapped with it as the bootstrap secret (with `auto_bootstrap: true`; without it the `apply` stops):
 
 - a cluster whose ACLs were never bootstrapped (a new cluster, also when the `apply` that started it stopped before the post-cluster phase) takes the stored token as its management token, so the token stays the same;
 - a cluster whose ACLs were bootstrapped with another token refuses the bootstrap, and the `apply` stops: put the cluster's management token into the file.

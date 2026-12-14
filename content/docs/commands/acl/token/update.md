@@ -66,9 +66,6 @@ The `acl token update` command requires an existing token's accessor ID.
 
 - `-type`: Sets the type of token. Must be one of `"client"` or `"management"`.
 
-- `-global`: Toggles the global mode of the token. Global tokens are replicated
-  to all regions. Defaults `false`.
-
 - `-policy`: Specifies a policy to associate with the token. Can be specified
   multiple times, but only with client type tokens.
 
@@ -82,7 +79,6 @@ Accessor ID  = ef851ca0-b331-da5d-bbeb-7ede8f7c9151
 Secret ID    = 11d5348a-8768-5baa-6185-c154980e1488
 Name         = example-acl-token-updated
 Type         = client
-Global       = false
 Create Time  = 2022-08-23 12:16:09.680699039 +0000 UTC
 Expiry Time  = <never>
 Create Index = 140

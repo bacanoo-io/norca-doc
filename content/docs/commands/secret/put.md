@@ -61,11 +61,6 @@ The [general options](/docs/commands/secret#general-options) of the CLI.
 - `-max-versions <n>`: Number of versions kept (default 10, at most 100); older versions are destroyed on
   the next write.
 
-- `-replicate`: Replicate the secret to the other regions of the federation, where it is a read-only
-  replica. Only allowed in the authoritative region; `-replicate=false` stops the replication and removes
-  the replicas. See
-  [replication between regions](/docs/features/secrets/secrets#replication-between-regions).
-
 ## Examples
 
 Write a new secret, the password from a file:
@@ -100,12 +95,5 @@ Update only the metadata:
 
 ```shell
 $ norca secret put -namespace apps -label tier=gold -max-versions 20 app/db
-Updated the metadata of secret "app/db"
-```
-
-Replicate a secret of the authoritative region to the other regions (read-only there):
-
-```shell
-$ norca secret put -namespace apps -replicate app/db
 Updated the metadata of secret "app/db"
 ```

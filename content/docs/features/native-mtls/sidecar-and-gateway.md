@@ -116,8 +116,8 @@ norca service intention create web api
 norca service intention create -deny 'batch/*' api
 ```
 
-Intentions are regional, as the design sets out: they are stored in the Raft state of one region and, unlike
-ACL policies, tokens, namespaces and quotas, are not replicated from the authoritative region. A write goes to
+Intentions are regional, as the design sets out: they are stored in the Raft state of one region and, like
+every object of a region, are not copied to other regions. A write goes to
 the region of the request (`-region`, by default the region of the agent the CLI talks to), and the sidecars
 of a region enforce only the intentions stored in that region. **For a connection across regions the
 intentions of the destination region decide**: create `probe → api` in the region where `api` runs. The

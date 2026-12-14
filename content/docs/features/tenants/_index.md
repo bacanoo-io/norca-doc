@@ -545,42 +545,16 @@ The status of a tenant is written by the servers only.
 
 ## Limits
 
-- **Tenants are written in the authoritative region.** Namespaces, ACL
-  policies and roles are replicated from there; a tenant written in another
-  region is refused. With more than one region this means:
-  - the network policy `tenant-isolation` is created in the authoritative
-    region only (network policies are regional): the namespace of a tenant is
-    isolated there, not in the other regions;
-  - the `Tenant` objects live in the authoritative region only: while it is
-    cut off they can't be read or changed elsewhere (the namespaces, quotas,
-    policies and roles they made keep working in every region), and if it is
-    lost, they are lost with it. Write them again in the new authoritative
-    region with `adopt = ["namespace", "quota", "acl-policy", "acl-role",
-    "network-policy"]` to take over what they made. Tenants written again
-    this way took the resources over as they found them: when they are
-    deleted, the resources stay, in that state.
+- **A tenant belongs to its region.** Its namespace, quota, ACL policies and
+  roles and its network policy are made in the region the `Tenant` object is
+  written in, and nowhere else. With more than one region, write the tenant in
+  each region that needs it.
 - **With ACLs off** the roles are not created (`Ready` with the reason
   `RolesNotCreated`).
-- **Jobs of the namespace in another region** are not seen by the wait: the
-  deletion of the namespace is refused while they run. The tenant reports
-  the error as the event `DeleteFailed` and tries again; its network
-  policy, roles and policies stay meanwhile.
 - **Something written into the namespace while the tenant is being
   deleted** (a job, a variable, an object) makes the deletion of the
   namespace fail: the event `DeleteFailed` has the reason, nothing else is
   deleted, and the tenant waits with `NamespaceNotEmpty` again.
-- **With more than one region and ACLs, the servers of the authoritative
-  region need a [`replication_token`](/docs/configuration/acl) too.** To
-  delete the namespace of a tenant, the leader asks every other region for
-  the jobs of the namespace, with the replication token: the secret of a
-  global management token. **Without it the leader does not ask:** its own
-  credentials never leave the region. The deletion fails in the
-  authoritative region, the namespace is never deleted, and the event
-  `DeleteFailed` says to set `replication_token` in the `acl` block of the
-  servers of the region, naming the region that could not be asked. The
-  same message comes when another region refuses the token. **The
-  [deployer](/docs/deployer/multi-region) sets it**: the servers of the
-  authoritative region of a federation get its management token.
 - **Isolation matches allocations on the same node only**, see
   [Network isolation](#network-isolation).
 

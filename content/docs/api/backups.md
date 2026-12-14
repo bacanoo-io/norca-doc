@@ -50,7 +50,6 @@ $ curl \
     {
       "ID": "20261024T140000Z-1834567",
       "Region": "eu-1",
-      "AuthoritativeRegion": "eu-1",
       "Trigger": "schedule",
       "Status": "complete",
       "StatusDescription": "",

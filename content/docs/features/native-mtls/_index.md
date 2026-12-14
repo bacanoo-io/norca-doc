@@ -30,7 +30,7 @@ bundle until the certificates it signed have expired.
 
 **Federated trust bundle.** Every leader fetches the public CA certificates of the other regions once a
 minute and keeps them next to its own, so a certificate of one region is trusted in the others. The
-default trust domain is `<authoritative region>.norca`, shared by the whole federation. The trust bundle
+default trust domain is `<region>.norca`. The trust bundle
 is verified per trust domain: a CA is trusted only for the trust domain in its own certificate.
 
 **Workload certificates.** For each task of a group with an `mtls` service, the client generates a key
@@ -139,7 +139,7 @@ The certificate authority is configured in the `server { mtls { ... } }` block. 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `enabled` | bool | `true` | Run the CA of the region. It is only used by jobs with an `mtls` block. |
-| `trust_domain` | string | `"<authoritative region>.norca"` | SPIFFE trust domain of the region. |
+| `trust_domain` | string | `"<region>.norca"` | SPIFFE trust domain of the region. |
 | `leaf_cert_ttl` | duration | `"24h"` | Lifetime of workload certificates (at least 10 minutes). |
 | `ca_cert_ttl` | duration | `"43800h"` (5 years) | Lifetime of the CA certificate (at least ten times `leaf_cert_ttl`). |
 | `federation` | bool | `true` | Trust the CAs of the other regions. |
