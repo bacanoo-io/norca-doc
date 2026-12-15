@@ -224,6 +224,14 @@ These are `SKIPPED` entries of the log.
   the stack (`403`). The question needs object `read` on `rigger.norca.io/Release` in the namespace; give
   it to the binding's token, or add a `verify` block.
 
+**`gitops binding <name>: region <r> is not the region of the servers (<s>): every region is its own cluster; run the binding against an address of region <r>`**
+: The binding names a region, and the servers it reaches are of another one. Nothing was fetched or changed:
+  a region is its own cluster and serves no other. Put the binding in the plan of region `<r>`, or drop its
+  `region`. `... the region of the servers was not read (<err>)` means `GET /v1/regions` failed.
+
+**`gitops binding <name>: a values file names ${region}, and the region of the servers was not read (<err>): set region on the binding`**
+: An entry of `values_files` names `${region}`, and the servers did not answer `GET /v1/regions`.
+
 **`another operation of the stack still runs after 10m0s: ...`**
 : Another apply of the same stack (by a person, another binding, the web UI) held the stack for 10 minutes.
   Find it with `rigger operation list` or `workbook runs`; cancel it with `gitops cancel` or
@@ -311,6 +319,10 @@ These are `SKIPPED` entries of the log.
 
 **`the startup configuration has several regions (eu-1, us-1): give --region`**, **`no region: give --region or a region block in the startup configuration`**
 : One run goes to one region.
+
+**`--region <x>: the binding <b> is of the region <r>: every region is its own cluster; watch it with the region block of <r>`**
+: `workbook watch` was given a `--region` other than the `region` of its binding (exit code 2). Leave
+  `--region` out, or give the binding's region.
 
 **`blocked: the scoped token <name> gives no token (it is empty): the stack is never applied with another token`**
 : The variable or file of that token is empty or unreadable in the environment of the run. Fix the environment;

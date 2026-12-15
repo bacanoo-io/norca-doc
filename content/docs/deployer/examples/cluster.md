@@ -593,10 +593,15 @@ inventory {
   }
 }
 
-# Multi-region: a plan per region, each region on its own (its own ACLs and
-# tokens). Joined over Serf, a request can name another region.
-# federation {
-#   join = ["10.9.0.10", "10.9.0.11", "10.9.0.12"]   # Servers of another region (Serf port by default).
+# Multi-region: every region is its own cluster, with a plan of its own
+# (its own directory: its own CA, gossip key and tokens). See the
+# multi-region documentation. The region switcher of the web UI links to
+# the UIs of the regions (the same map in the plan of every region):
+# ui {
+#   region_urls = {
+#     "eu" = "https://eu.example.com:4646/ui"
+#     "us" = "https://us.example.com:4646/ui"
+#   }
 # }
 ```
 
@@ -1109,10 +1114,14 @@ inventory:
         # extra: |                  # Settings the deployer does not model, inside the client block.
         #   max_kill_timeout = "60s"
 
-# Multi-region: a plan per region, each region on its own (its own ACLs and
-# tokens). Joined over Serf, a request can name another region.
-# federation:
-#   join: [10.9.0.10, 10.9.0.11, 10.9.0.12]   # Servers of another region (Serf port by default).
+# Multi-region: every region is its own cluster, with a plan of its own
+# (its own directory: its own CA, gossip key and tokens). See the
+# multi-region documentation. The region switcher of the web UI links to
+# the UIs of the regions (the same map in the plan of every region):
+# ui:
+#   region_urls:
+#     eu: https://eu.example.com:4646/ui
+#     us: https://us.example.com:4646/ui
 ```
 
 {{< /tab >}}

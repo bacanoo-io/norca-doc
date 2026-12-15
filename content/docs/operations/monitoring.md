@@ -329,7 +329,7 @@ stderr are not collected by the module; send logs over OTLP, or read them with
 ### Several regions
 
 Secrets, catalogs and workload certificates are regional. Deploy the stack in
-every region (`-region` with every command), so the
+every region (the CLI pointed at an address of each region), so the
 collectors of a region export to the OpenObserve of that region; see the
 [multi-region example](/docs/getting-started/examples/04-multi-region).
 

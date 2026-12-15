@@ -35,7 +35,8 @@ that needs the isolated evaluation treats a `404` as "not isolated".
 ### Parameters
 
 - `namespace` `(string: "default")` - The namespace whose releases the token must be able to read.
-- `region` `(string: "")` - The region of the servers to ask; by default the region of the agent.
+- `region` `(string: "")` - The region of the agent, which is the default; another region is refused with
+  `400` ([regions](/docs/api#regions)).
 
 ### Sample request
 

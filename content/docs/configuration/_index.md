@@ -274,13 +274,13 @@ consul {
       streaming][log-api] which require their own connection when routed through
       servers.
     - A server needs at least 2 TCP connections (1 Raft, 1 RPC) per peer
-      server locally and in any federated region. Servers also need a TCP connection
+      server of the region. Servers also need a TCP connection
       per routed streaming endpoint concurrently in use. Only operators use streaming
       endpoints; the client code does not.
     - A reasonably low limit
       significantly reduces the ability of an unauthenticated attacker to consume
       unbounded resources by holding open many connections. You may need to
-      increase this if WAN federated servers connect via proxies or NAT gateways
+      increase this if servers connect via proxies or NAT gateways
       or similar causing many legitimate connections from a single source IP.
 
     Default value is `100` which is designed to support the majority of users.
@@ -418,7 +418,12 @@ consul {
 - `region` `(string: "global")` - Specifies the region the Norca agent is a
   member of. A region typically maps to a geographic region, for example `us`,
   with potentially multiple availability zones, which map to
-  [datacenters](#datacenter) such as `us-west` and `us-east`.
+  [datacenters](#datacenter) such as `us-west` and `us-east`. **Every region
+  is its own cluster:** the servers of a region join only each other, and a
+  request for another region is refused. A region name may not contain `/` or
+  NUL (`Region contains invalid characters (null or '/')`): it names the
+  server TLS names, URL paths and the [region files](/docs/rigger/stack-language#values-per-region)
+  of Rigger.
 
   > [!CAUTION]
   > Changing the `region` of an agent with data stored in its

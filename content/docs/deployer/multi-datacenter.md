@@ -49,8 +49,8 @@ flowchart LR
 | Servers | One Raft cluster over all datacenters | One Raft cluster per region |
 | Jobs | One job places over the datacenters (`datacenters = [...]`, `spread`) | One job per region, each submitted on its own (job-file variables carry the differences) |
 | Failure of a site | The region keeps running while a majority of the servers is up | Only that region stops |
-| Service discovery | One catalog; lookups can prefer the caller's datacenter | One catalog per region; lookups fall back to other regions in a given order |
-| NATS | One cluster, routes between the datacenters | One cluster per region, gateways (supercluster) |
+| Service discovery | One catalog; lookups can prefer the caller's datacenter | One catalog per region; a lookup finds the services of its own region only |
+| NATS | One cluster, routes between the datacenters | One cluster per region |
 
 **Raft needs a majority of the servers to answer quickly; across long distances use [regions](/docs/deployer/multi-region).**
 
@@ -113,7 +113,7 @@ service {
 }
 ```
 
-The built-in DNS, the templates and the Task API of a workload, `GET /v1/service/:name?near=self`, the Consul-compatible API with `?near=_agent`, and the sidecar upstreams of native mTLS apply it. Tools that read the whole catalog (the Traefik `nomad` provider, Prometheus service discovery) receive every instance; run one Traefik per datacenter, with `datacenters` set to that datacenter. [Topology-aware routing](/docs/features/service-discovery/topology) has the rules, the regional failover, and the default of the overflow fraction.
+The built-in DNS, the templates and the Task API of a workload, `GET /v1/service/:name?near=self`, the Consul-compatible API with `?near=_agent`, and the sidecar upstreams of native mTLS apply it. Tools that read the whole catalog (the Traefik `nomad` provider, Prometheus service discovery) receive every instance; run one Traefik per datacenter, with `datacenters` set to that datacenter. [Topology-aware routing](/docs/features/service-discovery/topology) has the rules and the default of the overflow fraction.
 
 [External services](/docs/features/service-discovery/external-services) declared in a file can choose the node that runs their health checks by datacenter: `checked_by { datacenters = ["eu-a*"] }` picks a client of a matching datacenter (and node pool), and another one takes over when it fails.
 

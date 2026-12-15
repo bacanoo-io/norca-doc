@@ -10,8 +10,9 @@ and restore the backups of a region, as configured in the server's
 [Backup and restore](/docs/features/backup-restore) for the concepts and
 [`norca operator backup`](/docs/commands/operator/backup) for the CLI.
 
-Every endpoint accepts the `region` query parameter and is forwarded to the
-servers of that region. Endpoints that decrypt a backup (contents, diff,
+Every endpoint is served by the servers of the region of the agent; a `region`
+query parameter of another region is refused with `400`, since every region is
+its own cluster. Endpoints that decrypt a backup (contents, diff,
 restore, approve) take the age identity of the administrators in the request
 body (`AgeIdentity`); the GET form of contents and diff takes it in the
 `X-Norca-Age-Identity` header, with several identities separated by commas.

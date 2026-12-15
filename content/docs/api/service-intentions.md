@@ -6,7 +6,7 @@ description: "The /v1/service-intention endpoints manage the service intentions 
 
 The `/v1/service-intentions` and `/v1/service-intention` endpoints (Norca) manage
 [service intentions](/docs/features/native-mtls/intentions). **Intentions are regional**: requests are
-answered by the servers of the region of the request (the `region` parameter).
+answered by the servers of the region of the agent, and a `region` parameter of another region is refused.
 
 An intention has these fields:
 

@@ -34,9 +34,10 @@ Returns **0** if the configuration is valid, or **1** if there are problems.
 - `-address=<addr>`: The address of the Norca server. Overrides the `NORCA_ADDR`
   environment variable if set. Defaults to `http://127.0.0.1:4646`.
 
-- `-region=<region>`: The region of the Norca server to forward commands to.
-  Overrides the `NORCA_REGION` environment variable if set. Defaults to the
-  Agent's local region.
+- `-region=<region>`: The region the commands are for. It must be the region of
+  the agent at `-address`: every region is its own cluster, and a request for
+  another region is refused. Overrides the `NORCA_REGION` environment variable
+  if set. Defaults to the Agent's local region.
 
 - `-namespace=<namespace>`: The target namespace for queries and actions bound
   to a namespace. Overrides the `NORCA_NAMESPACE` environment variable if set.

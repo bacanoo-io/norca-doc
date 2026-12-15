@@ -57,7 +57,7 @@ to handle very large clusters.
 ### Multiple regions
 
 In some cases, for either availability or scalability, you may need to run multiple
-regions. Norca supports federating multiple regions together into a single cluster.
+regions. **Every region is its own cluster**, operated through an address of that region.
 At a high level, this setup looks like this:
 
 ```mermaid
@@ -71,16 +71,19 @@ flowchart LR
   subgraph R3["Region ap-south"]
     S3["Servers"] --- C3["Clients"]
   end
-  S1 <-->|"WAN gossip, forwarding"| S2
-  S2 <-->|"WAN gossip, forwarding"| S3
-  S1 <-->|"WAN gossip, forwarding"| S3
+  U["CLI, UI, API clients"] -->|"address of us-east"| S1
+  U -->|"address of eu-west"| S2
+  U -->|"address of ap-south"| S3
 ```
 
-Regions are fully independent from each other, and do not share jobs, clients, or
-state. They are loosely-coupled using a gossip protocol, which allows users to
-submit jobs to any region or query the state of any region transparently. Requests
-are forwarded to the appropriate server to be processed and the results returned.
-**Data is _not_ replicated between regions.**
+Regions are fully independent from each other, and do not share jobs, clients,
+state, tokens or certificate authorities. The servers of a region gossip only
+with each other: a server refuses a gossip member of another region, so a join
+across regions fails with an error that names both regions. **Data is _not_
+replicated between regions, and requests are not forwarded:** a request that
+names another region (`-region`, `?region=`) is refused with `400` and
+`region <b> is not served here: every region is its own cluster; send the request
+to an address of region <b>`.
 
 ### Servers and consensus
 
@@ -111,13 +114,11 @@ Servers use this information for scheduling decisions and create allocations to 
 work to clients.
 
 **The RPCs of a client stay in its region**: registration, heartbeats, allocation pulls and
-updates, node events, and the tokens, volume claims and certificates of its allocations. Unlike
-other requests they are not forwarded to another region: a server refuses such a request when it
-names another region than the server's own, so a client must use the servers of its own
-[`region`](/docs/configuration#region). With RPC TLS and
+updates, node events, and the tokens, volume claims and certificates of its allocations. A server
+refuses such a request when it names another region than the server's own, so a client must use the
+servers of its own [`region`](/docs/configuration#region). With RPC TLS and
 [`verify_server_hostname`](/docs/configuration/tls#verify_server_hostname), the connection must also
-carry a client or server certificate of the server's region, so a server of another region can't
-forward them either.
+carry a client or server certificate of the server's region.
 
 ### Jobs and scheduling
 

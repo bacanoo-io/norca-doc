@@ -170,7 +170,7 @@ client {
   receive work. This may be specified as an IP address or DNS, with or without
   the port. If the port is omitted, the default port of `4647` is used. (Norca) **The
   servers must be in the client's own region**: they refuse the RPCs of a node
-  that name another region instead of forwarding them (see
+  that name another region (see
   [clients](/docs/concepts/architecture#clients)).
 
 - `server_join` <code>([server_join][server-join]: nil)</code> - Specifies

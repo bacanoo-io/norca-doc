@@ -99,7 +99,7 @@ Norca-Trace-Id: 4bf92f3577b34da6a3ce929d0e0e4736
 | Span | Kind | Where | Attributes |
 | --- | --- | --- | --- |
 | `<Service>.<Method>` (`Job.Register`) | server | Every RPC a server serves, from other agents and from itself (the worker's `Eval.Ack`, `Plan.Submit`, ...) | `rpc.system` = `norca`, `rpc.service`, `rpc.method`; an error status when the call fails |
-| `forward <Service>.<Method>` | client | A server forwarding a call to the leader, to another server, to another region or to a client | `norca.forward`: `leader`, `server`, `region` or `client` |
+| `forward <Service>.<Method>` | client | A server forwarding a call to the leader, to another server of the region or to a client | `norca.forward`: `leader`, `server` or `client` |
 | `raft.apply <MessageType>` | internal | A server writing a request to Raft, from the submission to the leader's FSM response | `norca.raft.message_type`, `norca.raft.index`, `norca.raft.size` (bytes) |
 | `fsm.apply <MessageType>` | internal | The leader applying the entry to its state; the followers apply it without a span | `norca.raft.message_type`, `norca.raft.index` |
 | `eval.process` | internal | A scheduling worker processing one evaluation, from the dequeue to the ack or nack | `norca.eval.id`, `norca.job.id`, `norca.namespace`, `norca.eval.triggered_by`, `norca.scheduler.type`, `norca.eval.status` (the status the scheduler gave it); an error status on a nack |
@@ -196,7 +196,7 @@ in a central collector that the collectors of the nodes forward to.
   traced services. Baggage is not read.
 - **RPC:** the msgpack RPC has no headers, so the trace context travels in the
   RPC arguments as a W3C `traceparent`. A server continues it, forwards it to
-  the leader, another server, another region or a client, and passes it on to
+  the leader, another server of the region or a client, and passes it on to
   its Raft write. Trace state and baggage are not carried.
 - **Raft:** the log entry of a sampled write carries its trace context, which
   the leader's `fsm.apply` span continues; the followers apply the entry

@@ -32,8 +32,8 @@ service. On Windows, see [Norca as a Windows service](/docs/getting-started/wind
 `/opt/norca/data`** (any absolute path works; set it with
 [`data_dir`](/docs/configuration#data_dir)). The
 [deployment examples](/docs/getting-started/examples) contain complete
-configurations for a single node, a three node cluster and a multi-region
-federation.
+configurations for a single node, a three node cluster and two regions, each
+its own cluster.
 
 ## Configure your Norca Servers and Clients
 

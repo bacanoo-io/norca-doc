@@ -129,17 +129,17 @@ vendored hello (acme/greeter 1.0.0) into ./vendor/modules/acme_greeter_1.0.0/mod
 - `--json`: `plan` and `status`: write the plan or the status as JSON. A plan has its `region` and the
   `region_file` it took; each release of it has its `warnings`, `drift`, `takes_over` and `changes`
   (with the `namespace` and the `owner` of a resource, the `error` of a refusal and the `not_checked` of
-  a change not checked), and each secret its `namespace`. `apply`: write one document after the apply, `{"plan", "outcomes"}`, with
-  `--server` `{"operation", "plan", "outcomes"}`; a plan the servers would refuse is written with no
-  outcomes.
+  a change not checked), and each secret its `namespace`. `apply`: write one document after the apply,
+  `{"plan", "outcomes"}`, with `--server` `{"operation", "plan", "outcomes"}`; a plan the servers would
+  refuse is written with no outcomes.
 
 - `--prune`: `apply`: uninstall the releases the stack owns and no longer has. `plan`: count such a
   release as a change.
 
 - `--adopt`: `apply`: take over releases that another manager applied or another stack owns, and the
-  resources of a release that another release owns, each only where the plan showed it: a release marked `takes over: ...`, a resource marked
-  `taken over from release ...`. Without it such an apply is
-  refused and nothing is applied.
+  resources of a release that another release owns, each only where the plan showed it: a release
+  marked `takes over: ...`, a resource marked `taken over from release ...`. Without it such an apply
+  is refused and nothing is applied.
 
 - `--upgrade`: `sync`: take the newest version that meets each constraint, not the locked one.
 

@@ -410,15 +410,17 @@ job "web" {
 }
 ```
 
+Every region is its own cluster, so each job is run through an address of its region:
+
 ```shell
-norca job run -var region=eu-1 -var 'datacenters=["eu-1a","eu-1b"]' -var count=3 web.hcl
-norca job run -var region=eu-2 -var 'datacenters=["eu-2a"]'         -var count=2 web.hcl
+NORCA_ADDR=https://eu-1.example.com:4646 norca job run -var region=eu-1 -var 'datacenters=["eu-1a","eu-1b"]' -var count=3 web.hcl
+NORCA_ADDR=https://eu-2.example.com:4646 norca job run -var region=eu-2 -var 'datacenters=["eu-2a"]'         -var count=2 web.hcl
 ```
 
 - **The two jobs are independent.** Norca keeps no link between them: no
   shared order, no combined status.
 - **Each has its own deployment**, and with the `gate` block each waits for its
-  own approval in its own region:
-  `norca deployment run -region <region> <deployment id>`.
+  own approval in its own region: `norca deployment run <deployment id>` through
+  an address of that region.
 - **A value of a list type is given as an HCL expression** on the command line
   (`'datacenters=["eu-1a","eu-1b"]'`); a `string` or `number` value as it is.

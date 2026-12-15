@@ -23,7 +23,7 @@ secrets directory:
 | --- | --- | --- |
 | `secrets/mtls/cert.pem` | `NORCA_MTLS_CERT_FILE` | The workload certificate (default lifetime 24 hours) |
 | `secrets/mtls/key.pem` | `NORCA_MTLS_KEY_FILE` | Its private key, generated on the client |
-| `secrets/mtls/bundle.pem` | `NORCA_MTLS_CA_FILE` | The trust bundle: the CAs of the region and of the federated regions |
+| `secrets/mtls/bundle.pem` | `NORCA_MTLS_CA_FILE` | The trust bundle: the CAs of the region |
 | – | `NORCA_MTLS_SPIFFE_ID` | The SPIFFE ID of the certificate |
 
 The certificate carries the URI SAN `spiffe://<trust-domain>/ns/<namespace>/job/<job>/group/<group>`
@@ -226,7 +226,7 @@ The options (`change_mode`, `change_signal`, `change_on`) are described in the
   of a group with several tasks, put the service into that task. When several services apply to a task, a
   restart wins over signals and different signals are all sent.
 - **When:** after the new files are written: a renewal, the re-issue after a CA rotation, or a trust
-  bundle that gained a CA (a rotation in this region or in a federated region). Removing a retired CA from
+  bundle that gained a CA (a rotation of the CA of the region). Removing a retired CA from
   the bundle does not trigger it: the task can keep trusting it until it restarts for another reason.
 - **Once per burst:** changes within about a second, plus a random splay of up to 5 seconds, lead to one
   restart or signal. After a CA rotation the new CA reaches the bundle first and the re-issued certificate

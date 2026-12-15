@@ -38,13 +38,15 @@ client {
 - `bind` `(string: "127.0.0.1:8500")` - The `host:port` to listen on.
 
 - `datacenter_from` `(string: "region")` - What a Consul datacenter is:
-  - `"region"` shows the Norca regions
-    as Consul datacenters (`?dc=` forwards to the region),
+  - `"region"` shows the Norca region
+    as the Consul datacenter (`?dc=` names the region; a `?dc=` of another
+    region is refused, since every region is its own cluster),
   - `"datacenter"` shows the Norca datacenters of
     the local region (`?dc=` filters the instances).
 
   It also applies to the datacenter label of
-  `*.service.consul` names of the [built-in DNS](/docs/configuration/dns).
+  `*.service.consul` names of the [built-in DNS](/docs/configuration/dns),
+  which answers a name of another region with `REFUSED`.
 
 - `namespaces` `(array<string>: ["default"])` - Norca namespaces shown. The services of the first one
   appear under their name, those of the others as `<namespace>--<name>`.

@@ -136,10 +136,11 @@ for a machine. An apply on the servers keeps its full log with its operation:
 : Add the module to the stack, install it in the namespace first, or turn off the setting its `when`
   names.
 
-**`Unexpected response code: 500 (No path to region)`**
-: The region of the stack (the `region` of its `rigger` block, or `--region`) is no region the cluster
-  knows: the servers forward a request only to a region joined to theirs. Fix the name, or leave it out
-  so that the stack is of the region the command talks to.
+**`Unexpected response code: 400 (region <b> is not served here: every region is its own cluster; send the request to an address of region <b>)`**
+: The region of the stack (the `region` of its `rigger` block, or `--region`) is not the region of the
+  cluster the command talks to. Every region is its own cluster and serves no other: point the command
+  at an address of region `<b>`, or leave the region out so that the stack is of the region the command
+  talks to.
 
 **`the generated values of the stack were written by another run since the plan; plan again`**
 : Two applies of the same stack ran at once. Run the apply again.

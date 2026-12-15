@@ -25,7 +25,7 @@ startup as an unknown key.
 - **One record per call, on the server that handles it:** the leader for a
   call forwarded to the leader, the named server for a call sent to one
   server. A server that only forwards the call writes nothing, so a call that
-  is forwarded to the leader or to another region is recorded once.
+  is forwarded to the leader is recorded once.
 - **The result, also of refused calls:** a call that is denied for lack of
   permission is recorded with `result=denied`, a call that fails with
   `result=error`.

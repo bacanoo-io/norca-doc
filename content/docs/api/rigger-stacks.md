@@ -12,8 +12,9 @@ answer at once; **an apply and a destroy run on the leader as an operation**, an
 
 Every request is in the namespace of the stack (the `namespace` query parameter or
 `X-Nomad-Namespace`); a stack of another namespace is refused. **A stack runs on the servers of its
-region**: a stack of another region is refused (400), and a stack without a region is of the region of
-the servers, so the same stack serves every region. The servers take the
+region**: a stack of another region is refused with `400` and `region <b> is not served here: every
+region is its own cluster; send the request to an address of region <b>`, and a stack without a region
+is of the region of the servers, so the same stack serves every region. The servers take the
 [values of that region](#the-values-of-a-region) from the stack. The releases are applied through the
 [release API](/docs/api/releases) with the caller's token.
 
@@ -69,7 +70,8 @@ values of its region.
 
 The plan names the file it took in `region_file` (`regions/eu.vars.hcl`), and has none when the region
 has no file. A module of the stack takes `regions/<region>.vars.hcl` of its own directory the same way,
-below the values the stack gives it. The rules of the files are those of the
+below the values the stack gives it; a module that a module calls from its `modules.hcl` does not: it takes
+only the values its parent gives it. The rules of the files are those of the
 [stack](/docs/rigger/stack-language#values-per-region).
 
 ```json

@@ -217,9 +217,9 @@ Norca adds health, topology and external services to the native catalog (see
 
 - `near` `(string: "")` - `self` (or `_agent`) selects and orders the instances by the
   [topology preference](/docs/features/service-discovery/topology) of the service relative to the client
-  agent that receives the request, and fails over to the regions of the service's `failover` list when the
-  local region has no instance left. `none` turns this off. **Requests from the workloads of a client are
-  topology-aware by default**; other requests only with `near=self`, which needs a client agent.
+  agent that receives the request, within its region. `none` turns this off. **Requests from the
+  workloads of a client are topology-aware by default**; other requests only with `near=self`, which
+  needs a client agent.
 
 ### Additional fields of service registrations
 
@@ -230,7 +230,7 @@ Norca adds health, topology and external services to the native catalog (see
 | `Checks` | The checks of the instance: `ID` (external services only), `Name`, `Role`, `Status`, `Output` |
 | `HealthUpdatedAt` | Time of the last recorded health change, in Unix nanoseconds |
 | `Meta` | Meta of the service |
-| `Discovery` | The `discovery` block of the service: `Prefer`, `MinLocal`, `OverflowFraction`, `Failover`, `IncludeNotReady` |
+| `Discovery` | The `discovery` block of the service: `Prefer`, `MinLocal`, `OverflowFraction`, `IncludeNotReady` |
 | `External` | Set for [external services](/docs/api/external-services): `Kind`, `Source`, `LocalID`, `Checks`, `DeregisterCriticalAfter`. Without `register-external-service` in the namespace the credentials of the check definitions are replaced with `<redacted>` (see [List External Services](/docs/api/external-services#list-external-services)) |
 
 ### Sample Request
@@ -266,7 +266,6 @@ $ curl \
       "Prefer": "datacenter",
       "MinLocal": 2,
       "OverflowFraction": 0.2,
-      "Failover": null,
       "IncludeNotReady": false
     },
     "External": null,

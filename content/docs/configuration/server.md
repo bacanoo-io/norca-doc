@@ -433,8 +433,8 @@ server {
   are kept.
 
 - `mtls` <code>([mtls](/docs/configuration/mtls): nil)</code> - (Norca) Configures the native
-  mTLS certificate authority of the region: trust domain, certificate lifetimes and the
-  federated trust bundle. **On by default.**
+  mTLS certificate authority of the region: trust domain and certificate lifetimes. The trust
+  bundle holds the CAs of the region only. **On by default.**
 
 - `native_service_discovery` <code>([native_service_discovery](/docs/configuration/native_service_discovery#server-block): nil)</code> -
   (Norca) Sets the overflow fraction the servers fill in for service `discovery` blocks that

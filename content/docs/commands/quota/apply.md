@@ -19,8 +19,13 @@ The `quota apply` command requires the path to the
 read from stdin by setting the path to "-".
 
 A quota is written in the region of the request only; apply it in every region
-whose namespaces it limits. The servers validate the specification and reject it if, for example,
-two limits are for the same region or `task_defaults` exceeds `task_max`.
+whose namespaces it limits, each time with the limit of that region. The servers
+validate the specification and reject it if, for example, two limits are for the
+same region or `task_defaults` exceeds `task_max`. **A limit of another region is
+refused:** every region is its own cluster and applies only its own limit
+(`invalid quota specification "<name>": the limit of region "<b>" is not applied
+here: this is region "<a>", and every region is its own cluster; apply the limit
+in region "<b>"`).
 
 If ACLs are enabled, this command requires a token with the `quota:write`
 capability.
@@ -30,9 +35,10 @@ capability.
 - `-address=<addr>`: The address of the Norca server. Overrides the `NORCA_ADDR`
   environment variable if set. Defaults to `http://127.0.0.1:4646`.
 
-- `-region=<region>`: The region of the Norca server to forward commands to.
-  Overrides the `NORCA_REGION` environment variable if set. Defaults to the
-  Agent's local region.
+- `-region=<region>`: The region the commands are for. It must be the region of
+  the agent at `-address`: every region is its own cluster, and a request for
+  another region is refused. Overrides the `NORCA_REGION` environment variable
+  if set. Defaults to the Agent's local region.
 
 - `-no-color`: Disables colored command output. Alternatively,
   `NORCA_CLI_NO_COLOR` may be set. This option takes precedence over

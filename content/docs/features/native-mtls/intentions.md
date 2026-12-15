@@ -69,15 +69,14 @@ a connection
   `test-api` is **denied** (`dev/* -> test-api`).
 
 **Regional scope.** **Intentions are stored in the Raft state of one region and are not copied to other
-regions**, like every object of a region. A write goes to the region of the
-request (`-region`), and the sidecars and applications of a region enforce the intentions stored there.
-For a connection across regions, the intentions of the **destination** region decide. The source of an
-intention has no region: it matches the source service in every region whose certificates the destination
-trusts. **To apply the same rules everywhere, create them in each region.**
+regions**, like every object of a region. A write goes to the region of the agent the CLI or the
+request reaches, and the sidecars and applications of a region enforce the intentions stored there. The
+source of an intention has no region: a region trusts only the certificates of its own CA, so it matches
+the services of that region. **To apply the same rules everywhere, create them in each region.**
 
 **Propagation.** Sidecars follow the intentions of their namespace with blocking queries; a change applies
 to new connections within about a second. Established connections keep running until Envoy has drained
-the replaced listener (see [Authorization](/docs/features/native-mtls/sidecar-and-gateway#authorization)).
+the replaced listener (see [Authorization](/docs/features/native-mtls/sidecar#authorization)).
 Changes are also published on the event stream topic `ServiceIntention` (events
 `ServiceIntentionUpserted` and `ServiceIntentionDeleted`).
 

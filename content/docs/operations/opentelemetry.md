@@ -72,7 +72,7 @@ request. Details: [Tracing](/docs/operations/tracing).
   - Not traced: health, metrics, the event stream, monitor, the UI, pprof, file and log
     streams, exec.
 - **RPC**: a server span of every RPC, and `forward <method>` when a call goes on to the leader
-  or another region.
+  or another server of the region.
   - Always sampled: the write calls of jobs, operator, keyring, backups, ACL, namespaces, nodes,
     allocations, deployments, secrets, Rigger, CSI and more.
 - **Raft**: `raft.apply`, and `fsm.apply <type>` on the leader.

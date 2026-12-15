@@ -69,7 +69,7 @@ The CLI and the API client read their settings from `NORCA_*` environment variab
 | --- | --- |
 | `NORCA_ADDR` | Address of the HTTP API, default `http://127.0.0.1:4646` |
 | `NORCA_TOKEN` | ACL token secret ID |
-| `NORCA_REGION` | Region to forward requests to |
+| `NORCA_REGION` | Region of the requests; it must be the region of the agent at `NORCA_ADDR`, another region is refused |
 | `NORCA_NAMESPACE` | Target namespace |
 | `NORCA_HTTP_AUTH` | HTTP basic auth, `user:password` |
 | `NORCA_CACERT`, `NORCA_CAPATH` | CA certificate file or directory |

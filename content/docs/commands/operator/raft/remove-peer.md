@@ -31,9 +31,10 @@ If ACLs are enabled, this command requires a management token.
 - `-address=<addr>`: The address of the Norca server. Overrides the `NORCA_ADDR`
   environment variable if set. Defaults to `http://127.0.0.1:4646`.
 
-- `-region=<region>`: The region of the Norca server to forward commands to.
-  Overrides the `NORCA_REGION` environment variable if set. Defaults to the
-  Agent's local region.
+- `-region=<region>`: The region the commands are for. It must be the region of
+  the agent at `-address`: every region is its own cluster, and a request for
+  another region is refused. Overrides the `NORCA_REGION` environment variable
+  if set. Defaults to the Agent's local region.
 
 - `-no-color`: Disables colored command output. Alternatively,
   `NORCA_CLI_NO_COLOR` may be set. This option takes precedence over

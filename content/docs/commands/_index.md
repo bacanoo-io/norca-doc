@@ -92,8 +92,11 @@ flags.
 - `NORCA_ADDR` - The address of the Norca server. Defaults to
   `http://127.0.0.1:4646`.
 
-- `NORCA_REGION` - The region of the Norca server to forward commands to.
-  Defaults to the Agent's local region
+- `NORCA_REGION` - The region the commands are for. It must be the region of
+  the agent at `NORCA_ADDR`: every region is its own cluster, and a request for
+  another region is refused with `region <b> is not served here: every region
+  is its own cluster; send the request to an address of region <b>`. Defaults
+  to the Agent's local region
 
 - `NORCA_NAMESPACE` - The target namespace for queries and actions bound to a
   namespace. If set to `*`, job and alloc subcommands query all namespaces

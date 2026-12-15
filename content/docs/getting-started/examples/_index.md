@@ -6,7 +6,7 @@ origin: "norca/example/README.md"
 ---
 
 Step-by-step setups of Norca and its features, from a development
-agent on a laptop to a federation of regions. Each scenario has its agent
+agent on a laptop to several regions, each its own cluster. Each scenario has its agent
 configuration, the commands in order and what to look at in the web UI.
 They share a small test application ([modules/test-app](https://github.com/bacanoo-io/norca/blob/main/example/modules/test-app/README.md))
 and policy files ([policies](https://github.com/bacanoo-io/norca/tree/main/example/policies)). The test application is a module of
@@ -19,7 +19,7 @@ LoadBalancer operator) come from the
 | [01-local-dev](/docs/getting-started/examples/01-local-dev) | 1, `norca agent -dev` | try the features in minutes: web UI, catalog, DNS, Consul-compatible API and KV, secrets, autoscaler; nothing persists |
 | [02-single-node](/docs/getting-started/examples/02-single-node) | 1 (server + client) | run a small, secured installation: TLS, ACLs, gossip encryption, the `shares` seal, backups to RustFS, quotas, admission |
 | [03-three-node](/docs/getting-started/examples/03-three-node) | 3 (server + client each) | run a highly available region: unseal per server, native mTLS and intentions, network rules, placement rules over datacenters, drains, operators |
-| [04-multi-region](/docs/getting-started/examples/04-multi-region) | 3 per region | federate regions (one per cloud), each on its own: one job per region, service discovery and native mTLS inside each region, a release of a module per region |
+| [04-multi-region](/docs/getting-started/examples/04-multi-region) | 3 per region | run regions side by side (one per cloud), each its own cluster: one job per region, service discovery and native mTLS inside each region, a release of a module per region |
 
 **Each scenario builds on the previous one; read 02 before 03 and 03 before 04.**
 
@@ -30,12 +30,12 @@ LoadBalancer operator) come from the
 | The Docker driver (every scenario) | Linux with Docker (01 also works on macOS with Docker) |
 | Bridge networking (`network { mode = "bridge" }`, the default of the test app outside 01) | A root client and the [CNI reference plugins](https://github.com/containernetworking/plugins/releases) in `/opt/cni/bin` |
 | Network rules (03) | Bridge networking and a kernel with nftables (`nf_tables`); the client sets the node attribute `norca.network_policy.nftables` |
-| Native mTLS sidecars (03, 04) | Docker; the clients pull the Envoy image (`envoyproxy/envoy:v1.40.1` by default, configurable by node meta, see [native mTLS: sidecar and gateway](/docs/features/native-mtls/sidecar-and-gateway#envoy-image)) |
+| Native mTLS sidecars (03, 04) | Docker; the clients pull the Envoy image (`envoyproxy/envoy:v1.40.1` by default, configurable by node meta, see [native mTLS: sidecar and upstreams](/docs/features/native-mtls/sidecar#envoy-image)) |
 | Clusters of several nodes (03, 04) | The system bus of the servers (on by default): clients reach the servers on 4649, the servers each other on 4650, next to 4646–4648. The autoscaler and the usage history get their data over it |
 | Backups (02–04) | An S3-compatible store (RustFS with the `rustfs` module, AWS S3, ...); [age](https://github.com/FiloSottile/age) for the backup key pair |
 | The modules of the registry (02–04) | Access to GitHub from the servers, which fetch the global registry and the modules they install; or a checkout of the [Norca registry](https://github.com/bacanoo-io/norca-registry) |
 | The LoadBalancer operator (03) | Go and a checkout of [norca-platform](https://github.com/bacanoo-io/norca-platform) next to this repository, to build `norca-loadbalancer` (it runs with the `exec` driver) |
-| Multi region (04) | A network between the regions (e.g. a WireGuard VPN) |
+| Multi region (04) | No network between the regions; your workstation reaches the HTTP API of each |
 
 > [!WARNING]
 > Secrets, credentials and keys in these files are placeholders (`CHANGE_ME`).
@@ -203,7 +203,7 @@ Only available features are used; see the [feature table](/docs/features).
 | Operator framework: object kind, objects, LoadBalancer operator module | | | ✓ | |
 | Modules of the [global registry](#the-module-registry): `rustfs`, `loadbalancer-operator`, `openobserve`, `otel-collector` | | ✓ | ✓ | ✓ |
 | System bus (`norca operator bus status`), usage history in the metrics store | ✓ | ✓ | ✓ | ✓ (per region) |
-| Federated regions, each on its own, one job per region | | | | ✓ |
+| Regions side by side, each its own cluster, one job per region | | | | ✓ |
 | Releases of Rigger (`rigger install`, `rigger release status/history/uninstall`), variable `validation` and `rule` blocks | ✓ | ✓ | ✓ | ✓ (per region) |
 | Registries of the cluster, catalog and install form in the web UI | ✓ | ✓ | ✓ | ✓ (per region) |
 | Observability: `openobserve`, `otel-collector` modules (metrics of the nodes and the platform, OTLP), agent `telemetry` | | ✓ (no TLS) | ✓ (Norca's certificates) | ✓ (per region) |

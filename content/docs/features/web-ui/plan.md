@@ -112,7 +112,7 @@ and a group with no visible item disappears.
 
 ## The dashboard on the internal metrics
 
-The federation strip (one column per region) stays. The rest is built on the cluster gauges of the
+The health card of the region stays. The rest is built on the cluster gauges of the
 internal metrics store: CPU and memory allocated and used, ready nodes, and blocked demand per datacenter
 and node pool.
 

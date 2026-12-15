@@ -10,8 +10,8 @@ The `/acl/bootstrap`, `/acl/tokens`, and `/acl/token/` endpoints are used to man
 For more details about ACLs, see the [ACL concepts](/docs/concepts/acl) page.
 
 **A token belongs to its region.** It is created, read, updated and deleted in the region the request is
-sent to, and is valid there only: a request forwarded to another region (`?region=`) is checked against
-the tokens of that region.
+sent to, and is valid there only: another region answers it with `403 (Permission denied)`. A request is
+never forwarded to another region ([regions](/docs/api#regions)).
 
 ## Bootstrap Token
 

@@ -10,8 +10,8 @@ Many applications and tools find their peers by DNS name, and configurations wri
 contain `*.service.consul` names. Nomad v1.6.5 has no DNS interface for its native catalog.
 
 Every Norca client can run a DNS server that answers `<service>.service.norca` names from the native
-catalog, with A, AAAA and SRV records of the healthy instances, ordered by topology and with regional
-failover. Optionally it answers `*.service.consul` names as well, so existing configurations keep
+catalog, with A, AAAA and SRV records of the healthy instances of its region, ordered by topology.
+Optionally it answers `*.service.consul` names as well, so existing configurations keep
 working during a migration. **The server is off by default.**
 
 ## How it works
@@ -22,8 +22,8 @@ flowchart LR
   dns --> parse{"In a served zone?"}
   parse -->|"no"| rec["Recursors, or REFUSED"]
   parse -->|"yes"| cache["Catalog cache"]
-  cache -->|"first lookup, then blocking queries"| servers["Servers of the region (or of another region)"]
-  cache --> sel["Healthy instances, topology order, failover"]
+  cache -->|"first lookup, then blocking queries"| servers["Servers of the region"]
+  cache --> sel["Healthy instances, topology order"]
   sel --> answer["A / AAAA / SRV / CNAME"]
 ```
 
@@ -33,11 +33,11 @@ flowchart LR
 | --- | --- |
 | `<service>.service.norca` | Instances of the service in the first namespace of `namespaces` (default `default`), in the client's region |
 | `<service>.service.<namespace>.norca` | The same in the given namespace |
-| `<service>.service.<namespace>.<region>.norca` | The same in another region (forwarded to its servers) |
+| `<service>.service.<namespace>.<region>.norca` | The same, naming the client's region; a name of another region gets `REFUSED` |
 | `<tag>.<service>.service...` | Only instances registered with the tag |
 | `_<service>._<tag>.service...` | RFC 2782 style SRV name; `_tcp` and `_udp` mean no tag filter |
 | `<hex IP>.addr.norca` | The address of an SRV target |
-| `<service>.service[.<datacenter>].consul` | With `consul_compat = true`: the same in Consul's naming. The optional label is a Norca region, or a datacenter of the local region with `client { consul_compat { datacenter_from = "datacenter" } }`. |
+| `<service>.service[.<datacenter>].consul` | With `consul_compat = true`: the same in Consul's naming. The optional label is the client's region (another region gets `REFUSED`), or a datacenter of the local region with `client { consul_compat { datacenter_from = "datacenter" } }`. |
 | `<service>.service[.<namespace>.ns][.<datacenter>.dc].consul` | (Norca) With `consul_compat = true`: Consul's labeled form, for a namespace other than the first of `namespaces` and, optionally, a datacenter (as above) |
 
 **Records.** A and AAAA queries return the addresses of the instances (each address once, in random
@@ -47,10 +47,14 @@ host name, such as an [external service](/docs/features/service-discovery/extern
 `alias`, is answered with a CNAME record; a name has a CNAME only when no instance has an IP address.
 
 **Which instances.** **Only healthy instances** (and those of services with
-`discovery { include_not_ready = true }`) **are returned.** In the client's own region they are selected by
-the [topology preference](/docs/features/service-discovery/topology) of the service; when the region
-has none, the regions of the service's `failover` list are tried in order. A service without eligible
-instances answers `NXDOMAIN`.
+`discovery { include_not_ready = true }`) **are returned**, all of the client's own region, selected by
+the [topology preference](/docs/features/service-discovery/topology) of the service. A service without
+eligible instances in the region answers `NXDOMAIN`; the answer never comes from another region.
+
+**Regions.** Service discovery is region-local: every region is its own cluster, and the server answers
+only for the region of its client. A name of another region, or a `.consul` name whose datacenter is
+another region, is answered with `REFUSED`, as a name of a namespace it does not serve; it is never
+forwarded.
 
 **Namespaces.** The server answers only for the namespaces in `namespaces`; a name in any other
 namespace is answered with `REFUSED`. The entries after the first may be patterns (`"team-*"`, `"*"`),
@@ -76,12 +80,11 @@ for recursion; without recursors they are refused.
 
 **Cache.** The client keeps the registrations of each looked-up service in memory and keeps them up to
 date with blocking queries, so repeated answers don't reach the servers. An entry that is not used for
-five minutes is dropped. Services of other regions are read through region forwarding.
+five minutes is dropped.
 
 **Authorization.** The cache reads the catalog with the `token` of the `dns` block, or with the
-identity of the node, which can read the services of every namespace of its region. Other regions don't
-accept the identity of a node: **when ACLs are enabled and names of other regions must resolve, set a
-`token` that is valid in every region** (a global token with `read-job`).
+identity of the node, which can read the services of every namespace of its region. A `token` is a token
+of the client's region with `read-job` on the namespaces answered.
 
 **TTL.** Answers and the negative-cache TTL of the SOA record use `ttl` (default 5 seconds).
 
@@ -101,7 +104,7 @@ client {
 ```shell
 dig @127.0.0.1 -p 8600 test-app.service.apps.norca SRV
 dig @127.0.0.1 -p 8600 _test-app._tcp.service.apps.norca SRV
-dig @127.0.0.1 -p 8600 test-app.service.apps.eu-1.norca A
+dig @127.0.0.1 -p 8600 test-app.service.apps.eu-1.norca A   # on a client of eu-1; REFUSED elsewhere
 ```
 
 To use the server as the resolver of the host for the `norca` zone only, point a forwarding resolver
@@ -120,7 +123,7 @@ All keys are in the `client { dns { ... } }` block. Full reference: [dns](/docs/
 | `recursors` | list(string) | `[]` | Nameservers (`host` or `host:port`) for other names. |
 | `ttl` | duration | `"5s"` | TTL of the answers. |
 | `namespaces` | list(string) | `["default"]` | Namespaces answered for; the first is used for names without a namespace and must be a name, the others may be patterns (`*`, `?`, `[...]`). |
-| `token` | string | node identity | ACL token used to read the catalog. Also used by native mTLS sidecars to read other regions. |
+| `token` | string | node identity | ACL token of the region used to read the catalog. Also used by native mTLS sidecars. |
 
 ## CLI and API
 

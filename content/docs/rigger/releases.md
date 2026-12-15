@@ -156,8 +156,8 @@ status records a keyed hash of the resource with them, so a change of them is dr
 
 Jobs without `namespace` or `region` belong to the namespace and region of the release. All resources
 of a release must be in its region. **Rigger installs a release in one region**: for several regions,
-install it in each (`-region`). A job runs in one region, so the jobs of these releases are
-independent of each other.
+install it in each, through an address of each region. A job runs in one region, so the jobs of these
+releases are independent of each other.
 
 ### Requirements
 

@@ -1,20 +1,21 @@
 ---
 title: "Topology-aware routing"
 weight: 4
-description: "Lookups prefer healthy instances in the caller's datacenter, with an overflow rule and regional failover."
+description: "Lookups prefer healthy instances in the caller's datacenter, with an overflow rule, within the caller's region."
 ---
 
 ## What and why
 
-In a region spread over several datacenters (or a federation with one region per cloud), sending every
-request to any instance of a service costs latency and cross-datacenter or cross-cloud traffic. Consul
+In a region spread over several datacenters, sending every request to any instance of a service costs
+latency and cross-datacenter traffic. Consul
 solves this with the `near` setting of prepared queries and the failover rules of service resolvers; the
 native catalog of Nomad v1.6.5 has nothing comparable.
 
 In Norca, a `discovery` block on a service tells every consumer of the catalog how to choose among its
-instances: prefer the caller's datacenter, then the rest of the region, and fall back to other regions in
-a given order when the local region has no healthy instance. An overflow rule keeps a small datacenter
-from receiving all the traffic of a large region. **The preference is off by default (`prefer = "none"`).**
+instances: prefer the caller's datacenter, then the rest of the region. An overflow rule keeps a small
+datacenter from receiving all the traffic of a large region. **The preference is off by default
+(`prefer = "none"`).** Discovery is region-local: a lookup never answers with instances of another
+region.
 
 ## How it works
 
@@ -42,21 +43,21 @@ sorted into tiers:
 than `min_local` (at least one), **or** fewer than `overflow_fraction` of all eligible instances (the
 overflow rule). With `overflow_fraction = 0` only `min_local` decides.
 
-**Regional failover.** When the local region has no eligible instance, the regions of `failover` are
-queried in their order (the caller's own region is skipped), and the instances of the first region that
-has any are returned. Listing every region in the same order lets one job definition serve all regions.
+**No failover across regions.** When the caller's region has no eligible instance, the answer is empty
+(`NXDOMAIN` from the DNS server). Every region is its own cluster: a `discovery` block with `failover` is
+refused when the job is parsed or registered, with `discovery failover is not supported: service
+discovery is region-local`.
 
 ```mermaid
 flowchart TB
   start["Lookup from a client in dc-a, eu-2"] --> healthy["Healthy instances of the service in eu-2"]
   healthy --> any{"Any?"}
-  any -->|"no"| fo["Try the regions of failover in order"]
+  any -->|"no"| empty["Empty answer"]
   any -->|"yes"| t1["Tier 1: dc-a"]
   t1 --> c1{"At least min_local and overflow_fraction of all?"}
   c1 -->|"yes"| done["Answer"]
   c1 -->|"no"| t2["Add tier 2: rest of eu-2"]
   t2 --> done
-  fo --> done
 ```
 
 **Default overflow fraction.** A service that does not set `overflow_fraction` gets the default of the
@@ -72,9 +73,9 @@ is submitted again.
 
 | Consumer | Topology-aware |
 | --- | --- |
-| [Built-in DNS](/docs/features/service-discovery/dns) | Yes, with regional failover |
-| Templates (`nomadService`) and the Task API of a workload | Yes, with regional failover; `near=none` turns it off |
-| `GET /v1/service/:name?near=self` | Yes, with regional failover |
+| [Built-in DNS](/docs/features/service-discovery/dns) | Yes |
+| Templates (`nomadService`) and the Task API of a workload | Yes; `near=none` turns it off |
+| `GET /v1/service/:name?near=self` | Yes |
 | [Consul-compatible API](/docs/features/service-discovery/consul-compatible-api) with `?near=_agent` | Yes, in the local region |
 | [Native mTLS](/docs/features/native-mtls) sidecar upstreams | Yes |
 | Tools that read the whole catalog (Traefik `nomad` provider, Prometheus `nomad_sd_configs`) | No: they receive every instance |
@@ -98,7 +99,6 @@ service {
   discovery {
     prefer    = "datacenter"
     min_local = 2
-    failover  = ["eu-1", "eu-2"]
   }
 }
 ```
@@ -112,7 +112,7 @@ curl 'http://127.0.0.1:4646/v1/service/test-app?namespace=apps&healthy=true&near
 
 With six instances spread over three datacenters, the answer holds the two instances of the caller's
 datacenter; while one of them is replaced, the rest of the region is added. When no instance in eu-2 is
-healthy, the same query answers with the instances of eu-1.
+healthy, the answer is empty: it never comes from eu-1.
 
 ## Configuration reference
 
@@ -123,7 +123,6 @@ healthy, the same query answers with the instances of eu-1.
 | `discovery { prefer }` | string | `"none"` | `"none"`, `"datacenter"` or `"region"`. |
 | `discovery { min_local }` | int | `0` (acts as 1) | Instances the datacenter tier must hold before the rest of the region is left out. |
 | `discovery { overflow_fraction }` | float | server default | Fraction of all eligible instances the datacenter tier must hold before the rest of the region is left out. |
-| `discovery { failover }` | list(string) | `[]` | Regions queried in order when the local region has no eligible instance. |
 | `discovery { include_not_ready }` | bool | `false` | See the [health-based catalog](/docs/features/service-discovery/catalog). |
 
 Full reference of the job block: [discovery](/docs/job-specification/discovery).
@@ -138,8 +137,7 @@ Full reference of the job block: [discovery](/docs/job-specification/discovery).
 
 ## Limits and status
 
-- The topology order applies within the caller's region; instances returned by a failover region are
-  not ordered by datacenter.
+- The topology order applies within the caller's region, the only region a lookup reads.
 - The discovery settings are copied into every registration of the service. If several jobs register
   the same service name with different settings, the settings of the most recently modified
   registration apply.
@@ -147,4 +145,4 @@ Full reference of the job block: [discovery](/docs/job-specification/discovery).
 
 ## Design
 
-[Consul independence – plan, topology-aware routing and regional failover](/docs/design/consul-independence-plan#topology-aware-routing-and-regional-failover).
+[Consul independence – plan, topology-aware routing](/docs/design/consul-independence-plan#topology-aware-routing-and-regional-failover).

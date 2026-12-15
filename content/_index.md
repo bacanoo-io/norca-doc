@@ -21,7 +21,7 @@ description: Norca is an open source workload scheduler and orchestrator built o
   {{< hextra/feature-card title="One binary, one API" subtitle="A single `norca` binary runs the agent and the CLI. Its HTTP API grew out of the Nomad 1.6.5 API and is Norca's own, extended and changed." link="docs/introduction/compatibility/" >}}
   {{< hextra/feature-card title="Built-in autoscaler" subtitle="Horizontal application scaling as a leader subsystem of the servers, with typed, validated scaling policies." link="docs/features/autoscaler/" >}}
   {{< hextra/feature-card title="Service discovery without Consul" subtitle="A health-based catalog, built-in DNS, topology-aware routing and a Consul-compatible read API." link="docs/features/service-discovery/" >}}
-  {{< hextra/feature-card title="Native mTLS" subtitle="SPIFFE workload certificates, Envoy sidecars, service intentions and a cross-region gateway." link="docs/features/native-mtls/" >}}
+  {{< hextra/feature-card title="Native mTLS" subtitle="SPIFFE workload certificates, Envoy sidecars and service intentions in every region." link="docs/features/native-mtls/" >}}
   {{< hextra/feature-card title="Kubernetes-inspired policies" subtitle="Namespace quotas, admission control with CEL, disruption budgets, health check roles and network rules." link="docs/features/kubernetes-inspired/" >}}
   {{< hextra/feature-card title="Operators and custom objects" subtitle="Native object kinds with schemas, controllers, finalizers and garbage collection." link="docs/features/operator-framework/" >}}
   {{< hextra/feature-card title="Embedded secret store" subtitle="A sealed keyring, versioned and audited secrets, delivery to tasks and Vault compatibility." link="docs/features/secrets/" >}}

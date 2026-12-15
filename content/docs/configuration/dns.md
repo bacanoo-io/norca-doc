@@ -34,7 +34,8 @@ client {
   ignored.
 
 - `consul_compat` `(bool: false)` - Also answers `<service>.service[.<datacenter>].consul` names. The
-  datacenter label is a region, or a datacenter of the local region with
+  datacenter label is the region of the client (a name of another region gets `REFUSED`), or a
+  datacenter of the local region with
   [`consul_compat { datacenter_from = "datacenter" }`](/docs/configuration/consul_compat). Cannot be used
   with `domain = "consul"`.
 
@@ -55,12 +56,14 @@ client {
   the server learns the addresses of the services of every namespace the list allows, so allow only
   the namespaces whose addresses may be known on the node.
 
-- `token` `(string: "")` - ACL token used to read the catalog. Defaults to the identity of the node,
-  which can read the services of every namespace of its own region (the `namespaces` setting limits
-  what is answered). With ACLs enabled, names of other regions and the
-  [native mTLS](/docs/features/native-mtls/sidecar-and-gateway#cross-region-gateway) sidecars of the
-  client that reach other regions **need a token that is valid in every region**, for example a global token
-  with `read-job` on the namespaces involved.
+- `token` `(string: "")` - ACL token used to read the catalog, a token of the client's region. Defaults
+  to the identity of the node, which can read the services of every namespace of its own region (the
+  `namespaces` setting limits what is answered). The
+  [native mTLS](/docs/features/native-mtls/sidecar) sidecars of the client read the catalog with it too.
+
+The server answers for the region of its client only: service discovery is region-local. A name of
+another region (`<service>.service.<namespace>.<region>.norca`, or a `.consul` name whose datacenter is
+another region) gets `REFUSED`, as a name of a namespace it does not serve; it is never forwarded.
 
 ## `dns` Examples
 
@@ -75,13 +78,13 @@ client {
 }
 ```
 
-### A catalog token for a federation
+### A catalog token
 
 ```hcl
 client {
   dns {
     enabled = true
-    token   = "<secret ID of a global token with read-job>"
+    token   = "<secret ID of a token of the region with read-job>"
   }
 }
 ```

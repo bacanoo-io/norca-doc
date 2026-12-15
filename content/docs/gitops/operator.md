@@ -39,7 +39,7 @@ policy to its job and runs one instance, or several with leader election. The mo
 norca namespace apply -description "Norca operators" norca-system   # once
 norca rigger registry sync global
 norca operator api -namespace norca-system -X PUT /v1/rigger/install <<'EOF'
-{"Release": "norca-gitops", "Registry": "global", "Module": "norca/norca-gitops", "Version": "~> 0.1"}
+{"Release": "norca-gitops", "Registry": "global", "Module": "norca/norca-gitops", "Version": "~> 0.3"}
 EOF
 norca rigger release status norca-gitops -namespace norca-system
 ```

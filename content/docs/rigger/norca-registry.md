@@ -9,7 +9,7 @@ description: "The public module registry of Norca (bacanoo-io/norca-registry): t
 
 The [Norca registry](https://github.com/bacanoo-io/norca-registry) is the public registry of the
 **modules** of [Rigger](/docs/rigger), the package manager of Norca: the operations modules
-that install the infrastructure around a Norca cluster (NATS, the cross-region mTLS gateway, the backup
+that install the infrastructure around a Norca cluster (NATS, the backup
 store, the git server and image registry, PostgreSQL, observability with OpenObserve and the
 OpenTelemetry Collector, the edge router, optional Consul) and the operator modules. The
 [global registry](https://github.com/bacanoo-io/norca-global-registry) of Rigger lists their versions
@@ -138,7 +138,6 @@ the [deployment examples](/docs/getting-started/examples) use the modules of thi
 | [consul](#consul) | 0.3.1 | The official HashiCorp Consul release (BSL 1.1, referenced, never shipped; accepted by the user at install): servers on host volumes over datacenters, client agents, gossip/TLS/ACL bootstrap from Variables, optional snapshots to S3, optional agent metrics |
 | [forgejo](#forgejo) | 0.2.1 | Forgejo (GPL-3.0-or-later, referenced, never shipped) as the internal git server and container registry: SQLite and repositories on a host volume, packages and LFS in RustFS, secrets from the built-in secret store, optional HTTPS, SSH, initial admin and periodic dumps; optional `/metrics` |
 | [loadbalancer-operator](#loadbalancer-operator) | 0.5.1 | The LoadBalancer operator as an operator module: object kind (webhooks, limits), the LoadBalancerClass kind, ACL policy bound to the controller job, admission policy, controller job |
-| [mtls-gateway](#mtls-gateway) | 0.2.2 | The cross-region native mTLS gateway of a region (`mtls { mode = "gateway" }`): SNI passthrough Envoy on the gateway nodes, injected by the servers or defined by the module; optional Envoy statistics |
 | [nats](#nats) | 2.0.1 | A NATS cluster per region for the applications (JetStream, supercluster gateways, TLS and auth from Variables, or users in accounts with subject permissions and passwords from the built-in secret store), optional Prometheus exporter |
 | [nats-demo](https://github.com/bacanoo-io/norca-registry/blob/main/modules/nats-demo/README.md) | 1.0.0 | A demonstration of the language of the modules: a NATS cluster per region in a smaller shape (JetStream, users in accounts, TLS, optionally the changes of the Norca region as a leaf node of the system bus) |
 | [nodescaler-operator](https://github.com/bacanoo-io/norca-registry/blob/main/modules/nodescaler-operator/README.md) | 0.11.1 | The node scaling operator of Norca (`norca-nodescaler` of norca-platform) as one release: the ACL policy bound to its job and the job, two instances on different nodes, never on a node the operator created; the kinds NodeGroup and NodeProvider are registered by the core (Norca 0.3.0) |
@@ -146,7 +145,7 @@ the [deployment examples](/docs/getting-started/examples) use the modules of thi
 | [norca-dns](#norca-dns) | 0.3.1 | The DNS records operator (`norca-dns` of norca-platform) as a job: the `norca.io/DNSRecord` object kind and the controller that keeps their record sets (A, AAAA, CNAME, TXT; values given or from a LoadBalancer object) in the zones of norca-provider that allow records, under the allow list of each namespace; ACL policy bound to the job (Norca 0.3.0) |
 | [norca-provider](#norca-provider) | 0.5.1 | `norca-provider` of norca-platform as a job: the node providers, load balancer classes and DNS zones of its configuration, registered as NodeProvider, LoadBalancerClass and DNSZone objects, with its ACL policy and a `/healthz` check; the DNSZone object kind (Norca 0.3.0) |
 | [openobserve](#openobserve) | 0.2.2 | OpenObserve (AGPL-3.0, referenced, never shipped) as the observability backend (logs, metrics, traces): single node on a host volume or a cluster of node roles on PostgreSQL, NATS and RustFS, TLS with Norca's workload certificates, root user and the ingest credentials of the collectors in the built-in secret store |
-| [otel-collector](#otel-collector) | 0.2.0 | The OpenTelemetry Collector (contrib, Apache-2.0) on every node: host and Norca agent metrics (scraped, or pushed over OTLP to `127.0.0.1`), the NATS, Forgejo, mTLS gateway, Consul and PostgreSQL metrics found through the native catalog, an OTLP receiver for the applications, export to OpenObserve trusting Norca's CA |
+| [otel-collector](#otel-collector) | 0.4.0 | The OpenTelemetry Collector (contrib, Apache-2.0) on every node: host and Norca agent metrics (scraped, or pushed over OTLP to `127.0.0.1`), the NATS, Forgejo, Consul and PostgreSQL metrics found through the native catalog, an OTLP receiver for the applications, export to OpenObserve trusting Norca's CA |
 | [postgres](#postgres) | 0.4.1 | A single PostgreSQL server (PostgreSQL License, referenced, never shipped): data on a host volume, superuser, application databases and a `pg_monitor` role from the built-in secret store, optional TLS with Norca's workload certificates, optional periodic dumps to S3 |
 | [postgres-demo](https://github.com/bacanoo-io/norca-registry/blob/main/modules/postgres-demo/README.md) | 0.3.1 | A demonstration of the language of the modules: a single PostgreSQL server, application databases created by a hook job, credentials from the secret store, optional periodic dumps to an S3 store |
 | [redis](https://github.com/bacanoo-io/norca-registry/blob/main/modules/redis/README.md) | 0.4.3 | One Redis server (the official image, referenced, not shipped): a service in the catalog, a password from a Norca Variable that the server requires, optional persistence on a host volume; no replication and no failover |
@@ -317,59 +316,6 @@ served by providers such as `norca-provider` (the [norca-provider](#norca-provid
 with less than management rights needs `operator`, `acl` and `admission` write permissions; applying
 a release grants no extra permissions.
 
-## mtls-gateway
-
-The cross-region gateway of Norca's [native mTLS](/docs/features/native-mtls): a group with a service
-in `gateway` mode (`mtls { mode = "gateway" }`), run in the `default` namespace of every region that
-offers services to other regions. The gateway reads the SNI name of each TLS connection and forwards
-it, without terminating it, to a healthy instance of the destination service of its region; mTLS stays
-end to end between the sidecars. By default the servers inject the Envoy task; with
-`envoy_task_enabled = true` the module defines it. Norca does not distribute Envoy; the nodes pull the
-official image.
-
-| Variable | Default | |
-| --- | --- | --- |
-| `job_type` | `system` | `system`: a gateway on every eligible node; `service`: `count` gateways |
-| `service_name` | `mtls-gateway` | the name upstreams look for by default |
-| `port`, `host_network` | `8443`, `""` | static port on the nodes, bound to a host network |
-| `network_mode` | `bridge` | `bridge` or `host` |
-| `envoy_task_enabled`, `envoy_image` | `false`, `""` | the module defines the Envoy task |
-| `metrics_enabled` | `false` | `/stats/prometheus` of the Envoy task defined by the module |
-
-There is no install into several regions at once: each region syncs the registry and gets its own
-release. **The job is always in the `default` namespace**, whatever the namespace of the release:
-upstreams of other regions look for gateways only there.
-
-```shell
-norca rigger registry sync global -region eu-1
-norca operator api -region eu-1 -X PUT /v1/rigger/install <<'EOF'
-{"Release": "mtls-gateway", "Registry": "global", "Module": "norca/mtls-gateway", "Version": "~> 0.2"}
-EOF
-norca rigger registry sync global -region eu-2
-norca operator api -region eu-2 -X PUT /v1/rigger/install <<'EOF'
-{"Release": "mtls-gateway", "Registry": "global", "Module": "norca/mtls-gateway", "Version": "~> 0.2"}
-EOF
-```
-
-A sidecar upstream then reaches a service of another region through the gateway of that region
-(the label of the `upstream` block is required):
-
-```hcl
-mtls {
-  mode = "sidecar"
-
-  upstream "api" {
-    service    = "api"
-    region     = "eu-2"
-    local_port = 9090
-  }
-}
-```
-
-It needs native mTLS with federated trust on the servers of every region and network reachability
-of the gateway port between the regions. See
-[sidecar and gateway](/docs/features/native-mtls/sidecar-and-gateway).
-
 ## nats
 
 A NATS cluster for the applications of one Norca region (the events of Norca are on the
@@ -500,7 +446,7 @@ a CA rotation all instances restart within seconds.
 
 The [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/) (contrib distribution,
 Apache-2.0) on every node as a system job, shipping to [OpenObserve](#openobserve): metrics of the
-host, the Norca agent and the NATS, Forgejo, mTLS gateway, Consul and PostgreSQL instances of the
+host, the Norca agent and the NATS, Forgejo, Consul and PostgreSQL instances of the
 node, found through the native catalog; in the OTLP mode a receiver on `127.0.0.1:4317` that the
 agent of the node pushes to, instead of the scrape of the agent; an OTLP receiver on every node
 (gRPC 4317, HTTP 4318) for the applications; export over OTLP/HTTP with the ingest credentials of the secret store, over TLS that
@@ -516,7 +462,7 @@ trusts Norca's CA.
 | `nomad_metrics_enabled`, `nomad_address` | `true`, `http://127.0.0.1:4646` | the local agent |
 | `nomad_otlp_enabled`, `nomad_otlp_port` | `false`, `4317` | OTLP mode: the agent pushes to `127.0.0.1:<nomad_otlp_port>`, no scrape of the agent |
 | `discovery_namespaces` | `["default"]` | the namespaces the collector looks for metrics services in |
-| `*_metrics_enabled` | `true` | NATS, Forgejo, mTLS gateway, Consul, PostgreSQL |
+| `*_metrics_enabled` | `true` | NATS, Forgejo, Consul, PostgreSQL |
 
 ```shell
 norca operator api -namespace observability -X PUT /v1/rigger/install <<'EOF'

@@ -87,7 +87,6 @@ been replicated to the new server.
 ubuntu@nomad-server-10-1-1-4:~$ norca agent-info
 nomad
   bootstrap = false
-  known_regions = 1
   leader = false
   server = true
 raft

@@ -8,8 +8,9 @@ upstream:
 
 The `quota inspect` command is used to view raw information about a particular
 quota. The default output is in JSON format and contains the specification, its
-usage in every region it has a limit for, and the errors of the regions whose
-usage could not be read.
+usage in the region of the agent (`Usage`), and the error of the lookup of the
+usage when it could not be read (`UsageLookupError`). Every region is its own
+cluster: the usage of another region is read through an address of that region.
 
 ## Usage
 
@@ -27,9 +28,10 @@ capability; access to the namespaces the quota is attached to is not checked.
 - `-address=<addr>`: The address of the Norca server. Overrides the `NORCA_ADDR`
   environment variable if set. Defaults to `http://127.0.0.1:4646`.
 
-- `-region=<region>`: The region of the Norca server to forward commands to.
-  Overrides the `NORCA_REGION` environment variable if set. Defaults to the
-  Agent's local region.
+- `-region=<region>`: The region the commands are for. It must be the region of
+  the agent at `-address`: every region is its own cluster, and a request for
+  another region is refused. Overrides the `NORCA_REGION` environment variable
+  if set. Defaults to the Agent's local region.
 
 - `-no-color`: Disables colored command output. Alternatively,
   `NORCA_CLI_NO_COLOR` may be set. This option takes precedence over
@@ -69,7 +71,7 @@ capability; access to the namespaces the quota is attached to is not checked.
 ## Inspect Options
 
 - `-json`: Output the quota specification only, in JSON format, without the
-  usage and the region errors of the default output.
+  usage and the lookup error of the default output.
 
 - `-t`: Format and display the quota specification using a Go template.
 
@@ -108,24 +110,21 @@ $ norca quota inspect default-quota
             "MemoryMB": 1000
         }
     },
-    "UsageLookupErrors": {},
-    "Usages": {
-        "global": {
-            "CreateIndex": 8,
-            "ModifyIndex": 56,
-            "Name": "default-quota",
-            "Used": {
-                "NLOoV2WBU8ieJIrYXXx8NRb5C2xU61pVVWRDLEIMxlU=": {
-                    "Allocations": 2,
-                    "Hash": "NLOoV2WBU8ieJIrYXXx8NRb5C2xU61pVVWRDLEIMxlU=",
-                    "Region": "global",
-                    "RegionLimit": {
-                        "CPU": 500,
-                        "MemoryMB": 512,
-                        "MemoryMaxMB": 512
-                    },
-                    "VariablesLimit": 0
-                }
+    "Usage": {
+        "CreateIndex": 8,
+        "ModifyIndex": 56,
+        "Name": "default-quota",
+        "Used": {
+            "NLOoV2WBU8ieJIrYXXx8NRb5C2xU61pVVWRDLEIMxlU=": {
+                "Allocations": 2,
+                "Hash": "NLOoV2WBU8ieJIrYXXx8NRb5C2xU61pVVWRDLEIMxlU=",
+                "Region": "global",
+                "RegionLimit": {
+                    "CPU": 500,
+                    "MemoryMB": 512,
+                    "MemoryMaxMB": 512
+                },
+                "VariablesLimit": 0
             }
         }
     }

@@ -63,8 +63,8 @@ don't.
 On top of the tiers:
 
 - [Topology-aware routing](/docs/features/service-discovery/topology): a `discovery` block on a service
-  makes lookups prefer instances in the caller's datacenter, with an overflow rule and a regional
-  failover list.
+  makes lookups prefer instances in the caller's datacenter, with an overflow rule, within the region:
+  service discovery is region-local.
 - [External services](/docs/features/service-discovery/external-services): machines outside the
   cluster, managed databases and DNS aliases appear in the catalog, the DNS and the Consul-compatible API
   like the services of allocations.

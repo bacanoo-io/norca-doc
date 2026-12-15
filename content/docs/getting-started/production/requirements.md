@@ -83,8 +83,8 @@ allow the following traffic.**
 - **RPC** (Default 4647). This is used for internal RPC communication between client
   agents and servers, and for inter-server traffic. TCP only.
 
-- **Serf WAN** (Default 4648). This is used by servers to gossip both over the LAN and
-  WAN to other servers. It isn't required that Norca clients can reach this address.
+- **Serf WAN** (Default 4648). This is used by servers to gossip with the other servers
+  of their region. It isn't required that Norca clients can reach this address.
   TCP and UDP.
 
 When tasks ask for dynamic ports, they are allocated out of the port range

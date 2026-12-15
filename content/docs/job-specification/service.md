@@ -209,7 +209,7 @@ Connect][connect] integration.
 - `discovery` <code>([discovery](/docs/job-specification/discovery): nil)</code> -
   (Norca) Sets how consumers of the native catalog choose among the instances
   of the service: topology preference (`prefer`, `min_local`,
-  `overflow_fraction`), regional `failover` and `include_not_ready`. Only
+  `overflow_fraction`) in the region and `include_not_ready`. Only
   available where `provider = "nomad"`. See
   [topology-aware routing](/docs/features/service-discovery/topology).
 

@@ -44,7 +44,9 @@ deployment failures, client connection issues, or internal errors, are indicated
 by **exit code 1**.
 
 If the job has specified the region, the `-region` flag and `$NORCA_REGION`
-environment variable are overridden and the job's region is used.
+environment variable are overridden and the job's region is used. Every region
+is its own cluster: a job of another region than that of the agent is refused
+(`region <b> is not served here: ...`); run it through an address of its region.
 
 The run command will set the `consul_token` of the job based on the following
 precedence, going from highest to lowest: the `-consul-token` flag, the
@@ -69,9 +71,10 @@ policies](/docs/concepts/workload-identity#changing-a-job-with-associated-polici
 - `-address=<addr>`: The address of the Norca server. Overrides the `NORCA_ADDR`
   environment variable if set. Defaults to `http://127.0.0.1:4646`.
 
-- `-region=<region>`: The region of the Norca server to forward commands to.
-  Overrides the `NORCA_REGION` environment variable if set. Defaults to the
-  Agent's local region.
+- `-region=<region>`: The region the commands are for. It must be the region of
+  the agent at `-address`: every region is its own cluster, and a request for
+  another region is refused. Overrides the `NORCA_REGION` environment variable
+  if set. Defaults to the Agent's local region.
 
 - `-namespace=<namespace>`: The target namespace for queries and actions bound
   to a namespace. Overrides the `NORCA_NAMESPACE` environment variable if set.

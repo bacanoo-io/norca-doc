@@ -134,8 +134,7 @@ Rigger module is resolved before the job is sent (`service = "${var.cluster}-pee
 
 Only **healthy** instances are counted, in the namespace of the job (or `namespace`). The count also
 includes the not-ready instances of a service whose `discovery` block sets `include_not_ready = true`.
-A lookup reads its own region; if the service has no eligible instance there, the `failover` list of the service's [`discovery`](/docs/job-specification/discovery) block applies,
-as for other catalog reads, and the addresses may come from a failover region.
+A lookup reads its own region only, as every catalog read does: service discovery is region-local.
 
 ### The references
 
@@ -422,14 +421,9 @@ task or in a group service with checks, can never be met: the service registers 
 runs. Rigger refuses such a call when it renders the job and asks for `wait = false`, which reads the
 service without waiting.
 
-**Two differences between the gate and the list:**
-
-- **Health.** The gate counts **healthy** instances. The template lists what `nomadService` gives: every
-  instance, unless the client sets `default_healthy_only`. So the list may hold an unhealthy instance
-  that the gate did not count.
-- **Failover.** When the local region has no eligible instance, the gate can be met by the instances of
-  a region in the service's `failover` list (see [the `service_lookup` block](#the-service_lookup-block)).
-  The template lists the local region only, so it may render no address although the gate was met.
+**A difference between the gate and the list: health.** The gate counts **healthy** instances. The
+template lists what `nomadService` gives: every instance, unless the client sets
+`default_healthy_only`. So the list may hold an unhealthy instance that the gate did not count.
 
 **Use `join`, not `%{ for }`, over the addresses in a template file.** In a template file the list is
 one runtime value, not a list of text items known at install time. `join` writes one line per instance. The rendered file:

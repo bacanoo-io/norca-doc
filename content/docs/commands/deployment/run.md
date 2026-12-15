@@ -28,7 +28,8 @@ norca deployment run [options] <deployment id>
 ```
 
 The `deployment run` command requires a single argument, a deployment ID or
-prefix. Use `-region` to address the region of the deployment.
+prefix. Point the CLI at an address of the region of the deployment: every region
+is its own cluster.
 
 When ACLs are enabled, this command requires a token with the `submit-job`
 and `read-job` capabilities for the deployment's namespace.
@@ -39,9 +40,10 @@ and `read-job` capabilities for the deployment's namespace.
   `NORCA_ADDR` environment variable if set. Defaults to
   `http://127.0.0.1:4646`.
 
-- `-region=<region>`: The region of the Norca servers to forward commands to.
-  Overrides the `NORCA_REGION` environment variable if set. Defaults to the
-  agent's local region.
+- `-region=<region>`: The region the commands are for. It must be the region of
+  the agent at `-address`: every region is its own cluster, and a request for
+  another region is refused. Overrides the `NORCA_REGION` environment variable
+  if set. Defaults to the agent's local region.
 
 - `-namespace=<namespace>`: The target namespace for queries and actions bound
   to a namespace. Overrides the `NORCA_NAMESPACE` environment variable if set.

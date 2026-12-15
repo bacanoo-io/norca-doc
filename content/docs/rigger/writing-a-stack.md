@@ -266,8 +266,9 @@ api_count = 4
 bus_servers = ["10.0.0.11:4652", "10.0.0.12:4652", "10.0.0.13:4652"]
 ```
 
-The value of a variable is, from the weakest: its default; the files of `-f` (`--values`), a later
-file over an earlier one; `RIGGER_VAR_<name>`; `--var name=value`. A `--var` of a string, number or
+The value of a variable is, from the weakest: its default; the file of the region
+([below](#values-per-region)); the files of `-f` (`--values`), a later file over an earlier one;
+`RIGGER_VAR_<name>`; `--var name=value`. A `--var` of a string, number or
 bool is the text as it is; a list or an object is written in HCL: `--var 'tags=["a", "b"]'`.
 `rigger stack validate` without `-f` evaluates the stack with each file of `values/` in turn (and of a
 published stack, with each `examples/*.vars.hcl`).
@@ -275,16 +276,17 @@ published stack, with each `examples/*.vars.hcl`).
 ### Values per region
 
 What differs between regions goes into `regions/<region>.vars.hcl`. The stack takes the file of its
-region, below the values of the run; a stack that names no region, applied in each region, takes the
-file of each:
+region, below the values of the run; a stack that names no region (this one names `eu`), applied in
+each region, takes the file of each:
 
 ```hcl {filename="regions/eu.vars.hcl"}
 api_count = 6
 node      = "worker-eu-1"
 ```
 
-Without `-f` the API runs 6 instances in `eu` and the default 2 in a region without a file;
-`-f values/prod.vars.hcl` gives 4 in both, since a value of the run wins over the file of the region. `rigger stack plan` names the file it took (`Region values: regions/eu.vars.hcl`).
+In `eu` with `regions/eu.vars.hcl` alone, without `-f`, the API runs 6 instances on `worker-eu-1`;
+`-f values/prod.vars.hcl` gives 4 on `worker-1`, since a value of the run wins over the file of the
+region. `rigger stack plan` names the file it took (`Region values: regions/eu.vars.hcl`).
 The file is named exactly after the region, holds only variables of the stack, and `regions/` holds
 nothing else; see [the stack language](/docs/rigger/stack-language#values-per-region).
 

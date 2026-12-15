@@ -37,11 +37,17 @@ ui {
     background_color = "yellow"
     text_color       = "#000000"
   }
+
+  region_urls = {
+    "eu-2" = "https://10.0.1.11:4646/ui"
+  }
 }
 ```
 
 A default `ui` block is automatically merged with all Norca agent
-configurations.
+configurations. **Write `enabled = true` in every `ui` block:** the `enabled`
+of a `ui` block replaces the default, so a block that leaves it out, for
+example one with `region_urls` only, turns the web UI off.
 
 > [!NOTE]
 > Note that the UI can be served from any Norca agent,
@@ -60,6 +66,31 @@ configurations.
 
 - `label` <code>([Label]: nil)</code> - Configures a user-defined
   label to display in the Norca Web UI header.
+
+- `region_urls` `(map[string]string: nil)` - The web UIs of the other
+  regions, by region name: the region switcher in the top bar of the UI
+  links to them. Every region is its own cluster with its own tokens, so a
+  link opens the UI of that region in the same tab, where you sign in with a
+  token of that region; the UI never asks one region about another. Each URL
+  must be an absolute `http` or `https` URL. An entry of the agent's own
+  region is ignored, so every region can carry the same map. Without
+  entries the UI shows no switcher. The UI reads the links from
+  `/v1/agent/self`, so a token without `agent:read` sees no switcher.
+
+  ```hcl
+  ui {
+    enabled = true
+
+    region_urls = {
+      "eu-1" = "https://10.0.0.11:4646/ui"
+      "eu-2" = "https://10.0.1.11:4646/ui"
+    }
+  }
+  ```
+
+  The agent refuses to start with `ui.region_urls: a region name is empty`
+  or `ui.region_urls: the URL of region "<region>" ("<url>") is not an
+  absolute http or https URL`.
 
 ## `content_security_policy` Parameters
 

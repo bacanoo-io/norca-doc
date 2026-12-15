@@ -389,6 +389,7 @@ A reader keeps its consumer and resumes it after a restart.
   quota, admission, operator or backup read gets none of the admin events
   that need it.
 - **Other regions.** Each region has its own CDC; the events of another
-  region are read from its servers, or with `/v1/event/stream?region=<name>`.
+  region are read from its servers, through an address of that region: every
+  region is its own cluster, and a stream that names another region is refused.
 - **Writing.** No token may create or change a stream on the bus, and the
   admin subjects can't be published to.

@@ -188,7 +188,8 @@ watch {
 
 - The binding has no `namespace` and no `source`: a workbook is watched in a repository. Its region is the
   binding's `region`, else `--region`, else the only `region` block; the endpoint and the tokens are those of
-  the region block, with its `scoped_token` blocks per stack.
+  the region block, with its `scoped_token` blocks per stack. A `--region` other than the binding's `region` is
+  refused: every region is its own cluster.
 - `!file:` paths and `tls_cert`/`tls_key` are relative to the startup configuration; `!enc:` values are
   decrypted with the master key (`--secret-key-file`). The generated forms (`!generate:`, `!nkey-seed:`,
   `!nkey-public:`) are refused in the binding's `values` and its secrets: they are kept in the state directory of

@@ -124,7 +124,7 @@ different values, or a notification name in both, are an error. A disabled block
 | Key | Default | Description |
 | --- | --- | --- |
 | `namespace` | `default` | Namespace the stack is sent to: the one of the `rigger` block of its `stack.hcl` |
-| `region` | the region of the server asked | Region the stack is sent to: the one of its `rigger` block. A `region` of other servers is forwarded there, and needs a token of that region ([Multi-region](/docs/deployer/multi-region)) |
+| `region` | the region of the server asked | Region the stack is sent to: the one of its `rigger` block. It is a check: a run, and `gitops destroy`, whose `region` is not the region of the servers it reaches is refused before anything is fetched or changed, since every region is its own cluster ([Multi-region](/docs/deployer/multi-region)) |
 | `forgejo`, `gitea`, `github`, `gitlab` | | The repository; exactly one of them ([below](#the-repository)) |
 | `provider` | the repository block's | `forgejo`, `gitea`, `github` or `gitlab`: the forge API of the binding (the archive of a fetch, the status, the webhook signature). **Any provider goes with any repository block**: the block only gives the URL, the credentials and the other repository settings. It only needs to be set when it differs from the block, such as a Gitea server in a `forgejo` block |
 | `values` | | Values of the variables of the stack; they win over `values_files` per variable. `!enc:` values are decrypted; generated values (`!generate:`, `!nkey-seed:`, `!nkey-public:`) are [made by `apply`](#generated-values) |
@@ -350,9 +350,8 @@ binding "shop" {
   the binding win per variable. A values file holds plain values only, no secrets: those belong in the
   secret store or in a `secret` block of the stack (see [stack language](/docs/rigger/stack-language)).
   - **`${region}`** in an entry is the region of the run: the binding's `region`, else the region of the
-    servers. The servers' region is read (`GET /v1/agent/self`) only when an entry names it and the binding
-    names no region; a token without `agent:read` then fails the run: set `region` on the binding. No other
-    `${...}` is accepted.
+    servers. The servers' region is read (`GET /v1/regions`, which needs no token right) before the fetch,
+    when the binding names a region or an entry names it. No other `${...}` is accepted.
   - **An entry that ends in `?` is optional**: a missing file is skipped. Without `?` a missing file fails
     the run.
 - **`sync_registries`** has the servers sync these registries before the plan; a sync that fails stops the
@@ -373,7 +372,7 @@ run, which then wins over the entries before it:
 # the same binding in the plan of each region
 binding "shop" {
   namespace    = "shop"
-  # no region: ${region} is the region of the servers of the plan (the token needs agent:read)
+  # no region: ${region} is the region of the servers of the plan
   values_files = ["values/prod.vars.hcl", "regions/${region}.vars.hcl?"]
 
   forgejo {
@@ -388,8 +387,8 @@ In region `eu`, `regions/eu.vars.hcl` wins over `values/prod.vars.hcl`; a region
 runs with `values/prod.vars.hcl` alone. Without the entry, the region file still applies, but below
 `values/prod.vars.hcl`.
 
-The region of the servers is read before the repository is fetched: a token without `agent:read` fails the
-run there, and so does a region that is no region name (letters, digits, `_`, `.` and `-`, not first). An
+The region of the servers is read before the repository is fetched: servers that do not answer fail the run
+there, and so does a region that is no region name (letters, digits, `_`, `.` and `-`, not first). An
 entry has no empty or `..` element and ends with the file, so it names a file below the subpath whatever the
 region is. See [Multi-region](/docs/deployer/multi-region) for the plans of the regions.
 

@@ -10,6 +10,12 @@ The `server members` command displays a list of the known servers in the cluster
 and their current status. Member information is provided by the gossip protocol,
 which is only run on server nodes.
 
+**The list holds the servers of the region of the agent only.** Every region is
+its own cluster: a server joins only the servers of its region and refuses a
+gossip member of another region, so the servers of another region are listed by
+an agent of that region. The `Leader` column comes from one leader query to the
+region.
+
 ## Usage
 
 ```plaintext
@@ -24,9 +30,10 @@ capability.
 - `-address=<addr>`: The address of the Norca server. Overrides the `NORCA_ADDR`
   environment variable if set. Defaults to `http://127.0.0.1:4646`.
 
-- `-region=<region>`: The region of the Norca server to forward commands to.
-  Overrides the `NORCA_REGION` environment variable if set. Defaults to the
-  Agent's local region.
+- `-region=<region>`: The region the commands are for. It must be the region of
+  the agent at `-address`: every region is its own cluster, and a request for
+  another region is refused. Overrides the `NORCA_REGION` environment variable
+  if set. Defaults to the Agent's local region.
 
 - `-no-color`: Disables colored command output. Alternatively,
   `NORCA_CLI_NO_COLOR` may be set. This option takes precedence over

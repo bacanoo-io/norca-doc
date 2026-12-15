@@ -1,12 +1,14 @@
 ---
 title: "Regions HTTP API"
 linkTitle: "Regions"
-description: "The /regions endpoints list all known regions."
+description: "The /regions endpoint answers the region of the agent: every region is its own cluster."
 upstream:
   path: "website/content/api-docs/regions.mdx"
 ---
 
-The `/regions` endpoints list all known regions.
+The `/regions` endpoint answers the region of the agent. **Every region is its own cluster:** the
+servers of a region know only their own region, so the list has one entry. A client or a tool learns
+the region of the address it talks to from it, without a token.
 
 ## List Regions
 
@@ -32,5 +34,5 @@ $ curl \
 ### Sample Response
 
 ```json
-["region1", "region2"]
+["eu-1"]
 ```

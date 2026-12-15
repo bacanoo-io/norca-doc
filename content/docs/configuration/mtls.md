@@ -9,7 +9,9 @@ description: "The mtls block of the server configuration configures the native m
 The `mtls` block (Norca) configures the certificate authority of
 [native mTLS](/docs/features/native-mtls). The leader of each region runs the CA; it signs the workload
 certificates of task groups with an [`mtls`](/docs/job-specification/mtls) service. **The CA is on by
-default and only used by jobs with an `mtls` block.**
+default and only used by jobs with an `mtls` block.** Native mTLS is region-local: the trust bundle of
+a region holds its own CAs only, and a workload certificate is trusted only in the region that issued
+it.
 
 ```hcl
 server {
@@ -18,7 +20,6 @@ server {
     trust_domain  = "global.norca"
     leaf_cert_ttl = "24h"
     ca_cert_ttl   = "43800h"
-    federation    = true
   }
 }
 ```
@@ -29,8 +30,8 @@ server {
   `mtls` blocks are rejected.**
 
 - `trust_domain` `(string: "<region>.norca")` - The SPIFFE trust domain of the region:
-  lowercase letters, digits, `.`, `-` and `_`. The default uses the name of the region.
-  **Changing it rotates the CA.**
+  lowercase letters, digits, `.`, `-` and `_`. The default uses the name of the region. The regions do
+  not share a trust domain: each trusts only its own CA. **Changing it rotates the CA.**
 
 - `leaf_cert_ttl` `(string: "24h")` - Lifetime of workload certificates. At least 10 minutes. Clients
   renew a certificate after two thirds of its lifetime.
@@ -38,9 +39,8 @@ server {
 - `ca_cert_ttl` `(string: "43800h")` - Lifetime of the CA certificate (5 years). At least ten times
   `leaf_cert_ttl`. The leader rotates the CA after two thirds of its lifetime.
 
-- `federation` `(bool: true)` - Copies the CA certificates of the other regions of the federation into
-  the trust bundle of the region, so their workloads are trusted. **Required for cross-region connections
-  through the [gateway](/docs/features/native-mtls/sidecar-and-gateway#cross-region-gateway).**
+The block has no other key: an unknown key is refused when the agent starts
+(`mtls.server unexpected keys <key>`).
 
 ## Key material
 
@@ -67,12 +67,12 @@ server {
 ```
 
 {{< /tab >}}
-{{< tab name="A region that does not trust the others" >}}
+{{< tab name="Another trust domain" >}}
 
 ```hcl
 server {
   mtls {
-    federation = false
+    trust_domain = "eu-1.example.norca"
   }
 }
 ```

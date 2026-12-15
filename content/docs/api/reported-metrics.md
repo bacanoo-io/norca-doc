@@ -35,7 +35,8 @@ an RPC), the limits and the checks are the same.
 
 - `namespace` `(string: "default")` - The namespace of the job. The query
   parameter overrides the `Namespace` of the body.
-- `region` `(string: <agent region>)` - The region of the job. The values are
+- `region` `(string: <agent region>)` - The region of the job, which must be
+  the region of the agent: another region is refused with `400`. The values are
   published on the [system bus](/docs/features/system-bus#reported-values) of
   that region.
 
@@ -192,9 +193,9 @@ budget of that server.
 > With ACLs off there is no token. The server then tells callers apart by the
 > address of their connection, **and only when they reach a server agent
 > directly.** A caller behind a proxy, and every caller of a client agent (which
-> forwards over one connection), share one address and so one budget. A request
-> forwarded from another region shares the budget of the connection of the
-> forwarding server. The `X-Forwarded-For` header is never read.
+> forwards over one connection), share one address and so one budget. A report
+> that names another region is refused (`region <b> is not served here: ...`).
+> The `X-Forwarded-For` header is never read.
 
 A refused report is counted in `norca.server.metrics.report.refused`, with the label
 `reason`: `acl`, `invalid`, `target`, `rate` or `bus` (every `503`). A report

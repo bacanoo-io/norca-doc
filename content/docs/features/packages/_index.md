@@ -36,7 +36,7 @@ has the same commands. It installs:
   ([Rigger catalog](/docs/features/packages/rigger-catalog)).
 - **The Norca registry.** The public repository
   [`bacanoo-io/norca-registry`](https://github.com/bacanoo-io/norca-registry) holds the operations
-  modules of a Norca cluster: NATS, the cross-region mTLS gateway, RustFS, PostgreSQL, Forgejo,
+  modules of a Norca cluster: NATS, RustFS, PostgreSQL, Forgejo,
   OpenObserve, the OpenTelemetry Collector, Traefik, an optional Consul and the operator modules. The
   global registry lists them as `norca/<name>`.
 

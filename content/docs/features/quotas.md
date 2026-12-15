@@ -64,10 +64,13 @@ flowchart LR
   evaluations of the quota are retried automatically.
 - **Variables.** A write that would make the Variables of the quota's namespaces
   larger than `variables_limit` is rejected.
-- **Regions.** A quota specification belongs to the region it is written in:
-  apply it in every region whose namespaces it limits. Each region enforces its
-  own `limit` block and tracks its own usage. **A region without a `limit` block
-  is not limited.**
+- **Regions.** Every region is its own cluster. A quota specification belongs to
+  the region it is written in: apply it in every region whose namespaces it
+  limits, with the `limit` block of that region. Each region enforces its own
+  `limit` block and tracks its own usage; **a limit of another region is refused
+  when the quota is applied**, and `quota status` and `quota inspect` show the
+  usage of their own region. **A region without a `limit` block is not
+  limited.**
 - **Preemption.** A placement that needs room in a full quota is not made by
   preempting allocations of the same quota: the quota is checked before the
   scheduler looks for allocations to preempt.
@@ -86,8 +89,8 @@ The quota of the `apps` namespace of the [deployment examples](/docs/getting-sta
 name        = "apps"
 description = "Resources of the example applications"
 
-# One limit per region. "global" is the default region name; add a limit
-# block for every region the specification is applied in.
+# The limit of the region. "global" is the default region name; a quota
+# holds the limit of its own region only.
 limit {
   region = "global"
 
@@ -180,7 +183,7 @@ ACL: reading quotas needs `quota { policy = "read" }`, writing them
 is checked: **a token that can read quotas sees every quota specification and its
 usage, also of namespaces it has no access to.** `norca quota status -json`
 outputs only the specification; `norca quota inspect` (without `-json`) outputs
-the specification with the usage of every region.
+the specification with the usage of the region.
 
 ## Limits and status
 

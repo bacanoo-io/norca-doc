@@ -39,9 +39,10 @@ management or client types. **The `management` tokens are effectively "root" in
 the system and can perform any operation.** The `client` tokens are associated
 with one or more ACL policies or roles which grant specific capabilities.
 
-**A token belongs to the region it is created in** and is valid there only.
-A request sent to another region (`-region`) is forwarded there and checked
-against the tokens of that region, so it needs a token of that region.
+**A token belongs to the region it is created in** and is valid there only:
+the servers of another region answer it with `403 (Permission denied)`. Every
+region is its own cluster, so a request for another region goes to an address
+of that region, with a token of that region.
 
 ### Workload Identity
 

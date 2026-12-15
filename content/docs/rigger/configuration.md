@@ -19,7 +19,7 @@ The commands that talk to a cluster use the settings of the `norca` command: `NO
 | Flag | Meaning |
 | --- | --- |
 | `--namespace` | The namespace of a release (default `NORCA_NAMESPACE`, else `default`, for every command that has the flag). A stack in a directory names its own. |
-| `--region` | The region to talk to. A stack is applied in the region of its `rigger` block. `install` without `--region` takes the region of the cluster, and fails when the cluster can't tell it. |
+| `--region` | The region to talk to: the region of the cluster at the address, since every region is its own cluster and another region is refused. A stack is applied in the region of its `rigger` block. `install` without `--region` takes the region of the cluster, and fails when the cluster can't tell it. |
 | `--server` | Send `install`, `stack plan`, `apply`, `status`, `destroy` and `bundle import` to the servers. Default `RIGGER_SERVER`. |
 | `--log-level` | `debug`, `info`, `warn`, `error` (default `info`). |
 | `--log-format` | `text` (a tree of operations) or `json`. The log goes to standard error. |

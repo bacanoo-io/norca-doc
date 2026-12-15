@@ -655,13 +655,21 @@ was last contacted by the leader node. The `X-Nomad-KnownLeader` header also
 indicates if there is a known leader. These can be used by clients to gauge the
 staleness of a result and take appropriate action.
 
-## Cross-Region Requests
+## Regions
 
-By default, any request to the HTTP API will default to the region on which the
-machine is servicing the request. If the agent runs in "region1", the request
-will query the region "region1". A target region can be explicitly requested using
-the `?region` query parameter. The request will be transparently forwarded and
-serviced by a server in the requested region.
+**Every region is its own cluster.** A request is served by the region of the
+agent that receives it; a request for another region goes to an address of that
+region. The `?region` query parameter may name the agent's own region; a request
+that names another region is refused with `400 Bad Request` and nothing is
+forwarded:
+
+```text
+region eu-2 is not served here: every region is its own cluster; send the request to an address of region eu-2
+```
+
+A token is valid only in the region that created it: another region answers it
+with `403 (Permission denied)`. [`GET /v1/regions`](/docs/api/regions) lists the
+region of the agent.
 
 ## Compressed Responses
 

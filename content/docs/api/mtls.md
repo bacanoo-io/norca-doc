@@ -11,9 +11,8 @@ clients request them over RPC for the tasks they run.
 ## Read Trust Bundle
 
 This endpoint returns the trust bundle of the region: the CA certificates of the region (the active one
-and retired ones that still have valid certificates) and, with `federation` enabled, those of the other
-regions. The certificates are public, so **the endpoint requires no ACL capability**. The roots of the
-region come first.
+and retired ones that still have valid certificates). It holds no CA of another region: native mTLS is
+region-local. The certificates are public, so **the endpoint requires no ACL capability**.
 
 | Method | Path             | Produces           |
 | ------ | ---------------- | ------------------ |
@@ -29,8 +28,8 @@ The table below shows this endpoint's support for
 
 ### Parameters
 
-- `region` `(string: "")` - The region whose trust bundle is returned. Defaults to the region of the
-  agent.
+- `region` `(string: "")` - The region of the agent, which is the default. Another region is refused
+  with `400` ([every region is its own cluster](/docs/api#regions)).
 
 ### Sample Request
 

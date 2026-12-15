@@ -87,10 +87,11 @@ support), or by functionality (databases, ingress proxy, applications).
 
 Norca models infrastructure as regions and datacenters. A region will contain
 one or more datacenters. A set of servers joined together will represent a
-single region. The servers of several regions join one gossip pool, so a request
-sent to any region can name another (`-region`) and is forwarded there.
+single region. **Every region is its own cluster:** its servers join only each
+other, and a request that names another region (`-region`) is refused, never
+forwarded; it goes to an address of that region.
 
-**Every region is on its own:** its ACL tokens and policies, namespaces, node
+Its ACL tokens and policies, namespaces, node
 pools, quotas and secrets belong to it, and nothing is copied between regions. One
 GitOps repository bound in every region keeps them alike, with the values of each
 region in `regions/<region>.vars.hcl` (see [multi-region](/docs/deployer/multi-region)).

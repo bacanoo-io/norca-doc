@@ -26,8 +26,8 @@ Write a job file with `norca job init`, run it with `norca job run`, and watch i
 ### Follow a deployment example
 
 The [deployment examples](/docs/getting-started/examples) go step by step from a development agent to a
-single secured node, a highly available three-node region and a federation of regions, using the Norca
-features on the way.
+single secured node, a highly available three-node region and several regions, each its own cluster,
+using the Norca features on the way.
 
 {{% /steps %}}
 

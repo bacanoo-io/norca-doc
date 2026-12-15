@@ -18,8 +18,8 @@ Example quota specification:
 name        = "default-quota"
 description = "Limit the shared default namespace"
 
-# Create a limit for the global region. Additional limits may
-# be specified in-order to limit other regions.
+# Create a limit for the global region. A region applies only its
+# own limit: apply the specification in each region with its limit.
 limit {
   region = "global"
   region_limit {
@@ -60,9 +60,11 @@ A quota is attached to a namespace with the `quota` parameter of the
 - `description` `(string: "")` - An optional human-readable description, at most
   256 characters.
 
-- `limit` <code>([Limit](#limit-parameters): nil)</code> - The limit of one
-  region. May be repeated, at most once per region. **A region without a `limit`
-  block is not limited.**
+- `limit` <code>([Limit](#limit-parameters): nil)</code> - The limit of the
+  region the specification is applied in. **A limit of another region is
+  refused:** every region is its own cluster, so apply the specification in each
+  region with the limit of that region. **A region without a `limit` block is not
+  limited.**
 
 - `task_defaults` <code>([Task resources](#task_defaults-and-task_max-parameters): nil)</code> -
   Resources filled in at job submission for tasks that do not set them.

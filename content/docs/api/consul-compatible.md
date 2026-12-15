@@ -22,8 +22,9 @@ name; those of the other namespaces are named `<namespace>--<name>`. Service IDs
 registration IDs (for agent registrations, the ID given at registration). External services that no
 client node owns appear on a node named `external`.
 
-**Datacenters.** With `datacenter_from = "region"`, `dc` selects the Norca region the request is
-forwarded to and responses report the region as `Datacenter`. With `"datacenter"`, `dc` filters the
+**Datacenters.** With `datacenter_from = "region"`, `dc` names the Norca region of the request and
+responses report the region as `Datacenter`. Every region is its own cluster: a `dc` of another region
+is refused by the servers (`region <b> is not served here: ...`). With `"datacenter"`, `dc` filters the
 instances by Norca datacenter and responses report the datacenter of the node.
 
 **Query parameters** accepted by the read endpoints where Consul accepts them:
@@ -52,7 +53,7 @@ Methods `GET` and `HEAD`; other methods answer `405`.
 | `/v1/agent/self` | No | `Config` (`Datacenter`, `PrimaryDatacenter`, `NodeName`, `NodeID`, `Server = false`, `Version`, `Product = "norca"`), `Member`, `Meta` (the node meta) of the local node |
 | `/v1/status/leader` | No | The RPC address of the leader of the region |
 | `/v1/status/peers` | No | The RPC addresses of the servers of the region |
-| `/v1/catalog/datacenters` | No | The regions of the federation, or the datacenters of the region |
+| `/v1/catalog/datacenters` | No | The region (one entry), or the datacenters of the region |
 | `/v1/catalog/services` | Yes | A map of service names to their tags |
 | `/v1/catalog/service/:service` | Yes | The instances as catalog services (node, address, service ID, address, port, tags, meta) |
 | `/v1/catalog/nodes` | Yes | The client nodes |

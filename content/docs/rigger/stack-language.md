@@ -56,7 +56,8 @@ rigger {
 - **A stack is applied in its region.** A stack without `region` is of the region of the servers it
   is applied by (of the cluster the `rigger` program talks to), so one stack serves every region;
   `rigger stack validate`, which talks to no cluster, evaluates it in `global`. A stack that names a
-  region is refused by the servers of another region.
+  region is refused by the servers of another region (`region <b> is not served here: every region is
+  its own cluster; ...`): send it to an address of its region.
 - A `registry` block names a **git** repository; each name once ("Duplicate registry"). A source
   `<name>/<module>` whose `<name>` is no registry of the stack is the module of the global registry.
 - One `trust` block per registry, and one without `registry` ("Duplicate trust"). The keys are PEM
@@ -116,8 +117,9 @@ stack "data" {
 
 - A part takes `source`, `version`, `values` and `depends_on`.
 - **A part may be local**: `source = "./parts/<part>"`, a stack directory under `parts/`, without a
-  version. It takes only local modules, of its own `modules/`. [`rigger stack vendor`](/docs/commands/rigger/stack#vendor) writes the published
-  parts of a stack this way.
+  version. It takes only local modules, of its own `modules/`.
+  [`rigger stack vendor`](/docs/commands/rigger/stack#vendor) writes the published parts of a stack
+  this way.
 - **The releases of a part are named `<part>-<release>`**, in the region of the stack. A release of
   the stack and one of a part of the same name are an error ("Duplicate release").
 - **A part keeps its secrets and generated values in its own namespace**, when its `rigger` block
@@ -238,10 +240,11 @@ in both. A plan names the file it took: `Region values: regions/eu.vars.hcl`.
   `eu`. `regions/EU.vars.hcl` is the file of `EU`, never of `eu`, also on a file system that ignores
   case.
 - **`regions/` holds these files and nothing else.** Any other entry (`regions/notes.md`,
-  `regions/eu.hcl`, `regions/e.u.vars.hcl`, a directory) is an error when the stack is loaded
-  ("Unknown file of regions/"). A region name is letters, digits, `-` and `_`, at most 63, and starts
-  with a letter or a digit. A name that starts with a dot (`regions/.keep`) is ignored, as everywhere
-  in a stack.
+  `regions/eu.hcl`, a directory) is an error when the stack is loaded ("Unknown file of regions/").
+  The region part of the name is any name Norca takes for a region: not empty, without `/` and NUL,
+  so `regions/eu.west.vars.hcl` is the file of `eu.west`. A name that starts with a dot
+  (`regions/.keep`) is ignored, as everywhere in a stack, so a region whose name starts with a dot
+  has no file.
 - **A value of a variable the stack does not declare is an error** that names the file and the
   variable: `on regions/us.vars.hcl line 1: Undeclared variable ... has no variable "colour"`.
 - **`rigger stack validate`, `rigger stack publish` and a registry check every file of `regions/`**,

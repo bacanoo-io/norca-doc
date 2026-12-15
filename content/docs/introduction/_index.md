@@ -16,7 +16,7 @@ IBM and is not affiliated with them.
 
 The core of Nomad v1.6.5 is there: jobs, task groups and tasks, the service, batch, system and sysbatch
 schedulers, task drivers, node pools, namespaces, ACLs, Variables, workload identities, CSI and host
-volumes and federation of regions. The HTTP API grew out of the Nomad 1.6.5 API and is Norca's own,
+volumes and regions, each its own cluster. The HTTP API grew out of the Nomad 1.6.5 API and is Norca's own,
 extended and changed. On top of that Norca adds:
 
 | Area | Norca features |
@@ -54,7 +54,7 @@ flowchart TB
     servers <-->|"RPC"| clients
   end
   cli["norca CLI, web UI, API clients"] -->|"HTTP API"| servers
-  region <-->|"gossip, requests forwarded by -region"| other["Other regions, each on its own"]
+  cli -->|"HTTP API, an address of each region"| other["Other regions, each its own cluster"]
 ```
 
 ## Where to go next

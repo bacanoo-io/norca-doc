@@ -122,7 +122,10 @@ response above. A missing quota returns `404`.
 
 ## Create or Update Quota Specification
 
-This endpoint is used to create or update a quota specification in the region.
+This endpoint is used to create or update a quota specification in the region. A
+`limit` of another region is refused with `400` (`invalid quota specification
+"<name>": the limit of region "<b>" is not applied here: this is region "<a>",
+and every region is its own cluster; apply the limit in region "<b>"`).
 
 | Method         | Path                                  | Produces           |
 | -------------- | ------------------------------------- | ------------------ |
@@ -327,4 +330,5 @@ $ curl \
 ### Sample Response
 
 The response is a single usage object, in the format of the list response
-above. Pass the `region` query parameter to read the usage of another region.
+above: the usage of the region of the agent. Every region is its own cluster, so
+the usage of another region is read through an address of that region.

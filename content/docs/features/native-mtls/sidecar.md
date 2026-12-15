@@ -1,8 +1,10 @@
 ---
-title: "Sidecar, upstreams and the cross-region gateway"
-linkTitle: "Sidecar and gateway"
+title: "Sidecar and upstreams"
+linkTitle: "Sidecar and upstreams"
 weight: 2
-description: "The Envoy sidecar of native mTLS, upstreams to other services, and the gateway that connects regions."
+description: "The Envoy sidecar of native mTLS and its upstreams to other services of the region."
+aliases:
+  - /docs/features/native-mtls/sidecar/
 ---
 
 Norca issues every workload of a task group with an `mtls` service a short-lived SPIFFE certificate
@@ -10,8 +12,8 @@ Norca issues every workload of a task group with an `mtls` service a short-lived
 `<service>.service.<namespace>[.<region>].norca` of its mtls services) and decides with `ServiceIntention`
 objects who may connect to whom. Applications can use the certificate themselves (`mode = "app"`, see the
 [`api/mtls` Go library](/docs/features/native-mtls/app-mode)), or let an Envoy sidecar do it
-(`mode = "sidecar"`). This page covers the sidecar mode, upstreams and the gateway between regions. No
-Consul is involved.
+(`mode = "sidecar"`). This page covers the sidecar mode and its upstreams, all in one region. No Consul is
+involved.
 
 Design and implementation notes:
 [Consul independence – plan, item 5](/docs/design/consul-independence-plan#5-native-mtls-and-service-authorization).
@@ -43,12 +45,6 @@ job "web" {
           namespace  = "data"
           local_port = 5432
         }
-
-        upstream "eu-cache" {
-          service    = "redis"
-          region     = "eu"      # through the gateway of region eu
-          local_port = 6379
-        }
       }
     }
 
@@ -71,18 +67,17 @@ When the job is registered, the servers add to the group:
 The service is registered in the catalog with the address and port of the sidecar, so everybody reaching
 it through the catalog, the [built-in DNS](/docs/features/service-discovery/dns) or the
 [Consul-compatible layer](/docs/features/service-discovery/consul-compatible-api) connects with mTLS. Its
-registrations carry the meta `norca-mtls = "sidecar"` (`"app"` for app mode services, `"gateway"` for
-gateways).
+registrations carry the meta `norca-mtls = "sidecar"` (`"app"` for app mode services).
 
 The sidecar:
 
 - **inbound**: terminates mTLS on the injected port, requires a client certificate signed by a CA of the
-  federated trust bundle (verified per SPIFFE trust domain), authorizes the peer with the service intentions
-  of the namespace and forwards the plain TCP stream to `127.0.0.1:<port>` of the application;
+  trust bundle of the region, authorizes the peer with the service intentions of the namespace and forwards
+  the plain TCP stream to `127.0.0.1:<port>` of the application;
 - **upstreams**: listens on `127.0.0.1:<local_port>` in the network namespace of the group and opens an mTLS
   connection to a healthy instance of the upstream service, with its workload certificate; it verifies that
-  the server certificate carries `<service>.service.<namespace>.<region>.norca` and is signed by a CA of that
-  region (not by the CA of another region of the federation), and sends that name as SNI.
+  the server certificate carries `<service>.service.<namespace>.<region>.norca` of its own region and is
+  signed by a CA of the trust bundle of the region, and sends that name as SNI.
 
 ```mermaid
 flowchart LR
@@ -100,7 +95,7 @@ flowchart LR
 > label without a host mapping, otherwise the application is also reachable without mTLS. Service checks of
 > the native provider still use the application port.
 
-**Changing `mtls` blocks of sidecar or gateway services is a destructive update.** Intentions, upstream instances,
+**Changing `mtls` blocks of sidecar services is a destructive update.** Intentions, upstream instances,
 certificate renewals and CA rotations are applied to the running Envoy without restarting it.
 
 ### Authorization
@@ -116,13 +111,11 @@ norca service intention create web api
 norca service intention create -deny 'batch/*' api
 ```
 
-Intentions are regional, as the design sets out: they are stored in the Raft state of one region and, like
-every object of a region, are not copied to other regions. A write goes to
-the region of the request (`-region`, by default the region of the agent the CLI talks to), and the sidecars
-of a region enforce only the intentions stored in that region. **For a connection across regions the
-intentions of the destination region decide**: create `probe → api` in the region where `api` runs. The
-source of an intention has no region: it matches the source service in any region whose certificates the
-destination trusts (`federation`). To apply the same rules in every region, create them in each region.
+Intentions are regional: they are stored in the Raft state of one region and, like every object of a
+region, are not copied to other regions. A write goes to the region of the agent the CLI talks to, and the
+sidecars of a region enforce only the intentions stored in that region. The source of an intention has no
+region: a sidecar trusts only certificates of its own region, so it matches services of that region. To
+apply the same rules in every region, create them in each region.
 
 A change applies to new connections within about a second. The intentions are part of the inbound listener,
 so a change to the intentions of the service replaces it: connections that were established before keep
@@ -156,7 +149,7 @@ client {
 **Norca does not distribute Envoy**; the client pulls the image like any other task image.
 
 To change the resources, the driver or anything else of the proxy task, define the task in the group yourself
-with `kind = "mtls-proxy:<service>"` (or `"mtls-gateway:<service>"`); the servers then don't inject one. Its
+with `kind = "mtls-proxy:<service>"`; the servers then don't inject one. Its
 configuration is in `${NORCA_SECRETS_DIR}/envoy/bootstrap.json`.
 
 ### How the client configures Envoy
@@ -170,108 +163,26 @@ follows with blocking queries. The first configuration waits up to 10 seconds fo
 intentions are known, every inbound connection is denied.** Envoy keeps its last configuration when the
 client restarts.
 
-## Cross-region gateway
+## Within the region
 
-Each region that offers services to other regions runs a gateway: a group with a service in `gateway` mode.
+Native mTLS is region-local. **An upstream names a service of the job's region**: its sidecar trusts the
+CAs of its own region's trust bundle only, and the leader of a region serves and trusts the roots of its
+region only. There is no gateway between regions; every region is its own cluster. These are refused when
+the job is parsed, validated or registered (HCL or JSON):
 
-```hcl
-job "mtls-gateway" {
-  type = "system"          # or a service job with a few instances
-
-  group "gateway" {
-    network {
-      mode = "bridge"
-      port "mtls" {
-        static = 8443
-        to     = 8443
-      }
-    }
-
-    service {
-      name     = "mtls-gateway"   # the name upstreams look for by default
-      port     = "mtls"
-      provider = "nomad"
-
-      mtls {
-        mode = "gateway"
-      }
-    }
-  }
-}
-```
-
-The `mtls-gateway` module of the [Norca registry](https://github.com/bacanoo-io/norca-registry/blob/main/modules/mtls-gateway/README.md)
-renders this job with its options (system or service job, port, host network, placement, an Envoy task of its own).
-A release is installed in one region, so each region syncs the registry and gets its own release:
-
-```shell
-norca rigger registry sync global -region <region>
-norca operator api -region <region> -X PUT /v1/rigger/install <<'EOF'
-{"Release": "mtls-gateway", "Registry": "global", "Module": "norca/mtls-gateway", "Version": "~> 0.2"}
-EOF
-```
-
-**Run it in the `default` namespace.** The servers inject the Envoy task `mtls-gateway-<service>` (host networking
-is supported as well). The gateway listens on the service port, reads the SNI name of each TLS connection and
-forwards the connection, without terminating it, to a healthy instance of the mtls service
-`<service>.service.<namespace>.<region>.norca` of its region (registrations with `norca-mtls` = `app` or
-`sidecar`, of every namespace). Connections with any other name are closed. mTLS stays end to end between the
-two sidecars; the intentions of the destination region decide.
-
-```mermaid
-sequenceDiagram
-  participant P as probe sidecar (eu-2)
-  participant G as mtls-gateway (eu-1)
-  participant S as test-api sidecar (eu-1)
-  P->>P: resolve gateway service of eu-1 (region forwarding)
-  P->>G: TLS ClientHello, SNI test-api.service.apps.eu-1.norca
-  G->>G: read SNI, pick a healthy test-api instance
-  G->>S: forward the TLS stream unterminated
-  P-->>S: mTLS handshake end to end
-  S->>S: check the eu-1 intentions for probe
-  S-->>P: connection allowed or closed
-```
-
-An upstream with `region = "<other region>"` connects to the instances of the gateway service of that region
-(`gateway = "<name>"` selects another gateway service of its `default` namespace).
-
-- The servers of the two
-  regions must be federated,
-- the regions must share the trust domain or trust each other's roots
-  (`server { mtls { federation = true } }`),
-- and the nodes must reach the gateway port of the other region
-  (for example over the VPN between the clouds).
-
-> [!IMPORTANT]
-> With ACLs enabled, the client reads the catalog of another region with the token of its `dns` block
-> (`client { dns { token = "..." } }`), **which must be valid in every region** (a global token with `read-job` on
-> the namespaces of the gateways); without it, the node identity is used, which other regions don't accept.
-
-The [multi-region example](/docs/getting-started/examples/04-multi-region) runs this setup: a gateway in
-both regions, `test-api` in `eu-1` and a probe in `eu-2` with the upstream below, and the intention created
-in `eu-1`.
-
-```hcl
-upstream "test-api" {
-  service    = "test-api"
-  namespace  = "apps"
-  region     = "eu-1"         # through the gateway of eu-1
-  gateway    = "mtls-gateway" # the default gateway service name
-  local_port = 9001
-}
-```
-
-```shell
-norca service intention create -region eu-1 -namespace apps probe test-api
-```
+| Input | Message |
+| --- | --- |
+| `upstream "x" { region = "..." }` | `mtls upstream region is not supported: workload mTLS is region-local` |
+| `upstream "x" { gateway = "..." }` | `mtls upstream gateway is not supported: workload mTLS is region-local` |
+| `mtls { mode = "gateway" }` | `mtls mode "gateway" is not supported: workload mTLS is region-local` |
 
 ## Limits
 
 - TCP only: no HTTP routing, retries or L7 intentions.
 - One sidecar per sidecar mode service; all of them share the network namespace of the group, so the
   `local_port` values of a group must differ.
-- Sidecar and gateway modes are only supported on group services with exactly one network.
-- The gateway forwards to every mtls service of its region; intentions protect the services.
+- Sidecar mode is only supported on group services with exactly one network.
+- Upstreams reach services of the job's region only.
 - Envoy's admin interface is disabled.
 
 ## Reference

@@ -1,14 +1,14 @@
 ---
 title: "Command: quota status"
 linkTitle: "quota status"
-description: "The quota status command is used to view the status of a particular quota specification."
+description: "The quota status command is used to view the status of a particular quota specification and its usage in the region."
 upstream:
   path: "website/content/docs/commands/quota/status.mdx"
 ---
 
 The `quota status` command is used to view the status of a particular quota
-specification: its settings and, for every region it has a limit for, the usage
-compared with the limit.
+specification: its settings and the usage in the region of the agent compared
+with the limit.
 
 ## Usage
 
@@ -16,8 +16,12 @@ compared with the limit.
 norca quota status [options] <quota>
 ```
 
-The quota name may be a prefix of the name if it is unique. The command queries
-the usage in every region the quota has a limit for.
+The quota name may be a prefix of the name if it is unique. The command reads
+the usage of the region only: every region is its own cluster, and a quota
+holds the limit of its own region. The usage of another region is read through
+an address of that region, with a token of that region. When the usage can't
+be read, the command prints `Failed to retrieve the quota usage: <error>` and
+exits with 1.
 
 If ACLs are enabled, this command requires a token with the `quota:read`
 capability; access to the namespaces the quota is attached to is not checked.
@@ -27,9 +31,10 @@ capability; access to the namespaces the quota is attached to is not checked.
 - `-address=<addr>`: The address of the Norca server. Overrides the `NORCA_ADDR`
   environment variable if set. Defaults to `http://127.0.0.1:4646`.
 
-- `-region=<region>`: The region of the Norca server to forward commands to.
-  Overrides the `NORCA_REGION` environment variable if set. Defaults to the
-  Agent's local region.
+- `-region=<region>`: The region the commands are for. It must be the region of
+  the agent at `-address`: every region is its own cluster, and a request for
+  another region is refused. Overrides the `NORCA_REGION` environment variable
+  if set. Defaults to the Agent's local region.
 
 - `-no-color`: Disables colored command output. Alternatively,
   `NORCA_CLI_NO_COLOR` may be set. This option takes precedence over
@@ -70,7 +75,7 @@ capability; access to the namespaces the quota is attached to is not checked.
 
 - `-json`: Output the quota specification in a JSON format. The usage is not
   included; [`norca quota inspect`](/docs/commands/quota/inspect) without
-  options prints the specification with the usage of every region as JSON.
+  options prints the specification with the usage of the region as JSON.
 
 - `-t`: Format and display the quota specification (not the usage) using a Go
   template.

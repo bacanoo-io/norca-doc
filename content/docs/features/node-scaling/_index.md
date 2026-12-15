@@ -275,7 +275,7 @@ framework, run as a job (the `nodescaler-operator` module), and it follows the
 [rules for where a controller runs](/docs/features/operator-framework/controllers#where-to-run-a-controller):
 
 - **One operator per region.** Node groups belong to a region, and so does the operator that
-  serves them (`-region`). Another region has an operator of its own.
+  serves them. Another region has an operator of its own.
 - **Two instances, one at work.** The module runs 2 instances on different nodes
   (`count`, with `distinct_hosts`) and, where there are several, in different datacenters (a
   `spread`): when a datacenter is lost, nodes are needed in the others, and an operator that went

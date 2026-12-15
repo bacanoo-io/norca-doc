@@ -33,8 +33,8 @@ One region over three datacenters: a server per datacenter, the event stream on 
 #
 # Datacenters of one region share one Raft cluster, so they must be close:
 # a round trip of a few milliseconds (availability zones of a cloud region,
-# buildings of a campus). Distant sites become regions of their own (see the
-# multi-region documentation; NATS then joins them with gateways).
+# buildings of a campus). Distant sites become regions of their own, each its
+# own cluster with a plan of its own (see the multi-region documentation).
 
 metadata {
   name       = "norca-eu"
@@ -407,8 +407,8 @@ inventory {
 #
 # Datacenters of one region share one Raft cluster, so they must be close:
 # a round trip of a few milliseconds (availability zones of a cloud region,
-# buildings of a campus). Distant sites become regions of their own (see the
-# multi-region documentation; NATS then joins them with gateways).
+# buildings of a campus). Distant sites become regions of their own, each its
+# own cluster with a plan of its own (see the multi-region documentation).
 
 metadata:
   name: norca-eu

@@ -99,7 +99,7 @@ $ norca acl token create -name="alice" -role-name="team-a-developer"
 | --- | --- | --- |
 | `namespace.name` | the tenant's name | the namespace; it can't be changed later, and two tenants can't share one |
 | `namespace.description`, `namespace.meta` | | written to the namespace |
-| `quota.region "<region>"` | no quota | the limits per region: `cpu` (MHz), `memory`, `memory_max` (MB), `allocations`, `variables_mb`. Without a `quota` block the tenant leaves the quota its namespace names alone: none in a namespace it created (unless set by hand), whatever it names in one it took over. A `quota` block removed from a living tenant takes the tenant's quota off the namespace again |
+| `quota.region "<region>"` | no quota | the limits of the region the tenant is written in: `cpu` (MHz), `memory`, `memory_max` (MB), `allocations`, `variables_mb`. Without a `quota` block the tenant leaves the quota its namespace names alone: none in a namespace it created (unless set by hand), whatever it names in one it took over. A `quota` block removed from a living tenant takes the tenant's quota off the namespace again |
 | `quota.description`, `quota.enforce` | `schedule` | as in a [quota](/docs/features/quotas) |
 | `roles.<role>` | | a list of [namespace capabilities](/docs/other-specifications/acl-policy) in the namespace |
 | `roles.<role> { capabilities, objects, policy }` | | the same, plus the rights on [custom objects](/docs/features/operator-framework) in the namespace and a full ACL policy for what these can't say |
@@ -548,7 +548,10 @@ The status of a tenant is written by the servers only.
 - **A tenant belongs to its region.** Its namespace, quota, ACL policies and
   roles and its network policy are made in the region the `Tenant` object is
   written in, and nowhere else. With more than one region, write the tenant in
-  each region that needs it.
+  each region that needs it, with the `quota` block of that region: a `region`
+  block of another region is refused (`invalid tenant: quota: the region block
+  "<b>" is not applied here: this is region "<a>", and every region is its own
+  cluster; apply the tenant in region "<b>"`).
 - **With ACLs off** the roles are not created (`Ready` with the reason
   `RolesNotCreated`).
 - **Something written into the namespace while the tenant is being

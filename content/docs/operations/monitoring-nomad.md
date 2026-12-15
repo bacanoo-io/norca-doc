@@ -283,11 +283,11 @@ general indicators of load and memory pressure.
 It is recommended to alert on upticks in any of the above, server memory usage
 in particular.
 
-## Federated Deployments (Serf)
+## Gossip (Serf)
 
 Norca uses the membership and failure detection capabilities of the Serf library
-to maintain a single, global gossip pool for all servers in a federated
-deployment. An uptick in `member.flap` and/or `msg.suspect` is a reliable indicator
+to maintain the gossip pool of the servers of a region; every region has its
+own pool. An uptick in `member.flap` and/or `msg.suspect` is a reliable indicator
 that membership is unstable.
 
 If these metrics increase, look at CPU load on the servers and network

@@ -42,7 +42,4 @@ Service intention allow probe -> test-api written
 
 $ norca service intention create -namespace apps -deny 'dev/*' test-api
 Service intention deny dev/* -> test-api written
-
-$ norca service intention create -region eu-1 -namespace apps probe test-api
-Service intention allow probe -> test-api written
 ```

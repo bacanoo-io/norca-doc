@@ -21,32 +21,36 @@ WCAG 2.1 AA contrast requirements in light and in dark mode and can be operated 
 ### Frame
 
 - **Top bar:** the command palette (`Ctrl K`: navigation, search and actions, including switching the
-  theme), the region selector with an **All regions** mode, the namespace
-  selector, notifications from the event stream, the light/dark switch, and the token.
+  theme), the region switcher, the namespace selector, notifications from the event stream, the
+  light/dark switch, and the token. **The UI shows the region of the agent that serves it**: every
+  region is its own cluster with its own tokens. The region switcher appears when the agent lists the
+  UIs of other regions in [`ui { region_urls }`](/docs/configuration/ui#ui-parameters); its links open
+  the UI of another region in the same tab, where you sign in with a token of that region. The page
+  title names the region.
 - **Left menu:** grouped, collapsible.
-- **Page header:** title, the region and namespace in scope, and the page's main action.
+- **Page header:** title, the namespace in scope, and the page's main action.
 
 ### Pages
 
 | Menu group | Pages |
 | --- | --- |
-| Overview | **Dashboard**: the federation strip (one column per region), health numbers, warnings with what to do, deployments in progress, the latest events |
+| Overview | **Dashboard**: the health card of the region (leader, servers alive, seal, last backup, allocations), health numbers, warnings with what to do, deployments in progress, the latest events |
 | Workloads | Jobs (with allocations, deployments, versions, scaling, services, placement and events per job), Packages (releases, stacks, the catalog of the registries of the cluster with install and upgrade forms, the registries), Objects (custom objects of the operator framework), Deployments |
 | Services and networking | Services (catalog with per-instance health), Intentions and rules (service intentions and network rules) |
 | Capacity | Clients, Topology, Storage, Quotas, Scaling |
 | Configuration | Variables, Secrets, Admission policies, Type definitions |
-| Operations | Servers and regions, Evaluations, Backups |
+| Operations | Servers, Evaluations, Backups |
 | Access | Tokens, policies, roles |
 
-Lists share filtering, column selection and a region column in All regions mode; objects, rules and
-policies are edited in a unified HCL/JSON editor. Highlights per feature:
+Lists share filtering and column selection; objects, rules and policies are edited in a unified
+HCL/JSON editor. Highlights per feature:
 
 - **Secrets:** the secrets of a namespace with versions, metadata, the jobs that reference a path and recent
   audit records; **values are read only on an explicit *Reveal*** (an audited read), kept only in the page and
   dropped on Hide or navigation. A secret's page shows its expiry, its rotation interval with the time
   the rotation of the current version is due, and its rotation job, and warns when the value expired or
-  the rotation is due. The seal status of every server is shown here and in the dashboard's
-  federation strip. **Unsealing stays in the CLI.** See [secret store](/docs/features/secrets).
+  the rotation is due. The seal status of every server is shown here and in the health card of the
+  dashboard. **Unsealing stays in the CLI.** See [secret store](/docs/features/secrets).
 - **Backups:** backup list, browsing, comparison, restore with an age identity, schedules. See
   [backup and restore](/docs/features/backup-restore).
 - **Objects and type definitions:** object pages with lifecycle, webhook approval and limits. See the
@@ -66,8 +70,8 @@ policies are edited in a unified HCL/JSON editor. Highlights per feature:
 
 ### Live updates
 
-The UI keeps one connection to the event stream (`/v1/event/stream`). The dashboard refreshes a region when
-the stream reports a change there and falls back to polling while the stream is not connected.
+The UI keeps one connection to the event stream (`/v1/event/stream`). The dashboard refreshes when the
+stream reports a change and falls back to polling while the stream is not connected.
 
 ### Building the UI into the binary
 

@@ -143,9 +143,10 @@ In Nomad v1.6.5, the requests of a client node are forwarded to the region they 
 request: a node with a certificate of one region can register itself in another region through a
 server of its own, keep its status there and attract placements.
 
-In Norca **the requests of a node** (registration, heartbeats, allocation pulls and updates, node
-events, and the tokens, volume claims and certificates of its allocations) **are not forwarded to
-another region**: a server refuses them when they name another region. With RPC TLS and
+In Norca **every region is its own cluster and no request is forwarded to another region**, the
+requests of a node (registration, heartbeats, allocation pulls and updates, node events, and the
+tokens, volume claims and certificates of its allocations) included: a server refuses them when they
+name another region. With RPC TLS and
 [`verify_server_hostname`](/docs/configuration/tls#verify_server_hostname), the connection must also
 carry a client or server certificate of the server's region. This holds with or without ACLs.
 

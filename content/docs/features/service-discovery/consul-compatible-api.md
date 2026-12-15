@@ -36,7 +36,7 @@ flowchart LR
 | --- | --- |
 | `/v1/agent/self` | The local node; `Config.Datacenter` is the region (or the node's datacenter, see `datacenter_from`) |
 | `/v1/status/leader`, `/v1/status/peers` | The leader and the servers of the region |
-| `/v1/catalog/datacenters` | The regions of the federation, or the datacenters of the region |
+| `/v1/catalog/datacenters` | The region (one entry), or the datacenters of the region |
 | `/v1/catalog/services` | Service names and tags |
 | `/v1/catalog/service/:name` | The instances of a service |
 | `/v1/catalog/nodes`, `/v1/catalog/node/:node` | The client nodes and the services on them |
@@ -101,8 +101,9 @@ shows up instead of failing silently. The full list with parameters is on the
   ACL token, so **Norca's ACL rules apply** (`read-job` on the namespace to read services,
   `register-external-service` to register). Requests without a token use `anonymous_token`.
 - **Datacenters:** with `datacenter_from = "region"` (default), a Consul datacenter is a Norca region and
-  `?dc=` forwards to that region. With `"datacenter"`, the Consul datacenters are the datacenters of the
-  local region, and `?dc=` filters the instances by datacenter.
+  `?dc=` names the region; every region is its own cluster, so a `?dc=` of another region is refused. With
+  `"datacenter"`, the Consul datacenters are the datacenters of the local region, and `?dc=` filters the
+  instances by datacenter.
 - **Namespaces:** the API shows the namespaces in `namespaces`. Services of the first one appear under
   their own name, those of the others as `<namespace>--<name>`.
 - **Blocking queries:** `?index=` and `?wait=` map to Norca blocking queries (default wait 5 minutes, at

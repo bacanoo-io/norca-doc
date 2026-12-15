@@ -24,9 +24,10 @@ If ACLs are enabled, this command requires the `read` capability of the [`backup
   `NORCA_ADDR` environment variable if set. Defaults to
   `http://127.0.0.1:4646`.
 
-- `-region=<region>`: The region of the Norca servers to forward commands to.
-  Overrides the `NORCA_REGION` environment variable if set. Defaults to the
-  agent's local region.
+- `-region=<region>`: The region the commands are for. It must be the region of
+  the agent at `-address`: every region is its own cluster, and a request for
+  another region is refused. Overrides the `NORCA_REGION` environment variable
+  if set. Defaults to the agent's local region.
 
 - `-namespace=<namespace>`: The target namespace for queries and actions bound
   to a namespace. Overrides the `NORCA_NAMESPACE` environment variable if set.
@@ -79,10 +80,11 @@ If ACLs are enabled, this command requires the `read` capability of the [`backup
 
 ## Examples
 
-List the backups of another region:
+List the backups of the region `eu-2`, through an address of that region (every region is its own
+cluster):
 
 ```shell
-$ norca operator backup list -region eu-2
+$ NORCA_ADDR=https://10.0.1.11:4646 norca operator backup list
 ```
 
 The list has the columns `ID`, `Started`, `Trigger` (`schedule`, `manual` or

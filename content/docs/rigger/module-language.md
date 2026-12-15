@@ -560,6 +560,11 @@ The rules are those of [a stack's `regions/`](/docs/rigger/stack-language#values
 `regions/` is part of the module: its tree digest and its signature cover it. A module of the stack
 itself (`./modules/<name>`) and a part of the stack have their `regions/` read the same way.
 
+**A module called from `modules.hcl` takes only the values its parent gives it: its `regions/` is not
+read.** Only the module of a release (the `module` block of a stack, or an install) and a part read
+their region file. Put the values of a region of a child module in the parent's region file and pass
+them down; a file in the child's `regions/` is neither applied nor checked against its variables.
+
 ## Tests
 
 ```hcl

@@ -348,8 +348,7 @@ $ curl \
       "server": "true",
       "leader": "true",
       "leader_addr": "127.0.0.1:4647",
-      "bootstrap": "false",
-      "known_regions": "1"
+      "bootstrap": "false"
     },
     "raft": {
       "num_peers": "0",

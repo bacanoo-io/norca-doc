@@ -146,8 +146,8 @@ Full reference: [`keyring` block](/docs/configuration/keyring).
 | [`norca operator unseal -recover`](/docs/commands/operator/unseal) | [`POST /v1/operator/seal/recover`](/docs/api/operator/seal#recover-a-restored-secret-store) | `operator:write` |
 | [`norca operator keyring rewrap`](/docs/commands/operator/keyring-rewrap) | [`POST /v1/operator/keyring/rewrap`](/docs/api/operator/seal#rewrap-the-keyring) | `operator:write` |
 
-The web UI shows the seal type and the state of every server on the Secrets page and in the dashboard's
-federation strip. Unsealing is done with the CLI only.
+The web UI shows the seal type and the state of every server on the Secrets page and in the health card
+of the dashboard. Unsealing is done with the CLI only.
 
 ## Limits and status
 

@@ -19,12 +19,13 @@ with a few minor adaptations. There are more details about [Serf's protocol here
 
 ## Gossip in Norca
 
-**Norca makes use of a single global WAN gossip pool that all servers participate in.**
-Membership information provided by the gossip pool allows servers to perform cross region
-requests. The integrated failure detection allows Norca to gracefully handle an entire region
-losing connectivity, or just a single server in a remote region. The gossip protocol
-is also used to detect servers in the same region to perform automatic clustering
-via the [consensus protocol](/docs/concepts/consensus/).
+**Every region has a gossip pool of its own, which the servers of that region participate
+in** (with Serf's WAN timing, so that the servers of a region may span datacenters). Every
+region is its own cluster: a server refuses a gossip member of another region, so a join
+across regions fails with an error that names both regions. The gossip protocol is used to
+detect the servers of the region to perform automatic clustering via the
+[consensus protocol](/docs/concepts/consensus/), and its failure detection lets Norca handle
+a server that loses connectivity.
 
 All of these features are provided by leveraging [Serf](https://www.serf.io/). It
 is used as an embedded library to provide these features. From a user perspective,

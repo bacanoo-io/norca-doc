@@ -12,7 +12,7 @@ An intention belongs to the namespace of its destination service (the `-namespac
 source service, optionally in another namespace as `<namespace>/<service>`. `*` matches every service or
 namespace. The most specific matching intention decides; at equal specificity `deny` wins over `allow`;
 **without a matching intention a connection is denied.** Intentions are regional: they are written to and
-enforced in the region of the request (`-region`).
+enforced in the region of the agent the CLI talks to.
 
 ## Usage
 

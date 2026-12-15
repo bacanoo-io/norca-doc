@@ -21,7 +21,7 @@ Servers take on the responsibility of being part of the
 [consensus protocol](/docs/concepts/consensus/) and [gossip protocol](/docs/concepts/gossip/).
 The consensus protocol, powered by Raft, allows the servers to perform
 leader election and state replication. The gossip protocol allows for simple
-clustering of servers and multi-region federation. The higher burden on the
+clustering of the servers of a region. The higher burden on the
 server nodes means that usually they should be run on dedicated instances --
 they are more resource intensive than a client node.
 
@@ -72,8 +72,8 @@ There are several important messages that `norca agent` outputs:
   verbosity for debugging, or reduced to avoid noisy logging.
 
 - **Region**: This is the region and datacenter in which the agent is configured
-  to run. Norca has first-class support for multi-datacenter and multi-region
-  configurations. The `-region` and `-dc` flags can be used to set the region
+  to run. Norca has first-class support for multi-datacenter regions, and runs
+  every region as its own cluster. The `-region` and `-dc` flags can be used to set the region
   and datacenter. The default is the `global` region in `dc1`.
 
 - **Server**: This indicates whether the agent has enabled server mode.
@@ -152,8 +152,8 @@ garbage collection of nodes. **By default, if a node is in a failed or 'down'
 state for over 24 hours it will be garbage collected from the system.**
 
 Servers are slightly more complex as they perform additional functions. They
-participate in a [gossip protocol](/docs/concepts/gossip/) both to cluster
-within a region and to support multi-region configurations. When a server is
+participate in a [gossip protocol](/docs/concepts/gossip/) to cluster within a
+region; a server refuses a gossip member of another region. When a server is
 first started, it does not know the address of other servers in the cluster.
 To discover its peers, it must _join_ the cluster. This is done with the
 [`server join` command](/docs/commands/server/join/) or by providing the
