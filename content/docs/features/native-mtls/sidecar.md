@@ -4,7 +4,7 @@ linkTitle: "Sidecar and upstreams"
 weight: 2
 description: "The Envoy sidecar of native mTLS and its upstreams to other services of the region."
 aliases:
-  - /docs/features/native-mtls/sidecar/
+  - /docs/features/native-mtls/sidecar-and-gateway/
 ---
 
 Norca issues every workload of a task group with an `mtls` service a short-lived SPIFFE certificate
