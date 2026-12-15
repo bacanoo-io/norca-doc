@@ -145,4 +145,5 @@ Full reference of the job block: [discovery](/docs/job-specification/discovery).
 
 ## Design
 
-[Consul independence – plan, topology-aware routing](/docs/design/consul-independence-plan#topology-aware-routing-and-regional-failover).
+[Consul independence – plan](/docs/design/consul-independence-plan). Its failover to other regions is
+withdrawn: a lookup reads only the caller's region.

@@ -9,6 +9,11 @@ built. They were written before and during the implementation. Each one starts w
 marker: *Plan*, *In progress* or *Implemented*. The status of the features themselves is in the
 [feature table](/docs/features); the feature pages describe what is available today.
 
+> [!IMPORTANT]
+> Every region is its own cluster. The plans for cross-region operation described in some of these
+> documents are withdrawn: federation between regions, the authoritative region, replication between
+> regions, and failover to other regions. Where a document describes them, the feature pages apply.
+
 | Document | Covers | Status |
 | --- | --- | --- |
 | [Development plan](/docs/design/development-plan) | Built-in autoscaler, Kubernetes-inspired features overview, multi-cloud connectivity, roadmap | In progress |

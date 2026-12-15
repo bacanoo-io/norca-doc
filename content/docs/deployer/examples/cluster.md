@@ -127,7 +127,7 @@ security {
   acl {
     enabled                 = true
     auto_bootstrap          = true
-    management_token_output = ".norca-deployer/management-token"
+    management_token_output = ".norca-deployer/management-token-eu-central"
 
     policies {                         # Created after the bootstrap.
       name        = "events-reader"
@@ -729,7 +729,7 @@ security:
   acl:
     enabled: true
     auto_bootstrap: true            # Bootstrap once; the token goes to management_token_output.
-    management_token_output: .norca-deployer/management-token   # Default location.
+    management_token_output: .norca-deployer/management-token-eu-central   # Default: management-token-<region>.
     policies:                       # Created after the bootstrap, in this region.
       - name: events-reader
         description: Reads the event stream from the system bus

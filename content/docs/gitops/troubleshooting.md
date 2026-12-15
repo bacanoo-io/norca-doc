@@ -35,6 +35,11 @@ warnings of `validate` that refuse nothing.
   too. Add a `verify` block, or run the binding by hand only: no `webhook` block and
   `policy.poll_interval = "off"` (then `apply` and `gitops run` run it and ask nothing).
 
+**`[WARN] gitops binding <name>: region <r> is not the region of the plan (<p>): every region is its own cluster, and the run refuses it`**
+: The binding names a region other than the `metadata.region` of the plan, whose servers are of that region
+  only. Its runs fail ([below](#runs-that-fail)). Put the binding in the plan of region `<r>`, or drop its
+  `region`.
+
 **`gitops binding <name>: needs exactly one of forgejo, gitea, github and gitlab`**
 : The binding has no repository block, or two. A published stack has `source` and none.
 

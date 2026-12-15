@@ -56,8 +56,9 @@ While it is possible to upgrade Norca client nodes before servers, this guide
 recommends **upgrading servers first** as many new client features will not work
 until servers are upgraded.
 
-In a cluster of several regions, upgrade each region on its own: new features
-are not guaranteed to work until all agents in the region are upgraded.
+With several regions, upgrade each region (each its own cluster) on its own:
+new features are not guaranteed to work until all agents in the region are
+upgraded.
 
 Whether you are replacing Norca in place on existing systems or bringing up new
 servers you should make changes incrementally, verifying cluster health at each

@@ -108,8 +108,9 @@ agent certificates.
   `rpc = true` it also decides **who may connect to the RPC port**: every
   incoming connection must present a certificate of the CA whose common name
   or a DNS name is `client.<region of the server>.norca` or
-  `server.<any region>.norca`. Any other certificate, such as one made with
-  `norca tls cert create -cli`, is refused in the TLS handshake.
+  `server.<region of the server>.norca`. Any other certificate, such as one
+  made with `norca tls cert create -cli` or a server certificate of another
+  region, is refused in the TLS handshake.
 
   **A node registers the first time without a credential of its own, so this
   setting is what limits node registration to node and server certificates.**

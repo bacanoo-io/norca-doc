@@ -293,7 +293,7 @@ Then stop the agents of eu-2 and eu-1 as in 03.
 
   ```hcl
   ui {
-    enabled = true   # a ui block without it turns the web UI off
+    enabled = true   # the default; only enabled = false turns the web UI off
 
     region_urls = {
       "eu-2" = "https://10.0.1.11:4646/ui"

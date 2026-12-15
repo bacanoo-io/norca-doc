@@ -184,8 +184,8 @@ description: "The terms of Rigger (module, stack, release, revision, registry, i
   [offline use](/docs/rigger/troubleshooting#offline-use).
 
 **Is a release installed in every region?**
-: No: in one region. A stack is applied in the region its `rigger` block names; for several regions,
-  apply a stack per region.
+: No: in one region, that of the servers it is sent to. A stack without a region serves every region:
+  send it to the servers of each.
 
 **Is keyless signing supported?**
 : No, signatures are made with keys.

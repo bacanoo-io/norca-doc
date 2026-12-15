@@ -249,5 +249,4 @@ version from a backup as a **new** version; see [backup and restore](/docs/featu
 
 [Secret storage plan – The built-in store](/docs/design/secrets-plan#the-built-in-store),
 [Permissions](/docs/design/secrets-plan#permissions), [Audit](/docs/design/secrets-plan#audit) and
-[Rotation](/docs/design/secrets-plan#rotation-and-dynamic-secrets) and
-[Multi-region operation](/docs/design/secrets-plan#multi-region-operation).
+[Rotation](/docs/design/secrets-plan#rotation-and-dynamic-secrets).

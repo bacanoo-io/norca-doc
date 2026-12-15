@@ -17,7 +17,8 @@ deployer's main branch.
 
 What a sync does:
 - copies the pages in full (not linked): front matter added (`origin:` names
-  the source file), the H1 title moved into the front matter;
+  the source file, `aliases:` the old URLs of OLD_URLS), the H1 title moved
+  into the front matter;
 - rewrites the links between the deployer pages to the norca-doc paths, links
   to the site (https://bacanoo-io.github.io/norca-doc/...) to paths of the
   site, and links to source files to GitHub;
@@ -82,6 +83,16 @@ CARD_ORDER = ['getting-started', 'how-apply-works', 'configuration', 'security',
               'adding-and-removing-nodes', 'secrets-and-policies', 'rigger', 'server-roles', 'multi-datacenter',
               'multi-region', 'windows', 'node-scaling-machines']
 assert sorted(CARD_ORDER) == sorted(PAGE_OF.values()), 'one card per page'
+
+# Old URLs of the site that a page of this section answers (Hugo aliases):
+# the pages that were removed and what explains their subject now.
+OLD_URLS = {
+    'multi-region': ['/docs/federation/'] + [
+        f'/docs/federation/{p}/' for p in ('advice', 'applying', 'architecture', 'boundaries', 'configuration',
+                                           'deployer-and-rigger', 'operations', 'origin', 'packages')
+    ] + ['/docs/deployer/examples/federation/'],
+}
+assert set(OLD_URLS) <= set(PAGE_OF.values()), 'old URLs of a page of the section'
 
 # GitOps and the platform workbook are the GitOps section of norca-doc
 # (content/docs/gitops), written by hand there and not copied. Links of the
@@ -268,7 +279,7 @@ def first_sentence(body):
     return ''
 
 
-def front_matter(title, link_title, weight, origin, description):
+def front_matter(title, link_title, weight, origin, description, aliases=()):
     fm = ['---', f'title: "{title}"']
     if link_title and link_title != title:
         fm.append(f'linkTitle: "{link_title}"')
@@ -276,6 +287,9 @@ def front_matter(title, link_title, weight, origin, description):
         fm.append(f'description: "{description}"')
     fm.append(f'weight: {weight}')
     fm.append(f'origin: "{origin}"')
+    if aliases:
+        fm.append('aliases:')
+        fm.extend(f'  - {a}' for a in aliases)
     fm.append('---')
     return '\n'.join(fm) + '\n\n'
 
@@ -339,7 +353,7 @@ def build():
 
     for src, slug, weight, link_title in PAGES:
         title, desc, body = parts[slug]
-        page = front_matter(title, link_title, weight, 'norca-deployer/doc/' + src, desc)
+        page = front_matter(title, link_title, weight, 'norca-deployer/doc/' + src, desc, OLD_URLS.get(slug, ()))
         page += rewrite_links(body)
         out[slug + '.md'] = page
 

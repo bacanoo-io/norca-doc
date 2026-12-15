@@ -45,9 +45,8 @@ ui {
 ```
 
 A default `ui` block is automatically merged with all Norca agent
-configurations. **Write `enabled = true` in every `ui` block:** the `enabled`
-of a `ui` block replaces the default, so a block that leaves it out, for
-example one with `region_urls` only, turns the web UI off.
+configurations. A `ui` block that leaves out `enabled`, for example one with
+`region_urls` only, keeps the web UI on; only `enabled = false` turns it off.
 
 > [!NOTE]
 > Note that the UI can be served from any Norca agent,

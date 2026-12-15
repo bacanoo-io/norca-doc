@@ -39,7 +39,7 @@ applies the Rigger stack of the plan.
 
 | Area | |
 | --- | --- |
-| Nodes | Servers and clients on Linux and Windows, a datacenter per node, several regions joined over Serf, each on its own |
+| Nodes | Servers and clients on Linux and Windows, a datacenter per node, several regions, each its own cluster (one plan per region) |
 | Security | Internal CA with mTLS certificates, optional SPIFFE IDs, gossip encryption, ACL bootstrap, encrypted secrets in the plan |
 | Artifacts | Norca and CNI downloaded once and checksum-verified on the operator's machine, or local files; copied to the nodes |
 | Host setup | APT repositories and `.deb` packages, scripts in install phases, sysctl, kernel modules, log rotation |

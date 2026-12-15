@@ -124,7 +124,7 @@ different values, or a notification name in both, are an error. A disabled block
 | Key | Default | Description |
 | --- | --- | --- |
 | `namespace` | `default` | Namespace the stack is sent to: the one of the `rigger` block of its `stack.hcl` |
-| `region` | the region of the server asked | Region the stack is sent to: the one of its `rigger` block. It is a check: a run, and `gitops destroy`, whose `region` is not the region of the servers it reaches is refused before anything is fetched or changed, since every region is its own cluster ([Multi-region](/docs/deployer/multi-region)) |
+| `region` | the region of the server asked | Region the stack is sent to: the one of its `rigger` block. It is a check: a run, and `gitops destroy`, whose `region` is not the region of the servers it reaches is refused before anything is fetched or changed, since every region is its own cluster ([Multi-region](/docs/deployer/multi-region)). `validate` warns of a binding of the plan whose `region` is not `metadata.region` |
 | `forgejo`, `gitea`, `github`, `gitlab` | | The repository; exactly one of them ([below](#the-repository)) |
 | `provider` | the repository block's | `forgejo`, `gitea`, `github` or `gitlab`: the forge API of the binding (the archive of a fetch, the status, the webhook signature). **Any provider goes with any repository block**: the block only gives the URL, the credentials and the other repository settings. It only needs to be set when it differs from the block, such as a Gitea server in a `forgejo` block |
 | `values` | | Values of the variables of the stack; they win over `values_files` per variable. `!enc:` values are decrypted; generated values (`!generate:`, `!nkey-seed:`, `!nkey-public:`) are [made by `apply`](#generated-values) |
