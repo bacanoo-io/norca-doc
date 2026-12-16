@@ -20,8 +20,8 @@ A small workbook for `norca-deployer workbook`:
 - `cluster-config/namespaces/apps/`: a job, a Variable, a secret, an object of the kind, an external service, a
   network policy and an intention, applied as the stack `workbook-ns-apps`. It has no CSI volume: a volume is
   registered only with a running CSI plugin and storage that exists, which a development agent does not have;
-- `cluster-config/stacks/web-settings/`: a Rigger stack written by hand, which uses the shared module
-  `cluster-config/modules/settings/` and takes `replicas` from the startup configuration;
+- `cluster-config/stacks/web-settings/`: a Rigger stack written by hand, which uses the module
+  `cluster-config/modules/settings/` of the workbook's `modules/` and takes `replicas` from the startup configuration;
 - `norca-workbook.hcl`: the startup configuration, outside the workbook;
 - `watch/`: the watcher of the workbook as a Norca job ([below](#the-watcher-as-a-norca-job)).
 

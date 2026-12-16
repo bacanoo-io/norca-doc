@@ -48,7 +48,7 @@ description: "The terms of GitOps in Norca (binding, run, stack binding, workboo
   `namespaces/<ns>/`. Each has one release (`workbook-shared`, `workbook-<ns>`) and is applied atomic by default.
 
 **Written stack**
-: A Rigger stack written by hand below `stacks/<name>/`, sent as it is, with the shared modules of `modules/` copied
+: A Rigger stack written by hand below `stacks/<name>/`, sent as it is, with the modules of `modules/` it uses copied
   in.
 
 **Manifest**
