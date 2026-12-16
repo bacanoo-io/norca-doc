@@ -2,7 +2,7 @@
 title: "Glossary and FAQ"
 linkTitle: "Glossary and FAQ"
 weight: 16
-description: "The terms of Rigger (module, stack, release, revision, registry, index, namespace, source, lock file, tree digest, signature, key, trust, bundle, operation, part, hook, drift, owner) and answers to common questions."
+description: "The terms of Rigger (module, stack, release, revision, registry, index, namespace, source, lock file, tree digest, signature, key, trust, bundle, operation, part, plain file, package, hook, drift, owner) and answers to common questions."
 ---
 
 ## Glossary

@@ -1,7 +1,7 @@
 ---
 title: "Rigger Stacks HTTP API"
 linkTitle: "Rigger Stacks"
-description: "The servers plan, apply and destroy stacks of Rigger: an apply or a destroy runs on the leader as an operation, with its full log on the system bus."
+description: "The servers plan, apply and destroy stacks of Rigger, sent as a package with every source or named as a published stack, and answer which stacks changed since their last apply; an apply or a destroy runs on the leader as an operation, with its full log on the system bus."
 ---
 
 The servers run every **stack** of Rigger, the package manager: a published stack (of the global

@@ -2,7 +2,7 @@
 title: "Security of GitOps"
 linkTitle: "Security"
 weight: 11
-description: "What protects a cluster that is changed from Git: signed commits and tags, least-privilege tokens and scoped tokens per stack, webhook secrets, the API token of the daemon, secrets in the configuration and the workbook, and what never appears in a log or a plan."
+description: "What protects a cluster that is changed from Git: signed commits and tags, least-privilege tokens and scoped tokens per stack, the credentials of the sources of a stack, webhook secrets, the API token of the daemon, secrets in the configuration and the workbook, and what never appears in a log or a plan."
 ---
 
 A GitOps controller turns **a push into a change of the cluster**. The question is therefore who can push,

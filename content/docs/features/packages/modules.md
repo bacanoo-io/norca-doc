@@ -2,7 +2,7 @@
 title: "Modules and stacks"
 linkTitle: "Modules and stacks"
 weight: 1
-description: "What a module and a stack of Rigger are made of: the files named after what they hold, variables with validation and rules, values resolved at install time and at run time, secrets, tests, and the stack file with its values and lock."
+description: "What a module and a stack of Rigger are made of: the files named after what they hold, variables with validation and rules, values resolved at install time and at run time, secrets, tests, and the stack file with its values, parts, plain files and lock."
 ---
 
 A **module** is a package: a directory of HCL files with its variables, its jobs and other resources

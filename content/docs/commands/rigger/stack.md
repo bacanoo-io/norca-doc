@@ -1,7 +1,7 @@
 ---
 title: "Command: rigger stack"
 linkTitle: "rigger stack"
-description: "The rigger stack command syncs, vendors, validates, plans, applies, shows, destroys and publishes a stack: the modules of a region with their values."
+description: "The rigger stack command syncs, vendors, validates, renders, plans, applies, shows, destroys and publishes a stack: the modules of a region with their values."
 ---
 
 The `rigger stack` command works on a **stack**: a directory with a `stack.hcl` that names modules

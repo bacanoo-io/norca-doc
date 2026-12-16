@@ -1,7 +1,7 @@
 ---
 title: "Command: rigger install"
 linkTitle: "rigger install"
-description: "The rigger install command installs or upgrades one release of a module: of a directory, or by its source."
+description: "The rigger install command installs or upgrades one release of a module: of a directory, or by its name in a registry of the cluster."
 ---
 
 The `rigger install` command installs one [release](/docs/rigger/releases) of a module, or

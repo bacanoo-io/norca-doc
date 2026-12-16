@@ -2,7 +2,7 @@
 title: "How GitOps works"
 linkTitle: "How it works"
 weight: 1
-description: "A run of a binding step by step: the repository read into memory, the signature checked, the stack planned by the servers, the apply run as an operation and followed; what starts a run, how a run ends, and where the controller keeps its state."
+description: "A run of a binding step by step: the repository read into memory, the signature checked, the stack packed with its sources and sent only when it changed, planned by the servers, the apply run as an operation and followed; what starts a run, how a run ends, and where the controller keeps its state."
 ---
 
 GitOps in Norca has three parts: **the repository**, which holds the desired state; **the controller**

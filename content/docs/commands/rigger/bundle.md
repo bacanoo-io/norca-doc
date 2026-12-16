@@ -1,7 +1,7 @@
 ---
 title: "Command: rigger bundle"
 linkTitle: "rigger bundle"
-description: "The rigger bundle command packs the modules of a stack into one archive and imports it, for an install without a network."
+description: "The rigger bundle command packs the modules of a stack into one archive and imports it into a cluster, for an install without a network."
 ---
 
 The `rigger bundle` command carries the modules of a stack to a machine or a cluster that can't

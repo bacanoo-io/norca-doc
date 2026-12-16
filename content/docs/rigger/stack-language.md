@@ -2,7 +2,7 @@
 title: "Stack language reference"
 linkTitle: "Stack language"
 weight: 5
-description: "Every file, block and attribute of a Rigger stack: the rigger block with registries and trust, module blocks, stack blocks (parts), variables, locals, checks and outputs, secrets.hcl and generated values, values files, the values of each region, metadata.hcl of a published stack, and the lock file rigger.lock.hcl."
+description: "Every file, block and attribute of a Rigger stack: the rigger block with registries and trust, module blocks, part blocks, plain job and resource files, variables, locals, checks and outputs, secrets.hcl and generated values, values files, the values of each region, metadata.hcl of a published stack, and the lock file rigger.lock.hcl."
 ---
 
 A stack is a directory with a `stack.hcl`. Walk-through: [writing a stack](/docs/rigger/writing-a-stack).

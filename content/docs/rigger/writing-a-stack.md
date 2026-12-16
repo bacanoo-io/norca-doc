@@ -2,7 +2,7 @@
 title: "Writing a stack, end to end"
 linkTitle: "Writing a stack"
 weight: 3
-description: "A stack of several modules: registries and trust, module blocks with sources, version constraints and values, references between modules, depends_on and enabled, the values of the stack per environment, secrets and generated values, outputs, the lock file, sync, plan, apply, status, prune and destroy, and stacks published and taken as parts."
+description: "A stack of several modules: registries and trust, module blocks with sources, version constraints and values, plain files, references between modules, depends_on and enabled, the values of the stack per environment, secrets and generated values, outputs, the lock file, sync, plan, apply, status, prune and destroy, and stacks published and taken as parts."
 ---
 
 This page follows the stack `platform` of the Norca repository's examples,

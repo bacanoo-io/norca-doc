@@ -2,7 +2,7 @@
 title: "GitOps glossary and FAQ"
 linkTitle: "Glossary and FAQ"
 weight: 15
-description: "The terms of GitOps in Norca (binding, run, stack binding, workbook binding, platform workbook, generated and written stacks, startup configuration, binding status, Degraded, held, drift, heal, change window, freeze, placement, scoped token) and answers to common questions."
+description: "The terms of GitOps in Norca (binding, run, stack binding, workbook binding, platform workbook, generated and written stacks, layer, startup configuration, binding status, Degraded, held, drift, heal, change window, freeze, placement, scoped token) and answers to common questions."
 ---
 
 ## Glossary

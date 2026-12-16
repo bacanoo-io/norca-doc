@@ -1,7 +1,7 @@
 ---
 title: "Rigger"
 linkTitle: "Rigger"
-description: "Rigger, the package manager of Norca: modules written in typed HCL, stacks of modules with a lock file, registries, signatures and server-side releases. How it works, how to write and publish modules, the language, versions, permissions and troubleshooting."
+description: "Rigger, the package manager of Norca: modules written in typed HCL, stacks of modules with a lock file, registries, signatures and server-side releases. How it works, how to write and publish modules, the language, one fleet over many regions, versions, permissions and troubleshooting."
 weight: 9
 ---
 

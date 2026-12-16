@@ -1,7 +1,7 @@
 ---
 title: "Command: rigger"
 linkTitle: "rigger"
-description: "The rigger command runs Rigger, the package manager of Norca: it installs modules and stacks as releases, and manages registries, keys and bundles."
+description: "norca rigger runs Rigger, the package manager of Norca: it installs modules and stacks as releases on the servers and manages registries and bundles. The rigger program writes, tests, signs and publishes them without a cluster."
 ---
 
 The `rigger` command runs **Rigger**, the package manager of Norca. It installs modules (packages

@@ -4,7 +4,7 @@ aliases:
 title: "Platform workbook"
 linkTitle: "Platform workbook"
 weight: 7
-description: "norca-deployer workbook keeps the objects of a running platform in a workbook, a directory of files: the layout and the kinds of files, the manifest, the startup configuration, values and secrets, how the workbook is built into Rigger stacks and applied, the guards and limits, versions, failures, importing a live platform, and tokens."
+description: "norca-deployer workbook keeps the objects of a running platform in a workbook, a directory of files: the layout and the kinds of files, layers of a fleet and _ignore.hcl, the manifest, the startup configuration, values and secrets, how the workbook is built into Rigger stacks and applied, objects taken over with --adopt, the guards and limits, versions, failures, importing a live platform, and tokens."
 ---
 
 `norca-deployer workbook` manages the objects of a running Norca platform from a **workbook**, a directory usually in a

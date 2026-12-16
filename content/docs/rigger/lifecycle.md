@@ -2,7 +2,7 @@
 title: "Lifecycle: install, upgrade, rollback, uninstall"
 linkTitle: "Lifecycle"
 weight: 8
-description: "The life of a release and a stack: install, upgrade, rollback, uninstall and destroy, prune and adopt, tests, drift detection; and when the rigger program evaluates and when the servers do."
+description: "The life of a release and a stack: install, upgrade, rollback, uninstall and destroy, prune, taking over with --adopt, tests, drift detection; and the rigger program as the authoring tool beside the servers, which evaluate and apply."
 ---
 
 Every install of a module is a **release**, and every change of a release is a new **revision**:
