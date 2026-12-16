@@ -377,7 +377,8 @@ adds more, or lists `norca-system` to manage its description and meta. An existi
 the description and meta of the plan and keeps its other settings; a namespace is never deleted.
 See [Namespaces](/docs/deployer/secrets-and-policies#namespaces). `validate` warns about each namespace of the list but
 `norca-system` and `default`: it belongs in `cluster/namespaces/<name>.namespace.hcl` of a
-[workbook](/docs/gitops/platform-workbook), whose first run takes it over with `--adopt`.
+[workbook](/docs/gitops/platform-workbook), whose first run takes it over with `--adopt` (`apply --adopt` for the
+plan's `workbook` block).
 
 | Key | Default | Description |
 | --- | --- | --- |
@@ -662,4 +663,5 @@ Nodes to take out of the cluster and uninstall; see [Adding and removing nodes](
 | `meta` | Pool meta |
 
 `validate` warns about each pool: it belongs in `cluster/node-pools/<name>.pool.hcl` of a
-[workbook](/docs/gitops/platform-workbook), whose first run takes it over with `--adopt`.
+[workbook](/docs/gitops/platform-workbook), whose first run takes it over with `--adopt` (`apply --adopt` for the
+plan's `workbook` block).

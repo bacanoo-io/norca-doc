@@ -302,6 +302,8 @@ rigger {
 
 With `--workbook-config FILE`, the daemon (and `gitops run`) reaches the API through the `placement` of that
 startup configuration, and the Git servers through its `git.proxy`: HTTP CONNECT, SOCKS5 or an SSH bastion.
+The sources of a stack on the binding's Git host take the same hop; one over ssh there is refused (write it as
+`https://`), and an OCI source there is fetched directly, not through the hop.
 `placement.inbound = "none"` says no webhook can reach the daemon: the bindings poll. See
 [Placement and proxies](/docs/gitops/placement-and-proxies).
 

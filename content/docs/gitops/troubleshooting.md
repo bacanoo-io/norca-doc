@@ -248,13 +248,37 @@ These are `SKIPPED` entries of the log.
 
 **A release another stack owns, or another tool applied**
 : A binding never takes a release over. Run once with `gitops run --adopt`, after checking that the release
-  should belong to this stack.
+  should belong to this stack. The plan marks such a release `(takes over the stack <namespace>/<name>)`,
+  and the run stops before its apply:
+  - `the release <namespace>/<name> is of the stack <namespace>/<stack>: take it over with norca-deployer
+    gitops run --adopt, for this run only`: the line names the flag of the command that ran (`norca-deployer
+    workbook apply --adopt`, `norca-deployer apply --adopt`);
+  - `... a run takes it over only with --adopt (gitops run --adopt, workbook apply --adopt; a binding never
+    does)`: a binding's own run (the daemon, the operator, the GitOps stage of `norca-deployer apply`), which
+    has no flag.
 
-**`<kind> <name> exists and no release owns it; give --adopt to take it over`**
-: The object was made by hand, by `workbook import`, or by the node plan, before the stack declared it. Check
-  that the stack declares it as you want it, then run once with `--adopt` (`gitops run --adopt`,
-  `workbook apply --adopt`). A run of a binding of the node plan adds
-  `run once with --adopt: the plan created these objects before the workbook declared them`.
+**`release <namespace>/<release> takes over <kind> <name>, which exists and no release owns: it is taken over only when asked to (adopt; the flag --adopt)`**
+: The servers refuse the apply of the stack (HTTP 409): the object was made by hand, by `workbook import`, or
+  by the node plan, before the stack declared it. **The plan showed it already**, as `(takes over: no
+  release)` after its change. Check that the stack declares it as you want it, then run once with `--adopt`
+  (`gitops run --adopt`, `workbook apply --adopt`, `norca-deployer apply --adopt`).
+  - The kind is written as in the plan (`acl-policy developer`, `node-pool gpu`). A resource of another
+    release reads `takes over job web of release apps/old`, and is marked `(takes over: apps/old)` in the
+    plan.
+  - **A command that has the flag adds a line that names it**:
+    `take it over with norca-deployer workbook apply --adopt, for this run only`.
+  - When the object is one the node plan declares, the refusal ends with
+    `run once with --adopt: the plan created these objects before the workbook declared them`, or, after the
+    line that names the flag, `the plan created these objects before the workbook declared them, so no
+    release owns them yet`.
+  - The [release API](/docs/api/releases) refuses a write of such an object with
+    `acl policy developer exists and no release owns it; give --adopt to take it over`; a stack's apply never
+    shows that text.
+
+> [!NOTE]
+> **A node pool the servers made for a client needs no `--adopt`.** A client that joins with a `node_pool`
+> that does not exist makes the servers create the pool with its name only. A workbook or a stack that
+> declares it takes it as it is, as long as the pool has no description, meta or scheduler configuration.
 
 **`the servers cannot check stacks; every stack is sent`**
 : The servers have no [check of the stacks](/docs/api/rigger-stacks#check-which-stacks-changed): every stack is
@@ -296,9 +320,10 @@ These are `SKIPPED` entries of the log.
 **`_ignore.hcl: <path> is in no layer`**
 : An entry of `_ignore.hcl` matches no file. Remove it, or fix the path.
 
-**`namespaces: apps is written in the plan; write it as cluster/namespaces/apps.namespace.hcl of the workbook instead`**
+**`namespaces: apps is written in the plan; write it as cluster/namespaces/apps.namespace.hcl of the workbook instead (moving it there needs --adopt once: the first apply of the workbook takes over what the plan made)`**
 : A warning of `norca-deployer validate`: the node plan still declares an object the workbook should keep. Move
-  it into the workbook, then apply once with `--adopt`.
+  it into the workbook, then apply once with `--adopt` (`norca-deployer apply --adopt` when the node plan's
+  `workbook` block applies the workbook, else `workbook apply --adopt`).
 
 **`<path>: namespace "<Name>": lower case letters, digits and -, at most 51, so that its stack workbook-ns-<name> is a stack name`**
 : Rename the namespace directory.

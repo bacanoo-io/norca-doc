@@ -130,8 +130,9 @@ sequenceDiagram
   operation running; `gitops cancel <binding>` or `norca rigger operation cancel <name>` stops it before its
   next release.
 - **A release that another stack owns**, or that another tool applied, **or an object that exists and no
-  release owns**, is not taken over: the run fails and names it, with the servers' reason.
-  `gitops run --adopt` takes it over for one run; a binding never does it by itself.
+  release owns**, is not taken over: the run fails and names it, with the servers' reason. The plan marks
+  each take-over (`(takes over: no release)`). `gitops run --adopt` takes it over for one run, and its
+  refusal names that flag; a binding never does it by itself.
 
 ## A run of a workbook binding
 

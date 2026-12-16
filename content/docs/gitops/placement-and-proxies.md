@@ -126,6 +126,14 @@ region "eu-1" {
   is as the bastion's network sees it.
 - **The Git hosts** of the bindings take `git.proxy`, which is often not the cluster's proxy: a Git host on the
   internet behind the corporate proxy, the cluster through a bastion.
+- **The sources of the stacks on the Git host of a binding** (a `module`, a `part` or a `registry` at the same
+  host name, any port) take `git.proxy` too, as the fetch of the binding does; the binding's CA and
+  `insecure_skip_verify` still cover only its own scheme, host and port. Sources on other hosts connect as
+  before.
+  - The hop takes `https://` and `http://` sources only: **a source over ssh on that host**
+    (`git@git.internal:o/r`) **is refused**, naming the hop. Write it as an `https://` URL of the same
+    repository.
+  - An OCI source on that host (`oci://git.internal/...`) does not take the hop: it is fetched directly.
 - **Not supported:** NTLM and Kerberos proxy authentication, and PAC scripts (Basic only; use an SSH bastion or
   a reverse proxy). A reverse proxy or a load balancer in front of the API is no hop: give its address, and
   `tls_server_name` when it terminates TLS.

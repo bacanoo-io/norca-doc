@@ -165,8 +165,10 @@ description: "The terms of GitOps in Norca (binding, run, stack binding, workboo
 : Yes, but not the same policy: `--deploy-plan` (and the `workbook` stage of `apply`) refuses an object both claim.
   The plan's `security.acl.policies`, `namespaces` and `node_pools` are warned about: write them in the workbook.
 
-**Why is the first workbook apply refused with "exists and no release owns it"?**
-: The object was made outside a release: by hand, by an import, or by the node plan. Apply once with `--adopt`
+**Why is the first workbook apply refused with "which exists and no release owns"?**
+: The object was made outside a release: by hand, by an import, or by the node plan. The plan marks it
+  `(takes over: no release)`. Apply once with `--adopt`: `workbook apply --adopt`, or `norca-deployer apply
+  --adopt` for the `workbook` block of a node plan
   ([objects nobody owns](/docs/gitops/platform-workbook#objects-nobody-owns)).
 
 **Can the watcher run inside the cluster it manages?**

@@ -119,7 +119,8 @@ the size of each namespace, and, with `--deploy-plan`, the objects a node plan c
   over them; the sources of the stacks are fetched as for an apply. Offline, this checks the structure of
   the stacks only: the servers check their jobs at `workbook plan`.
 - `--changed-since REF` also lists the files changed since a Git ref, by the stacks and kinds they change
-  (`modules/<name>/` counts for every written stack that uses it, and a changed file of a lower
+  (`modules/<name>/` counts for every written stack that uses it, the manifest and `_ignore.hcl` for every
+  stack, and a changed file of a lower
   [layer](/docs/gitops/platform-workbook#layers-one-fleet-many-regions) counts as the workbook's): the
   summary of a pull request.
 
@@ -233,7 +234,7 @@ norca-deployer workbook apply -d cluster-config plan.json
 | `--max-plan-age D` | How old a saved plan may be (default `24h`) |
 | `--replan` | With `PLAN_FILE`: show the plan made now against the saved one, apply nothing |
 | `--full` | Send every stack, without asking the servers which changed; sets a drifted object back |
-| `--adopt` | Take over, for this run, the objects nobody owns and the releases of another owner ([objects nobody owns](/docs/gitops/platform-workbook#objects-nobody-owns)) |
+| `--adopt` | Take over, for this run, the objects nobody owns and the releases of another owner ([objects nobody owns](/docs/gitops/platform-workbook#objects-nobody-owns)); the plan marks each take-over `(takes over ...)` |
 
 `workbook apply` plans every stack, checks the guards, shows the plans, asks, and applies the stacks one at a
 time in the order of the workbook. It does not stop for a change window or a `freeze` file, which belong to the
@@ -242,14 +243,19 @@ controller; it warns about a `freeze` file.
 ## Saved plans
 
 `workbook plan --out plan.json` saves the plan: a hash of the built stacks, the versions of the program and of the
-servers, the prune flags, the time, and per stack the changes the servers planned. **No secret value is in
-it.**
+servers, the prune flags, `--full`, the time, per stack the changes the servers planned, and the stacks the
+servers' check had not sent (`not_sent`). **No secret value is in it.**
 
 `workbook apply plan.json` makes the plan again and applies it, without asking, only when it is the same: the
 same workbook, region and changes, the same `major.minor` versions, flags no wider, and not older than
 `--max-plan-age` (24 hours). Otherwise it names the differences as a **stale plan** (exit code 3). The plan of
 each stack's apply is compared with the saved one again. `--replan` only says whether the saved plan still
 holds.
+
+- **A stack the saved plan did not send** was approved as changing nothing: planned now, it may only keep what
+  it has.
+- **`workbook apply plan.json` plans as the plan was made**, with `--full` when it was made with it. A `--full`
+  on its command line that differs is a usage error.
 
 A pull request flow:
 

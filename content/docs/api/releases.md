@@ -287,8 +287,9 @@ and uninstall endpoints:
   that exist and that no release owns. Without it such an object is a `409 Conflict`:
   `acl policy reader exists and no release owns it; give --adopt to take it over`. The objects Norca
   makes itself (the namespaces `default` and `norca-system`, the node pools `all` and `default`, the
-  scheduler and autopilot configuration, the object kinds of the servers) need none, and an object
-  with owner references is never taken (`<kind> <name> belongs to object <owner kind>/<owner name>; a
+  scheduler and autopilot configuration, the object kinds of the servers) need none, nor does a node
+  pool the servers made for a client while it has no description, meta or scheduler configuration; an
+  object with owner references is never taken (`<kind> <name> belongs to object <owner kind>/<owner name>; a
   release cannot take it over`). An object the token may not read is not checked, so that its
   existence is not told. A release that takes objects over records the event `Adopted`. With ACLs
   enabled, the token needs object `write` on `rigger.norca.io/Release` in the namespace of every

@@ -546,21 +546,39 @@ flowchart LR
 ### Objects nobody owns: `--adopt` {#objects-nobody-owns}
 
 **An object that exists and that no release owns is taken over only with `--adopt`.** Made by hand, left by an
-uninstall, or created by `norca-deployer apply` of a node plan, it is in the plan as one the release takes over
-(`"owner": "(no release)"` in the JSON plan). The servers refuse the apply of its stack (HTTP 409, with their
-reason, which the run shows as it is) unless the run gives `--adopt`.
+uninstall, or created by `norca-deployer apply` of a node plan, it is in the plan as one the release takes over.
+The servers refuse the apply of its stack (HTTP 409, with their reason, which the run shows as it is) unless the
+run gives `--adopt`.
 
-- **`workbook apply --adopt`**, or `gitops run --adopt` of a workbook binding. The same flag takes over a release
-  another stack or tool owns.
+- **The plan shows every take-over.** The text plan writes `(takes over: no release)` after the change of such an
+  object, `(takes over: <namespace>/<release>)` after a resource of another release, and
+  `(takes over <owner>)` after the line of a release another stack owns; the JSON plan has
+  `"owner": "(no release)"`.
+
+  ```text
+  ~ release workbook-apps  upgrade (takes over the stack production/other)
+    ~ namespace        apps (takes over: no release)
+    ~ job              api (takes over: web/workbook-web)
+  ```
+
+- **`workbook apply --adopt`**, `gitops run --adopt` of a workbook binding, or **`norca-deployer apply --adopt`**
+  for the `workbook` block of a node plan. The same flag takes over a release another stack or tool owns.
+- **The refusal names the flag of the command that ran**: it ends with a line such as
+  `take it over with norca-deployer apply --adopt, for this run only`.
 - **`--adopt` is of one run**: no binding, `Binding` object or saved plan keeps it, and `workbook apply plan.json`
   takes it from its own command line. A binding never takes an object over by itself.
 - **The objects Norca makes itself need none**: the namespaces `default` and `norca-system`, the node pools `all`
-  and `default`, the scheduler and the autopilot configuration.
+  and `default`, the scheduler and the autopilot configuration. Nor does **a node pool the servers made for a
+  client** (a client that joined with a `node_pool` that did not exist) while it has no description, meta or
+  scheduler configuration.
 - A refused stack is not recorded as applied, so the next run sends it again without `--full`.
 - **A fresh cluster.** The namespaces, node pools and ACL policies that `norca-deployer apply` of the node plan
   created belong to no release. When `cluster/` declares them, the first workbook run needs `--adopt` once. When
-  the refused object is one the node plan declares (a run of a binding of the plan), the refusal ends with the line
-  `run once with --adopt: the plan created these objects before the workbook declared them`.
+  the refused object is one the node plan declares (a run of a binding of the plan, or the `workbook` block of
+  the plan), the refusal ends with the line
+  `run once with --adopt: the plan created these objects before the workbook declared them`, or, after the line
+  that names the flag, `the plan created these objects before the workbook declared them, so no release owns
+  them yet`.
 
 See [taking over](/docs/rigger/lifecycle#taking-over-adopt) for the rule of the servers.
 
@@ -775,6 +793,7 @@ workbook are both supported. The plan's `security.acl.policies`, `namespaces` an
 
 ```plaintext
 namespaces: apps is written in the plan; write it as cluster/namespaces/apps.namespace.hcl of the workbook instead
+(moving it there needs --adopt once: the first apply of the workbook takes over what the plan made)
 ```
 
 - The others are `cluster/acl/policies/<name>.acl.hcl` and `cluster/node-pools/<name>.pool.hcl`;
@@ -782,7 +801,8 @@ namespaces: apps is written in the plan; write it as cluster/namespaces/apps.nam
 - Objects can move from the plan into the workbook one by one; an object both claim is an error of
   `--deploy-plan`.
 - **An object the plan created belongs to no release**, so the first workbook run that declares it needs
-  `--adopt` once ([objects nobody owns](#objects-nobody-owns)).
+  `--adopt` once ([objects nobody owns](#objects-nobody-owns)): `norca-deployer apply --adopt` when the node
+  plan's `workbook` block applies the workbook, else `workbook apply --adopt`.
 
 ## Tokens on the servers
 

@@ -515,7 +515,9 @@ the host of the URL: `github.com` is `github`, a host with `gitlab` or `gitea` i
 - A run that applies needs `--verify-key-file`, or the `verify` block of its binding, unless the servers
   evaluate stacks in a process of their own ([unsigned stacks](#unsigned-stacks)).
 - `--adopt` exists for the first takeover of releases and objects made by hand or by the node plan. A
-  binding never adopts by itself: a push must not take over releases.
+  binding never adopts by itself: a push must not take over releases. A refusal of `gitops run` names the
+  flag (`take it over with norca-deployer gitops run --adopt, for this run only`), and its plan marks each
+  take-over (`(takes over: no release)`).
 - `--mode`, `--prune` and `--full` are the [policy](#policy) of the run.
 
 ## On apply

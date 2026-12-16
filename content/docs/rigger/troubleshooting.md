@@ -202,10 +202,13 @@ for a machine. An apply on the servers keeps its full log with its operation:
 : The leader changed while it ran. Nothing was rolled back, and nothing is lost: apply the stack again;
   the releases already done come back unchanged. The deployer and GitOps retry on their own.
 
-**`acl policy reader exists and no release owns it; give --adopt to take it over`**
+**`release apps/app takes over acl-policy reader, which exists and no release owns: it is taken over only when asked to (adopt; the flag --adopt)`**, **`acl policy reader exists and no release owns it; give --adopt to take it over`**
 : The object was made outside Rigger: by hand, by a CLI apply command, by the deployer's node plan.
-  Check that the stack declares it as you want it, and apply once with `--adopt`
-  ([taking over](/docs/rigger/lifecycle#taking-over-adopt)).
+  The first form is the refusal of a stack's apply and of an install, the second that of a direct
+  write of the [release API](/docs/api/releases). Check that the stack declares it as you want it, and
+  apply once with `--adopt` ([taking over](/docs/rigger/lifecycle#taking-over-adopt)). The deployer's
+  commands add a line that names their own flag (`take it over with norca-deployer workbook apply
+  --adopt, for this run only`).
 
 **`<kind> <name> belongs to object <owner kind>/<owner name>; a release cannot take it over`**
 : A controller owns the object; `--adopt` does not change that. Remove it from the stack, or give it

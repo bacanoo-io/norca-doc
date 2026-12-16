@@ -112,15 +112,22 @@ release apps/app takes over job web of release apps/old: it is taken over only w
 release owns (made by hand, with a CLI apply command such as `norca acl policy apply`, created by the
 deployer's node plan, or left by an uninstall that orphaned it) is no longer taken over without a word.
 The plan shows it as `exists and no release owns it: taken over with --adopt` (the `owner`
-`(no release)` of a change in JSON), and the servers refuse the apply without `--adopt`:
+`(no release)` of a change in JSON), and the servers refuse the apply or the install without `--adopt`:
 
 ```plaintext
-acl policy reader exists and no release owns it; give --adopt to take it over
+release apps/app takes over acl-policy reader, which exists and no release owns: it is taken over only when asked to (adopt; the flag --adopt)
 ```
+
+A direct write of the [release API](/docs/api/releases) is refused with
+`acl policy reader exists and no release owns it; give --adopt to take it over`.
 
 - **Objects Norca makes itself need no `--adopt`**: the namespaces `default` and `norca-system`, the
   node pools `all` and `default`, the scheduler and autopilot configuration, and the object kinds of the
   servers. A release may declare them as they are.
+- **Nor does a node pool the servers made for a client**: a client that joins with a `node_pool` that
+  does not exist makes the servers create the pool with its name only. A release takes it without
+  `--adopt` while it has no description, meta or scheduler configuration; one that has any of them is
+  taken over only with `--adopt`.
 - **An object a controller owns is never taken over**, with or without `--adopt`: a custom object with
   owner references is refused (`<kind> <name> belongs to object <owner kind>/<owner name>; a release
   cannot take it over`), as an object of a tenant is.
@@ -132,9 +139,9 @@ acl policy reader exists and no release owns it; give --adopt to take it over
 - **A resource the token may not read is not checked**, so that its existence is not told: a token that
   may write such an object but not read it takes it over without `--adopt`. Give the token that applies
   read on what it writes.
-- **`--adopt` is for one run.** The workbook and GitOps give it with `workbook apply --adopt` and
-  `gitops run --adopt`; no binding keeps it. A cluster whose objects were made before the workbook
-  declared them needs one run with `--adopt`.
+- **`--adopt` is for one run.** The workbook and GitOps give it with `workbook apply --adopt`,
+  `gitops run --adopt` and `norca-deployer apply --adopt`; no binding keeps it. A cluster whose
+  objects were made before the workbook declared them needs one run with `--adopt`.
 
 The CLI apply commands (`norca acl policy apply`, `norca namespace apply` and the like) stay for ad hoc
 work. An object they make belongs to no release until a release takes it over with `--adopt`.
