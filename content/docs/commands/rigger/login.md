@@ -20,8 +20,8 @@ shown as it is typed.
 
 The credentials are kept in `rigger/credentials.json` of the configuration directory of the user,
 readable by the user only; `RIGGER_CREDENTIALS_FILE` names another file. A login or a logout holds the
-lock file `credentials.json.lock` beside it, so two at once keep both changes. They come before the
-credentials of the environment (`RIGGER_GIT_*`, `RIGGER_OCI_*`; see
+lock file `credentials.json.lock` beside it, so two at once keep both changes. **The credentials of the
+environment come before them** for the host they name (`RIGGER_GIT_*`, `RIGGER_OCI_*`; see
 [`rigger`](/docs/commands/rigger#environment)).
 
 ## Login Options

@@ -288,9 +288,12 @@ These are `SKIPPED` entries of the log.
 : Without `--full`, a stack the servers answer unchanged is not planned, and a drifted release is no change to
   the check. Use `workbook diff`, or plan with `--full`.
 
-**`the index of the global registry is not synced on this server yet; run norca rigger registry sync global, or retry`** (503)
-: A stack uses a module of the global registry, and the servers can't check it yet. Name `global` in
-  `sync_registries`, or sync it once.
+**`the global registry has no good sync yet; run norca rigger registry sync global`** (503)
+: A stack uses a module of the global registry, and the servers have never synced it, so they can't check
+  it. **A retry does not help**: name `global` in `sync_registries`, or sync it once. A server that did not
+  run the sync itself, such as a new leader, fetches the index at the commit of the last sync; when that
+  fails, the 503 says so (`the index of the global registry at its last sync is not on this server, and
+  fetching it failed: ...`).
 
 **`... a release test failed: ...`**, **`...; the releases were rolled back`**
 : A test hook of a release failed after the apply. The run fails and is not retried on the same commit; with

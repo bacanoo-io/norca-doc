@@ -122,7 +122,11 @@ flowchart TB
   `kind` is `registry` only for a version the servers vouch for (in the index
   of the global registry they synced, or their mirror of a registry of the
   cluster), and `signed` counts only keys the servers hold. A module of a
-  directory is `local` and never signed. The revisions keep their sources, so
+  directory is `local` and never signed, and so are **the plain files of a
+  stack** (source `.`) and a local part with plain files: a rule that admits
+  only signed registry sources refuses them. A local part's modules of
+  registries and git, which its own lock file pins, keep their kind and
+  signatures. The revisions keep their sources, so
   the rules hold for a rollback to such a revision too
   ([the sources admission sees](/docs/api/rigger-stacks#the-sources-admission-sees)).
   **A server trusts only its own render**: it sets the mark for a release it

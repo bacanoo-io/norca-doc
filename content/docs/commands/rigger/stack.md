@@ -28,7 +28,7 @@ commands; given one of these four, it prints the `norca rigger` command to run a
 
 | Command | What it does |
 | --- | --- |
-| `stack sync` | Resolves the versions of the modules of the stack, fetches and verifies them, and writes `rigger.lock.hcl`. |
+| `stack sync` | Resolves the versions of the modules of the stack, fetches and verifies them, and writes `rigger.lock.hcl`. A local part has its own lock file: run `stack sync` in the part's directory (`stacks/fleet`); a sync of the stack that takes it does not pin the part's modules. |
 | `stack vendor` | Copies the modules and parts of sources into a synced stack, so that it loads and evaluates without a registry (below). |
 | `stack validate` | Evaluates the stack without a cluster, with each file of `values/` when none is given, in its region (`global` when its `rigger` block names none) and in the region of each file of `regions/`. Each file of `regions/` of the stack and of its parts is first checked alone against their variables. |
 | `stack render` | Packs the synced stack as it is sent to the servers, evaluates the package in the region of `--region` without a cluster, and prints the resources of every release as JSON: of its modules, its plain files and its parts (below). |
@@ -130,10 +130,14 @@ $ rigger stack render --region us -f values/prod.vars.hcl --var replicas=3
 
 - each module of a source is copied into `vendor/modules/<slug>/` of the stack, where `<slug>` is
   `<source>@<version>` with every character outside `[A-Za-z0-9._-]` written as `_`, and a published
-  part into `parts/<part>/`; the modules of a source that a part uses go into `modules/vendor/` of the
-  part. The files keep their paths in the repository they came from;
+  part into `parts/<part>/`; the modules of a source that a part uses, a published part or a local
+  part inside the stack, go into `modules/vendor/` of the part. The files keep their paths in the
+  repository they came from;
 - the `source` of each block is rewritten to its copy, and its `version` is dropped;
-- `rigger.lock.hcl` is removed, as it pins nothing any more.
+- `rigger.lock.hcl` of the stack and of each part is removed, as it pins nothing any more.
+- **A local part outside the stack directory** (`../../fleet`) is refused: the files of the directory
+  could not carry it. Vendoring the part's own directory alone vendors it as a stack, into its
+  `vendor/modules/`, which a part does not read.
 
 The stack then loads and evaluates without a registry. Run `stack sync` first. The command writes a
 line for each source it vendored; a stack whose every module and part is local already does not change

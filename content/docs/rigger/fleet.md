@@ -22,6 +22,7 @@ platform/
 │   │   ├── variables.hcl
 │   │   ├── reader.acl.hcl          # a plain file: the release "fleet"
 │   │   ├── modules/api/            # the fleet's own modules
+│   │   ├── rigger.lock.hcl         # its modules of registries and git: rigger stack sync in stacks/fleet
 │   │   └── regions/eu.vars.hcl     # values of the fleet in eu
 │   └── regions/
 │       ├── eu/
@@ -65,11 +66,24 @@ module "billing" {                     # eu only
   checkout the stack is in, and `norca rigger` sends it to the servers with the stack in the
   [package](/docs/api/rigger-stacks#the-package). A part outside the checkout is "Source outside the
   root".
-- **A local part takes only local modules, from its own `modules/`.** A fleet that needs a module of a
-  registry keeps a copy of it in `stacks/fleet/modules/`. `rigger stack vendor` can't do it here:
-  vendoring `stacks/fleet` alone writes `vendor/modules/`, which a part does not read, and vendoring a
-  region stack refuses a part outside its directory such as `../../fleet`. It vendors a part only when
-  the part lies inside the stack (`./parts/x`).
+- **A local part locks its own modules of registries and git.** The fleet names them in `module`
+  blocks, as any stack does, and **its own `rigger.lock.hcl` pins them**: run `rigger stack sync` in
+  `stacks/fleet` and commit the lock file there. A sync of a region stack does not write them into the
+  region's lock file. A missing or stale entry names the part and the command:
+
+  ```plaintext
+  In the part "fleet": acme/api has no entry in ../../fleet/rigger.lock.hcl, the lock file of the part; run rigger stack sync in the part's directory (../../fleet), or copy a local module into its modules/.
+  ```
+
+- **Its local modules lie in its own `modules/`** ("Module outside the stack" otherwise).
+- **The servers check the fleet's modules as the stack's own**: digest, signatures, the trust of the
+  fleet and the trust of the region stack, and in `release.sources` they keep their kind (`registry`,
+  `git`) and their signatures. A namespace that admits only signed registry modules admits a fleet of
+  them. **The fleet's plain files and local modules are `local` sources**, which such a namespace, and a
+  `trust` that requires a signature, refuse.
+- **`rigger stack vendor` of a region stack refuses a part outside its directory**, such as
+  `../../fleet`. It vendors a part only when the part lies inside the stack (`./parts/x`): the modules of
+  sources of the part go into its `modules/vendor/`, and its lock file is left out.
 - **The releases of the fleet are named `fleet-<release>`** in every region (`fleet-api`), and those of
   its plain files form the release `fleet`. The outputs are `stack.fleet.<output>`.
 - **`enabled` switches the fleet off in a region**: `enabled = var.with_fleet`, with the variable set in

@@ -129,8 +129,8 @@ A stack names the source of each module:
   only the host name and the port of a host alias. An https repository uses the credentials of its
   host, else it is read anonymously.
 - Rigger has no built-in modules: `builtin/<name>` is refused.
-- **A credential goes to its host only, over https**: those of [`rigger login`](/docs/commands/rigger/login),
-  else the ones of the environment below.
+- **A credential goes to its host only, over https**: **those of the environment below come first**,
+  for the host they name, then those of [`rigger login`](/docs/commands/rigger/login).
 
 ## Environment
 

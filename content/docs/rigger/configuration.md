@@ -38,10 +38,14 @@ environment` the environment below.
 | `RIGGER_GLOBAL_REGISTRY` | The global registry: a git address or a directory (default `github.com/bacanoo-io/norca-global-registry`). |
 | `RIGGER_CACHE_DIR` | The cache of fetched repositories, modules and registries (default `rigger` in the user's cache directory). |
 | `RIGGER_CREDENTIALS_FILE` | The file of `rigger login` (default `rigger/credentials.json` in the user's configuration directory). |
-| `RIGGER_GIT_HOST`, `RIGGER_GIT_USERNAME`, `RIGGER_GIT_PASSWORD` | Credentials of the git sources of one host, when `rigger login` has none for it. |
+| `RIGGER_GIT_HOST`, `RIGGER_GIT_USERNAME`, `RIGGER_GIT_PASSWORD` | Credentials of the git sources of one host, before those `rigger login` keeps for it. |
 | `RIGGER_OCI_HOST`, `RIGGER_OCI_USERNAME`, `RIGGER_OCI_PASSWORD` | Credentials of the OCI sources of one host, likewise. |
 | `RIGGER_KEY_PASSWORD` | The password of a private key, for `key generate`, `key sign`, `module publish` and `stack publish`; empty for a key without a password. |
 | `SSH_AUTH_SOCK`, `SSH_KNOWN_HOSTS` | The ssh agent and known hosts for `ssh://` and `user@host:path` repositories (default `~/.ssh/known_hosts`). `~/.ssh/config` gives the host name and the port of a host alias (`Hostname`, `Port`), nothing else. |
+
+**The environment comes first, then `rigger login`.** For the host that `RIGGER_GIT_HOST` or
+`RIGGER_OCI_HOST` names, the credentials of the environment are taken; every other host takes those of
+`rigger login`, else it is read anonymously. The deployer reads them in the same order.
 
 ### Files
 

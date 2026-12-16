@@ -71,7 +71,8 @@ archive (gzip, tar) holds:
   directories whose name starts with a dot are left out;
 - every module and part of a source (a registry, a published stack, git, OCI) as it was fetched,
   unchanged, in `.rigger-sources/modules/<slug>/` or `.rigger-sources/parts/<slug>/`, where `<slug>` is
-  `<source>@<version>` with every character outside `[A-Za-z0-9._-]` written as `_`;
+  `<source>@<version>` with every character outside `[A-Za-z0-9._-]` written as `_`; the modules that
+  the lock file of a local part pins are among them;
 - `rigger.package.json`, the manifest (`"format": "rigger.norca.io/package/v1"`): for each source the
   release or part it makes, its `kind` (`registry`, `published`, `git`, `oci`, `local`), `source`,
   `version`, tree `digest`, `signatures` and `dir`.
@@ -90,12 +91,17 @@ the package is 17.2 MiB compressed, over the limit of 16 MiB; the largest files:
   file and the manifest record. The manifest is matched release by release with the loaded stack.
 - **Signatures are checked** where the `trust` block of the stack, the `trustedKeys` of a registry of
   the cluster, or the namespace of the global registry require them. **Local files can't be signed**: a
-  local module or part under a rule that requires a signature is refused, as an unsigned module is.
+  local module or part, and the plain files of the stack, under a rule that requires a signature are
+  refused, as an unsigned module is. The modules a local part's lock file pins are checked by the trust
+  of the part and by the trust of the stack that takes it.
 - **A version of the global registry** must be listed in the index the servers synced, with its digest,
-  and not be blocked. **Servers without a synced index refuse every global source** with `503`: the
-  index of the global registry is not synced on this server yet; run `norca rigger registry sync
-  global`, or retry. A caller that may not read the registries gets one sentence that names only the
-  source and the version.
+  and not be blocked. **Servers whose global registry has no good sync yet refuse every global
+  source** with `503`: `the global registry has no good sync yet; run norca rigger registry sync
+  global`. A retry does not help; a sync does. A server that did not run the sync itself, such as a new
+  leader, fetches the index at the commit of the last good sync, which every server knows. When that
+  fetch fails, the `503` names the failure (`the index of the global registry at its last sync is not
+  on this server, and fetching it failed: ...`). A caller that may not read the registries gets one
+  sentence that names only the source and the version.
 - **A module of a registry of the cluster** whose files differ from the registry's copy at the commit
   of its tag is refused: `<release>: the files of <source> <version> differ from the registry's copy at
   <commit>`.
@@ -110,8 +116,17 @@ The servers record what they checked of each source, and an
   registry lists, or a version of a registry of the cluster whose tag names the commit the lock file
   records in the servers' mirror, with the same files. Otherwise a source of a registry block, or of an
   unregistered repository, is `git`. A request checks at most 64 such copies; a source past them is
-  `git`, with a warning. The other kinds are `published` (a part of a published stack), `oci` and
+  `git`, with a warning. A server that did not run the sync of the registry fetches the commit of its
+  last sync into its mirror first; when that fetch fails, the sources of the registry are `git`, with
+  the warning `the copy of the registry <name> at its last sync could not be fetched, ...`. The other kinds are `published` (a part of a published stack), `oci` and
   `local`.
+- **The plain files of a stack are a `local` source**: the release `<stack>`, source `.`. A local
+  module and a local part with plain files are `local` too. So a rule that admits only signed registry
+  sources refuses plain files, as it refuses a local module. A published stack fetched by name signs
+  its plain files as it signs the stack.
+- **A local part without plain files is no source of its own**: its `stack.hcl` is a file of the stack.
+  The modules its lock file pins keep their kind (`registry`, `git`), version and signatures, so a fleet
+  of signed registry modules passes such a rule.
 - **`signed` counts only keys the servers hold**: the `trustedKeys` of a registry of the cluster and the
   keys of the namespace of the global registry. A key of the stack's own `trust` block lets a source
   load where a signature is required, but never makes it signed: the client writes that block. A local
@@ -173,7 +188,9 @@ values, the digest of what the servers add to the evaluation (the version of the
 and the settings the evaluation reads), and the releases and secrets the last apply left. The record is
 written in the same Raft apply as the start and the end of each operation of the stack, and deleted by
 a destroy of the stack or the deletion of its namespace. Each write is a
-[`RiggerStack` event](/docs/api/events#norca-extensions).
+[`RiggerStack` event](/docs/api/events#norca-extensions), without the hash of the values and the
+modify indexes of the secrets: **no endpoint returns them**, and the check compares them inside the
+servers.
 
 | Method | Path | Produces |
 | --- | --- | --- |

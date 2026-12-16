@@ -125,11 +125,12 @@ part "data" {
   `depends_on`.
 - **A part may be local**: `source = "./parts/<part>"`, or any directory of the files the stack is
   loaded from (the Git checkout it is in), such as the fleet layer `../../fleet`; a stack directory,
-  without a version. **A local part takes only local modules, from its own `modules/`** ("Remote module
-  in a local part"): copy the module there. [`rigger stack vendor`](/docs/commands/rigger/stack#vendor)
-  of the including stack vendors a part only when the part lies inside the stack (`./parts/x`); a part
-  outside it, such as `../../fleet`, can't be vendored. `rigger stack vendor` writes the published parts
-  of a stack as local parts.
+  without a version. **A local part locks its own modules of registries and git**: its own
+  `rigger.lock.hcl`, written by `rigger stack sync` in the part's directory, pins them, and a sync of the
+  including stack does not repeat them in its lock file. Its local modules lie in its own `modules/`.
+  [`rigger stack vendor`](/docs/commands/rigger/stack#vendor) of the including stack vendors a part only
+  when the part lies inside the stack (`./parts/x`); a part outside it, such as `../../fleet`, can't be
+  vendored. `rigger stack vendor` writes the published parts of a stack as local parts.
 - **`enabled = false` switches the whole part off**: every release of it, the release of its plain files
   too, is left out, and the part is not evaluated, so the stack reads `stack.<part>` as `null`.
   `enabled` may read a variable that the region file of the stack sets, so a part is on in one region and
@@ -205,6 +206,9 @@ fleet/
   release as `module.<name>`.
 - **A plain file can't be switched off on its own.** A module can (`enabled = var.x`), and so can a part
   (`enabled` of its block), which switches its plain files off with it.
+- **The plain files are a `local` source** of their stack (source `.`), as a module of `./modules` is.
+  A `trust` that requires a signature refuses them, and so does an admission rule that admits only
+  signed registry sources ([the sources admission sees](/docs/api/rigger-stacks#the-sources-admission-sees)).
 - A plain file that moves into a module is a delete in one release and a create in another: `--adopt`
   moves it in one run; without it the plan refuses the create while the old release still owns the
   object.
@@ -381,3 +385,8 @@ covers its files. Two entries of one source are an error. A source that several 
 resolved once, by all their constraints (`"~> 1.0"` and `"1.2.0"` take 1.2.0); "Constraints differ"
 when no version meets them all. See [versions and lock files](/docs/rigger/versions#the-lock-file) for what is
 checked against it.
+
+**A local part has a lock file of its own**, next to its `stack.hcl`, for its modules of registries and
+git; the lock file of the stack that takes it has no entry for them. A load names the part when its lock
+file lacks an entry (`In the part "fleet": acme/api has no entry in ../../fleet/rigger.lock.hcl, the lock
+file of the part; ...`).

@@ -495,4 +495,6 @@ keeps its secrets and generated values there (see [parts](/docs/rigger/stack-lan
 no parts of its own. The lock file pins a part with a `stack` entry.
 
 A part may also be a directory of your own repository, which several stacks share: the fleet layer
-that every region takes. See [one fleet, many regions](/docs/rigger/fleet).
+that every region takes. **Such a local part locks its own modules of registries and git**: run
+`rigger stack sync` in its directory, and commit its `rigger.lock.hcl` there. See
+[one fleet, many regions](/docs/rigger/fleet).

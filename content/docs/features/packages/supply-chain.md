@@ -31,6 +31,11 @@ and [publishing and signing](/docs/rigger/publishing).
 - **Trust:** the `trust` block of a stack names the keys the modules of a registry must be signed with;
   a registry of the cluster has `trustedKeys`; an admission policy with `trusted_keys` admits only
   signed releases in protected namespaces.
+- **Local files are never signed**: a local module, a local part with plain files and **the plain files
+  of a stack** are `local` sources. A `trust` that requires a signature refuses them, and so does an
+  admission rule on `release.sources` that admits only signed registry sources
+  ([the sources admission sees](/docs/api/rigger-stacks#the-sources-admission-sees)). A local part
+  locks its own modules of registries and git, which keep their kind and signatures.
 - **Sources and credentials:** the global registry and git repositories are read by the program and
   (when registered) by the servers; `oci://` sources and directories by the program only. An address
   carries no credentials; a credential goes to its host only, over https

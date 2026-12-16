@@ -27,10 +27,15 @@ for a machine. An apply on the servers keeps its full log with its operation:
 : `norca rigger install <git or oci address>`. Use `--registry <name>` with the name of the module in a
   registered repository, or take the module in a stack.
 
-**`the index of the global registry is not synced on this server yet; run norca rigger registry sync global, or retry`** (503)
-: A package uses a module of the global registry, and the server has no synced index to check it
-  against. The servers never admit it unchecked. Sync the registry `global`; a server that just became
-  leader may need a moment to read it.
+**`the global registry has no good sync yet; run norca rigger registry sync global`** (503)
+: A package uses a module of the global registry, and the servers have no good sync of it to check it
+  against. The servers never admit it unchecked, and **a retry does not help**: sync the registry
+  `global`.
+
+**`the index of the global registry at its last sync is not on this server, and fetching it failed: ...`** (503)
+: A server that did not run the last sync itself, such as a new leader, fetches the index at the commit
+  of that sync, with the credentials of the registry. The fetch failed: check that the servers reach
+  the registry, then try again.
 
 **`<release>: the files of <source> <version> differ from the registry's copy at <commit>`**
 : A package holds a version of a registry of the cluster whose files are not those the servers
@@ -332,10 +337,11 @@ for a machine. An apply on the servers keeps its full log with its operation:
 : A `../` source leaves the files the stack is loaded from: the Git checkout it is in, else the stack
   directory. Keep the module inside the repository of the stack.
 
-**"Remote module in a local part"**
-: A local part (`./parts/x`, `../../fleet`) names a module of a registry or a repository. Vendor the
-  part, if it lies inside the stack (`./parts/x`: `rigger stack vendor` of the stack), or copy the
-  module into the part's `modules/`. A part outside the stack, such as `../../fleet`, can't be vendored.
+**`In the part "fleet": acme/api has no entry in ../../fleet/rigger.lock.hcl, the lock file of the part; run rigger stack sync in the part's directory (../../fleet), or copy a local module into its modules/.`**
+: A local part (`./parts/x`, `../../fleet`) names a module of a registry or a repository, and its own
+  lock file does not pin it. **A local part locks its own modules**: run `rigger stack sync` in the
+  part's directory and commit its `rigger.lock.hcl`; a sync of the including stack does not write them.
+  "Lock file out of date" and "Module not loaded" of a part's module name the part the same way.
 
 **"Part of a part"**
 : A part has a `part` block of its own. Parts are one level deep: take that part in the stack itself.

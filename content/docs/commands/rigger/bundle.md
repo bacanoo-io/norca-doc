@@ -7,6 +7,8 @@ description: "The rigger bundle command packs the modules of a stack into one ar
 The `rigger bundle` command carries the modules of a stack to a machine or a cluster that can't
 reach their git repositories. A **bundle** holds the modules of a stack from git sources, as its lock
 file pins them, in one archive. Sync the stack (`rigger stack sync`) before its bundle is made.
+**A bundle also holds the modules of its parts**: those of a published part, and those a local part's
+own lock file pins (sync the part in its directory first).
 
 ## Usage
 

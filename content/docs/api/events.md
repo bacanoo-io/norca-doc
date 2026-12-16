@@ -481,11 +481,16 @@ these topics a `filter_key` containing `*` is a glob pattern, for example
 
 A `RiggerStack` event is in the namespace of its stack and its key is the name of the stack. Its
 payload is the record of the stack (`Record`): whether the last apply succeeded in full, the digest of
-its package, the hash of its values, the digest of what the servers add to the evaluation, and the
-releases and secrets of the stack with their revision and modify index, those of the namespace of the
-stack only. An apply writes the record as it starts and as it ends; a destroy of the stack, or the
-deletion of its namespace, deletes it. The [check of the stacks](/docs/api/rigger-stacks#check-which-stacks-changed)
+its package, the digest of what the servers add to the evaluation, the releases of the stack with
+their revision, and its secrets (namespace, path, and whether the stack generated it), those of the
+namespace of the stack only. An apply writes the record as it starts and as it ends; a destroy of the
+stack, or the deletion of its namespace, deletes it. The [check of the stacks](/docs/api/rigger-stacks#check-which-stacks-changed)
 compares it.
+
+> [!NOTE]
+> **The payload has no hash of the values and no modify index of a secret.** The values may hold
+> resolved secrets, and the index would tell when a secret was written to a token that may not read
+> it. The servers keep both in the record and compare them only inside the check.
 
 ### Additional Event Types
 
