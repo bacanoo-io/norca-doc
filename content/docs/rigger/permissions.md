@@ -30,7 +30,7 @@ revisions are custom objects of the group `rigger.norca.io`, so their rights are
 | `install` of a directory | Release `write` only |
 | `stack plan/status` | Release `read`; for a published stack also Registry `read` and read on the `authSecret` Variable of every private registry it uses. A stack sent as a package needs no right on the registries |
 | `stack apply/destroy` | Release `write`; for a published stack also Registry `read` and read on the `authSecret` Variable of every private registry it uses |
-| [The check of many stacks](/docs/api/rigger-stacks#check-which-stacks-changed) | Release `read` in the namespace of each stack, as its plan; a stack the token may not plan is answered `send` without a reason |
+| [The check of many stacks](/docs/api/rigger-stacks#check-which-stacks-changed) | Release `write` in the namespace of each stack, as its apply; a stack the token may not apply, also with `read`, is answered `send` without a reason |
 | A subscription to the `RiggerStack` [events](/docs/api/events#norca-extensions) | Release `read` in the namespace |
 | [`GET /v1/rigger/info`](/docs/api/rigger-info), how the servers evaluate | object `read` on `rigger.norca.io/Release` in the namespace of the request |
 | `operation cancel` | object `write` on `rigger.norca.io/Release` in the namespace of the stack |

@@ -36,6 +36,9 @@ and [publishing and signing](/docs/rigger/publishing).
   admission rule on `release.sources` that admits only signed registry sources
   ([the sources admission sees](/docs/api/rigger-stacks#the-sources-admission-sees)). A local part
   locks its own modules of registries and git, which keep their kind and signatures.
+- **A registry source counts only at its last sync**: the servers vouch for a version of a git registry
+  of the cluster only when the registry's last sync holds its commit. A tag made after the sync is a
+  `git` source until the next sync, and a registry never synced gives only `git` sources.
 - **Sources and credentials:** the global registry and git repositories are read by the program and
   (when registered) by the servers; `oci://` sources and directories by the program only. An address
   carries no credentials; a credential goes to its host only, over https

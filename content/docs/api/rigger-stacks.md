@@ -93,7 +93,8 @@ the package is 17.2 MiB compressed, over the limit of 16 MiB; the largest files:
   the cluster, or the namespace of the global registry require them. **Local files can't be signed**: a
   local module or part, and the plain files of the stack, under a rule that requires a signature are
   refused, as an unsigned module is. The modules a local part's lock file pins are checked by the trust
-  of the part and by the trust of the stack that takes it.
+  of the part and by the trust of the stack that takes it, whose rule is that of its registry of the
+  same repository (not of the same name), else its default rule.
 - **A version of the global registry** must be listed in the index the servers synced, with its digest,
   and not be blocked. **Servers whose global registry has no good sync yet refuse every global
   source** with `503`: `the global registry has no good sync yet; run norca rigger registry sync
@@ -113,13 +114,17 @@ The servers record what they checked of each source, and an
 `{kind, source, version, signed}`, the source without credentials.
 
 - **`kind` is `registry` only when the servers vouch for it**: a version the synced index of the global
-  registry lists, or a version of a registry of the cluster whose tag names the commit the lock file
-  records in the servers' mirror, with the same files. Otherwise a source of a registry block, or of an
-  unregistered repository, is `git`. A request checks at most 64 such copies; a source past them is
-  `git`, with a warning. A server that did not run the sync of the registry fetches the commit of its
-  last sync into its mirror first; when that fetch fails, the sources of the registry are `git`, with
-  the warning `the copy of the registry <name> at its last sync could not be fetched, ...`. The other kinds are `published` (a part of a published stack), `oci` and
-  `local`.
+  registry lists, or a version of a registry of the cluster that its **copy** holds, with the same
+  files. Otherwise a source of a registry block, or of an unregistered repository, is `git`. The other
+  kinds are `published` (a part of a published stack), `oci` and `local`.
+- **The copy of a git registry is the registry at its last sync.** A version counts as the registry's
+  only when its tag names the commit the lock file records, and that commit is the commit of the
+  registry's last good sync or one before it. So **a tag made after the last sync is `git` until the next
+  sync**, on every server alike, and **a git registry that was never synced gives `git` sources only**.
+  - A server that did not run the sync fetches the commit of the last sync into its mirror first; when
+    that fetch fails, the sources of the registry are `git`, with the warning `the copy of the registry
+    <name> at its last sync could not be fetched, ...`.
+  - A request checks at most 64 such copies; a source past them is `git`, with a warning.
 - **The plain files of a stack are a `local` source**: the release `<stack>`, source `.`. A local
   module and a local part with plain files are `local` too. So a rule that admits only signed registry
   sources refuses plain files, as it refuses a local module. A published stack fetched by name signs
@@ -198,7 +203,7 @@ servers.
 
 | Blocking Queries | ACL Required |
 | --- | --- |
-| `NO` | object `read` on `rigger.norca.io/Release` in the namespace of each stack, the right of a plan |
+| `NO` | object `write` on `rigger.norca.io/Release` in the namespace of a stack for its answer, the right of an apply; any other token gets `send` without a reason |
 
 ```json
 {
@@ -223,8 +228,12 @@ servers.
 | `send` | `servers` | The servers evaluate otherwise since: another version of Rigger, or another setting the evaluation reads. |
 | `send` | `failed` | The last apply did not succeed in full, or still runs. A release to remove that an apply without `Prune` kept counts as failed, until an apply with `Prune` removes it. |
 | `send` | `missing` | Something the last apply put in place is not as it left it: a release is gone, is another's, or has another revision (a rollback, a write by another); a secret of the stack is gone or was written since; the secret of its generated values is gone. |
-| `send` | (none) | The token may not plan the stack: the answer tells nothing of it, and the upload that follows fails with the usual permission error. |
+| `send` | (none) | The token may not apply releases in the namespace of the stack: the answer tells nothing of it. |
 
+- **Only a token that may apply gets the real answer**: object `write` on `rigger.norca.io/Release` in
+  the namespace of the stack, the right of a stack apply. **A token that may only read gets `send`
+  without a reason for every stack**, so a check can't test a guess of the values of a stack. A run
+  with such a token (a plan token) sends and plans every stack, as with `--full`.
 - **Drift is no change to a check**: it works from the stored revisions, not from uploads. A release
   whose resources drifted is seen by its status and its plan.
 - **A release or a secret the token may not read counts as unchanged**, so that the answer tells

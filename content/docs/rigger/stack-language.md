@@ -128,6 +128,9 @@ part "data" {
   without a version. **A local part locks its own modules of registries and git**: its own
   `rigger.lock.hcl`, written by `rigger stack sync` in the part's directory, pins them, and a sync of the
   including stack does not repeat them in its lock file. Its local modules lie in its own `modules/`.
+  They must meet the trust of the part and the trust of the including stack; the including stack's
+  rule is chosen **by repository**: that of its registry of the same repository, whatever either
+  calls it, else its default rule.
   [`rigger stack vendor`](/docs/commands/rigger/stack#vendor) of the including stack vendors a part only
   when the part lies inside the stack (`./parts/x`); a part outside it, such as `../../fleet`, can't be
   vendored. `rigger stack vendor` writes the published parts of a stack as local parts.

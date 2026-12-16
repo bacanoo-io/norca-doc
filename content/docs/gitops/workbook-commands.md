@@ -198,6 +198,8 @@ nothing to change, 2 changes pending, 3 blocked.
   is in sync. A stack sent for a reason shows it (`sent: its values changed since its last apply`). See
   [how the workbook is applied](/docs/gitops/platform-workbook#how-the-workbook-is-applied).
 - **`--full`** plans every stack without asking the servers.
+- **A token that may only read** (the plan token of a region) gets no answer from the check: every stack
+  is sent and planned, as with `--full`. The check answers only a token that may apply.
 
 > [!NOTE]
 > Without `--full`, `workbook plan` does not report drift. Use `workbook diff`, or `--full`.

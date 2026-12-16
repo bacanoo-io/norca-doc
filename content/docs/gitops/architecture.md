@@ -72,7 +72,8 @@ sequenceDiagram
 3. **Pack and check.** The deployer packs the stack with every source it uses, as `norca rigger stack apply`
    packs it, and [asks the servers](/docs/api/rigger-stacks#check-which-stacks-changed)
    (`POST /v1/rigger/stack/check`) whether it changed since their last apply. A stack that did not is
-   not sent: it is **in sync**, shown as `unchanged (not sent)`.
+   not sent: it is **in sync**, shown as `unchanged (not sent)`. **Only a token that may apply gets these
+   answers**: with a token that may only read (a plan token), every stack is sent and planned.
 4. **Plan.** The package goes to the servers with `PUT /v1/rigger/stack/plan`. The servers evaluate the
    stack, check every source it records against the registries they have synced, and answer what an
    apply would do to each release.

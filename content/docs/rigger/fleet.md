@@ -78,7 +78,9 @@ module "billing" {                     # eu only
 - **Its local modules lie in its own `modules/`** ("Module outside the stack" otherwise).
 - **The servers check the fleet's modules as the stack's own**: digest, signatures, the trust of the
   fleet and the trust of the region stack, and in `release.sources` they keep their kind (`registry`,
-  `git`) and their signatures. A namespace that admits only signed registry modules admits a fleet of
+  `git`) and their signatures. **The region stack's trust takes a module of the fleet by its
+  repository**, not by the name the fleet gives its registry: the rule of the region stack's registry of
+  the same repository applies, whatever either calls it, else the region stack's default rule. A namespace that admits only signed registry modules admits a fleet of
   them. **The fleet's plain files and local modules are `local` sources**, which such a namespace, and a
   `trust` that requires a signature, refuse.
 - **`rigger stack vendor` of a region stack refuses a part outside its directory**, such as

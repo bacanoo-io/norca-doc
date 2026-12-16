@@ -120,8 +120,10 @@ flowchart TB
   direct write of the [release API](/docs/api/releases). `release.sources`
   lists the sources of the release, each `{kind, source, version, signed}`:
   `kind` is `registry` only for a version the servers vouch for (in the index
-  of the global registry they synced, or their mirror of a registry of the
-  cluster), and `signed` counts only keys the servers hold. A module of a
+  of the global registry they synced, or their copy of a registry of the
+  cluster at its last sync: a tag made after the sync counts from the next
+  one, and a registry never synced gives `git`), and `signed` counts only
+  keys the servers hold. A module of a
   directory is `local` and never signed, and so are **the plain files of a
   stack** (source `.`) and a local part with plain files: a rule that admits
   only signed registry sources refuses them. A local part's modules of

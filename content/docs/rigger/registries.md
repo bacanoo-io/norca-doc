@@ -183,7 +183,8 @@ norca rigger install web --registry acme --name shop
   commit. **Searches and installs read the registry at its last good sync**; a newer version is not
   offered until the next one, and a registry never synced offers nothing. The servers also check the
   sources of a package against their sync: a version of the global registry only against the index they
-  synced, a version of a registry of the cluster against their mirror of it
+  synced, a version of a registry of the cluster against its copy at the last sync: a tag made after
+  the sync is not the registry's until the next one, and a registry never synced vouches for nothing
   ([the sources admission sees](/docs/api/rigger-stacks#the-sources-admission-sees)):
 
   ```plaintext
