@@ -331,7 +331,8 @@ for a machine. An apply on the servers keeps its full log with its operation:
 
 **"Remote module in a local part"**
 : A local part (`./parts/x`, `../../fleet`) names a module of a registry or a repository. Vendor the
-  part (`rigger stack vendor` in its directory), or copy the module into its `modules/`.
+  part, if it lies inside the stack (`./parts/x`: `rigger stack vendor` of the stack), or copy the
+  module into the part's `modules/`. A part outside the stack, such as `../../fleet`, can't be vendored.
 
 **"Part of a part"**
 : A part has a `part` block of its own. Parts are one level deep: take that part in the stack itself.

@@ -124,10 +124,11 @@ flowchart TB
   cluster), and `signed` counts only keys the servers hold. A module of a
   directory is `local` and never signed. The revisions keep their sources, so
   the rules hold for a rollback to such a revision too
-  ([the sources admission sees](/docs/api/rigger-stacks#the-sources-admission-sees)). When a server passes the request on to another
-  server, the mark holds only when the servers verify each other's names
-  (`verify_server_hostname` with TLS for RPC): a server takes the word of a
-  server of the regions it is joined with for the rendering, and of nobody else.
+  ([the sources admission sees](/docs/api/rigger-stacks#the-sources-admission-sees)).
+  **A server trusts only its own render**: it sets the mark for a release it
+  evaluated itself, on a call that is never passed on, and drops the mark any
+  caller of the release API sends. So `serverRendered` is true for every
+  apply of a Rigger endpoint, and for nothing else.
 - **Denials.** A rejection publishes a `JobAdmissionDenied` (or
   `VariableAdmissionDenied`) event on the `AdmissionPolicy` topic of the
   [event stream](/docs/features/event-stream): namespace, job, operation, the

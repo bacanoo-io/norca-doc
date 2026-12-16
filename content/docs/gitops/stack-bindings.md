@@ -568,7 +568,8 @@ rigger stack vendor stacks/platform
 ```
 
 The modules go into `vendor/modules/` of the stack, the published parts into `parts/`, and the lock file is
-removed ([vendor](/docs/commands/rigger/stack#vendor)).
+removed ([vendor](/docs/commands/rigger/stack#vendor)). A region stack with a fleet part outside it
+(`../../fleet`) can't be vendored: keep the modules in `modules/` of the fleet and of the region stack.
 
 ### Push the stack
 

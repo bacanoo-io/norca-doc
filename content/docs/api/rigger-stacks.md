@@ -52,7 +52,7 @@ registries**: the servers fetch nothing for it. For a published stack the token 
 | `PUT`, `POST` | `/v1/rigger/stack/status` | the releases the stack owns, their current revision and their drift |
 | `PUT`, `POST` | `/v1/rigger/stack/apply` | the operation of the apply, started |
 | `PUT`, `POST` | `/v1/rigger/stack/destroy` | the operation of the uninstall of the releases of the stack, started |
-| `POST` | `/v1/rigger/stack/check` | which of many stacks changed since their last apply; see [check which stacks changed](#check-which-stacks-changed) |
+| `PUT`, `POST` | `/v1/rigger/stack/check` | which of many stacks changed since their last apply; see [check which stacks changed](#check-which-stacks-changed) |
 
 ```shell-session
 $ curl -X PUT -H "X-Nomad-Token: $TOKEN" "https://localhost:4646/v1/rigger/stack/apply?namespace=shop" \
@@ -177,7 +177,7 @@ a destroy of the stack or the deletion of its namespace. Each write is a
 
 | Method | Path | Produces |
 | --- | --- | --- |
-| `POST` | `/v1/rigger/stack/check` | `application/json` |
+| `PUT`, `POST` | `/v1/rigger/stack/check` | `application/json` |
 
 | Blocking Queries | ACL Required |
 | --- | --- |

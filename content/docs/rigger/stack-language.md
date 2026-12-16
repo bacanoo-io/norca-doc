@@ -125,10 +125,11 @@ part "data" {
   `depends_on`.
 - **A part may be local**: `source = "./parts/<part>"`, or any directory of the files the stack is
   loaded from (the Git checkout it is in), such as the fleet layer `../../fleet`; a stack directory,
-  without a version. **A local part takes only local modules, of its own `modules/`** ("Remote module in
-  a local part"): vendor it ([`rigger stack vendor`](/docs/commands/rigger/stack#vendor) in its
-  directory), or copy the module into it. `rigger stack vendor` writes the published parts of a stack
-  as local parts.
+  without a version. **A local part takes only local modules, from its own `modules/`** ("Remote module
+  in a local part"): copy the module there. [`rigger stack vendor`](/docs/commands/rigger/stack#vendor)
+  of the including stack vendors a part only when the part lies inside the stack (`./parts/x`); a part
+  outside it, such as `../../fleet`, can't be vendored. `rigger stack vendor` writes the published parts
+  of a stack as local parts.
 - **`enabled = false` switches the whole part off**: every release of it, the release of its plain files
   too, is left out, and the part is not evaluated, so the stack reads `stack.<part>` as `null`.
   `enabled` may read a variable that the region file of the stack sets, so a part is on in one region and

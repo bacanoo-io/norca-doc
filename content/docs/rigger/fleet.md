@@ -65,8 +65,11 @@ module "billing" {                     # eu only
   checkout the stack is in, and `norca rigger` sends it to the servers with the stack in the
   [package](/docs/api/rigger-stacks#the-package). A part outside the checkout is "Source outside the
   root".
-- **A local part takes only local modules**, of its own `modules/`. A fleet that uses a module of a
-  registry vendors it (`rigger stack vendor` in `stacks/fleet`), or keeps it in `modules/`.
+- **A local part takes only local modules, from its own `modules/`.** A fleet that needs a module of a
+  registry keeps a copy of it in `stacks/fleet/modules/`. `rigger stack vendor` can't do it here:
+  vendoring `stacks/fleet` alone writes `vendor/modules/`, which a part does not read, and vendoring a
+  region stack refuses a part outside its directory such as `../../fleet`. It vendors a part only when
+  the part lies inside the stack (`./parts/x`).
 - **The releases of the fleet are named `fleet-<release>`** in every region (`fleet-api`), and those of
   its plain files form the release `fleet`. The outputs are `stack.fleet.<output>`.
 - **`enabled` switches the fleet off in a region**: `enabled = var.with_fleet`, with the variable set in
