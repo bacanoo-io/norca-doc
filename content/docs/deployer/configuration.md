@@ -178,7 +178,7 @@ See [Networking and tuning](/docs/deployer/networking-and-tuning#firewall) for t
 | `acl.enabled` | `false` | Enable ACLs |
 | `acl.auto_bootstrap` | `false` | Bootstrap once and store the token |
 | `acl.management_token_output` | `.norca-deployer/management-token-<region>` | Token file (the region is `metadata.region`) |
-| `acl.policies[]` | | `name`, `description`, `rules` (the policy; a block in HCL) or `rules_file`, `job` (`namespace`, `job_id`, `group`, `task`); see [ACL policies](/docs/deployer/secrets-and-policies#acl-policies) |
+| `acl.policies[]` | | `name`, `description`, `rules` (the policy; a block in HCL) or `rules_file`, `job` (`namespace`, `job_id`, `group`, `task`); see [ACL policies](/docs/deployer/secrets-and-policies#acl-policies). `validate` warns about each one: it belongs in `cluster/acl/policies/<name>.acl.hcl` of a [workbook](/docs/gitops/platform-workbook) |
 | `auto_generate_certificates` | | Reserved; certificates are always generated when TLS is on |
 
 See [Security](/docs/deployer/security).
@@ -375,7 +375,9 @@ Namespaces `apply` creates after the cluster is up, before the secrets and the R
 `norca-system` of the operator modules is always created (description `Norca operators`); this list
 adds more, or lists `norca-system` to manage its description and meta. An existing namespace gets
 the description and meta of the plan and keeps its other settings; a namespace is never deleted.
-See [Namespaces](/docs/deployer/secrets-and-policies#namespaces).
+See [Namespaces](/docs/deployer/secrets-and-policies#namespaces). `validate` warns about each namespace of the list but
+`norca-system` and `default`: it belongs in `cluster/namespaces/<name>.namespace.hcl` of a
+[workbook](/docs/gitops/platform-workbook), whose first run takes it over with `--adopt`.
 
 | Key | Default | Description |
 | --- | --- | --- |
@@ -387,19 +389,16 @@ See [Namespaces](/docs/deployer/secrets-and-policies#namespaces).
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `stack_dir` | | Directory of the stack (`stack.hcl`, `rigger.lock.hcl`), relative to the plan |
+| `stack_dir` | | Directory of the stack (`stack.hcl`, `rigger.lock.hcl`), relative to the plan. Its modules may sit beside it (`../modules`), inside the Git checkout of the plan, else the directory of the plan |
 | `stack` | | The `stack.hcl` written in the plan (a `stack { ... }` block in HCL); excludes `stack_dir` |
-| `values` | | Values files (`-f`), relative to the plan; only with `stack_dir` |
-| `vars` | | Variables (`-var name=value`); only with `stack_dir` |
+| `values` | | Values files, relative to the plan, in their order; only with `stack_dir` |
+| `vars` | | Variables, each a text read as a `--var` of `norca rigger` (`name: value`); they win over the values files; only with `stack_dir` |
 | `prune` | `false` | Destroy the releases removed from the stack |
 | `pass_nodes` | `false` | Give the stack the nodes of the inventory as the variable `deployer_nodes` (a map by hostname: `address`, `host`, `role`, `node_pool`, ...); only with `stack_dir`, whose `variables.hcl` declares it. See [The nodes of the inventory](/docs/deployer/rigger#the-nodes-of-the-inventory) |
-| `run_on` | `server` | Where the program runs: `server`, `norca rigger` on the first server, on a copy of the stack; `local`, the `rigger` program on the operator machine |
-| `mode` | `embedded` | Who applies the stack: `embedded`, the servers, to which the program sends it (`-server`); `standalone`, the program |
-| `binary` | `rigger` | The rigger program of `run_on: local`: a bare name is looked up on the `PATH`, a path (with a `/`) is relative to the plan file; refused with `run_on: server` |
-| `sync_registries` | | Rigger registries of the cluster that the servers sync before the stack is applied (`global` is the global registry); only with `mode: embedded` |
+| `sync_registries` | | Rigger registries of the cluster that the servers sync before the stack is sent (`global` is the global registry). Still needed for a stack with modules of a registry, though the package holds them: the servers take a source as a module of a registry only against the synced index of the global registry or the mirror tag of a registry, and refuse the stack with HTTP 503 while the index of the global registry is not synced |
 | `gitops` | | GitOps bindings: stacks of repositories, see [gitops](#gitops). The section may hold them alone, without `stack` or `stack_dir` |
 
-**The stack is applied in the region its own `rigger` block names**, and in the region of the plan when it names none. `stack_dir` is a directory of its own, not the one of the plan. See [Rigger stacks](/docs/deployer/rigger).
+**The stack is applied in the region its own `rigger` block names**, and in the region of the plan when it names none. `stack_dir` is a directory of its own, not the one of the plan. The deployer packs the stack and the servers evaluate it; `run_on`, `mode` and `binary` are no longer keys of the section, and a plan that has one is refused. See [Rigger stacks](/docs/deployer/rigger).
 
 ## gitops
 
@@ -423,7 +422,7 @@ Under `rigger.gitops` or the top-level `gitops`. A binding is an entry of `bindi
 | `bindings[].version` | newest | Version constraint of the published stack |
 | `bindings[].registry` | `global` | Registry of the published stack |
 | `bindings[].values_files` | | Values files (`*.vars.hcl`) of the fetched subpath, merged in their order; `${region}` is the region of the run, a trailing `?` makes a file optional (see [values files](/docs/gitops/stack-bindings)); not of a workbook binding |
-| `bindings[].sync_registries` | | Registries the servers sync before the plan, in this order; a failed sync stops the run |
+| `bindings[].sync_registries` | | Registries the servers sync before the plan, in this order; a failed sync stops the run. Needed for a stack with modules of a registry, as for `rigger.sync_registries` |
 | `bindings[].forgejo`, `gitea`, `github`, `gitlab` | | The repository, exactly one: `url`, `branch` or `ref`, `subpath` (the directory with the `stack.hcl`), `auth_secret`, `ssh_private_key`, `known_hosts`, `ca_cert_pem`, `insecure_skip_verify`; `api_url` (`github`, `gitlab`), `project_path` (`gitlab`) |
 | `bindings[].provider` | the name of the repository block | The forge API of the binding (archive, status, webhook signature): `forgejo`, `gitea`, `github` or `gitlab`. Any provider goes with any repository block, which only gives the URL, the credentials and the other repository settings |
 | `bindings[].verify.public_keys` | | Armored PGP public keys: the stack needs a commit or tag signed with one of them |
@@ -434,6 +433,7 @@ Under `rigger.gitops` or the top-level `gitops`. A binding is an entry of `bindi
 | `bindings[].webhook.filter_tags` | | Patterns of the tags that run the binding; without it no tag does |
 | `bindings[].policy.mode` | `apply` | `apply`: the servers apply the stack; `plan-only`: they plan it, and the plan is logged. `apply`, and a `plan-only` binding that a webhook or the poll runs, need `verify` unless the servers evaluate stacks in a process of their own, which the run asks them ([unsigned stacks](/docs/gitops/stack-bindings#unsigned-stacks)); `validate` warns of it |
 | `bindings[].policy.prune` | `false` | Uninstall the releases the stack owns and no longer has |
+| `bindings[].policy.full` | `false` | Send every stack of a run, without asking the servers which of them changed since their last apply ([only the stacks that changed](/docs/gitops/stack-bindings)) |
 | `bindings[].policy.poll_interval` | `60s` | How often the head of the branch or tag is looked at; at least `10s`, `off` never |
 | `bindings[].policy.max_failures` | `3` | Failed runs of a commit in a row before the binding is `Degraded`; `0` never |
 | `bindings[].policy.drift` | `report` | `heal`: a binding that applies sets a drifted release back to its deployed revision (a stack binding); a release whose volume or auth-method secrets drifted is left drifted and reported ([GitOps](/docs/gitops/status-and-lifecycle)) |
@@ -462,8 +462,9 @@ section and the GitOps bindings, through the first server with the management to
 | `prune` | `false` | Allow deletes |
 | `prune_jobs`, `prune_data` | `false` | Also allow the deletes of jobs (purged) and of Variables, CSI volumes and Consul KV keys, with `prune` |
 
-An ACL policy of `security.acl.policies`, a secret or Variable of `secrets.bootstrap`, or the stack of the `rigger`
-section that the workbook has too stops the stage before anything is sent: two tools never own one object.
+An ACL policy of `security.acl.policies`, a secret or Variable of `secrets.bootstrap`, a namespace of `namespaces`
+(or `norca-system`), a node pool of `node_pools`, or the stack of the `rigger` section that the workbook has too stops
+the stage before anything is sent: two tools never own one object.
 
 ## node_scaling
 
@@ -659,3 +660,6 @@ Nodes to take out of the cluster and uninstall; see [Adding and removing nodes](
 | `name` | Pool name (not `all` or `default`: Norca does not let its own pools change) |
 | `description` | Description |
 | `meta` | Pool meta |
+
+`validate` warns about each pool: it belongs in `cluster/node-pools/<name>.pool.hcl` of a
+[workbook](/docs/gitops/platform-workbook), whose first run takes it over with `--adopt`.
