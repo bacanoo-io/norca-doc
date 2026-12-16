@@ -102,7 +102,7 @@ that need it.
 | A stack binding that applies | object `write` on `rigger.norca.io/Release` and `read` on `rigger.norca.io/Operation` in its namespace, plus the rights of the resources its releases hold |
 | A binding that only plans, a pull request plan | object `read` on `rigger.norca.io/Release`, and read on what the plan compares (`read-job`, Variables `read`, `read-secret`) |
 | The daemon's status | `read` and `write` on the Variables `gitops/*` of the bindings' namespaces (`default` for workbook bindings) |
-| `workbook-cluster` | a management token: it writes namespaces and ACL policies |
+| `workbook-shared` | a management token: it writes namespaces and ACL policies |
 | The version preflight of a workbook | `agent:read`, `node:read` |
 | Modules of a registry | object `read` on `rigger.norca.io/Registry`; to sync, the right to sync it |
 
@@ -115,12 +115,12 @@ could not compare is shown with `not checked: the token may not read <kind>`, wh
 **Scoped tokens per stack.** In the [startup configuration](/docs/gitops/platform-workbook#the-startup-configuration)
 of a workbook, a `scoped_token` block names the stacks it is used for, and one with `for = ["plan"]` is used for
 the plans and statuses. A team's namespace is then applied with a token that can write only there, and only
-`workbook-cluster` needs the management token:
+`workbook-shared` needs the management token:
 
 ```hcl
 region "global" {
   address   = "https://10.0.0.11:4646"
-  token_env = "NORCA_TOKEN"            # the management token, for workbook-cluster
+  token_env = "NORCA_TOKEN"            # the management token, for workbook-shared
 
   scoped_token "apps" {
     token_env = "NORCA_TOKEN_APPS"     # release write in the namespace apps
@@ -138,7 +138,7 @@ region "global" {
 - **A token that is named and gives nothing** (an empty variable, a file that can't be read) **blocks the
   stack**: a stack is never applied with another token.
 - A heal uses the daemon's token, not the scoped tokens.
-- **Once `workbook-cluster` owns the token policies** (after an import), change them in the workbook: the next
+- **Once `workbook-shared` owns the token policies** (after an import), change them in the workbook: the next
   apply writes a policy back to its file, a change made by hand included.
 - A watcher that runs as a Norca job uses its **workload identity**: the ACL policy is bound to the job with
   `job_acl`, and no long-lived token exists. See the [example policy](/docs/gitops/examples#the-watcher-as-a-norca-job).
@@ -258,7 +258,7 @@ namespace**, below `gitops/<name>/` or `gitops/shared/`, and reads them at every
       stacks in a process of their own, and lets everyone who can push apply.
 - [ ] The first daemon or watcher runs `plan-only` with a read token.
 - [ ] Each binding has its own token; workbook namespaces have scoped tokens; the management token is only for
-      `workbook-cluster`.
+      `workbook-shared`.
 - [ ] Webhook secrets, Git tokens and notification URLs are `!enc:` or `!file:`.
 - [ ] The API has a token, and TLS when reached over a network.
 - [ ] The startup configuration is outside the workbook, mode `0600`, and `values.env` names only what the workbook needs.

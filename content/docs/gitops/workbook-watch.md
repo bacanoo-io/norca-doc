@@ -113,12 +113,12 @@ flowchart TD
 
 ```text
   Status:  OutOfSync
-    Stack:    workbook-cluster held: its plan changes the kind acl-policy, which policy.auto_apply does not name
-    Stack:    workbook-ns-apps held: the stack workbook-cluster before it is held
+    Stack:    workbook-shared held: its plan changes the kind acl-policy, which policy.auto_apply does not name
+    Stack:    workbook-ns-apps held: the stack workbook-shared before it is held
 ```
 
 A safe start is `auto_apply` with the kinds a team changes daily (`job`, `data`, `external-service`,
-`custom-object`), leaving `workbook-cluster` (namespaces, quotas, ACL policies) to a person's `workbook apply`.
+`custom-object`), leaving `workbook-shared` (namespaces, quotas, ACL policies) to a person's `workbook apply`.
 
 ## workbook watch
 

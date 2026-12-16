@@ -309,12 +309,13 @@ These are `SKIPPED` entries of the log.
 ## Platform workbook
 
 **`<path>: the extension names no kind (.norca.hcl, .namespace.hcl, ...)`**, **`<path>: a <kind> does not belong in <dir>/`**
-: The extension decides the kind; `cluster/` takes namespaces, quotas, node pools, the ACL kinds (policies, roles, auth
+: The extension decides the kind; `shared/` takes namespaces, quotas, node pools, the ACL kinds (policies, roles, auth
   methods, binding rules), admin network policies, admission policies, object kinds and the scheduler and autopilot
   configuration, `namespaces/<ns>/` the rest (jobs, Variables, CSI volumes, ...). The error lists every extension the workbook takes. See [the layout](/docs/gitops/platform-workbook#the-layout).
 
-**`global/ is now cluster/: rename the directory`**
-: The cluster-wide objects are in `cluster/`. Rename the directory (`git mv global cluster`).
+**`the directory global/ is now shared/`**, **`the directory cluster/ is now shared/`**
+: The objects outside the namespaces are in `shared/`, which was `global/` and then `cluster/`. Rename the directory
+  (`git mv global shared`, `git mv cluster shared`).
 
 **`layers: ../../fleet is outside the repository`**, **`layers: ../../fleet is a symbolic link (the workbook has none)`**
 : A layer stays in the Git checkout (or the fetched repository of a binding), and no link leads to it. See
@@ -323,7 +324,7 @@ These are `SKIPPED` entries of the log.
 **`_ignore.hcl: <path> is in no layer`**
 : An entry of `_ignore.hcl` matches no file. Remove it, or fix the path.
 
-**`namespaces: apps is written in the plan; write it as cluster/namespaces/apps.namespace.hcl of the workbook instead (moving it there needs --adopt once: the first apply of the workbook takes over what the plan made)`**
+**`namespaces: apps is written in the plan; write it as shared/namespaces/apps.namespace.hcl of the workbook instead (moving it there needs --adopt once: the first apply of the workbook takes over what the plan made)`**
 : A warning of `norca-deployer validate`: the node plan still declares an object the workbook should keep. Move
   it into the workbook, then apply once with `--adopt` (`norca-deployer apply --adopt` when the node plan's
   `workbook` block applies the workbook, else `workbook apply --adopt`).
@@ -403,7 +404,7 @@ These are `SKIPPED` entries of the log.
 
 **A change in the plan has `not checked: the token may not read <kind>` under it**
 : No finding: the token of the run could not compare that object, so the plan shows it as an update. Plan with a
-  token that may read it (the management token for `workbook-cluster`) to see whether anything differs.
+  token that may read it (the management token for `workbook-shared`) to see whether anything differs.
 
 **`an encrypted token is not read by a workbook binding: use token_env or token_file`**
 : A workbook binding of the daemon or the watcher reads tokens from variables or files only.

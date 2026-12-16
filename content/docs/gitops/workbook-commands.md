@@ -126,7 +126,7 @@ the size of each namespace, and, with `--deploy-plan`, the objects a node plan c
 
 ```text
 $ norca-deployer workbook validate -d cluster-config
-Workbook example is valid: 3 stacks (workbook-cluster, workbook-ns-apps, web-settings)
+Workbook example is valid: 3 stacks (workbook-shared, workbook-ns-apps, web-settings)
 ```
 
 ## build and graph
@@ -140,9 +140,9 @@ norca-deployer workbook graph -d cluster-config --format mermaid
 
 ```text
 /tmp/stacks/
-├── workbook-cluster/
+├── workbook-shared/
 │   ├── stack.hcl
-│   └── modules/workbook-cluster/        # metadata.hcl and the files of cluster/
+│   └── modules/workbook-shared/         # metadata.hcl and the files of shared/
 ├── workbook-ns-apps/
 │   ├── stack.hcl                   # rigger { name = "workbook-ns-apps", namespace = "apps" }, module "workbook-apps" (atomic)
 │   ├── secrets.hcl                 # secret "api/db": resolved values as sensitive variables
@@ -158,8 +158,8 @@ A secret's resolved value is never written there: `secrets.hcl` reads it from a 
 For the example workbook:
 
 ```text
-1. workbook-cluster
-   - workbook-cluster
+1. workbook-shared
+   - workbook-shared
 2. workbook-ns-apps
    - workbook-apps
 3. web-settings
@@ -168,8 +168,8 @@ For the example workbook:
 
 ```mermaid
 flowchart LR
-  subgraph workbook_cluster__["1. workbook-cluster"]
-    workbook_cluster__workbook_global["workbook-cluster"]
+  subgraph workbook_shared__["1. workbook-shared"]
+    workbook_shared__workbook_shared["workbook-shared"]
   end
   subgraph workbook_ns_apps__["2. workbook-ns-apps"]
     workbook_ns_apps__workbook_apps["workbook-apps"]
@@ -177,7 +177,7 @@ flowchart LR
   subgraph web_settings__["3. web-settings"]
     web_settings__settings["settings"]
   end
-  workbook_cluster__ -.-> workbook_ns_apps__
+  workbook_shared__ -.-> workbook_ns_apps__
   workbook_ns_apps__ -.-> web_settings__
 ```
 
@@ -208,7 +208,7 @@ A plan compares only what its token may read. **A change the token could not com
 with the reason under it, and kept in the JSON plan:
 
 ```text
-  ~ release workbook-cluster  upgrade
+  ~ release workbook-shared  upgrade
     ~ acl-policy       shop-dev
         not checked: the token may not read acl-policy
 ```
@@ -220,7 +220,7 @@ either makes the change or is refused for it ([tokens](/docs/gitops/platform-wor
 
 ```shell
 norca-deployer workbook apply -d cluster-config
-norca-deployer workbook apply -d cluster-config --stack workbook-cluster
+norca-deployer workbook apply -d cluster-config --stack workbook-shared
 norca-deployer workbook apply -d cluster-config --prune --prune-jobs --yes
 norca-deployer workbook apply -d cluster-config plan.json
 ```

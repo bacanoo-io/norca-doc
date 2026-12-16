@@ -44,8 +44,8 @@ description: "The terms of GitOps in Norca (binding, run, stack binding, workboo
   the built-in Consul KV) and written stacks, applied as Rigger stacks. See [platform workbook](/docs/gitops/platform-workbook).
 
 **Generated stack**
-: A stack the deployer builds from a part of the workbook: `workbook-cluster` from `cluster/`, `workbook-ns-<ns>` from
-  `namespaces/<ns>/`. Each has one release (`workbook-cluster`, `workbook-<ns>`) and is applied atomic by default.
+: A stack the deployer builds from a part of the workbook: `workbook-shared` from `shared/`, `workbook-ns-<ns>` from
+  `namespaces/<ns>/`. Each has one release (`workbook-shared`, `workbook-<ns>`) and is applied atomic by default.
 
 **Written stack**
 : A Rigger stack written by hand below `stacks/<name>/`, sent as it is, with the shared modules of `modules/` copied

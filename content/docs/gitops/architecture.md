@@ -149,7 +149,7 @@ sequenceDiagram
     participant S as Norca servers
     D->>G: fetch the workbook into memory
     D->>D: verify the commit, read workbook.hcl and the freeze file
-    D->>D: build the stacks workbook-cluster, workbook-ns-ns and the written stacks
+    D->>D: build the stacks workbook-shared, workbook-ns-ns and the written stacks
     D->>D: check the whole workbook: paths, kinds, values, limits
     D->>S: version preflight: agent and servers against requires
     loop every stack, in order

@@ -172,7 +172,7 @@ A region leaves out what it does not want of the fleet in `_ignore.hcl` at the r
 
 ```hcl {filename="workbook/regions/eu/_ignore.hcl"}
 paths = [
-  "cluster/quotas/apps.quota.hcl",   # one file
+  "shared/quotas/apps.quota.hcl",    # one file
   "namespaces/legacy/",              # a directory and everything below it
 ]
 ```
