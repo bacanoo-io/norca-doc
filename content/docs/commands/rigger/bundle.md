@@ -13,25 +13,30 @@ file pins them, in one archive. Sync the stack (`rigger stack sync`) before its 
 ```plaintext
 norca rigger bundle create [stack] -o file.riggerbundle
 norca rigger bundle inspect <file>
-norca rigger bundle import <file> [--server]
+norca rigger bundle import <file>
+rigger cache import <file>
 ```
 
 | Command | What it does |
 | --- | --- |
 | `bundle create` | Writes the bundle of a stack. A stack with a module of an OCI registry (`oci://`) is refused, naming its releases: a bundle does not carry them. |
 | `bundle inspect` | Shows the stack a bundle was made of and the modules it holds, with their versions and digests. It reads only the manifest of the bundle. |
-| `bundle import` | Puts a bundle into the cache of the machine, for an install without a network. With `--server`, puts it into the cluster, for its servers; see [bundles for a cluster without a network](/docs/api/rigger-stacks#bundles-for-a-cluster-without-a-network). |
+| `bundle import` | **`norca rigger` only.** Sends the bundle to the servers of the cluster, which check each module against the digest its manifest names and keep it for the whole cluster: they fetch from it what they fetch themselves (a published stack, an install by name). See [bundles for a cluster without a network](/docs/api/rigger-stacks#bundles-for-a-cluster-without-a-network). |
+| `cache import` | Puts the modules of the bundle into the cache of this machine, all or none. A stack that uses them then syncs, validates and renders without a network, and `norca rigger` packs it from the cache. |
+
+A stack in a directory needs no bundle on the servers: `norca rigger` packs its sources on the machine
+it runs on, and the servers fetch nothing for it. On a machine without a network, import the bundle
+into its cache with `rigger cache import` first.
 
 ## Bundle Options
 
 - `-o`, `--output`: `create`: the bundle to write (`platform.riggerbundle`).
-
-- `--server`: `import`: send the bundle to the servers of the cluster. Defaults to `RIGGER_SERVER`.
 
 ## Examples
 
 ```shell
 $ norca rigger bundle create ./shop -o shop.riggerbundle
 $ norca rigger bundle inspect shop.riggerbundle
-$ norca rigger bundle import shop.riggerbundle --server
+$ norca rigger bundle import shop.riggerbundle      # into the cluster
+$ rigger cache import shop.riggerbundle             # into the cache of this machine
 ```

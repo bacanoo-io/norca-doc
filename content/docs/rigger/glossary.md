@@ -30,8 +30,19 @@ description: "The terms of Rigger (module, stack, release, revision, registry, i
   its source or taken as a part.
 
 **Part**
-: A published stack taken into another stack with a `stack` block. Its releases are named
-  `<part>-<release>`; its outputs are `stack.<part>.<output>`.
+: A stack taken into another stack with a `part` block: a published stack, or a stack directory of the
+  same repository (a fleet layer). Its releases are named `<part>-<release>`; its outputs are
+  `stack.<part>.<output>`. See [one fleet, many regions](/docs/rigger/fleet).
+
+**Plain file**
+: A job or resource file at the top of a stack directory, without a module. The plain files of a stack
+  form one release named after the stack (of a part: `<part>`). See
+  [plain files](/docs/rigger/stack-language#plain-files).
+
+**Package**
+: What `norca rigger` sends the servers for a stack in a directory: the stack, its lock file and every
+  source it uses, with a manifest of their digests and signatures. See
+  [the package](/docs/api/rigger-stacks#the-package).
 
 **Release**
 : One install of a module: an object of the kind `rigger.norca.io/Release` in a namespace, applied by the
@@ -61,7 +72,7 @@ description: "The terms of Rigger (module, stack, release, revision, registry, i
 
 **Operation**
 : An apply or a destroy of a stack that the servers run on the leader (`rigger.norca.io/Operation`), with
-  its log on the system bus. Cancelled between two releases.
+  its log on the system bus. Cancelled between two releases; `Interrupted` when the leader changes.
 
 **Source**
 : Where a module or stack comes from, as written in a stack: `<namespace>/<name>`, `<registry>/<name>`, a
@@ -132,14 +143,18 @@ description: "The terms of Rigger (module, stack, release, revision, registry, i
   attribute when the task starts, in a task template each time the template renders.
 
 **Server-rendered**
-: A release whose module the servers fetched and evaluated themselves (`--server`, the install API, the
-  catalog). Admission sees it as `release.pack.serverRendered`.
+: A release whose module the servers evaluated: every release of a Rigger endpoint (a stack, an
+  install, the catalog). Admission sees it as `release.pack.serverRendered`, and the sources they
+  checked as `release.sources`. Only a direct write of the release API is not.
 
 ## FAQ
 
 **Is `rigger` the same as `norca rigger`?**
-: Yes, the same commands. The standalone program also has `generate examples`, `operator init` and
-  `completion`. Under `norca`, `rigger version` says `(built into Norca <version>)`.
+: No. The `rigger` program is the authoring tool: validate, test, render, format, vendor, sign, publish,
+  the generators (`generate examples`, `operator init`) and `completion`. `norca rigger` has the same
+  authoring commands but the generators, and every command that talks to a cluster. A cluster command
+  given to `rigger` prints the `norca rigger` command to run. Under `norca`, `rigger version` says
+  `(built into Norca <version>)`.
 
 **Does Rigger write jobs and policies behind the API?**
 : No. Every resource goes through the release API with the caller's token: ACLs, quotas and admission
@@ -147,25 +162,26 @@ description: "The terms of Rigger (module, stack, release, revision, registry, i
 
 **Where do modules come from when I write `norca/nats`?**
 : From the global registry, which points to the tag and commit of `modules/nats` in
-  `bacanoo-io/norca-registry`. The program fetches it there; the servers after `rigger registry sync
-  global`.
+  `bacanoo-io/norca-registry`. The client fetches it there and packs it; the servers check it against
+  their index of the registry, synced with `norca rigger registry sync global`.
 
 **Why does the web UI not offer the newest version?**
 : The servers read a registry at its last sync. Sync it (**Sync** on the Registries tab, or
-  `rigger registry sync <name>`).
+  `norca rigger registry sync <name>`).
 
 **Should I commit `rigger.lock.hcl`?**
 : Yes. It is what makes every machine and the servers install the same thing.
 
 **How do I upgrade a module of a stack?**
-: Within the constraint: `rigger stack sync --upgrade`, then `rigger stack apply`. To a new major
+: Within the constraint: `rigger stack sync --upgrade`, then `norca rigger stack apply`. To a new major
   version: change the constraint, sync, apply. See [upgrading](/docs/rigger/versions#upgrading).
 
 **Does `~> 0.2` stay on 0.2.x?**
 : No: two parts mean "up to the next major", so `~> 0.2` takes `0.9.0` too. Write `~> 0.2.0` for 0.2.x.
 
 **Can I install a module without a stack?**
-: Yes: `rigger install <dir or source> --name <release>`. Upgrade it with the same command and name.
+: Yes: `norca rigger install <dir or namespace/name> --name <release>`. Upgrade it with the same command
+  and name.
 
 **What happens to the releases when I remove a module block from a stack?**
 : Nothing, unless you apply with `--prune`, which uninstalls the releases the stack owns and no longer has.
@@ -177,7 +193,8 @@ description: "The terms of Rigger (module, stack, release, revision, registry, i
 
 **Can the servers install from my private git host?**
 : Yes: register it as a registry of the cluster with an `authSecret` that names a Variable with the
-  credentials, and sync it.
+  credentials, and sync it. A stack in a directory needs no registry: `norca rigger` fetches the modules
+  with the credentials of its own machine and sends them.
 
 **Can I use Rigger without Internet access?**
 : Yes: bundles, a mirror of the global registry, or a checkout of a registry. See

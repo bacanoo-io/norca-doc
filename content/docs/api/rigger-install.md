@@ -25,8 +25,7 @@ or its time fails the install with `the evaluation process ended: ...`, not the 
 | --- | --- |
 | `NO` | object `write` on `rigger.norca.io/Release` in the namespace; for a module of a registry also object `read` on `rigger.norca.io/Registry`, and read on the Variable of its `authSecret` |
 
-The install runs on the leader and **waits until the release is ready**, as an install of the `rigger`
-program does. With the query parameter `plan=true` it returns what an apply would do and applies
+The install runs on the leader and **waits until the release is ready**. With the query parameter `plan=true` it returns what an apply would do and applies
 nothing. An install of a module whose `requires { module }` no release installed in the namespace
 meets is refused.
 
@@ -36,7 +35,7 @@ meets is refused.
 | `Registry`, `Module`, `Version` | A module of a synced registry: `<namespace>/<name>` in the global registry, `<name>` in a registry repository; `Version` is a version constraint (`~> 1.2`), the newest when empty. |
 | `Files` | A local module sent as files instead (base64 in JSON): the archive that `rigger` makes of a module directory (`Module.Archive` of the Go library). No registry then. |
 | `Values`, `ValuesJSON` | The values of the variables: a values file (HCL), or the same as one JSON object, a member per variable, as a form sends them (`"ValuesJSON": {"count": 2}`). Both give the same values, so the same release. One of them at most. |
-| `Adopt` | Take over a release that another manager applied or a stack owns. Without it such an install is refused (409); a plan warns of it. |
+| `Adopt` | Take over a release that another manager applied or a stack owns, and the objects that exist and no release owns. Without it such an install is refused (409); a plan warns of it. |
 | `Timeout` | How long to wait for the release to be ready (nanoseconds in JSON); 0 leaves it to the servers. The whole install is bounded by 10 minutes. |
 
 **A module of a registry** is taken from the **last good sync** of the registry: the newest version
@@ -49,15 +48,18 @@ and a registry never synced offers nothing (409). The servers fetch the version 
   `trustedKeys` on the registry, a signature by one of them is required.** Without keys an unsigned
   version installs, and the answer warns that it is unsigned.
 
-Its release is admitted as **rendered by the servers** (`serverRendered` in the admission input).
+Its release is admitted as **rendered by the servers** (`release.pack.serverRendered` in the admission
+input), with its source in `release.sources`: of the kind `registry` when the servers vouch for its
+content, as for [a stack](/docs/api/rigger-stacks#the-sources-admission-sees).
 
 **A `Module` without a `Registry` is refused** (400). The servers have no built-in modules: a `Module`
 `builtin/<name>` is refused (400) with or without a `Registry`, and the error names where the module
 is (`redis` is `norca/redis` of the global registry).
 
-**A local module** installs with nothing more than a release write: the `rigger` program can apply the
-same module with the same token in its standalone mode. Its release records the source `local`, and it
-is admitted as a client's (not rendered by the servers).
+**A local module** installs with nothing more than a release write. It is evaluated by the servers too,
+so admitted as rendered by the servers, with one source of the kind `local` in `release.sources`, which
+is never signed. **A module signed with `rigger key sign` is refused where a signature is required**:
+local files cannot be signed, and a signed install comes from a synced registry.
 
 ```shell-session
 $ curl -X PUT -H "X-Nomad-Token: $TOKEN" "https://localhost:4646/v1/rigger/install?plan=true" \
@@ -89,7 +91,8 @@ $ curl -X PUT -H "X-Nomad-Token: $TOKEN" "https://localhost:4646/v1/rigger/insta
     -d '{"Release": "cache", "Registry": "global", "Module": "norca/redis", "Version": ">= 0.4"}'
 ```
 
-The [`rigger install`](/docs/commands/rigger/install) command sends these requests with `-server`.
+The [`norca rigger install`](/docs/commands/rigger/install) command sends these requests. A refusal
+with diagnostics is answered as for a stack ([refusals and diagnostics](/docs/api/rigger-stacks#refusals-and-diagnostics)).
 
 ## Read a version of a module
 

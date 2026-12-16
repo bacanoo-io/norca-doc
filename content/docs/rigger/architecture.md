@@ -35,26 +35,30 @@ for every form):
 ## Who fetches, verifies and evaluates
 
 **Rigger evaluates a module into a list of resources** (jobs, policies, Variables, ...) with the
-metadata of the module (name, version, source, commit, digest, signatures, requirements). That
-happens in one of two places:
+metadata of the module (name, version, source, commit, digest, signatures, requirements). **Only the
+servers evaluate for a cluster**; the client resolves and packs:
 
-| | The `rigger` program, `norca rigger` | Rigger on the servers |
+| | The client: `norca rigger`, the deployer, the GitOps operator | Rigger on the servers |
 | --- | --- | --- |
-| When | By default | `--server` (or `RIGGER_SERVER=1`), the [install API](/docs/api/rigger-install), the [stacks API](/docs/api/rigger-stacks), the catalog of the web UI, the deployer's `mode: embedded` |
-| Reads | Every kind of source, on the machine it runs on | Only registered sources: the [registries of the cluster](/docs/api/rigger-registries) at their last sync (`global` among them), imported bundles, and the files the program sends |
+| Does | resolves a stack in a directory and fetches every source it uses, verifies digests, signatures and the lock file, and packs it | evaluates the package and checks every source it records; fetches a published stack or a module by name itself |
+| Reads | Every kind of source, on the machine it runs on | For a package nothing: its sources are in it. By name: the [registries of the cluster](/docs/api/rigger-registries) at their last sync (`global` among them) and imported bundles |
 | Credentials | Its own user's: [`rigger login`](/docs/commands/rigger/login), `RIGGER_GIT_*`, `RIGGER_OCI_*`, the ssh agent | The Variable that the `authSecret` of a registry names, used only for a caller who may read it |
 | Cache | `RIGGER_CACHE_DIR`, else `rigger` in the user's cache directory | `<data_dir>/server/rigger/cache` of each server, bounded by the [`rigger` block](/docs/configuration/rigger) |
-| Evaluates in | The process of the program | A [process of its own](#the-process-of-the-evaluations) per operation, bounded in memory and time |
-| A stack apply | Release after release, the program waits for each | An [operation](/docs/api/rigger-stacks#operations) on the leader, with its log on the system bus |
-| The release is admitted as | rendered by a client | rendered by the servers (`serverRendered`), unless only a bundle vouches for its content |
+| Evaluates in | nothing for a cluster; `rigger stack render` evaluates the same package offline | A [process of its own](#the-process-of-the-evaluations) per operation, bounded in memory and time |
+| A stack apply | follows the operation | An [operation](/docs/api/rigger-stacks#operations) on the leader, with its log on the system bus |
 
-**Either way the resources go through the [release API](/docs/api/releases) with the caller's
-token.** Admission, quotas and ACLs hold for every resource, and the servers record the release.
-Rigger never writes a job or a policy behind the release API's back.
+**The resources go through the [release API](/docs/api/releases) with the caller's token.** Admission,
+quotas and ACLs hold for every resource, and the servers record the release. Rigger never writes a job
+or a policy behind the release API's back. Every release the servers evaluate is admitted as
+`serverRendered`, with the sources they checked in `release.sources`
+([the sources admission sees](/docs/api/rigger-stacks#the-sources-admission-sees)).
 
-`norca rigger` and the `rigger` program are one command tree: `norca rigger stack apply` and
-`rigger stack apply` do the same. The program also has `rigger generate examples`,
-`rigger operator init` and `rigger completion`, which `norca rigger` does not have.
+**Two tools, one purpose each.** The `rigger` program is the authoring tool: it validates, tests,
+renders, formats, vendors, signs and publishes, has the generators (`rigger generate examples`,
+`rigger operator init`) and `rigger completion`, and changes no cluster. `norca rigger` is the
+operations client: it has the same authoring commands but the generators, and it alone runs the
+commands that read or change a cluster. See [the authoring tool and the
+servers](/docs/rigger/lifecycle#the-authoring-tool-and-the-servers).
 
 ### The process of the evaluations
 
@@ -93,9 +97,11 @@ flowchart LR
 - **A module** is installed as **one release**: `norca rigger install <dir|source> --name <release>`,
   or one `module` block of a stack. Installing it again with other values or another version is an
   upgrade of the same release.
-- **A stack** installs **one release per `module` block**, in the order of their references, and
-  **owns** them: it upgrades them on the next apply, removes those it no longer has with
-  `--prune`, and uninstalls them all with `stack destroy`.
+- **A stack** installs **one release per `module` block**, one for its plain job and resource files,
+  and those of its parts, in the order of their references, and **owns** them: it upgrades them on the
+  next apply, removes those it no longer has with `--prune`, and uninstalls them all with
+  `stack destroy`. See [one fleet, many regions](/docs/rigger/fleet) for a stack per region with a
+  shared part.
 - **A release** is an object of the kind `rigger.norca.io/Release` in the namespace of the install,
   with an immutable revision per install, upgrade or rollback
   (`rigger.norca.io/ReleaseRevision`, named `<release>.<n>`). See
@@ -141,17 +147,16 @@ to, and one created only is left to the application after it exists. **A CSI vol
 never created: the storage exists already, and its plugin runs before, from another release. See
 [resource files](/docs/rigger/module-language#resource-files).
 
-## Two paths through the same stack
+## One path through a stack
 
 ```shell
-# The program evaluates; the servers apply what it sends.
-norca rigger stack apply ./platform -f values/prod.vars.hcl
+# Offline: what the region eu would get, from the same package the servers evaluate.
+rigger stack render ./platform --region eu -f values/prod.vars.hcl
 
-# The program sends the stack; the leader fetches, evaluates and applies it as an operation.
-norca rigger stack apply ./platform -f values/prod.vars.hcl --server
+# The client packs the stack; the leader evaluates and applies it as an operation.
+norca rigger stack apply ./platform -f values/prod.vars.hcl
 ```
 
-Both read the same lock file and give the same releases. The second needs every source of the
-stack registered in the cluster and synced (or a bundle), and follows the log of the operation;
-Ctrl-C cancels it before its next release. See [lifecycle](/docs/rigger/lifecycle) for when to
-choose which.
+The CLI, the web UI, GitOps and the deployer's workbook take the same path: the same package gives the
+same plan wherever it was started. The apply follows the log of the operation; Ctrl-C cancels it
+before its next release. See [lifecycle](/docs/rigger/lifecycle).

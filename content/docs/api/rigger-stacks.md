@@ -4,9 +4,10 @@ linkTitle: "Rigger Stacks"
 description: "The servers plan, apply and destroy stacks of Rigger: an apply or a destroy runs on the leader as an operation, with its full log on the system bus."
 ---
 
-The servers can run a **stack** of Rigger, the package manager, themselves: a published stack (of the
-global registry or a git repository) or a local stack sent as files. A plan and the status of a stack
-answer at once; **an apply and a destroy run on the leader as an operation**, an object of the kind
+The servers run every **stack** of Rigger, the package manager: a published stack (of the global
+registry or a git repository), which they fetch themselves, or a stack sent as a
+[package](#the-package), with every source it uses. A plan and the status of a stack answer at once;
+**an apply and a destroy run on the leader as an operation**, an object of the kind
 `rigger.norca.io/Operation` in the namespace of the stack, and answer with it at once. The Go client is
 `client.Rigger()` in `github.com/bacanoo-io/norca/norca/api`.
 
@@ -28,19 +29,18 @@ server; [`GET /v1/rigger/info`](/docs/api/rigger-info) reports the limits.
 | Field | Meaning |
 | --- | --- |
 | `Source`, `Version` | A published stack: `<namespace>/<name>` of the global registry, or a git address; `Version` is a version constraint. A stack of the global registry needs a [sync](/docs/api/rigger-registries#sync-a-registry) of the registry `global`. |
-| `Files` | A local stack sent as files instead (base64 in JSON): the archive the `rigger` program makes of a stack directory (`Stack.Archive` of the Go library). |
+| `Files` | A stack sent as a [package](#the-package) instead (base64 in JSON): the archive `norca rigger` makes of a stack directory and every source it uses (`Engine.Package` of the Go library). An upload that is not a package is refused: `the stack is not a package: send it with norca rigger`. |
 | `Values`, `ValuesJSON` | The values of the variables: a values file (HCL), or the same as one JSON object, a member per variable, as a form sends them (`"ValuesJSON": {"count": 2}`). Both give the same values, so the same release. One of them at most. |
 | `Prune` | An apply uninstalls the releases the stack no longer has: those it owns whose block is gone. A release that is written with `enabled = false` is still of the stack: if it was installed before, it **stays installed** and is not pruned. The plan shows it once, as `disabled` with the revision that stays, and warns when the stack has another version of its module than the one installed. |
-| `Adopt` | An apply takes over the releases that its plan shows as taken over: those another manager applied or another stack owns, and the resources another release owns (the `owner` of a change). A release that became another's after the plan is refused (409), not taken over. |
-| `Origin` | Where a stack sent as files came from; only with `Files`. See [the origin](#the-origin-of-a-stack-sent-as-files). |
+| `Adopt` | An apply takes over what its plan shows as taken over: the releases another manager applied or another stack owns, the resources another release owns (the `owner` of a change), and the objects that exist and no release owns (the `owner` `(no release)`). A release that became another's after the plan is refused (409), not taken over. |
+| `Origin` | Where a stack sent as a package came from; only with `Files`. See [the origin](#the-origin-of-a-stack-sent-as-a-package). |
 
 The token needs object `read` on `rigger.norca.io/Release` in the namespace for `plan` and `status`, and
 object `write` for `apply` and `destroy`. A plan writes nothing and reads with the caller's token what it
 compares (`read-job` for jobs, `read` on the paths of Variables, `read-secret` for the stack's secrets and
 its generated values at `rigger/stacks/<stack>/generated`, and in the namespace of a part that names its
-own); see the
-[plan of a release](/docs/api/releases#plan-release). For a published stack, and
-for a stack sent as files that takes anything from a registry or a bundle, it also needs:
+own); see the [plan of a release](/docs/api/releases#plan-release). **A package needs no right on the
+registries**: the servers fetch nothing for it. For a published stack the token also needs:
 
 - object `read` on `rigger.norca.io/Registry`;
 - **read on the Variable of `authSecret`** of each private registry the stack uses, also when the
@@ -48,15 +48,182 @@ for a stack sent as files that takes anything from a registry or a bundle, it al
 
 | Method | Path | Answers |
 | --- | --- | --- |
-| `PUT`, `POST` | `/v1/rigger/stack/plan` | the plan: its `region`, the `region_file` it took ([the values of a region](#the-values-of-a-region)), the action of each release (`install`, `upgrade`, `unchanged`, `remove`) with its `drift`, `warnings`, `takes_over` and `changes` (each with its `namespace`, its `owner` when another release owns it, the `error` of a change the servers would refuse, and `not_checked` of one not checked for a right of the token), the values an apply generates, the secrets with their `namespace` |
+| `PUT`, `POST` | `/v1/rigger/stack/plan` | the plan: its `region`, the `region_file` it took ([the values of a region](#the-values-of-a-region)), the action of each release (`install`, `upgrade`, `unchanged`, `remove`) with its `drift`, `warnings`, `takes_over` and `changes` (each with its `namespace`, its `owner` when another release owns it or `(no release)` when the object exists and no release owns it, the `error` of a change the servers would refuse, and `not_checked` of one not checked for a right of the token), the values an apply generates, the secrets with their `namespace` |
 | `PUT`, `POST` | `/v1/rigger/stack/status` | the releases the stack owns, their current revision and their drift |
 | `PUT`, `POST` | `/v1/rigger/stack/apply` | the operation of the apply, started |
 | `PUT`, `POST` | `/v1/rigger/stack/destroy` | the operation of the uninstall of the releases of the stack, started |
+| `POST` | `/v1/rigger/stack/check` | which of many stacks changed since their last apply; see [check which stacks changed](#check-which-stacks-changed) |
 
 ```shell-session
 $ curl -X PUT -H "X-Nomad-Token: $TOKEN" "https://localhost:4646/v1/rigger/stack/apply?namespace=shop" \
     -d '{"Source": "acme/shop", "Version": "~> 1.2", "Values": "replicas = 3\n"}'
 ```
+
+## The package
+
+**A stack in a directory travels to the servers as one package.** The client (`norca rigger`, the
+deployer, the GitOps operator) resolves the stack and every source it uses on its own machine, with its
+own credentials, and packs the result. The servers evaluate exactly that package, in their region. The
+archive (gzip, tar) holds:
+
+- the files of the stack directory, its lock file included, and those of its local modules and parts,
+  which may lie outside the stack directory (a region stack's `../../fleet` part); files and
+  directories whose name starts with a dot are left out;
+- every module and part of a source (a registry, a published stack, git, OCI) as it was fetched,
+  unchanged, in `.rigger-sources/modules/<slug>/` or `.rigger-sources/parts/<slug>/`, where `<slug>` is
+  `<source>@<version>` with every character outside `[A-Za-z0-9._-]` written as `_`;
+- `rigger.package.json`, the manifest (`"format": "rigger.norca.io/package/v1"`): for each source the
+  release or part it makes, its `kind` (`registry`, `published`, `git`, `oci`, `local`), `source`,
+  `version`, tree `digest`, `signatures` and `dir`.
+
+The same stack gives the same bytes, so the same package digest. **A package is at most 16 MiB
+compressed, 64 MiB of files, and 4096 files.** One past a limit is refused before it is sent, with the
+limit it exceeds and its five largest files:
+
+```text
+the package is 17.2 MiB compressed, over the limit of 16 MiB; the largest files: ...
+```
+
+**The servers fetch nothing for a package, and trust nothing the client says of it:**
+
+- **Every digest is computed again** from the files in the package, and must be the digest the lock
+  file and the manifest record. The manifest is matched release by release with the loaded stack.
+- **Signatures are checked** where the `trust` block of the stack, the `trustedKeys` of a registry of
+  the cluster, or the namespace of the global registry require them. **Local files can't be signed**: a
+  local module or part under a rule that requires a signature is refused, as an unsigned module is.
+- **A version of the global registry** must be listed in the index the servers synced, with its digest,
+  and not be blocked. **Servers without a synced index refuse every global source** with `503`: the
+  index of the global registry is not synced on this server yet; run `norca rigger registry sync
+  global`, or retry. A caller that may not read the registries gets one sentence that names only the
+  source and the version.
+- **A module of a registry of the cluster** whose files differ from the registry's copy at the commit
+  of its tag is refused: `<release>: the files of <source> <version> differ from the registry's copy at
+  <commit>`.
+
+### The sources admission sees
+
+The servers record what they checked of each source, and an
+[admission rule](/docs/other-specifications/admission-policy) reads it as `release.sources`: a list of
+`{kind, source, version, signed}`, the source without credentials.
+
+- **`kind` is `registry` only when the servers vouch for it**: a version the synced index of the global
+  registry lists, or a version of a registry of the cluster whose tag names the commit the lock file
+  records in the servers' mirror, with the same files. Otherwise a source of a registry block, or of an
+  unregistered repository, is `git`. A request checks at most 64 such copies; a source past them is
+  `git`, with a warning. The other kinds are `published` (a part of a published stack), `oci` and
+  `local`.
+- **`signed` counts only keys the servers hold**: the `trustedKeys` of a registry of the cluster and the
+  keys of the namespace of the global registry. A key of the stack's own `trust` block lets a source
+  load where a signature is required, but never makes it signed: the client writes that block. A local
+  source is never signed, unless a published stack holds it.
+- **Every release a server evaluates is `serverRendered`** (`release.pack.serverRendered`): from a
+  package, a stack fetched by name, or an install. Only a direct write of the
+  [release API](/docs/api/releases) is not. Where the content came from is `release.sources`.
+- **A revision keeps its sources**, so a rollback presents them to admission again, and a rule on
+  `release.sources` admits a rollback as it admitted the apply. A revision without sources, and a
+  direct write of the release API, present none: a rule that reads them fails, and the release is
+  denied.
+
+```hcl {filename="signed-registry-only.hcl"}
+name   = "signed-registry-only"
+action = "deny"
+match {
+  namespaces = ["prod-*"]
+  resources  = ["release"]
+}
+
+rule {
+  expression = "release.sources.all(s, s.kind == 'registry' && s.signed)"
+  message    = "Only signed modules of a registry of the cluster"
+}
+```
+
+## Refusals and diagnostics
+
+A refusal of `/v1/rigger/stack/*` or `/v1/rigger/install` that comes from the stack or the module (a
+file that does not load, a value of the wrong type, a source that fails its check) carries
+diagnostics. A client that asks for JSON (`Accept: application/json`) gets them in the body, beside the
+text of the error; other clients get the text as before.
+
+```json
+{
+  "Error": "Stack not loaded; stack.hcl:3,1: Unsupported block type.",
+  "Diagnostics": [
+    {"Severity": "error", "Summary": "Unsupported block type", "Detail": "...",
+     "Filename": "stack.hcl", "Line": 3, "Column": 1}
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `Severity` | `error` or `warning` |
+| `Summary`, `Detail` | What is wrong, and the detail |
+| `Filename`, `Line`, `Column` | Where it starts, as the package names the file; empty for a diagnostic of the servers |
+
+`norca rigger` writes each as `file:line,col: summary` with its detail. The Go client returns such an
+error as an `api.RiggerError`, an `UnexpectedResponseError` with its `Diagnostics`.
+
+## Check which stacks changed
+
+A client that runs many stacks, such as the [GitOps of the deployer](/docs/gitops/stack-bindings),
+asks the servers in one request which of them changed since their last apply, and sends only those.
+The servers keep a record of each stack (its namespace and name): the package digest, the hash of the
+values, the digest of what the servers add to the evaluation (the version of their Rigger, their region
+and the settings the evaluation reads), and the releases and secrets the last apply left. The record is
+written in the same Raft apply as the start and the end of each operation of the stack, and deleted by
+a destroy of the stack or the deletion of its namespace. Each write is a
+[`RiggerStack` event](/docs/api/events#norca-extensions).
+
+| Method | Path | Produces |
+| --- | --- | --- |
+| `POST` | `/v1/rigger/stack/check` | `application/json` |
+
+| Blocking Queries | ACL Required |
+| --- | --- |
+| `NO` | object `read` on `rigger.norca.io/Release` in the namespace of each stack, the right of a plan |
+
+```json
+{
+  "Stacks": [
+    {"Namespace": "shop", "Stack": "shop", "PackageDigest": "sha256:...", "ValuesHash": "sha256:..."}
+  ]
+}
+```
+
+- **A request holds at most 1000 stacks**; a larger run sends several. More is refused (`400`), and so
+  is a stack without a name or a namespace with `*`. An empty `Namespace` is that of the request.
+- `PackageDigest` is the SHA-256 of the package archive (`Package.Digest` of the Go library), and
+  `ValuesHash` the hash of the values (`api.RiggerValuesHash`). The servers render nothing for a check.
+- **The answers** are in the order of the stacks, `{Namespace, Stack, Answer, Reason}`:
+
+| Answer | Reason | Meaning |
+| --- | --- | --- |
+| `unchanged` | | The last apply succeeded in full, with this package and these values, on servers that evaluate as they did then, and everything it put in place is still as it left it. |
+| `send` | `new` | The servers have no record of the stack: never applied, destroyed, or the record is lost. |
+| `send` | `package` | The package differs from the one applied. |
+| `send` | `values` | The values differ from those applied. |
+| `send` | `servers` | The servers evaluate otherwise since: another version of Rigger, or another setting the evaluation reads. |
+| `send` | `failed` | The last apply did not succeed in full, or still runs. A release to remove that an apply without `Prune` kept counts as failed, until an apply with `Prune` removes it. |
+| `send` | `missing` | Something the last apply put in place is not as it left it: a release is gone, is another's, or has another revision (a rollback, a write by another); a secret of the stack is gone or was written since; the secret of its generated values is gone. |
+| `send` | (none) | The token may not plan the stack: the answer tells nothing of it, and the upload that follows fails with the usual permission error. |
+
+- **Drift is no change to a check**: it works from the stored revisions, not from uploads. A release
+  whose resources drifted is seen by its status and its plan.
+- **A release or a secret the token may not read counts as unchanged**, so that the answer tells
+  nothing of it.
+- A published stack has no package digest: its record holds none, and a client sends it every time.
+
+```json
+{
+  "Results": [
+    {"Namespace": "shop", "Stack": "shop", "Answer": "send", "Reason": "values"}
+  ]
+}
+```
+
+`norca rigger stack apply` of one stack sends its package without asking: skipping is for runs of many
+stacks.
 
 ## The values of a region
 
@@ -85,9 +252,9 @@ only the values its parent gives it. The rules of the files are those of the
 }
 ```
 
-## The origin of a stack sent as files
+## The origin of a stack sent as a package
 
-Whoever sends a stack as files may say where the files came from. A GitOps controller, such as the
+Whoever sends a stack as a package may say where its files came from. A GitOps controller, such as the
 one of the [deployer](/docs/gitops/stack-bindings), fetches a stack directory from a repository and knows
 the commit it applies; the servers can't know it.
 
@@ -112,9 +279,9 @@ the commit it applies; the servers can't know it.
 
 - **The operation records the origin** (`spec.origin` of the `rigger.norca.io/Operation` object of an
   apply or a destroy).
-- **The releases of the stack's own modules record the commit** (`spec.pack.commit`): the modules
-  of `./modules/...` came with the files of the stack. A module of a git source or of the global
-  registry records the commit it was fetched at.
+- **The releases of the stack's own modules and plain files record the commit** (`spec.pack.commit`):
+  they came with the files of the stack. A module of a git source or of the global registry records
+  the commit it was fetched at.
 - **The commit is no part of the digest of a release.** The same stack at a later commit changes
   nothing: the plan shows its releases as unchanged, and a release keeps the commit that last
   changed it.
@@ -130,18 +297,19 @@ An origin is taken with a plan, a status, an apply and a destroy. These are refu
 
 ## Where the servers fetch from
 
-**The servers fetch only from registered sources.** This holds for each module and part of a stack, also
-for a status and a destroy, which load the stack:
+**A package needs no fetch**: its sources are in it. **For a published stack the servers fetch only from
+registered sources.** This holds for each module and part of it, also for a status and a destroy, which
+load the stack:
 
 | Source | What the servers read |
 | --- | --- |
 | `<namespace>/<name>` | The global registry at its last good sync. |
 | A git repository, also `<registry>/<name>` | A registry of the type `git` with that source, at the commit of its last good sync. Its `trustedKeys` hold beside the `trust` of the stack; a repository registered twice is under the keys of both. |
-| `./modules/...` of a stack sent as files | The files sent. |
 | A [bundle](#bundles-for-a-cluster-without-a-network) | Only the repository, commit and digest the lock file of the stack records. |
 
 Anything else is refused (400), and the error says how to register it. The servers read no `oci://` and
-no `dir://` source: the `rigger` program does, on the machine it runs on.
+no `dir://` source by themselves: `norca rigger` reads them on the machine it runs on, into the
+package.
 
 **Hidden paths are no content.** A file or a directory whose name starts with a dot is outside the digest
 of a module, so a module can't read it and it can't be the source of a module.
@@ -152,10 +320,11 @@ of a module, so a module can't read it and it can't be the source of a module.
 - **`requires { module }`** of the modules of the stack: met by a release of the stack at a fitting
   version, or by one installed in the namespace. A requirement with `when` counts only when that
   variable turns it on.
-- **The owner of each release.** A stack is the owner by its namespace and name. A plan shows a release
-  it would take over (`takes_over`), and a resource another release owns (the `owner` of the change);
-  an apply without `Adopt` is then refused (409) before it starts. With `Adopt` the apply takes over
-  each only where the plan showed it.
+- **The owner of each release and object.** A stack is the owner by its namespace and name. A plan
+  shows a release it would take over (`takes_over`), a resource another release owns (the `owner` of the
+  change), and an object that exists and no release owns (the `owner` `(no release)`); an apply without
+  `Adopt` is then refused (409) before it starts. With `Adopt` the apply takes over each only where the
+  plan showed it. See [taking over](/docs/rigger/lifecycle#taking-over-adopt).
 - **A plan the servers would refuse is not applied.** An apply whose plan has a change the servers would
   refuse (the `error` of a change) is answered with 409 and starts no operation. A change not checked
   for a right of the token (`not_checked`) is no refusal.
@@ -207,8 +376,12 @@ runs it and records it:
 - **A cancel stops between two releases**: the release being applied finishes, the rest are skipped,
   the phase is `Cancelled`.
 - **The token of the caller lives only in the memory of the leader**, never in the state of the
-  cluster. When the leader changes, a running operation can't go on: the new leader marks it
-  `Interrupted`. Apply the stack again; the releases already done come back unchanged.
+  cluster. When the leader changes, a running operation can't go on, and **it ends `Interrupted`, not
+  `Failed`**: the new leader marks it so, and a server that lost its leadership for a moment and won it
+  again ends its own operation so too, with `apply the stack again` and the error of the run. Apply the
+  stack again; the releases already done come back unchanged. The record of the stack stays not
+  applied, so a [check](#check-which-stacks-changed) answers `send` with `failed`. The deployer applies
+  an interrupted stack again by itself.
 - **The end is written until it is stored.** When that write fails, the leader tries again for up to a
   minute and the stack stays busy meanwhile; after that the operation is marked `Interrupted`.
 - **The last 10 operations of a stack are kept**; the leader deletes older finished ones. **The log of
@@ -274,10 +447,12 @@ operation has ended.
 
 ## Bundles for a cluster without a network
 
-A cluster that can't reach the git repositories of its modules installs them from a **bundle**: the
-archive `rigger bundle create` makes of the modules of a stack, as its lock file pins them. **A bundle
-imported into the cluster is kept in an object store of the [system bus](/docs/configuration/bus)**,
-replicated between the servers, within `bus.rigger_bundles_max_bytes`:
+A cluster that can't reach the git repositories of its modules installs from a **bundle** what the
+servers fetch themselves: a published stack, an install by name. A stack sent as a package needs no
+bundle. A bundle is the archive `rigger bundle create` makes of the modules of a stack, as its lock file
+pins them. **A bundle imported into the cluster is kept in an object store of the
+[system bus](/docs/configuration/bus)**, replicated between the servers, within
+`bus.rigger_bundles_max_bytes`:
 
 - **The server checks a bundle when it is imported**: each module and each stack of a part must have
   the digest its manifest names. A bundle is at most 64 MiB, has at most 1000 modules, and unpacks to
@@ -293,8 +468,6 @@ replicated between the servers, within `bus.rigger_bundles_max_bytes`:
 - **A module of the global registry installs from a bundle without the index.** The keys of its
   namespace come with the index, so then the digest of the lock file and the `trust` of the stack are
   what is checked.
-- **A release with content that only a bundle vouches for is admitted as a client's**
-  (`serverRendered` is false).
 
 | Method | Path | Answers | ACL Required |
 | --- | --- | --- | --- |
@@ -312,27 +485,26 @@ was unpacked into until they are cleared.
 
 ## From the command line
 
-The `rigger` program and `norca rigger` evaluate a stack on the machine they run on, unless they are
-given **`-server`** (or `RIGGER_SERVER=1`): then `stack plan`, `apply`, `status` and `destroy`,
-`install` and `bundle import` go to the servers of `NORCA_ADDR`, which fetch and evaluate. The other
-commands work locally: `RIGGER_SERVER` doesn't apply to them, and a `-server` given to them is an
-error.
+`norca rigger stack plan`, `apply`, `status` and `destroy` send their requests here, to the servers of
+`NORCA_ADDR`. The `rigger` program sends nothing: it prints the `norca rigger` command to run.
 
-- A stack in a directory is sent as files, in its own namespace and region; a published stack names
-  its namespace with `-namespace`. The values of `-f` and `-var` are sent as a values file.
+- **A stack in a directory is sent as its [package](#the-package)**, in its own namespace and region; a
+  published stack names its namespace with `--namespace`. The values of `-f` and `--var` are sent as a
+  values file.
 - **An apply or a destroy follows the log of its operation** as it comes, then writes what it did.
   Where the log can't be read it says so and follows the phase. A read that fails (an election of the
   leader, a 5xx of a proxy) is tried again for up to 2 minutes; then the command ends with
   `lost the operation <name>` and the command that follows it again.
 - **`stack apply --json`** writes one document after the operation: `{"operation", "plan",
-  "outcomes"}`, with the warnings of each release; without `--json` the warnings go to standard error. A destroy writes `remove <namespace>/<name>: done` for each release.
-- **A plan the servers would refuse exits with 1**, as a plan of the program does.
+  "outcomes"}`, with the warnings of each release; without `--json` the warnings go to standard error. A
+  destroy writes `remove <namespace>/<name>: done` for each release.
+- **A plan the servers would refuse exits with 1.**
 - **Ctrl-C cancels the operation** before its next release and waits for its end; **a second Ctrl-C
-  leaves it running**. `rigger operation follow <name>`, `cancel` and `status` reach it again.
+  leaves it running**. `norca rigger operation follow <name>`, `cancel` and `status` reach it again.
 
 ```shell-session
-$ rigger bundle import shop.riggerbundle -server
-$ rigger stack apply ./shop -server -var replicas=3
+$ norca rigger bundle import shop.riggerbundle
+$ norca rigger stack apply ./shop --var replicas=3
 operation shop-20261122-140938-a847 of the stack shop in default
   install default/db
   install default/web

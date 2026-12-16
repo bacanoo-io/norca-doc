@@ -170,7 +170,7 @@ spec {
 
 | Field | Meaning |
 | --- | --- |
-| `repository` | The Git repository: `url`, `branch` or `ref`, `subpath`, `provider` (`forgejo`, `gitea`, `github`, `gitlab`; guessed from the host when empty), `api_url` (GitHub Enterprise, GitLab), `project_path` (GitLab), `known_hosts`, `ca_cert_pem`, and `auth_secret`, the secret of its credential |
+| `repository` | The Git repository: `url`, `branch` or `ref`, `subpath`, `provider` (`forgejo`, `gitea`, `github`, `gitlab`; guessed from the host when empty), `api_url` (GitHub Enterprise, GitLab), `project_path` (GitLab), `known_hosts`, `ca_cert_pem`, and `auth_secret`, the secret of its credential. `${region}` in the `subpath` is the region of the operator, as [in the daemon](/docs/gitops/stack-bindings#one-repository-for-several-regions) |
 | `published` | A published stack of a registry instead of a repository: `source`, `version`, `registry`, as [a published stack](/docs/gitops/stack-bindings#a-published-stack) |
 | `workbook` | `{}` makes the Binding a workbook Binding (the workbook namespace only) |
 | `region` | Empty or the region of the operator; another one is refused |
@@ -287,8 +287,14 @@ Everything follows from that:
   the image updates are settled. A stack that no token covers is left alone ("no token for stack <name>": a heal
   that would touch it heals nothing). The marker of the image updates is the Binding's, not a stack's: it goes with
   `tokens.default`, and without one the image updates are not settled (a warning in the log).
-- **A repository on the operator's node** (`file://`, a local path) is refused unless the operator runs with
-  `-allow-file-urls`, which lets every author of a Binding read the Git repositories of that node.
+- **A repository on the operator's node** (`file://`, a local path), a Binding's or a source of its stacks, is
+  refused unless the operator runs with `-allow-file-urls`, which lets every author of a Binding read the Git
+  repositories of that node, the copies of the other Bindings' sources in its data directory among them.
+- **The sources of the stacks** are fetched into `rigger-sources/` of the data directory, which stays from one
+  run to the next: `-data-dir`, by default `data/` of the allocation directory (`NORCA_ALLOC_DIR/data`), kept
+  across restarts of the task. Without a task environment and without the flag, each pack fetches into a
+  temporary directory. Only the credentials and the CA of a Binding's repository are used, for the sources at
+  its origin (scheme, host and port).
 - **A secret reference is a path in the Binding's own namespace**, below its own prefix or `gitops/shared/`. A
   Binding naming `gitops/other/token` is `Degraded` and reads nothing.
 - **A workbook Binding is only in the workbook namespace**, which only operators of the platform write to.

@@ -102,7 +102,7 @@ that need it.
 | A stack binding that applies | object `write` on `rigger.norca.io/Release` and `read` on `rigger.norca.io/Operation` in its namespace, plus the rights of the resources its releases hold |
 | A binding that only plans, a pull request plan | object `read` on `rigger.norca.io/Release`, and read on what the plan compares (`read-job`, Variables `read`, `read-secret`) |
 | The daemon's status | `read` and `write` on the Variables `gitops/*` of the bindings' namespaces (`default` for workbook bindings) |
-| `workbook-global` | a management token: it writes namespaces and ACL policies |
+| `workbook-cluster` | a management token: it writes namespaces and ACL policies |
 | The version preflight of a workbook | `agent:read`, `node:read` |
 | Modules of a registry | object `read` on `rigger.norca.io/Registry`; to sync, the right to sync it |
 
@@ -115,12 +115,12 @@ could not compare is shown with `not checked: the token may not read <kind>`, wh
 **Scoped tokens per stack.** In the [startup configuration](/docs/gitops/platform-workbook#the-startup-configuration)
 of a workbook, a `scoped_token` block names the stacks it is used for, and one with `for = ["plan"]` is used for
 the plans and statuses. A team's namespace is then applied with a token that can write only there, and only
-`workbook-global` needs the management token:
+`workbook-cluster` needs the management token:
 
 ```hcl
 region "global" {
   address   = "https://10.0.0.11:4646"
-  token_env = "NORCA_TOKEN"            # the management token, for workbook-global
+  token_env = "NORCA_TOKEN"            # the management token, for workbook-cluster
 
   scoped_token "apps" {
     token_env = "NORCA_TOKEN_APPS"     # release write in the namespace apps
@@ -138,12 +138,39 @@ region "global" {
 - **A token that is named and gives nothing** (an empty variable, a file that can't be read) **blocks the
   stack**: a stack is never applied with another token.
 - A heal uses the daemon's token, not the scoped tokens.
-- **Once `workbook-global` owns the token policies** (after an import), change them in the workbook: the next
+- **Once `workbook-cluster` owns the token policies** (after an import), change them in the workbook: the next
   apply writes a policy back to its file, a change made by hand included.
 - A watcher that runs as a Norca job uses its **workload identity**: the ACL policy is bound to the job with
   `job_acl`, and no long-lived token exists. See the [example policy](/docs/gitops/examples#the-watcher-as-a-norca-job).
 
 See [Permissions of Rigger](/docs/rigger/permissions) for the rights of each resource.
+
+## Credentials of the sources
+
+The deployer packs every stack with the sources it uses: modules and parts of registries, Git and OCI
+repositories. **Who fetches decides which credentials a source gets:**
+
+- **The credentials of a binding go to its own origin only.** Its token or password, `ca_cert_pem` and
+  `insecure_skip_verify` are used for the sources with the scheme, host and port of the binding's repository:
+  over https, and over http only when the binding's repository is http. Its SSH key goes to the ssh sources on
+  the same host and port; its passphrase only opens the key. Any other source is read anonymously, and
+  verified against the CAs of the system.
+- **A run by hand** (`gitops run`, the workbook commands, the node plan's `rigger` stack) also takes the
+  credentials of the person who runs it, for a source the binding gives none for: `RIGGER_GIT_*` and
+  `RIGGER_OCI_*` first, then those of `rigger login`, and the ssh agent.
+- **The daemon and `workbook watch` run unattended** and take only `RIGGER_GIT_*` and `RIGGER_OCI_*`.
+  `--use-login-credentials` adds those of `rigger login` and the ssh agent: a run a webhook starts may then
+  read every repository the person who runs the daemon may read.
+- **A source on the daemon's machine** (a `file://` URL, a local path, `dir://`) is refused by the daemon and
+  the watcher; `--allow-local-sources` takes them, and everyone who can push to a binding may then read the
+  repositories and directories of that machine.
+- **The operator in the cluster** takes none of them, and reads a source on its node only with
+  `-allow-file-urls` ([operator](/docs/gitops/operator#secrets-and-tokens)).
+
+> [!IMPORTANT]
+> The cache of the sources in the cache directory of the user is shared by the daemon and `gitops run`, but
+> only the fetches of one process wait for each other: don't run `gitops run` as the same user while the
+> daemon fetches.
 
 ## Webhook secrets
 
@@ -231,7 +258,7 @@ namespace**, below `gitops/<name>/` or `gitops/shared/`, and reads them at every
       stacks in a process of their own, and lets everyone who can push apply.
 - [ ] The first daemon or watcher runs `plan-only` with a read token.
 - [ ] Each binding has its own token; workbook namespaces have scoped tokens; the management token is only for
-      `workbook-global`.
+      `workbook-cluster`.
 - [ ] Webhook secrets, Git tokens and notification URLs are `!enc:` or `!file:`.
 - [ ] The API has a token, and TLS when reached over a network.
 - [ ] The startup configuration is outside the workbook, mode `0600`, and `values.env` names only what the workbook needs.

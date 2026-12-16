@@ -23,7 +23,7 @@ It writes a registry repository with two modules (`webapp` has every kind of fil
 `cache` is smaller), a library module and a published stack; a stack of your own that installs from
 that registry; an index of the shape of the global registry; and the Registry object that registers
 the registry in a cluster. Its `README.md` lists every command in order, from `git init` to
-`rigger stack apply`. The generator only writes files: it runs no git, signs nothing and needs no
+`norca rigger stack apply`. The generator only writes files: it runs no git, signs nothing and needs no
 network or cluster. (`norca rigger` has no generators; they are in the `rigger` program only. For an
 operator, `rigger operator init` scaffolds a controller project with its module; see
 [scaffolding an operator](/docs/features/operator-framework/controllers#scaffolding-an-operator).)
@@ -575,10 +575,11 @@ Anyone can now install the version from the repository:
 
 ```shell
 rigger show github.com/acme/my-registry//modules/web
-rigger install github.com/acme/my-registry//modules/web --version "~> 0.1" --name shop
 ```
 
-A stack names the repository as a registry and the module as `<registry>/web`; see
+A stack names the repository as a registry and the module as `<registry>/web`, and `norca rigger`
+sends it with the stack; on its own, a cluster that registered the repository as a registry installs
+it with `norca rigger install web --registry <registry> --name shop`. See
 [writing a stack](/docs/rigger/writing-a-stack). An OCI registry is the other way to publish:
 `rigger module publish modules/web --to oci://registry.example.com/acme/web` validates the module and
 pushes the commit of `HEAD` (sign it with `rigger key sign` first; `--key` is refused with `--to`). See
@@ -597,6 +598,6 @@ The global registry lists a version once it passes its checks, as `<namespace>/<
    validates, whose metadata names the tag's name and version, that a key of your namespace signs,
    and that is not blocked. A tag that fails stays out and is shown in the summary of the run.
 
-Then `source = "acme/web"` in a stack, `rigger install acme/web` and `rigger show acme/web` find it,
-and the servers offer it after the next `rigger registry sync global`. A listed version never changes;
+Then `source = "acme/web"` in a stack, `norca rigger install acme/web` and `rigger show acme/web` find it,
+and the servers offer it after the next `norca rigger registry sync global`. A listed version never changes;
 a faulty one is answered by a newer one. See [publishing and signing](/docs/rigger/publishing).

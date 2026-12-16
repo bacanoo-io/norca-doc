@@ -9,7 +9,8 @@ A stack is a directory with a `stack.hcl`. Walk-through: [writing a stack](/docs
 
 | File or directory | Holds |
 | --- | --- |
-| `stack.hcl` | One `rigger` block, `module` blocks (releases) and `stack` blocks (parts). **Required.** |
+| `stack.hcl` | One `rigger` block, `module` blocks (releases) and `part` blocks (parts). **Required.** |
+| `<name>.norca.hcl`, `<name>.acl.hcl`, ... | [Plain files](#plain-files): job and resource files of the stack itself, one release named after the stack. |
 | `variables.hcl` | `variable` and `rule` blocks, as in a [module](/docs/rigger/module-language#variableshcl). |
 | `locals.hcl` | `locals` and `check` blocks. |
 | `outputs.hcl` | `output` blocks. |
@@ -17,14 +18,14 @@ A stack is a directory with a `stack.hcl`. Walk-through: [writing a stack](/docs
 | `metadata.hcl` | A `stack` block and an optional `ui` block: the stack is a published stack. |
 | `rigger.lock.hcl` | The lock file, written by `rigger stack sync`. |
 | `modules/` | The stack's own modules (`source = "./modules/<name>"`). |
-| `parts/<part>/` | Local parts (`source = "./parts/<part>"`): a stack directory each. |
+| `parts/<part>/` | Local parts (`source = "./parts/<part>"`): a stack directory each. A local part may also lie outside the stack, as `../../fleet`. |
 | `vendor/modules/` | The modules of sources that [`rigger stack vendor`](/docs/commands/rigger/stack#vendor) copied into the stack. |
 | `values/*.vars.hcl` | Values per environment. |
 | `regions/<region>.vars.hcl` | The values of one region: see [values per region](#values-per-region). |
 | `keys/` | Public keys for `trust`. |
 | `examples/`, `files/` | Example values (`examples/*.vars.hcl`) and any other file; files read with `file()`. |
 
-**Beside these, a stack has only its documentation**: `README.md` and any other `*.md`,
+**Beside these and its plain files, a stack has only its documentation**: `README.md` and any other `*.md`,
 `CHANGELOG.md`, `LICENSE`, `NOTICE` and `icon.png`, at its top and in `values/`. `values/` holds only
 `*.vars.hcl` and documentation. Any other file or directory is an error ("Unknown file", "Unknown
 directory"): it would be in the digest of the stack, which no reader looks at. A symbolic link is
@@ -54,8 +55,9 @@ rigger {
 
 - `stack.hcl` has exactly one `rigger` block ("One rigger block").
 - **A stack is applied in its region.** A stack without `region` is of the region of the servers it
-  is applied by (of the cluster the `rigger` program talks to), so one stack serves every region;
-  `rigger stack validate`, which talks to no cluster, evaluates it in `global`. A stack that names a
+  is applied by (of the cluster `norca rigger` talks to), so one stack serves every region;
+  `rigger stack validate`, which talks to no cluster, evaluates it in `global`, and `rigger stack
+  render --region <r>` in the region it is given. A stack that names a
   region is refused by the servers of another region (`region <b> is not served here: every region is
   its own cluster; ...`): send it to an address of its region.
 - A `registry` block names a **git** repository; each name once ("Duplicate registry"). A source
@@ -92,7 +94,7 @@ depends_on, atomic, wait, timeout and max_history").
 | `namespace` | expression | The namespace of the release. Not a sensitive value. |
 | `values` | expression | An object, one attribute per variable of the module. May read `var.*`, `local.*`, `module.*`, `stack.*` and contain `"!generate:<name>"`. |
 | `enabled` | expression | Not a sensitive value. `false` leaves the release out: it is not installed, its outputs are `null`, and **a release installed before stays installed** (shown as `disabled` by a plan, never pruned). |
-| `depends_on` | list | `module.<name>` and `stack.<part>` the release is installed after. |
+| `depends_on` | list | `module.<name>` and `stack.<part>` the release is installed after. `module.<stack>` names the release of the [plain files](#plain-files). |
 | `atomic` | constant bool | Atomic install and upgrade. Without it the namespace decides (production namespaces are atomic). |
 | `wait` | constant bool | Wait until the release is ready (deployments healthy) before the next. |
 | `timeout` | constant duration | How long to wait. |
@@ -102,26 +104,39 @@ depends_on, atomic, wait, timeout and max_history").
 are independent go by name. A destroy goes the other way. A cycle is an error ("Values refer to each
 other").
 
-## stack blocks: parts
+## part blocks: parts
 
-A part is a **published stack** of a registry, applied as a part of this one:
+A part is another stack, applied as a part of this one: a **published stack** of a registry, or a
+stack directory of your own:
 
 ```hcl
-stack "data" {
-  source     = "acme/data-platform"         # required: <namespace>/<name> or a git address
+part "data" {
+  source     = "acme/data-platform"         # required: <namespace>/<name>, a git address, or ./ ../
   version    = "~> 1.2"
   values     = { database_node = "worker-1" }
+  enabled    = var.with_data                # default true
   depends_on = [module.network]
 }
 ```
 
-- A part takes `source`, `version`, `values` and `depends_on`.
-- **A part may be local**: `source = "./parts/<part>"`, a stack directory under `parts/`, without a
-  version. It takes only local modules, of its own `modules/`.
-  [`rigger stack vendor`](/docs/commands/rigger/stack#vendor) writes the published parts of a stack
-  this way.
-- **The releases of a part are named `<part>-<release>`**, in the region of the stack. A release of
-  the stack and one of a part of the same name are an error ("Duplicate release").
+- A part takes `source`, `version`, `values`, `depends_on` and `enabled` ("A part block takes source,
+  version, values, depends_on and enabled"). A `stack` block in `stack.hcl` is an error that names the
+  `part` block to write. References keep their form: `stack.<part>.<output>`, and `stack.<part>` in
+  `depends_on`.
+- **A part may be local**: `source = "./parts/<part>"`, or any directory of the files the stack is
+  loaded from (the Git checkout it is in), such as the fleet layer `../../fleet`; a stack directory,
+  without a version. **A local part takes only local modules, of its own `modules/`** ("Remote module in
+  a local part"): vendor it ([`rigger stack vendor`](/docs/commands/rigger/stack#vendor) in its
+  directory), or copy the module into it. `rigger stack vendor` writes the published parts of a stack
+  as local parts.
+- **`enabled = false` switches the whole part off**: every release of it, the release of its plain files
+  too, is left out, and the part is not evaluated, so the stack reads `stack.<part>` as `null`.
+  `enabled` may read a variable that the region file of the stack sets, so a part is on in one region and
+  off in another. A release installed before stays installed, as a disabled module's does.
+- **The releases of a part are named `<part>-<release>`**, in the region of the stack, and the release
+  of its [plain files](#plain-files) `<part>`. A release of the stack and one of a part of the same name
+  are an error ("Duplicate release"). Two stacks of one namespace that take the same part both claim
+  the release `<part>`: the second is refused as owned by another stack.
 - **A part keeps its secrets and generated values in its own namespace**, when its `rigger` block
   names one; otherwise in the namespace of the stack. See [secrets.hcl](#secretshcl) and
   [generated values](#generated-values).
@@ -130,22 +145,68 @@ stack "data" {
   generating `data-pw` and the part `data` generating `pw`.
 - The stack reads the outputs of a part as `stack.<part>.<output>`, and its modules are installed after
   the part's releases.
-- A part has no parts of its own: a published stack has no `stack` blocks.
+- A part has no parts of its own ("Part of a part"): parts are one level deep.
+
+### Values of a part
+
+A part's variables take their values in this order, from the weakest:
+
+1. the defaults of the part's variables;
+2. the part's own `regions/<region>.vars.hcl`;
+3. the `values` of the `part` block in the including stack.
+
+The including stack's own variables take its own region file and the values of the run, which win
+([values per region](#values-per-region)). So the caller wins: a region stack sets in the part block
+what it wants of the fleet, and the fleet's region file fills in what it leaves out.
 
 ## Sources
 
 | Source | Is |
 | --- | --- |
-| `./modules/<name>` | A module of the stack's own directory. No version, no registry, no signature, no lock entry. It must lie inside the stack (`../` out of it is "Source outside the root"). |
+| `./modules/<name>`, `../modules/<name>` | A local module. No version, no registry, no signature, no lock entry. It lies in the files the stack is loaded from: the Git checkout the stack is in, else the stack directory (out of them is "Source outside the root"). `norca rigger` sends it in the [package](/docs/api/rigger-stacks#the-package). |
 | `<registry>/<name>` | `modules/<name>` of the git repository of `registry "<registry>"`, versions tagged `<name>/v<version>`. |
 | `<namespace>/<name>` | A module of the global registry (when no registry of the stack has that name). |
 | `github.com/acme/modules//modules/web`, `https://...`, `ssh://...`, `git@host:path`, `file://...` | A git repository; after `//` the directory of the module, tagged `<last element of the directory>/v<version>` (`web/v1.0.0`); without `//`, a repository of one module, tagged `v<version>`. |
-| `oci://<host>/<repository>` | An OCI repository, tagged by version. Read by the program only. |
-| `dir://<path>` | A directory on the machine. Read by the program only. |
+| `oci://<host>/<repository>` | An OCI repository, tagged by version. Read by the client only: `norca rigger` packs it. |
+| `dir://<path>` | A directory on the machine. Read by the client only: `norca rigger` packs it. |
 
 **An address carries no credentials**: a user or a password in an https address and a password in an
 ssh address are refused. Credentials are given apart ([`rigger login`](/docs/commands/rigger/login),
 `RIGGER_GIT_*`, the `authSecret` of a registry of the cluster).
+
+## Plain files
+
+A job file or a resource file at the top of the stack directory, and of a part, is a **plain file**:
+an object of the stack itself, without a module.
+
+```plaintext
+fleet/
+  stack.hcl
+  reader.acl.hcl           # acl_policy "reader" { ... }
+  worker.norca.hcl         # job "worker" { ... }
+```
+
+- **The plain files of a stack form one release, named after the stack** (the `name` of its `rigger`
+  block); those of a part form the release `<part>`, as `fleet`. Each is a release like any other, with
+  its owner, prune and drift, in the namespace of the stack. It is installed first among the releases
+  of its stack or part, and a destroy removes it last.
+- **The kinds and extensions are those of a module's**
+  [resource files](/docs/rigger/module-language#resource-files): `.norca.hcl` jobs, `.acl.hcl`,
+  `.role.hcl`, `.namespace.hcl`, `.quota.hcl`, `.pool.hcl`, `.var.hcl`, `.intention.hcl`,
+  `.object.hcl`, and the others.
+- **The names follow the workbook**: lower case, **one object per file** ("One object per file"), and
+  the block labelled with the name of the file. The scheduler and autopilot configuration and the keys
+  of the Consul KV are exempt from the label rule, as in a module. A file of another kind, or below a
+  directory, is an unknown file.
+- **A plain file reads no variable.** It is evaluated as a file of a module without variables, with
+  `file()` and `templatefile()` reading `files/` of the stack. Give an object that needs values a module.
+- **A module or part named like the release of the plain files is an error.** `depends_on` names that
+  release as `module.<name>`.
+- **A plain file can't be switched off on its own.** A module can (`enabled = var.x`), and so can a part
+  (`enabled` of its block), which switches its plain files off with it.
+- A plain file that moves into a module is a delete in one release and a create in another: `--adopt`
+  moves it in one run; without it the plan refuses the create while the old release still owns the
+  object.
 
 ## variables.hcl, locals.hcl, outputs.hcl
 
@@ -222,7 +283,8 @@ stack, as [the rigger block](#the-rigger-block) gives it. The precedence, from t
    values of a request to the servers.
 
 A value of the run wins over the file variable by variable; the file of another region is never read,
-and a region without a file has no values of its own.
+and a region without a file has no values of its own. A part reads its own region file under the values
+of its `part` block ([values of a part](#values-of-a-part)).
 
 ```text
 shop/

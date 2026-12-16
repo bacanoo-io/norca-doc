@@ -239,10 +239,10 @@ These are `SKIPPED` entries of the log.
 
 **`another operation of the stack still runs after 10m0s: ...`**
 : Another apply of the same stack (by a person, another binding, the web UI) held the stack for 10 minutes.
-  Find it with `rigger operation list` or `workbook runs`; cancel it with `gitops cancel` or
-  `rigger operation cancel <name>` if it hangs.
+  Find it with `norca rigger operation list` or `workbook runs`; cancel it with `gitops cancel` or
+  `norca rigger operation cancel <name>` if it hangs.
 
-**`the registry "global" has not been synced: sync it first (rigger registry sync global)`**
+**`the registry "global" has not been synced: sync it first (norca rigger registry sync global)`**
 : The servers read a registry only as they last synced it. Sync it, or name it in `sync_registries` of the
   binding (or the startup configuration of a workbook).
 
@@ -250,13 +250,31 @@ These are `SKIPPED` entries of the log.
 : A binding never takes a release over. Run once with `gitops run --adopt`, after checking that the release
   should belong to this stack.
 
+**`<kind> <name> exists and no release owns it; give --adopt to take it over`**
+: The object was made by hand, by `workbook import`, or by the node plan, before the stack declared it. Check
+  that the stack declares it as you want it, then run once with `--adopt` (`gitops run --adopt`,
+  `workbook apply --adopt`). A run of a binding of the node plan adds
+  `run once with --adopt: the plan created these objects before the workbook declared them`.
+
+**`the servers cannot check stacks; every stack is sent`**
+: The servers have no [check of the stacks](/docs/api/rigger-stacks#check-which-stacks-changed): every stack is
+  sent and planned, as with `--full`. Upgrade the servers.
+
+**`workbook plan` shows no drift**
+: Without `--full`, a stack the servers answer unchanged is not planned, and a drifted release is no change to
+  the check. Use `workbook diff`, or plan with `--full`.
+
+**`the index of the global registry is not synced on this server yet; run norca rigger registry sync global, or retry`** (503)
+: A stack uses a module of the global registry, and the servers can't check it yet. Name `global` in
+  `sync_registries`, or sync it once.
+
 **`... a release test failed: ...`**, **`...; the releases were rolled back`**
 : A test hook of a release failed after the apply. The run fails and is not retried on the same commit; with
-  `on_test_failure = "rollback"` the upgraded releases were set back. See `rigger release test`.
+  `on_test_failure = "rollback"` the upgraded releases were set back. See `norca rigger release test`.
 
 **`gitops binding <name> at commit <hash>: ...; the rollback failed: ...`**
 : A test failed and the rollback failed too. Look at the releases with `gitops status --releases` and
-  `rigger release status`.
+  `norca rigger release status`.
 
 **The heal fails: `the release <ns>/<name> has no deployed revision to restore`**
 : The release never had a deployed revision (its first install failed). Fix the stack; a heal can only go back.
@@ -264,9 +282,23 @@ These are `SKIPPED` entries of the log.
 ## Platform workbook
 
 **`<path>: the extension names no kind (.norca.hcl, .namespace.hcl, ...)`**, **`<path>: a <kind> does not belong in <dir>/`**
-: The extension decides the kind; `global/` takes namespaces, quotas, node pools, the ACL kinds (policies, roles, auth
+: The extension decides the kind; `cluster/` takes namespaces, quotas, node pools, the ACL kinds (policies, roles, auth
   methods, binding rules), admin network policies, admission policies, object kinds and the scheduler and autopilot
   configuration, `namespaces/<ns>/` the rest (jobs, Variables, CSI volumes, ...). The error lists every extension the workbook takes. See [the layout](/docs/gitops/platform-workbook#the-layout).
+
+**`global/ is now cluster/: rename the directory`**
+: The cluster-wide objects are in `cluster/`. Rename the directory (`git mv global cluster`).
+
+**`layers: ../../fleet is outside the repository`**, **`layers: ../../fleet is a symbolic link (the workbook has none)`**
+: A layer stays in the Git checkout (or the fetched repository of a binding), and no link leads to it. See
+  [layers](/docs/gitops/platform-workbook#layers-one-fleet-many-regions).
+
+**`_ignore.hcl: <path> is in no layer`**
+: An entry of `_ignore.hcl` matches no file. Remove it, or fix the path.
+
+**`namespaces: apps is written in the plan; write it as cluster/namespaces/apps.namespace.hcl of the workbook instead`**
+: A warning of `norca-deployer validate`: the node plan still declares an object the workbook should keep. Move
+  it into the workbook, then apply once with `--adopt`.
 
 **`<path>: namespace "<Name>": lower case letters, digits and -, at most 51, so that its stack workbook-ns-<name> is a stack name`**
 : Rename the namespace directory.
@@ -343,7 +375,7 @@ These are `SKIPPED` entries of the log.
 
 **A change in the plan has `not checked: the token may not read <kind>` under it**
 : No finding: the token of the run could not compare that object, so the plan shows it as an update. Plan with a
-  token that may read it (the management token for `workbook-global`) to see whether anything differs.
+  token that may read it (the management token for `workbook-cluster`) to see whether anything differs.
 
 **`an encrypted token is not read by a workbook binding: use token_env or token_file`**
 : A workbook binding of the daemon or the watcher reads tokens from variables or files only.

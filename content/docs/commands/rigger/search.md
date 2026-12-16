@@ -37,9 +37,8 @@ The table shows the kind, the name (`<namespace>/<name>` in the global registry,
 repository), the newest version and the description, cut to 60 characters at a word
 (`--max-width`) so that a row fits a line of a terminal. When the matches fill more
 than one page, a last line says which (`51-100 of 230`). With `--json` each item also has its
-`source`, the address [`rigger show`](/docs/commands/rigger/show) and
-[`rigger install`](/docs/commands/rigger/install) take: `<repository>//modules/<name>` for a module
-of a repository.
+`source`, the address [`rigger show`](/docs/commands/rigger/show) and the `source` of a `module` block
+of a stack take: `<repository>//modules/<name>` for a module of a repository.
 
 ## Search Options
 

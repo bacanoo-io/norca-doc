@@ -152,7 +152,7 @@ Each provider has a block with the same keys; `github` and `gitlab` add `api_url
 | `url` | Repository URL, `http(s)` or SSH. Required. |
 | `branch` | The branch to fetch; by default `main` |
 | `ref` | One revision to fetch, instead of a branch: the binding is **pinned** to it. Not together with `branch` |
-| `subpath` | The directory of the stack (it has the `stack.hcl`); it may not leave the repository |
+| `subpath` | The directory of the stack (it has the `stack.hcl`); it may not leave the repository. `${region}` in it is the region of the run: `stacks/regions/${region}` fetches `stacks/regions/eu` in region `eu` ([below](#one-repository-for-several-regions)) |
 | `auth_secret` | The token of the provider |
 | `ssh_private_key`, `known_hosts` | The deploy key of an SSH URL; without `known_hosts`, those of the user apply |
 | `ca_cert_pem`, `insecure_skip_verify` | The TLS of the Git host |
@@ -173,6 +173,17 @@ Each provider has a block with the same keys; `github` and `gitlab` add `api_url
   key types the lines have for the host. Hashed hosts (`ssh-keyscan -H`) are found, a key under `@revoked` is
   refused, and a `@cert-authority` line trusts no host key (host certificates are not supported).
 - **Symbolic links** in the `subpath` are skipped, whether the stack is cloned or read from an archive.
+- **The run packs the stack with every source it uses**, as `norca rigger stack apply` does: the stack's
+  own modules and parts, which may lie outside the `subpath` anywhere in the repository
+  (`../../modules/db`, a fleet layer `../../fleet`), and every module and part its lock file pins, fetched
+  by the deployer. The servers fetch nothing for it. See [what is sent](/docs/gitops/architecture#what-is-sent).
+- **The credentials of the binding go to its own origin only**: the sources of the stack at another host are
+  read anonymously, or with the credentials of the machine
+  ([credentials of the sources](/docs/gitops/security#credentials-of-the-sources)).
+- **Only a stack that changed is sent.** A run first asks the servers whether the stack changed since their
+  last apply ([the check](/docs/api/rigger-stacks#check-which-stacks-changed)); a stack that did not is shown
+  as `unchanged (not sent)` and is in sync. A published stack is always sent. `full = true` of the policy,
+  or `gitops run --full`, sends it without asking.
 
 **Secrets in the plan.** `!enc:` values are decrypted with the master key of the plan (`--secret-key`,
 `--secret-key-file` or `NORCA_DEPLOYER_SECRET_KEY`), and a value that can't be decrypted is an error; a master
@@ -280,6 +291,7 @@ policy {
   test           = "after-apply" # off (default) | after-apply
   on_test_failure = "rollback"   # report (default) | rollback; needs test = "after-apply"
   cancel_on_shutdown = false     # default false
+  full           = false         # true: send every stack, without asking the servers which changed
 }
 ```
 
@@ -295,6 +307,7 @@ policy {
 | `test` | `off` | `after-apply` runs the tests of the releases an apply installed or upgraded ([release tests](/docs/gitops/status-and-lifecycle#release-tests)) |
 | `on_test_failure` | `report` | `rollback` also rolls the upgraded releases back to their revision before the run |
 | `cancel_on_shutdown` | `false` | Cancel the running operation of the binding when the daemon stops |
+| `full` | `false` | Send every stack of a run to the servers, which plan it, instead of only those that changed since their last apply |
 | `auto_apply`, `heal` | | Keys of a [workbook binding](/docs/gitops/workbook-watch#workbook-bindings-of-the-gitops-daemon) only |
 
 ### Unsigned stacks
@@ -351,7 +364,7 @@ binding "shop" {
   secret store or in a `secret` block of the stack (see [stack language](/docs/rigger/stack-language)).
   - **`${region}`** in an entry is the region of the run: the binding's `region`, else the region of the
     servers. The servers' region is read (`GET /v1/regions`, which needs no token right) before the fetch,
-    when the binding names a region or an entry names it. No other `${...}` is accepted.
+    when the binding names no region and an entry or the `subpath` names it. No other `${...}` is accepted.
   - **An entry that ends in `?` is optional**: a missing file is skipped. Without `?` a missing file fails
     the run.
 - **`sync_registries`** has the servers sync these registries before the plan; a sync that fails stops the
@@ -392,6 +405,14 @@ there, and so does a region that is no region name (letters, digits, `_`, `.` an
 entry has no empty or `..` element and ends with the file, so it names a file below the subpath whatever the
 region is. See [Multi-region](/docs/deployer/multi-region) for the plans of the regions.
 
+**`${region}` in the `subpath` picks a directory per region instead**: one binding, the same in the plan of
+every region, fetches `stacks/regions/eu` in region `eu` and `stacks/regions/us` in region `us`. A workbook
+binding does so too, for a [workbook per region](/docs/gitops/platform-workbook#layers-one-fleet-many-regions)
+(`subpath = "workbook/regions/${region}"`), whose stacks are built for the same region. The region is read as
+for the values files, before the fetch; a subpath with another `${...}` or a `..` element is refused when the
+plan is checked. A region that has no directory fails the run, as a missing subpath does. See
+[one fleet, many regions](/docs/rigger/fleet) for the layout.
+
 ## A published stack
 
 A binding with `source` instead of a repository applies a stack **published in a registry**. The servers
@@ -421,7 +442,7 @@ binding "data" {
 - **New versions.** The poll resolves the constraint and runs a version the binding has not applied. The
   servers sync no registry by themselves: with the registry in `sync_registries` the poll syncs it first (the
   token then needs to sync registries); without it, a new version is seen after someone syncs the registry
-  (`rigger registry sync`).
+  (`norca rigger registry sync`).
 - A published stack has no webhook, no `verify` block, no `values_files` and no `workbook`; `values` give its
   variables. `gitops rollback` takes a version for `--commit`, and by default the version applied before.
 
@@ -482,18 +503,20 @@ the host of the URL: `github.com` is `github`, a host with `gitlab` or `gitea` i
 | `--namespace`, `--region` | Where the stack is sent: those of its `rigger` block |
 | `--mode apply\|plan-only` | The mode of this run (default: the binding's, else `apply`) |
 | `--prune` | Uninstall the releases the stack owns and no longer has |
+| `--full` | Send the stack without asking the servers whether it changed |
 | `--var name=value` | A variable of the stack as text (repeatable); the servers convert it to the type of the variable |
 | `--verify-key-file FILE` | An armored PGP public key the commit or tag must be signed with (repeatable) |
 | `--no-verify` | Skip the signature check of the binding once: the run then applies only on servers that evaluate stacks in a process of their own ([unsigned stacks](#unsigned-stacks)); `--mode plan-only` plans on any |
-| `--adopt` | Take over releases another stack or package manager owns, for this run only |
+| `--adopt` | Take over, for this run only, the objects that exist and no release owns and the releases another stack or package manager owns, of a stack binding and of a workbook binding alike |
 | `--workbook-config FILE` | A startup configuration of the workbook commands: its placement and proxies are used, and a workbook binding reads its values and limits from it |
 | `--server`, `--norca-token-env`, `--norca-ca-cert`, `--norca-insecure-skip-tls-verify` | The cluster |
 | `--norca-client-cert`, `--norca-client-key` | The client certificate the cluster asks for (default `NORCA_CLIENT_CERT`, `NORCA_CLIENT_KEY`); both or neither |
 
 - A run that applies needs `--verify-key-file`, or the `verify` block of its binding, unless the servers
   evaluate stacks in a process of their own ([unsigned stacks](#unsigned-stacks)).
-- `--adopt` exists for the first takeover of releases installed by hand. A binding never adopts by itself:
-  a push must not take over releases.
+- `--adopt` exists for the first takeover of releases and objects made by hand or by the node plan. A
+  binding never adopts by itself: a push must not take over releases.
+- `--mode`, `--prune` and `--full` are the [policy](#policy) of the run.
 
 ## On apply
 
@@ -508,8 +531,8 @@ A workbook is applied by `apply` too, as its last stage, with the `workbook` blo
 
 ## Pull requests: checks in CI
 
-A pull request is checked before it is merged, by the `rigger` program in the CI of the repository. The
-first checks need no cluster:
+A pull request is checked before it is merged, in the CI of the repository. The first checks need no
+cluster, only the `rigger` program:
 
 ```shell
 rigger fmt --check .                       # every .hcl file formatted
@@ -521,44 +544,43 @@ A plan against the cluster needs a token that may read (the plan-only token of t
 
 ```shell
 NORCA_ADDR=https://norca.example:4646 NORCA_TOKEN=$PLAN_TOKEN \
-  rigger stack plan stacks/platform --server --values values/prod.vars.hcl
+  norca rigger stack plan stacks/platform --values values/prod.vars.hcl
 ```
 
-`rigger stack plan` exits with 0 when nothing would change, 2 when something would, and 1 on an error; a
+`norca rigger stack plan` exits with 0 when nothing would change, 2 when something would, and 1 on an error; a
 CI step that should fail on an error only treats 2 as a success. For a workbook, `norca-deployer workbook plan
 --detailed-exitcode --out plan.json` does the same for every stack and keeps the plan for the apply
 ([workbook commands](/docs/gitops/workbook-commands#saved-plans)).
 
-## Without a network: bundles
+## Without a network: a vendored stack
 
-A cluster that reaches no module source gets its modules from a [bundle](/docs/rigger/registries); the
-daemon needs a Git server it can reach and nothing else.
+A deployer that reaches no module source packs only what the repository holds. **Vendor the stack** so that
+its every module and part is local:
 
 {{% steps %}}
 
-### Create the bundle
+### Vendor the stack
 
 Where the sources are reachable, after `rigger stack sync` has written the lock file:
 
 ```shell
-rigger bundle create stacks/platform -o platform.riggerbundle
+rigger stack vendor stacks/platform
 ```
 
-### Import it into the cluster
-
-Carry the bundle across and import it, with `NORCA_ADDR` and a token that may write. Each module is checked
-against the digest the bundle names.
-
-```shell
-rigger bundle import platform.riggerbundle --server
-```
+The modules go into `vendor/modules/` of the stack, the published parts into `parts/`, and the lock file is
+removed ([vendor](/docs/commands/rigger/stack#vendor)).
 
 ### Push the stack
 
-Push the stack, with its lock file, to the Git server the daemon watches. The servers fetch the modules of
-the lock file from the imported bundle as from a synced registry; `sync_registries` stays empty.
+Push the vendored stack to the Git server the daemon watches. The run packs it from the repository alone;
+`sync_registries` stays empty.
 
 {{% /steps %}}
 
-A new version of a module needs a new bundle, imported **before** the commit that names it is pushed: a run
-whose module is in no bundle fails at the plan, and is tried again on the next commit.
+> [!NOTE]
+> A vendored module is a `local` source: it is never signed for the servers, and an admission policy that
+> asks for signed modules of a registry refuses it. A cluster that requires signed modules needs a
+> registry it can sync, such as a mirror of the global registry on the internal Git server.
+
+A [bundle](/docs/rigger/registries#bundles) imported into the cluster serves what the servers fetch by name:
+a published stack bound with `source`, and installs from the catalog.

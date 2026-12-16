@@ -5,8 +5,8 @@ description: "The rigger show command shows one module or stack of a registry wi
 ---
 
 The `rigger show` command shows one module or stack of a registry. It needs no cluster and never
-reads `NORCA_ADDR`. The version shown is the one [`rigger install`](/docs/commands/rigger/install)
-would take, fetched and verified the same way.
+reads `NORCA_ADDR`. The version shown is the one a [stack](/docs/commands/rigger/stack) or an
+[install](/docs/commands/rigger/install) would take, fetched and verified the same way.
 
 ## Usage
 

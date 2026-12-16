@@ -83,8 +83,8 @@ The variables injected into workloads (`NORCA_ALLOC_ID`, `NORCA_TASK_DIR`, ...; 
 use the same `NORCA_` prefix.
 
 `norca rigger` talks to the cluster of `NORCA_ADDR` and `NORCA_TOKEN` and reads its own settings from
-`RIGGER_*` variables: `RIGGER_VAR_<name>` (the value of a variable), `RIGGER_SERVER` (the servers
-evaluate), and `RIGGER_GIT_*` and `RIGGER_OCI_*` (the credentials of git and OCI sources). See
+`RIGGER_*` variables: `RIGGER_VAR_<name>` (the value of a variable), and `RIGGER_GIT_*` and
+`RIGGER_OCI_*` (the credentials of git and OCI sources). See
 [`norca rigger`](/docs/commands/rigger#environment).
 
 ## Names that stay Nomad

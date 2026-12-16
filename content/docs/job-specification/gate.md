@@ -248,7 +248,7 @@ these versions are not held, although their spec may have the block:
   never approved**, for example one that was rejected: the revert rolls it out
   at once, without a gate.
 - **A submitted spec that equals a stable version of the job that was never
-  gated or was approved:** `rigger release rollback`, the restore of a failed
+  gated or was approved:** `norca rigger release rollback`, the restore of a failed
   atomic release operation and the heal of the deployer's GitOps controller each
   bring back a version that already ran. **A version that was never approved,
   for example one that was rejected, is gated again** when its spec is submitted

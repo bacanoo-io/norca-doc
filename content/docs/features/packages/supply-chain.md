@@ -46,7 +46,7 @@ norca rigger key generate --out acme                   # acme.key (encrypted wit
 norca rigger module publish modules/redis --key acme.key
 git push origin redis/v1.0.0
 norca rigger bundle create ./shop -o shop.riggerbundle
-norca rigger bundle import shop.riggerbundle --server
+norca rigger bundle import shop.riggerbundle
 ```
 
 ## CLI and API

@@ -32,7 +32,7 @@ under a workbook step by step, and the [examples](/docs/gitops/examples#the-exam
 ```text
 cluster-config/
 ├── workbook.hcl                      # the manifest: name, format version, stack order
-├── global/                       # cluster-wide objects: the stack workbook-global
+├── cluster/                      # cluster-wide objects: the stack workbook-cluster
 │   ├── namespaces/apps.namespace.hcl
 │   ├── quotas/apps.quota.hcl
 │   ├── node-pools/gpu.pool.hcl
@@ -55,7 +55,7 @@ cluster-config/
 │       ├── intentions/web-to-api.intention.hcl
 │       ├── volumes/data.volume.hcl
 │       └── secrets/api/db.hcl    # a secret of the stack: items, never in plain text
-├── kv/                           # keys of the built-in Consul KV (in workbook-global)
+├── kv/                           # keys of the built-in Consul KV (in workbook-cluster)
 │   ├── _kv.hcl                   # the key space and the prefixes the workbook manages
 │   └── app/config/db.json        # the key app/config/db.json, its value the content of the file
 ├── stacks/                       # Rigger stacks written by hand
@@ -67,9 +67,13 @@ cluster-config/
     └── postgres/
 ```
 
-- **The extension decides the kind**; the directory below `global/` or `namespaces/<ns>/` only sorts.
+- **The extension decides the kind**; the directory below `cluster/` or `namespaces/<ns>/` only sorts.
+- **A `global/` directory is refused**, with the request to rename it to `cluster/`: it is the name an
+  earlier format of the workbook used for the cluster-wide objects.
 - **One object per file.** The file name before the extension is the name of the object.
-- Files and directories whose names start with `_` or `.` are left out (drafts).
+- Files and directories whose names start with `_` or `.` are left out (drafts). Inside the directory of a
+  written stack or module (`stacks/<name>/`, `modules/<name>/`) only those with `.` are: a
+  `files/_helpers.tpl` is one of its files, as Rigger reads it.
 - A **namespace directory name** is lower case letters, digits and `-`, at most 51 characters, so that its
   stack `workbook-ns-<ns>` is a valid stack name (63 characters at most).
 - **The paths are checked before any file is read:** no symbolic link, no two paths that differ only by
@@ -97,25 +101,25 @@ cluster-config/
   says so with a warning. The autopilot configuration holds the standby settings (`target_voters`,
   `standby_failover_after`, `standby_cooldown`), so a change of it changes how the servers fail over.
 - **Keys of the built-in Consul KV** are the files below `kv/` ([below](#consul-kv)).
-- **Not supported yet, and refused rather than ignored:** the `layers` of the manifest and the file
-  `_ignore.hcl`.
+- **`_ignore.hcl`** is read only at the root of the workbook ([layers](#layers-one-fleet-many-regions)); one
+  in another directory is refused, so that it is not taken for a draft.
 
 ### Kinds and groups
 
 | Kind identifier | Extension | Where | In the groups |
 | --- | --- | --- | --- |
-| `namespace` | `.namespace.hcl` | `global/` | `foundation`, `all` |
-| `quota` | `.quota.hcl` | `global/` | `foundation`, `all` |
-| `node-pool` | `.pool.hcl` | `global/` | `foundation`, `all` |
-| `admin-network-policy` | `.admin-network.hcl` | `global/` | `network`, `foundation`, `all` |
-| `acl-policy` | `.acl.hcl` | `global/` | `acl`, `foundation`, `all` |
-| `acl-role` | `.role.hcl` | `global/` | `acl`, `foundation`, `all` |
-| `acl-auth-method` | `.auth.hcl` | `global/` | `acl`, `foundation`, `all` |
-| `acl-binding-rule` | `.binding.hcl` | `global/` | `acl`, `foundation`, `all` |
-| `admission-policy` | `.admission.hcl` | `global/` | `foundation`, `all` |
-| `object-kind` | `.kind.hcl` | `global/` | `foundation`, `all` |
-| `scheduler-config` | `.scheduler.hcl` | `global/` | `foundation`, `all` |
-| `autopilot-config` | `.autopilot.hcl` | `global/` | `foundation`, `all` |
+| `namespace` | `.namespace.hcl` | `cluster/` | `foundation`, `all` |
+| `quota` | `.quota.hcl` | `cluster/` | `foundation`, `all` |
+| `node-pool` | `.pool.hcl` | `cluster/` | `foundation`, `all` |
+| `admin-network-policy` | `.admin-network.hcl` | `cluster/` | `network`, `foundation`, `all` |
+| `acl-policy` | `.acl.hcl` | `cluster/` | `acl`, `foundation`, `all` |
+| `acl-role` | `.role.hcl` | `cluster/` | `acl`, `foundation`, `all` |
+| `acl-auth-method` | `.auth.hcl` | `cluster/` | `acl`, `foundation`, `all` |
+| `acl-binding-rule` | `.binding.hcl` | `cluster/` | `acl`, `foundation`, `all` |
+| `admission-policy` | `.admission.hcl` | `cluster/` | `foundation`, `all` |
+| `object-kind` | `.kind.hcl` | `cluster/` | `foundation`, `all` |
+| `scheduler-config` | `.scheduler.hcl` | `cluster/` | `foundation`, `all` |
+| `autopilot-config` | `.autopilot.hcl` | `cluster/` | `foundation`, `all` |
 | `job` | `.norca.hcl` | `namespaces/<ns>/` | `all` |
 | `variable` | `.var.hcl` | `namespaces/<ns>/` | `data`, `foundation`, `all` |
 | `volume` | `.volume.hcl` | `namespaces/<ns>/` | `data`, `foundation`, `all` |
@@ -128,7 +132,7 @@ cluster-config/
 
 The kind identifiers and groups are the words of `limits.kinds`, `--kind`, and the `auto_apply` and `heal` of a
 workbook binding. An unknown word is an error. A file of a kind that does not belong where it is (a job in
-`global/`) is refused.
+`cluster/`) is refused.
 
 The content of each file is what a [Rigger module](/docs/rigger/module-language) takes for that kind: a
 job file is a plain job specification, a namespace file a `namespace` block, and so on. A job in
@@ -141,7 +145,7 @@ content is the value of a key.
 [Consul-compatible API](/docs/features/service-discovery/consul-compatible-api) of the clients
 (`consul_compat`) keeps on the servers, in the bucket of the system bus (backend `bus`) or in Variables
 (backend `variables`). An external NATS and a real Consul are not supported. The keys are resources of the
-release `workbook-global` (kind `kv-entry`, applied right after the Variables, so a job finds its keys); they
+release `workbook-cluster` (kind `kv-entry`, applied right after the Variables, so a job finds its keys); they
 need Norca servers whose Rigger has the kind.
 
 ```hcl {filename="kv/_kv.hcl"}
@@ -186,6 +190,84 @@ entry "feature/dark-mode" {          # a value without a file
 - The rights are the Variables rules of the key's path: `write` and `read` on `<path>/<key>` in the
   namespace, `destroy` to delete; a plan needs `read`.
 
+## Layers: one fleet, many regions
+
+Every region is its own cluster with its own workbook. What all regions share is kept once, in a **fleet**
+directory that the workbook of each region takes as a lower **layer**:
+
+```text
+platform/workbook/
+├── fleet/                        # what every region has: no manifest of its own
+│   ├── cluster/acl/policies/dev.acl.hcl
+│   ├── cluster/quotas/apps.quota.hcl
+│   └── namespaces/apps/jobs/api.norca.hcl
+└── regions/
+    ├── eu/
+    │   ├── workbook.hcl          # layers = ["../../fleet", "."]
+    │   ├── _ignore.hcl           # what eu leaves out of the fleet
+    │   └── cluster/quotas/apps.quota.hcl   # eu's own quota wins over the fleet's
+    └── us/
+        └── workbook.hcl
+```
+
+```hcl {filename="regions/eu/workbook.hcl"}
+workbook {
+  name    = "eu"
+  version = "norca.io/workbook/v1alpha1"
+}
+
+layers = ["../../fleet", "."]
+```
+
+- **`layers` are directories relative to the workbook**, written with `/`, the lowest first. The last is
+  `"."`, the workbook's own directory, and only the last. Each is named once.
+- **A later layer wins per file**: the files of all layers are merged by their path below the layer, and a
+  path a later layer has replaces the earlier one whole (files are not merged inside). The merged files are
+  then read as one workbook, with every rule of this page.
+- **Only the manifest of the root counts.** A layer with a `workbook.hcl` (or `.yaml`) of its own is refused,
+  and so is one with an `_ignore.hcl`. A path that is a file in one layer and a directory in another is
+  refused, and so are two paths of two layers that differ only by case, naming both layers. A layer with no
+  files is warned about.
+- **A layer stays in the repository.** For a binding that is the fetched repository: the daemon fetches the
+  workbook's `subpath`, reads its manifest and fetches the layers too, at the same commit. For the workbook
+  commands it is the Git checkout the workbook is in (the nearest directory with `.git`), and for the
+  `workbook` line of a node plan the directory of the plan. A layer that leaves it is refused:
+  `layers: ../../../fleet is outside the repository`. Outside a Git checkout the layers stay in the
+  workbook's own directory.
+- **No symbolic link in a layer's path**: `layers: ../../fleet is a symbolic link (the workbook has none)`.
+  A link on the way to the workbook itself is followed.
+- **A change of a layer is a change of the workbook.** A commit that changes only the fleet runs the binding
+  of every region, and `workbook validate --changed-since REF` lists the changed files of the lower layers
+  too (`../../fleet/namespaces/apps/jobs/api.norca.hcl`), except those a later layer has itself or
+  `_ignore.hcl` leaves out.
+- **One workbook binding serves every region** with `subpath = "workbook/regions/${region}"`
+  ([workbook watch](/docs/gitops/workbook-watch)); its stacks are built for the same region.
+
+### `_ignore.hcl`
+
+A region leaves out what it does not want of the fleet in `_ignore.hcl` at the root of its workbook:
+
+```hcl {filename="regions/eu/_ignore.hcl"}
+paths = [
+  "cluster/quotas/apps.quota.hcl",  # one file
+  "namespaces/legacy/",             # a directory and everything below it
+]
+```
+
+- An entry is an exact path below the root of the workbook, or a directory ending in `/`. No globs, no
+  `..`, never the manifest, each once.
+- **It applies first**, to the files of all layers (also a workbook without layers): a path it leaves out is
+  not read and not checked, so a file of the fleet that a region leaves out can't fail the region. An entry
+  that matches nothing is warned about: `_ignore.hcl: cluster/x.hcl is in no layer`.
+
+> [!IMPORTANT]
+> A file left out is a file removed. An object the workbook applied before is left over, and the next apply
+> with `--prune` (and `--prune-jobs`, `--prune-data` for its kind) deletes it, as for a deleted file. A
+> namespace directory left out whole is a stack gone, planned as such.
+
+The Rigger side of a fleet, a stack per region with a shared part, is on
+[one fleet, many regions](/docs/rigger/fleet).
+
 ## The manifest
 
 ```hcl
@@ -195,7 +277,7 @@ workbook {
   environment = "prod" # optional: shown in the plan and its JSON, changes nothing
 }
 
-# Stacks applied right after workbook-global, in this order; the others follow by name.
+# Stacks applied right after workbook-cluster, in this order; the others follow by name.
 stack_order = ["workbook-ns-platform", "data"]
 
 # Optional: the versions the files were written for, checked before every run.
@@ -203,6 +285,9 @@ requires {
   norca    = ">=0.3.0 <0.5.0"
   deployer = ">=0.9.0"
 }
+
+# Optional: the lower layers whose files the workbook takes, the workbook itself last.
+layers = ["../../fleet", "."]
 ```
 
 - `workbook.hcl` (or `workbook.yaml`; one of them) holds only **what the files mean**. How the program reaches the
@@ -210,8 +295,9 @@ requires {
   workbook, so that **a commit can never widen it**.
 - `workbook.name` is lower case letters, digits and `-`, at most 63 characters. `workbook.version` is
   `norca.io/workbook/v1alpha1`, the only format this release reads.
-- `workbook.namespace` is the namespace of the stack `workbook-global` and can only be `default` for now.
-- `stack_order` names stacks of the workbook, each once; `workbook-global` is always first and is not named.
+- `workbook.namespace` is the namespace of the stack `workbook-cluster` and can only be `default` for now.
+- `stack_order` names stacks of the workbook, each once; `workbook-cluster` is always first and is not named.
+- `layers` takes the files of lower layers ([layers](#layers-one-fleet-many-regions)).
 
 ## The startup configuration
 
@@ -337,7 +423,7 @@ The `oidc_client_secret` of an OIDC auth method takes the same forms, so the sec
 of the workbook:
 
 ```hcl
-# global/acl/auth-methods/sso.auth.hcl
+# cluster/acl/auth-methods/sso.auth.hcl
 auth_method "sso" {
   type          = "OIDC"
   max_token_ttl = "8h"
@@ -393,8 +479,8 @@ volume "data" {
 
 | Part of the workbook | Becomes | Namespace of the stack | Releases |
 | --- | --- | --- | --- |
-| `global/` | the stack `workbook-global` | `default` | one release `workbook-global` |
-| `kv/` | resources of the stack `workbook-global` | `default` | the release `workbook-global` |
+| `cluster/` | the stack `workbook-cluster` | `default` | one release `workbook-cluster` |
+| `kv/` | resources of the stack `workbook-cluster` | `default` | the release `workbook-cluster` |
 | `namespaces/<ns>/` | the stack `workbook-ns-<ns>` | `<ns>` | one release `workbook-<ns>` |
 | `stacks/<name>/` | that stack, as written | its `rigger` block | its module blocks |
 | `modules/<name>/` | copied into each written stack that uses it | – | – |
@@ -402,20 +488,20 @@ volume "data" {
 ```mermaid
 flowchart LR
     subgraph Workbook["cluster-config/"]
-        G["global/"]
+        G["cluster/"]
         N1["namespaces/apps/"]
         N2["namespaces/web/"]
         W["stacks/web-settings/"]
         M["modules/settings/"]
     end
     subgraph Stacks["Stacks, in order"]
-        SG["1. workbook-global"]
+        SG["1. workbook-cluster"]
         SN1["2. workbook-ns-apps<br/>(stack_order)"]
         SN2["3. workbook-ns-web"]
         SW["4. web-settings"]
     end
     subgraph Releases["Releases on the servers"]
-        RG["workbook-global<br/>namespace default"]
+        RG["workbook-cluster<br/>namespace default"]
         RN1["workbook-apps<br/>namespace apps"]
         RN2["workbook-web<br/>namespace web"]
         RW["settings<br/>namespace web"]
@@ -427,9 +513,20 @@ flowchart LR
     M -. "copied into" .-> SW
 ```
 
-- **Order.** `workbook-global` first, then the stacks of `stack_order`, then the other `workbook-ns-*` stacks by name,
+- **Order.** `workbook-cluster` first, then the stacks of `stack_order`, then the other `workbook-ns-*` stacks by name,
   then the other written stacks by name. **One stack at a time: the first stack that fails stops the run.**
   `workbook graph` shows the order, and per written stack which releases wait for which.
+- **Only the stacks that changed.** Before the plans, the run asks the servers in one
+  [check](/docs/api/rigger-stacks#check-which-stacks-changed) which of its stacks changed since their last
+  apply. A stack they answer unchanged is neither sent nor planned: the plan shows it as
+  `unchanged (not sent)`, and it is in sync. A stack they have sent for a reason shows it
+  (`sent: its values changed since its last apply`). `--full` plans every stack without asking; servers
+  without the check have every stack sent, with a warning.
+
+  > [!NOTE]
+  > Without `--full`, `workbook plan` does not report drift: use `workbook diff`, or `--full` (and
+  > `workbook apply --full` to set a drifted object back).
+
 - **Generated stacks.** The files of a directory become one module; the deployer writes its `stack.hcl` and
   `metadata.hcl`. The region of the stack is the region of the run. `workbook build --out DIR` writes them, to read
   or to validate.
@@ -440,8 +537,32 @@ flowchart LR
 - **Values of a written stack** are its `values/default.vars.hcl`, then the `values` of the region block for
   the variables the stack declares; a later source wins per variable. A value of the region that no written
   stack declares is warned about.
-- **Reserved names.** The stacks `workbook-global` and `workbook-ns-*` and the releases `workbook-*` are the deployer's;
+- **Reserved names.** The stacks `workbook-cluster` and `workbook-ns-*` and the releases `workbook-*` are the deployer's;
   a written stack that uses one is refused.
+- **Its region.** The stacks are built for the region of the run: the region block, the binding's `region`, else the
+  region of the servers it runs against, read before the fetch (`GET /v1/regions`). Every region is its own
+  cluster.
+
+### Objects nobody owns: `--adopt` {#objects-nobody-owns}
+
+**An object that exists and that no release owns is taken over only with `--adopt`.** Made by hand, left by an
+uninstall, or created by `norca-deployer apply` of a node plan, it is in the plan as one the release takes over
+(`"owner": "(no release)"` in the JSON plan). The servers refuse the apply of its stack (HTTP 409, with their
+reason, which the run shows as it is) unless the run gives `--adopt`.
+
+- **`workbook apply --adopt`**, or `gitops run --adopt` of a workbook binding. The same flag takes over a release
+  another stack or tool owns.
+- **`--adopt` is of one run**: no binding, `Binding` object or saved plan keeps it, and `workbook apply plan.json`
+  takes it from its own command line. A binding never takes an object over by itself.
+- **The objects Norca makes itself need none**: the namespaces `default` and `norca-system`, the node pools `all`
+  and `default`, the scheduler and the autopilot configuration.
+- A refused stack is not recorded as applied, so the next run sends it again without `--full`.
+- **A fresh cluster.** The namespaces, node pools and ACL policies that `norca-deployer apply` of the node plan
+  created belong to no release. When `cluster/` declares them, the first workbook run needs `--adopt` once. When
+  the refused object is one the node plan declares (a run of a binding of the plan), the refusal ends with the line
+  `run once with --adopt: the plan created these objects before the workbook declared them`.
+
+See [taking over](/docs/rigger/lifecycle#taking-over-adopt) for the rule of the servers.
 
 ### Deletes are the servers'
 
@@ -452,9 +573,9 @@ flowchart LR
   alone.
 - **A key removed from `kv/`** is deleted with `--prune` and `--prune-data`, also a key of a `create-only`
   prefix.
-- **A namespace removed** (its file in `global/namespaces/` and its directory below `namespaces/`) goes in one
+- **A namespace removed** (its file in `cluster/namespaces/` and its directory below `namespaces/`) goes in one
   apply with `--prune` (and `--prune-jobs`, `--prune-data` for its jobs, Variables and CSI volumes): the stack of the
-  directory is uninstalled first, before `workbook-global`, which then deletes the namespace. The ended operations
+  directory is uninstalled first, before `workbook-cluster`, which then deletes the namespace. The ended operations
   of the stack go with the namespace; a running one keeps it.
 - **A written stack directory removed** leaves its releases installed: the servers do not know that the stack
   is gone. Retire it with `workbook destroy --stack S` (or remove its module blocks and apply with `--prune`),
@@ -506,7 +627,7 @@ the stack workbook-ns-apps has 257 objects, and its release workbook-apps can ho
 
 That is far more than a team usually keeps in one namespace (a plan of 250 jobs takes the servers about
 0.2 s). For more, put a group of objects (an application, a team's services) into a written stack below
-`stacks/`, whose modules are releases of their own. `global/` is one release too (`workbook-global`), with the
+`stacks/`, whose modules are releases of their own. `cluster/` is one release too (`workbook-cluster`), with the
 same limit.
 
 **A delete and a create of the same kind in one release** are noted as a possible rename: the plan carries no
@@ -553,7 +674,7 @@ norca-deployer workbook import -d cluster-config --kind variable   # Variables, 
 norca-deployer workbook import -d cluster-config --kind scheduler-config,autopilot-config
 norca-deployer workbook import -d cluster-config --kind kv-entry --kv-namespace default --kv-path consul/kv
 norca-deployer workbook plan -d cluster-config
-norca-deployer workbook apply -d cluster-config
+norca-deployer workbook apply -d cluster-config --adopt   # the imported objects belong to no release yet
 ```
 
 - Namespaces, quotas, node pools, ACL policies, roles, auth methods and binding rules, admin network policies,
@@ -582,13 +703,13 @@ norca-deployer workbook apply -d cluster-config
   the environment, e.g. `token = "!env:NORCA_VOLUME_<NAMESPACE>_<ID>_TOKEN"` (`env = ["NORCA_VOLUME_*"]`). A
   volume is written as `namespaces/<ns>/volumes/<id>.volume.hcl`, a `volume "<id>"` block with what `norca volume register` reads, its
   capacity in binary units (`10GiB`).
-- **The scheduler and the autopilot configuration** are written (`global/operator/default.scheduler.hcl` and
+- **The scheduler and the autopilot configuration** are written (`cluster/operator/default.scheduler.hcl` and
   `default.autopilot.hcl`) only with `--kind scheduler-config` or `autopilot-config`, with every field (the autopilot options Norca refuses left out),
   because a file of them makes the workbook own each field it sets. Remove the fields the workbook should leave
   alone before the first apply. The two switches an operator sets by hand, `reject_job_registration` and
   `pause_eval_broker`, are never written, on or off: the file leaves them as they are. A switch that is on gets a
   warning.
-- An object kind is written as `global/object-kinds/<kind>-<group>.kind.hcl` with `name = "<Kind>"`; one with
+- An object kind is written as `cluster/object-kinds/<kind>-<group>.kind.hcl` with `name = "<Kind>"`; one with
   webhooks is left for you to write (its URLs and certificates). The kinds of Norca and its operators
   (`norca.io`, `*.norca.io`) and their objects are never written. An object is written as
   `namespaces/<ns>/objects/<name>.object.hcl` (`kind = "<group>/<Kind>"`, `labels`, `spec`); an object a
@@ -610,7 +731,8 @@ norca-deployer workbook apply -d cluster-config
   modules. The rules of an ACL policy are written as a heredoc (`rules = <<-EOT`) when one keeps them byte for
   byte. A file that exists is not overwritten. A kind the servers refuse to list (ACLs off) is left out with the
   answer.
-- **The first apply takes the objects over.** A release takes an object that no release owns as it is: the
+- **The first apply takes the objects over, with `--adopt`.** The imported objects exist and no release owns
+  them, so the servers refuse the first apply without `--adopt`. A release takes such an object as it is: the
   plan right after an import shows no change to the imported objects except the owner marks. A job gets the
   owner marks of its release (`norca.owner`, `pack.release`) in its meta, which the plan shows; an object of a
   custom kind gets its release as an owner reference (`rigger.norca.io/Release`), which the plan shows as an
@@ -619,10 +741,11 @@ norca-deployer workbook apply -d cluster-config
 
 ## Next to a node plan
 
-The post-cluster sections of a node plan (`security.acl.policies`, `secrets.bootstrap`, `namespaces`, the stack
-of `rigger`) and a workbook must not claim the same object. `--deploy-plan cluster-deploy.yaml` on `validate`,
-`build`, `plan` and `apply` makes such an object an error: an ACL policy, a secret or Variable path, a namespace
-(also `norca-system`, which `apply` always creates for the operator modules) or a stack name both have. The stacks of the plan's GitOps bindings are in their repositories and are not checked.
+The post-cluster sections of a node plan (`security.acl.policies`, `secrets.bootstrap`, `namespaces`,
+`node_pools`, the stack of `rigger`) and a workbook must not claim the same object. `--deploy-plan
+cluster-deploy.yaml` on `validate`, `build`, `plan` and `apply` makes such an object an error: an ACL policy, a
+secret or Variable path, a namespace (also `norca-system`, which `apply` always creates for the operator modules),
+a node pool or a stack name both have. The stacks of the plan's GitOps bindings are in their repositories and are not checked.
 
 A node plan can also apply the workbook as its **last stage**, after the `rigger` section and the GitOps
 bindings, through the first server with its management token:
@@ -646,11 +769,20 @@ workbook {
 
 The same checks run there, before anything is sent.
 
-**Both ways stay.** The sections `security.acl.policies` and `secrets.bootstrap` of the node plan and the workbook
-are both supported; neither is deprecated. Which one a platform uses for its ACL policies and bootstrap secrets
-is the operator's choice: the plan's sections for a small cluster kept in one file, the workbook when the platform
-is kept in Git and changed by several teams. Objects can move from the plan into the workbook one by one; an object
-both claim is an error of `--deploy-plan`.
+**The node plan raises the cluster, the workbook keeps it.** `secrets.bootstrap` of the node plan and the
+workbook are both supported. The plan's `security.acl.policies`, `namespaces` and `node_pools` still work, but
+`norca-deployer validate` warns about each entry and names the workbook file to write it as:
+
+```plaintext
+namespaces: apps is written in the plan; write it as cluster/namespaces/apps.namespace.hcl of the workbook instead
+```
+
+- The others are `cluster/acl/policies/<name>.acl.hcl` and `cluster/node-pools/<name>.pool.hcl`;
+  `norca-system`, `default` and the pools `all` and `default` give no warning.
+- Objects can move from the plan into the workbook one by one; an object both claim is an error of
+  `--deploy-plan`.
+- **An object the plan created belongs to no release**, so the first workbook run that declares it needs
+  `--adopt` once ([objects nobody owns](#objects-nobody-owns)).
 
 ## Tokens on the servers
 
@@ -660,7 +792,7 @@ token.
 | A run that | needs |
 | --- | --- |
 | applies a stack | object `write` on `rigger.norca.io/Release` and `read` on `rigger.norca.io/Operation` in every namespace its stacks write to, and the rights of the resources its releases hold |
-| applies `workbook-global` | a management token: it writes namespaces and ACL policies |
+| applies `workbook-cluster` | a management token: it writes namespaces and ACL policies |
 | plans, or reads a status | `read` on `rigger.norca.io/Release`, and read on what the plan compares |
 | plans or applies any stack | `read-secret` in the stack's namespace: every plan and apply reads the generated values of its stack, a secret there |
 | plans or applies Variables | a `variables` block in the policy: the `policy` of a namespace rule gives no right on Variables |
@@ -679,6 +811,6 @@ See [Security](/docs/gitops/security#tokens) for scoped tokens per team, and
 
 ## Not yet
 
-`--keep-going`, the outputs of the stacks after an apply, the kind support table of the version preflight,
-and the kinds listed above as not supported. The workbook format is `norca.io/workbook/v1alpha1`: a later release
+`--keep-going`, the outputs of the stacks after an apply, and the kind support table of the version
+preflight. The workbook format is `norca.io/workbook/v1alpha1`: a later release
 may change it, with `workbook convert --to-version` to rewrite the manifests.

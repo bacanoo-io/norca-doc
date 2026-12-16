@@ -18,21 +18,24 @@ revisions are custom objects of the group `rigger.norca.io`, so their rights are
 | `release list`, `release status`, `release history`, `stack status` | object `read` on `rigger.norca.io/Release` in the namespace |
 | Read the content of a revision (`/revision/:n`) | object `read` on `rigger.norca.io/Release` and `read-job` in the namespace |
 | `install`, upgrade, `release rollback`, `stack apply` (each release) | object `write` on `rigger.norca.io/Release`, **and the right to write every resource of the release**, hook jobs included (below) |
-| A plan of a stack or a release (`stack plan`, `stack plan --server`, the plan endpoint of a release) | object `read` on `rigger.norca.io/Release`, and the right to read each resource it compares: `read-job` for a job, `read` on the path of a Variable, `read-secret` for the stack's secrets and generated values (below) |
+| A plan of a stack or a release (`stack plan`, the plan endpoint of a release) | object `read` on `rigger.norca.io/Release`, and the right to read each resource it compares: `read-job` for a job, `read` on the path of a Variable, `read-secret` for the stack's secrets and generated values (below) |
 | The plan of `install` (`?plan=true`) | object `write` on `rigger.norca.io/Release` |
 | `release uninstall`, `stack destroy` | object `write` on `rigger.norca.io/Release`, and the right to delete every resource |
 | Run the tests of a release | object `write` on `rigger.norca.io/Release` |
 | `--adopt`, taking resources from other releases | object `write` on `rigger.norca.io/Release` in the namespace of every release a resource is taken from |
+| `--adopt`, taking an object no release owns | the right to read and write the object; an object the token may not read is not checked ([taking over](/docs/rigger/lifecycle#taking-over-adopt)) |
 | `registry list`, `registry status`, `registry search`, a module or stack detail, an icon | object `read` on `rigger.norca.io/Registry` (namespace `*`); for a registry with an `authSecret`, also read on that Variable (but for listing and reading the object) |
 | `registry sync`, `select`, `unselect`, writing a registry | object `write` on `rigger.norca.io/Registry`, and read on the Variable of its `authSecret` |
-| `install --server` of a registry module | Release `write`, Registry `read`, and read on the Variable of the registry's `authSecret` |
-| `install --server` of files | Release `write` only |
-| `stack plan/status --server` | Release `read`; for a published stack, or one that takes anything from a registry or a bundle, also Registry `read` and read on the `authSecret` Variable of every private registry it uses |
-| `stack apply/destroy --server` | Release `write`; for a published stack, or one that takes anything from a registry or a bundle, also Registry `read` and read on the `authSecret` Variable of every private registry it uses |
+| `install` of a registry module | Release `write`, Registry `read`, and read on the Variable of the registry's `authSecret` |
+| `install` of a directory | Release `write` only |
+| `stack plan/status` | Release `read`; for a published stack also Registry `read` and read on the `authSecret` Variable of every private registry it uses. A stack sent as a package needs no right on the registries |
+| `stack apply/destroy` | Release `write`; for a published stack also Registry `read` and read on the `authSecret` Variable of every private registry it uses |
+| [The check of many stacks](/docs/api/rigger-stacks#check-which-stacks-changed) | Release `read` in the namespace of each stack, as its plan; a stack the token may not plan is answered `send` without a reason |
+| A subscription to the `RiggerStack` [events](/docs/api/events#norca-extensions) | Release `read` in the namespace |
 | [`GET /v1/rigger/info`](/docs/api/rigger-info), how the servers evaluate | object `read` on `rigger.norca.io/Release` in the namespace of the request |
 | `operation cancel` | object `write` on `rigger.norca.io/Release` in the namespace of the stack |
 | `operation follow`, the log of an operation | object `read` on `rigger.norca.io/Operation` in the namespace |
-| `bundle import --server`, deleting a bundle | object `write` on `rigger.norca.io/Registry` |
+| `bundle import`, deleting a bundle | object `write` on `rigger.norca.io/Registry` |
 | Listing bundles | object `read` on `rigger.norca.io/Registry` |
 | A stack's `secrets.hcl` and generated values | `read-secret` and `write-secret` in the namespace of the stack: the secrets of `secrets.hcl` and `rigger/stacks/<stack>/generated` are created in its secret store. A part that names a namespace of its own keeps its secrets and generated values there, so the token needs the same rights in that namespace. A plan only reads them (`read-secret`) |
 
@@ -126,6 +129,9 @@ Modules that create namespaces or ACL policies (the operator modules of the
 
 Beyond ACLs, an [admission policy](/docs/features/admission-control) with `resources = ["release"]`
 decides which releases are admitted in its namespaces: by their signatures (`trusted_keys`), and by CEL
-rules over `release.pack.*`, for example `release.pack.serverRendered` to admit only modules the servers
-fetched and evaluated themselves. See
+rules over `release.pack.*` and `release.sources`. `release.pack.serverRendered` admits only releases the
+servers evaluated (every Rigger endpoint; not a direct write of the release API);
+`release.sources.all(s, s.kind == 'registry' && s.signed)` admits only signed modules of a registry
+the servers vouch for ([the sources admission sees](/docs/api/rigger-stacks#the-sources-admission-sees)).
+A module in a directory is a `local` source and never signed. See
 [signatures in protected namespaces](/docs/rigger/releases#signatures-in-protected-namespaces).

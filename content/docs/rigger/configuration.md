@@ -12,15 +12,16 @@ files it keeps are the credentials of `rigger login` and its cache.
 
 ### The cluster
 
-The commands that talk to a cluster use the settings of the `norca` command: `NORCA_ADDR`,
-`NORCA_TOKEN`, `NORCA_REGION`, `NORCA_NAMESPACE` and the TLS settings (`NORCA_CACERT`, ...). `search`,
-`show`, `module`, `fmt`, `key`, `index`, `stack sync` and `stack validate` need no cluster.
+The commands that talk to a cluster are `norca rigger` only, and use the settings of the `norca`
+command: `NORCA_ADDR`, `NORCA_TOKEN`, `NORCA_REGION`, `NORCA_NAMESPACE` and the TLS settings
+(`NORCA_CACERT`, ...). `search`, `show`, `module`, `fmt`, `key`, `index`, `login`, `cache`,
+`stack sync`, `stack vendor`, `stack validate`, `stack render` and `stack publish` need no cluster, and
+the `rigger` program has only these.
 
 | Flag | Meaning |
 | --- | --- |
 | `--namespace` | The namespace of a release (default `NORCA_NAMESPACE`, else `default`, for every command that has the flag). A stack in a directory names its own. |
 | `--region` | The region to talk to: the region of the cluster at the address, since every region is its own cluster and another region is refused. A stack is applied in the region of its `rigger` block. `install` without `--region` takes the region of the cluster, and fails when the cluster can't tell it. |
-| `--server` | Send `install`, `stack plan`, `apply`, `status`, `destroy` and `bundle import` to the servers. Default `RIGGER_SERVER`. |
 | `--log-level` | `debug`, `info`, `warn`, `error` (default `info`). |
 | `--log-format` | `text` (a tree of operations) or `json`. The log goes to standard error. |
 
@@ -33,7 +34,6 @@ environment` the environment below.
 
 | Variable | Meaning |
 | --- | --- |
-| `RIGGER_SERVER` | `1` or `true`: the commands that take `--server` go to the servers. A value that is neither true nor false (`1`, `true`, `0`, `false`) is an error of those commands. |
 | `RIGGER_VAR_<name>` | The value of the variable `<name>` of a module or stack: over the files of `-f`, under `--var`. A name that is no variable is a warning. Not read for a module the servers fetch. |
 | `RIGGER_GLOBAL_REGISTRY` | The global registry: a git address or a directory (default `github.com/bacanoo-io/norca-global-registry`). |
 | `RIGGER_CACHE_DIR` | The cache of fetched repositories, modules and registries (default `rigger` in the user's cache directory). |
@@ -48,7 +48,7 @@ environment` the environment below.
 | File | Written by | Holds |
 | --- | --- | --- |
 | `~/.config/rigger/credentials.json` (the user's configuration directory) | `rigger login`, `rigger logout` | Credentials per host, readable by the user only. A login or logout holds the lock file `credentials.json.lock` beside it, so two at once keep both changes. |
-| `~/.cache/rigger/` (the user's cache directory) | every fetch | Mirrors of repositories, trees of commits and OCI layers, the index of the global registry, imported bundles. Cleaned with [`rigger cache clean`](/docs/rigger/registries#the-cache). |
+| `~/.cache/rigger/` (the user's cache directory) | every fetch, `rigger cache import` | Mirrors of repositories, trees of commits and OCI layers, the index of the global registry, imported bundles. Cleaned with [`rigger cache clean`](/docs/rigger/registries#the-cache). |
 | `<name>.key`, `<name>.pub` | `rigger key generate` | A key pair; the private key encrypted with `RIGGER_KEY_PASSWORD`. |
 | `.rigger-signatures/<key ID>.json` | `rigger key sign`, `module publish` | A signature of a module or stack. |
 | `rigger.lock.hcl` | `rigger stack sync` | The lock file of a stack. |
@@ -108,13 +108,14 @@ server {
 | Endpoint | Does | Reference |
 | --- | --- | --- |
 | `GET /v1/releases`, `GET /v1/release/:name` | List and read releases | [Releases](/docs/api/releases) |
-| `PUT /v1/release/:name`, `POST /v1/release/:name/plan` | Apply or plan a release (the program sends its resources here) | [Releases](/docs/api/releases) |
+| `PUT /v1/release/:name`, `POST /v1/release/:name/plan` | Apply or plan a release (the servers send the resources of each release here) | [Releases](/docs/api/releases) |
 | `GET /v1/release/:name/history`, `/revision/:n`, `/drift` | Revisions, drift | [Releases](/docs/api/releases) |
 | `POST /v1/release/:name/rollback`, `/test`; `DELETE /v1/release/:name` | Roll back, test, uninstall | [Releases](/docs/api/releases) |
 | `PUT /v1/rigger/install` | The servers install one module | [Rigger Installs](/docs/api/rigger-install) |
 | `GET /v1/rigger/registry/:name/module`, `/icon`, `/stack` | A version of a module or stack for a form | [Rigger Installs](/docs/api/rigger-install), [Rigger Stacks](/docs/api/rigger-stacks) |
 | `PUT /v1/rigger/registry/:name/sync`, `GET .../search` | Sync and search a registry | [Rigger Registries](/docs/api/rigger-registries) |
 | `PUT /v1/rigger/stack/plan`, `/status`, `/apply`, `/destroy` | The servers run a stack | [Rigger Stacks](/docs/api/rigger-stacks) |
+| `POST /v1/rigger/stack/check` | Which of many stacks changed since their last apply | [Rigger Stacks](/docs/api/rigger-stacks#check-which-stacks-changed) |
 | `PUT /v1/rigger/operation/:name/cancel`, `GET .../log` | An operation of a stack | [Rigger Stacks](/docs/api/rigger-stacks#operations) |
 | `PUT /v1/rigger/bundle`, `GET /v1/rigger/bundles`, `DELETE /v1/rigger/bundle/:name` | Bundles of the cluster | [Rigger Stacks](/docs/api/rigger-stacks#bundles-for-a-cluster-without-a-network) |
 | `GET /v1/rigger/info` | How the servers evaluate, and their limits | [Rigger Info](/docs/api/rigger-info) |
@@ -127,6 +128,8 @@ The Go client is `client.Releases()` and `client.Rigger()` of `github.com/bacano
 | What | Limit | Set by |
 | --- | --- | --- |
 | All files of a module | 16 MiB | the engine |
+| A package of a stack | 16 MiB compressed, 64 MiB of files, 4096 files | the engine |
+| Stacks in one check | 1000 | the servers |
 | One file of a module or stack | 1 MiB | the engine |
 | Resources of an evaluated module | 1000 | the engine |
 | Resources of one release | 256 | the servers |
@@ -171,5 +174,5 @@ The Go client is `client.Releases()` and `client.Rigger()` of `github.com/bacano
 - The steps do not bound the work inside one step over a large value, the length of strings, or the
   memory and the stack of the process. **On the servers the process of the evaluations bounds them**: an
   evaluation past its memory, its stack or `rigger.evaluation_max_time` ends that process and fails its
-  operation; the server goes on. The `rigger` program runs on the machine of its user and has no such
-  bound.
+  operation; the server goes on. `rigger stack render` and `rigger module render` run on the machine of
+  their user and have no such bound.

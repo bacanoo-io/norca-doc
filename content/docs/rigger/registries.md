@@ -95,21 +95,26 @@ from.
 
 ## All sources
 
-| Source | Example | The program | The servers |
+**The client fetches every source of a stack in a directory**, and `norca rigger` sends them to the
+servers in the [package](/docs/api/rigger-stacks#the-package); the servers fetch nothing for it, and
+check each source against what they hold. **The servers fetch by themselves only what is named by its
+source**: a published stack, an install by name, the web UI catalog.
+
+| Source | Example | The client (packs it) | The servers, by name |
 | --- | --- | --- | --- |
 | The global registry | `norca/nats` | yes | at the last sync of their registry `global` |
 | A registry of the stack | `example/postgres` + `registry "example"` | yes | when a registry of the cluster has that repository, at its last sync |
 | A git repository | `github.com/acme/modules//modules/web`, `https://git.example.com/acme/modules//modules/web` | yes | the same: only a registered repository |
 | An OCI repository | `oci://registry.example.com/acme/web` | yes | no |
-| A directory | `./modules/web` of a stack, `rigger install ./web`, `dir:///srv/modules/web` | yes | only as files sent with the stack or the install |
-| A bundle | imported with `rigger bundle import` | yes, from the cache | yes, imported into the cluster |
+| A directory | `./modules/web` or `../modules/web` of a stack, `norca rigger install ./web`, `dir:///srv/modules/web` | yes | only as files sent with the stack or the install |
+| A bundle | imported with `rigger cache import` or `norca rigger bundle import` | yes, from the cache | yes, imported into the cluster |
 
-When the servers can't read a source, the request is refused with what to do:
+When the servers can't fetch a source by name, the request is refused with what to do:
 
 ```plaintext
 github.com/acme/modules//modules/web: the servers fetch only from registered sources, and github.com/acme/modules is none:
 register it (norca object apply of a rigger.norca.io/Registry of the type git with that source) and sync it
-(rigger registry sync <name>), or import a bundle of the stack
+(norca rigger registry sync <name>), or import a bundle of the stack
 ```
 
 ## Git, OCI and credentials in the program
@@ -169,17 +174,20 @@ spec {
 norca object apply acme-registry.hcl
 norca rigger registry sync acme
 norca rigger registry search acme web --kind module
-norca rigger install web --registry acme --name shop --server
+norca rigger install web --registry acme --name shop
 ```
 
-- **A registry is synced only when someone asks for it** (`rigger registry sync`, **Sync** in the web
+- **A registry is synced only when someone asks for it** (`norca rigger registry sync`, **Sync** in the web
   UI, `sync_registries` of the deployer). A sync fetches its index (the entries of the global
   registry; the modules, stacks and tags of a repository) at the newest commit, and records that
   commit. **Searches and installs read the registry at its last good sync**; a newer version is not
-  offered until the next one, and a registry never synced offers nothing:
+  offered until the next one, and a registry never synced offers nothing. The servers also check the
+  sources of a package against their sync: a version of the global registry only against the index they
+  synced, a version of a registry of the cluster against their mirror of it
+  ([the sources admission sees](/docs/api/rigger-stacks#the-sources-admission-sees)):
 
   ```plaintext
-  the registry "global" has not been synced: sync it first (rigger registry sync global)
+  the registry "global" has not been synced: sync it first (norca rigger registry sync global)
   ```
 
 - **`trustedKeys`** (the PEM texts of public keys): the servers install a version of the registry
@@ -189,7 +197,7 @@ norca rigger install web --registry acme --name shop --server
   `password` or `token` for https; `ssh_private_key` and `known_hosts` for ssh). **Everyone who uses
   the registry needs read on that Variable**, so nobody can borrow the credentials of others.
 - **`display = "selected"`** shows only the modules and stacks in `selected` in the web UI catalog
-  (`rigger registry select|unselect`); a search and an install still find everything.
+  (`norca rigger registry select|unselect`); a search and an install still find everything.
 
 The object, its status and the API are described in [Rigger Registries](/docs/api/rigger-registries).
 
@@ -205,7 +213,7 @@ rigger show norca/nats --version "~> 2.0" --readme
 
 `search` and `show` fetch the registry into the program's cache, as the servers sync one, and never
 talk to a cluster. `show` verifies the version it shows as an install would. To search what the
-servers synced, use `rigger registry search <registry>`.
+servers synced, use `norca rigger registry search <registry>`.
 
 ## The cache
 
@@ -245,9 +253,13 @@ network that can't reach their repositories:
 rigger stack sync ./shop                                 # the lock file first
 rigger bundle create ./shop -o shop.riggerbundle
 rigger bundle inspect shop.riggerbundle
-rigger bundle import shop.riggerbundle                   # into the cache of this machine
-rigger bundle import shop.riggerbundle --server          # into the cluster, for its servers
+rigger cache import shop.riggerbundle                    # into the cache of this machine
+norca rigger bundle import shop.riggerbundle             # into the cluster, for its servers
 ```
+
+- **A stack in a directory needs the bundle in the cache of the machine that packs it**: `norca rigger`
+  packs the modules from there, and the servers need none. A bundle in the cluster serves what the
+  servers fetch by name: a published stack, an install from the catalog.
 
 - **A bundle serves only what a lock file pins**: the repository, the commit and the digest. A synced
   registry that offers the version comes first.
@@ -257,10 +269,11 @@ rigger bundle import shop.riggerbundle --server          # into the cluster, for
   modules, 512 MiB unpacked.
 - **A bundle carries git sources and the global registry only**: `bundle create` refuses a stack with a
   module of an OCI registry (`oci://`), naming its releases.
-- `rigger bundle inspect` reads only the manifest; `bundle import` unpacks the bundle as it reads it.
+- `rigger bundle inspect` reads only the manifest; `cache import` and `bundle import` unpack the
+  bundle as they read it.
 - **A module of the global registry installs from a bundle without the index.** The keys of its
   namespace come with the index, so then the digest of the lock file and the `trust` of the stack are
-  what is checked; the release is admitted as a client's (`serverRendered` is false).
+  what is checked.
 - `GET /v1/rigger/bundles` lists the bundles of the cluster, `DELETE /v1/rigger/bundle/:name` removes one.
 
 See [offline use](/docs/rigger/troubleshooting#offline-use) for a complete closed-network workflow.

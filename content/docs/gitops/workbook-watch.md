@@ -113,12 +113,12 @@ flowchart TD
 
 ```text
   Status:  OutOfSync
-    Stack:    workbook-global held: its plan changes the kind acl-policy, which policy.auto_apply does not name
-    Stack:    workbook-ns-apps held: the stack workbook-global before it is held
+    Stack:    workbook-cluster held: its plan changes the kind acl-policy, which policy.auto_apply does not name
+    Stack:    workbook-ns-apps held: the stack workbook-cluster before it is held
 ```
 
 A safe start is `auto_apply` with the kinds a team changes daily (`job`, `data`, `external-service`,
-`custom-object`), leaving `workbook-global` (namespaces, quotas, ACL policies) to a person's `workbook apply`.
+`custom-object`), leaving `workbook-cluster` (namespaces, quotas, ACL policies) to a person's `workbook apply`.
 
 ## workbook watch
 
@@ -214,6 +214,8 @@ norca-deployer workbook watch --config norca-workbook.hcl --mode plan-only
 | `--mode apply\|plan-only` | Wins over the policy's mode: the first run of a new watcher should only plan |
 | `--listen` | The address of the API (default `watch.listen`, then `:9096`) |
 | `--no-poll` | Run on webhooks only |
+| `--use-login-credentials` | Also fetch the sources of the stacks with the credentials of `rigger login` and the ssh agent ([credentials of the sources](/docs/gitops/security#credentials-of-the-sources)) |
+| `--allow-local-sources` | Take sources of the stacks that are a `file://` URL, a local path or `dir://` |
 | `--region`, `--server`, `--norca-token-env`, `--norca-ca-cert`, `--norca-insecure-skip-tls-verify` | The endpoint, over the region block |
 | `--placement`, `--proxy` | How the region is reached ([placement](/docs/gitops/placement-and-proxies)) |
 | `--secret-key`, `--secret-key-file` | The master key, for `!enc:` values of the startup configuration |

@@ -44,16 +44,24 @@ description: "The terms of GitOps in Norca (binding, run, stack binding, workboo
   the built-in Consul KV) and written stacks, applied as Rigger stacks. See [platform workbook](/docs/gitops/platform-workbook).
 
 **Generated stack**
-: A stack the deployer builds from a part of the workbook: `workbook-global` from `global/`, `workbook-ns-<ns>` from
-  `namespaces/<ns>/`. Each has one release (`workbook-global`, `workbook-<ns>`) and is applied atomic by default.
+: A stack the deployer builds from a part of the workbook: `workbook-cluster` from `cluster/`, `workbook-ns-<ns>` from
+  `namespaces/<ns>/`. Each has one release (`workbook-cluster`, `workbook-<ns>`) and is applied atomic by default.
 
 **Written stack**
 : A Rigger stack written by hand below `stacks/<name>/`, sent as it is, with the shared modules of `modules/` copied
   in.
 
 **Manifest**
-: `workbook.hcl` (or `workbook.yaml`): the name and format version of a workbook, its `stack_order` and `requires`. It holds
-  only what the files mean.
+: `workbook.hcl` (or `workbook.yaml`): the name and format version of a workbook, its `stack_order`, `requires` and
+  `layers`. It holds only what the files mean.
+
+**Layer**
+: A directory whose files a workbook takes below its own, such as the fleet that every region shares; a later layer
+  wins per file, and `_ignore.hcl` leaves files out. See [layers](/docs/gitops/platform-workbook#layers-one-fleet-many-regions).
+
+**Unchanged (not sent)**
+: A stack the servers answer has not changed since their last apply: the run neither sends nor plans it, and it is in
+  sync. `--full` sends every stack.
 
 **Startup configuration**
 : `norca-workbook.hcl`, outside the workbook: how the program reaches the cluster (regions, tokens, placement, proxies) and
@@ -155,6 +163,11 @@ description: "The terms of GitOps in Norca (binding, run, stack binding, workboo
 
 **Can a workbook and a node plan both manage ACL policies?**
 : Yes, but not the same policy: `--deploy-plan` (and the `workbook` stage of `apply`) refuses an object both claim.
+  The plan's `security.acl.policies`, `namespaces` and `node_pools` are warned about: write them in the workbook.
+
+**Why is the first workbook apply refused with "exists and no release owns it"?**
+: The object was made outside a release: by hand, by an import, or by the node plan. Apply once with `--adopt`
+  ([objects nobody owns](/docs/gitops/platform-workbook#objects-nobody-owns)).
 
 **Can the watcher run inside the cluster it manages?**
 : Yes, as a Norca job with its workload identity, and it never changes its own job. Keep one outside the cluster too,
@@ -162,7 +175,8 @@ description: "The terms of GitOps in Norca (binding, run, stack binding, workboo
 
 **Does a run reach several regions?**
 : No. A run of a workbook or a binding goes to one region, through that region's endpoint; several regions are several
-  runs (or bindings).
+  runs (or bindings). One binding with `${region}` in its `subpath` serves them all, a directory each
+  ([one fleet, many regions](/docs/rigger/fleet)).
 
 **Does `SIGHUP` work on Windows?**
 : No. Restart the watcher there to apply a changed configuration.

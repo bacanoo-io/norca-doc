@@ -5,12 +5,11 @@ weight: 5
 description: "Releases of Rigger: rigger.norca.io/Release objects with revision history, the fixed order of an apply, atomic install and upgrade, hooks and tests, rollback, drift detection, uninstall and signature enforcement."
 ---
 
-An install of a module is a **release**. Rigger evaluates the module and sends the resources it
-gives to the servers through the [release API](/docs/api/releases). The servers apply them in a fixed
+An install of a module is a **release**. Rigger on the servers evaluates the module and applies the
+resources it gives through the [release API](/docs/api/releases). The servers apply them in a fixed
 order, record an immutable revision of the release, and can roll it back, test it, detect drift and
-uninstall it. Who evaluates is a choice: the `rigger` program on the machine it runs on, or the
-servers themselves (`--server`, the [install API](/docs/api/rigger-install), the
-[catalog](/docs/features/packages/rigger-catalog)).
+uninstall it. The servers always evaluate: a stack or module `norca rigger` sends, the
+[install API](/docs/api/rigger-install), the [catalog](/docs/features/packages/rigger-catalog).
 
 The full documentation is in the [Rigger](/docs/rigger) section: [lifecycle](/docs/rigger/lifecycle)
 for the commands, [releases on the servers](/docs/rigger/releases) for the release object, the order
@@ -78,7 +77,7 @@ described in the [Releases HTTP API](/docs/api/releases).
 
 | Command | Purpose |
 | --- | --- |
-| [`norca rigger install`](/docs/commands/rigger/install) | Install or upgrade one release of a module, of a directory or by its source |
+| [`norca rigger install`](/docs/commands/rigger/install) | Install or upgrade one release of a module, of a directory or by its name |
 | [`norca rigger stack apply`](/docs/commands/rigger/stack) | Install, upgrade and prune the releases of a stack |
 | [`norca rigger stack status`](/docs/commands/rigger/stack) | Show the releases of a stack, their revision and drift |
 | [`norca rigger release`](/docs/commands/rigger/release) | List, show, roll back and uninstall releases |

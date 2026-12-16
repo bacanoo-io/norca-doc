@@ -90,7 +90,7 @@ expression that does not compile, or does not return a boolean, is rejected.**
 | `job` | The job in its API JSON form (`job.ID`, `job.Namespace`, `job.Meta`, `job.TaskGroups[*].Tasks[*].Driver`, `.Config`, ...) | `null` | `null` |
 | `variable` | `null` | The written Variable: `namespace`, `path`, `items`, `create_index`, `modify_index` (no `items` for a delete) | `null` |
 | `oldVariable` | `null` | The Variable it replaces or deletes, or `null` | `null` |
-| `release` | `null` | `null` | The release with its package, `release.pack` (name, version, registry, digest, signer, signed, serverRendered) |
+| `release` | `null` | `null` | The release with its package, `release.pack` (name, version, registry, digest, signer, signed, serverRendered), and `release.sources` (each `{kind, source, version, signed}`; only on a release the servers evaluated) |
 | `request` | `resource` (`job`), `operation` (`register` or `plan`), `namespace`, `user`, `secrets` | `resource` (`variable`), `operation` (`set` or `delete`), `cas`, `namespace`, `path`, `user` | see [releases](/docs/features/packages/releases) |
 
 `request.user` describes the submitter: `accessor_id`, `name`, `type`

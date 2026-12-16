@@ -531,7 +531,7 @@ precedence, from the weakest:
 1. the default of the variable;
 2. the module's file of the region;
 3. the values the release is given: the `values` of the `module` block of a stack, the values files,
-   `RIGGER_VAR_<name>` and `--var` of [`rigger install`](/docs/commands/rigger/install), the values of
+   `RIGGER_VAR_<name>` and `--var` of [`norca rigger install`](/docs/commands/rigger/install), the values of
    an install request to the servers.
 
 ```text
@@ -558,7 +558,8 @@ The rules are those of [a stack's `regions/`](/docs/rigger/stack-language#values
   of each example.
 
 `regions/` is part of the module: its tree digest and its signature cover it. A module of the stack
-itself (`./modules/<name>`) and a part of the stack have their `regions/` read the same way.
+itself (`./modules/<name>`) and a part of the stack have their `regions/` read the same way; a part's
+file goes under the `values` of its `part` block ([parts](/docs/rigger/stack-language#values-of-a-part)).
 
 **A module called from `modules.hcl` takes only the values its parent gives it: its `regions/` is not
 read.** Only the module of a release (the `module` block of a stack, or an install) and a part read

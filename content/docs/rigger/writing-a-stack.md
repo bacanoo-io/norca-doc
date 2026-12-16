@@ -37,7 +37,8 @@ platform/
 A stack may have `stack.hcl`, `variables.hcl`, `locals.hcl`, `outputs.hcl`, `secrets.hcl`,
 `metadata.hcl` and `rigger.lock.hcl`, and the directories `modules/`, `parts/`, `vendor/`, `values/`,
 `regions/`, `keys/`, `examples/` and `files/`, and its documentation (`README.md` and other `*.md`, `CHANGELOG.md`,
-`LICENSE`, `NOTICE`, `icon.png`). Any other file or directory is an error, and so is a symbolic link.
+`LICENSE`, `NOTICE`, `icon.png`). It may also hold [plain job and resource files](#plain-files)
+(`worker.norca.hcl`, `reader.acl.hcl`). Any other file or directory is an error, and so is a symbolic link.
 Files and directories whose name starts with a dot (`.git`, `.env`) are no part of the stack.
 
 ## The rigger block
@@ -144,7 +145,9 @@ module "nats" {
 ## Modules of the stack itself
 
 A module next to `stack.hcl` is part of the stack: it has **no registry, no version and no
-signature**, and the lock file has no entry for it.
+signature**, and the lock file has no entry for it. A local source starts with `./` or `../`: it may lie
+anywhere in the Git checkout the stack is in (`../modules/db`), and `norca rigger` sends it with the
+stack.
 
 ```hcl {filename="stack.hcl"}
 # The API: installed after the database and the bus are ready, because it
@@ -189,6 +192,33 @@ variable "database" {
   })
 }
 ```
+
+## Plain files
+
+An object that needs no values needs no module. A job file or a resource file next to `stack.hcl` is a
+**plain file** of the stack:
+
+```plaintext
+platform/
+  stack.hcl
+  reader.acl.hcl          an ACL policy
+  reports.norca.hcl       a job
+  files/reports.tpl       read with file() or templatefile()
+```
+
+- **The plain files form one release, named after the stack** (`platform`), with an owner, prune and
+  drift like any release. It is installed before the modules of the stack and removed after them; a
+  module reads nothing of it, but may name it in `depends_on` as `module.platform`.
+- They have the extensions and the forms of the files of a module (`.norca.hcl`, `.acl.hcl`,
+  `.namespace.hcl`, `.var.hcl`, `.object.hcl`, and the others of the
+  [resource files](/docs/rigger/module-language#resource-files)), and the names of a workbook: lower
+  case, **one object per file, the file names the object** (`reader.acl.hcl` holds
+  `acl_policy "reader"`). Only the top of the stack directory holds them.
+- **A plain file reads no variable**: it is taken as it is written, with `file()` and `templatefile()`
+  on `files/` of the stack. Give an object that needs values a module.
+- A module or a part named like the release of the plain files is an error.
+- A plain file can't be switched off on its own: switch off the whole part it is in, or move the object
+  into a module with `enabled`.
 
 ## Wiring a service between releases
 
@@ -286,7 +316,8 @@ node      = "worker-eu-1"
 
 In `eu` with `regions/eu.vars.hcl` alone, without `-f`, the API runs 6 instances on `worker-eu-1`;
 `-f values/prod.vars.hcl` gives 4 on `worker-1`, since a value of the run wins over the file of the
-region. `rigger stack plan` names the file it took (`Region values: regions/eu.vars.hcl`).
+region. `norca rigger stack plan` names the file it took (`Region values: regions/eu.vars.hcl`), and
+`rigger stack render --region eu` shows what the region would get, without a cluster.
 The file is named exactly after the region, holds only variables of the stack, and `regions/` holds
 nothing else; see [the stack language](/docs/rigger/stack-language#values-per-region).
 
@@ -357,11 +388,17 @@ Every other command installs exactly what the lock file names, on every machine 
 ## Plan, apply, status
 
 ```shell
-rigger stack validate -f values/prod.vars.hcl      # evaluate without a cluster
-rigger stack plan -f values/prod.vars.hcl          # what would change; exit code 2 when something would, 1 when refused
-rigger stack apply -f values/prod.vars.hcl         # install or upgrade, release after release
-rigger stack status                                # the releases, their revision, their drift
+rigger stack validate -f values/prod.vars.hcl            # evaluate without a cluster
+rigger stack render --region eu -f values/prod.vars.hcl  # what the region eu would get, without a cluster
+norca rigger stack plan -f values/prod.vars.hcl          # what would change; exit code 2 when something would, 1 when refused
+norca rigger stack apply -f values/prod.vars.hcl         # install or upgrade, release after release
+norca rigger stack status                                # the releases, their revision, their drift
 ```
+
+**The commands of a cluster are `norca rigger` only.** It packs the stack with every source it uses and
+sends the package to the servers, which plan it and apply it as an operation; the command follows its
+log. Ctrl-C cancels the operation before its next release. See
+[the cluster](/docs/commands/rigger#the-cluster).
 
 - **The plan compares the digest** of what each release would apply with the deployed revision:
   `install`, `upgrade`, `unchanged`, `remove` (with `--prune`), or `disabled`. An unchanged release is
@@ -372,14 +409,12 @@ rigger stack status                                # the releases, their revisio
 - **The apply stops at the first failure.** The next apply goes on where it stopped, because its plan
   skips what is done.
 - **`--prune`** uninstalls the releases the stack owns and no longer has.
-- **`--adopt`** takes over a release that another stack owns or another manager applied, and a
-  resource another release owns (the job of a release renamed in the stack); without it such an
-  apply is refused and nothing is applied.
-- **`--server`** sends the stack to the servers, which fetch, evaluate and apply it as an operation;
-  see [lifecycle](/docs/rigger/lifecycle#the-program-or-the-servers).
+- **`--adopt`** takes over a release that another stack owns or another manager applied, a resource
+  another release owns (the job of a release renamed in the stack), and an object that exists and no
+  release owns (made by hand); without it such an apply is refused and nothing is applied.
 
 ```shell
-rigger stack destroy               # uninstall every release of the stack, in reverse order
+norca rigger stack destroy         # uninstall every release of the stack, in reverse order
 ```
 
 ## Publish a stack, and take one as a part
@@ -421,18 +456,18 @@ ui {
 Apply it by its source, with your own values:
 
 ```shell
-rigger stack plan acme/data-platform --version "~> 1.2" -f shop.vars.hcl
-rigger stack apply acme/data-platform --version "~> 1.2" -f shop.vars.hcl --namespace shop
+norca rigger stack plan acme/data-platform --version "~> 1.2" -f shop.vars.hcl
+norca rigger stack apply acme/data-platform --version "~> 1.2" -f shop.vars.hcl --namespace shop
 ```
 
 A stack run by its source has no lock file on your side: **`--version` is the pin**, and an exact
 version (`--version 1.2.0`) runs that version each time. A version of a git repository that no key
 signed is taken with a warning.
 
-Or take it as a **part** of a stack of your own, with a `stack` block:
+Or take it as a **part** of a stack of your own, with a `part` block:
 
 ```hcl {filename="stack.hcl"}
-stack "data" {
+part "data" {
   source  = "acme/data-platform"
   version = "~> 1.2"
 
@@ -451,9 +486,13 @@ module "shop" {
 }
 ```
 
-The releases of a part are named `<part>-<release>` (`data-postgres`, `data-nats`); the modules of the
-stack read its outputs as `stack.<part>.<output>` and are installed after its releases. A part's
-generated values are named `<part>-<name>`; a name the stack generates too is an error ("Generated
-value used twice"). A part that names a namespace of its own keeps its secrets and generated values
-there (see [parts](/docs/rigger/stack-language#stack-blocks-parts)). Parts are one level deep: a
-published stack has no parts of its own. The lock file pins a part with a `stack` block.
+The releases of a part are named `<part>-<release>` (`data-postgres`, `data-nats`), and the release of
+its plain files `<part>`; the modules of the stack read its outputs as `stack.<part>.<output>` and are
+installed after its releases. A part's generated values are named `<part>-<name>`; a name the stack
+generates too is an error ("Generated value used twice"). A part that names a namespace of its own
+keeps its secrets and generated values there (see [parts](/docs/rigger/stack-language#part-blocks-parts)).
+`enabled = false` on the part block switches the whole part off. Parts are one level deep: a part has
+no parts of its own. The lock file pins a part with a `stack` entry.
+
+A part may also be a directory of your own repository, which several stacks share: the fleet layer
+that every region takes. See [one fleet, many regions](/docs/rigger/fleet).

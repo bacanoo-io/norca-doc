@@ -24,7 +24,7 @@ path. It holds:
 | `lastFailedCommit`, `lastError`, `consecutiveFailures` | The last failure, its error (secrets removed), the failures of that commit in a row |
 | `retryable`, `nextRetry` | Whether the failure may pass by itself, and when the commit is tried again |
 | `lastPoll`, `lastPollError` | The last poll of the Git host |
-| `stack`, `stacks` | The stack of a stack binding; the outcome of each stack of a workbook binding (`applied`, `in-sync`, `planned`, `held` with the reason) |
+| `stack`, `stacks` | The stack of a stack binding; the outcome of each stack of a workbook binding (`applied`, `in-sync`, `unchanged` (not sent: the servers answered it had not changed), `planned`, `held` with the reason) |
 | `outputs` | The outputs of the stack after the last apply, the sensitive ones left out |
 | `drifted`, `lastDriftCheck`, `lastHeal`, `healPending` | The drift found by the last check, and the heals |
 | `frozen` | The reason of the `freeze` file of the last run's commit |
@@ -230,7 +230,7 @@ norca-deployer gitops rollback platform --commit 51c0aa3e9f10
 
 The commit is verified as a run is. The binding is then **paused until a commit other than the head of
 that moment arrives**, so the next poll does not apply the head again; `gitops resume` ends the pause at once.
-A rollback of one release is `rigger release rollback`, or `workbook rollback --stack S` for a workbook.
+A rollback of one release is `norca rigger release rollback`, or `workbook rollback --stack S` for a workbook.
 
 ## Destroy
 

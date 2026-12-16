@@ -16,7 +16,7 @@ flowchart TD
     S1 --> S2["2. Workbook<br/>init, import, validate, plan"]
     S2 --> S3["3. Pull requests<br/>validate and plan in CI"]
     S3 --> S4["4. Daemon, read only<br/>plan-only, signed commits"]
-    S4 --> S5["5. First apply<br/>workbook-global by hand"]
+    S4 --> S5["5. First apply<br/>workbook-cluster by hand"]
     S5 --> S6["6. Workloads<br/>namespace by namespace"]
     S6 --> S7["7. Let the daemon apply<br/>auto_apply step by step"]
     S7 --> S8["8. Prune"]
@@ -36,7 +36,7 @@ server of the region on the same `major.minor`.
 
 A run of a workbook needs, per stack, a token that may write the releases of the stack's namespaces (object
 `write` on `rigger.norca.io/Release`, `read` on `rigger.norca.io/Operation`) and every object its releases
-hold. `workbook-global` writes namespaces and ACL policies, which needs a management token. A plan or a status
+hold. `workbook-cluster` writes namespaces and ACL policies, which needs a management token. A plan or a status
 needs `read` on the releases; the version preflight `agent:read` and `node:read`. **Two rights are easy to
 miss**: every plan and apply of a workbook stack reads the generated values of the stack, a secret of the stack's
 namespace (`read-secret`), and the `policy` of a namespace rule gives no right on Variables, which need a
@@ -117,7 +117,7 @@ node {
 {{< /tabs >}}
 
 A token without one of these rights is refused with the right it lacks (`Generated values not read; namespace
-apps: Permission denied`, `the token may not write variable ...`). **Once `workbook-global` owns these policies
+apps: Permission denied`, `the token may not write variable ...`). **Once `workbook-cluster` owns these policies
 (after an import), change them in the workbook**: the next apply writes a policy back to its file, a change made
 by hand included.
 
@@ -126,7 +126,7 @@ Put the tokens in the startup configuration, one per stack where a team owns a n
 ```hcl
 region "global" {
   address   = "https://10.0.0.11:4646"
-  token_env = "NORCA_TOKEN"            # the management token, for workbook-global
+  token_env = "NORCA_TOKEN"            # the management token, for workbook-cluster
 
   scoped_token "apps" {
     token_env = "NORCA_TOKEN_APPS"     # release write in the namespace apps
@@ -159,17 +159,19 @@ policies, object kinds, CSI volumes, external services, objects and jobs (from t
 Variables only with `--kind variable`, the scheduler and autopilot configuration only with `--kind
 scheduler-config,autopilot-config`, the keys of the built-in Consul KV only with `--kind kv-entry` (and the key
 space in `--kv-namespace`, `--kv-path`). The first apply
-takes the imported objects over as they are: a release takes an object no release owns. `norca-system`, which
-`norca-deployer apply` creates for the operator modules, is left out.
+takes the imported objects over as they are, **with `--adopt`**: they exist and no release owns them, and
+without it the servers refuse the apply. `norca-system`, which `norca-deployer apply` creates for the operator
+modules, is left out.
 
-When a node plan still has `security.acl.policies`, `secrets.bootstrap` or `namespaces`, give it with
-`--deploy-plan`: an object both claim is an error. Move the objects one by one.
+When a node plan still has `security.acl.policies`, `secrets.bootstrap`, `namespaces` or `node_pools`, give it with
+`--deploy-plan`: an object both claim is an error. Move the objects one by one; the first apply of a moved object
+needs `--adopt` too, as the plan created it.
 
 **Check:** `workbook validate` is clean; `workbook plan` right after the import shows **no change** to the imported
 objects, except the owner marks a job gets in its meta and the owner reference an object of a custom kind gets
 (an update without a difference). Any other difference is a finding of the release engine: never change the
 cluster to hide it. **Make this check with a token that may read everything the plan compares**, the management
-token for `workbook-global`: a change the token may not read (or write) is shown with `not checked: the token may
+token for `workbook-cluster`: a change the token may not read (or write) is shown with `not checked: the token may
 not read acl-policy`, which is no finding, only what the token could not see.
 
 ## 3. Pull requests
@@ -180,7 +182,7 @@ norca-deployer workbook plan -d cluster-config --detailed-exitcode --format json
 ```
 
 Post the summary on the pull request; the merge job runs `workbook apply -d cluster-config plan.json`, which refuses
-a plan the cluster or the workbook no longer matches (exit code 3). A `CODEOWNERS` file gives `global/` and
+a plan the cluster or the workbook no longer matches (exit code 3). A `CODEOWNERS` file gives `cluster/` and
 `modules/` to the platform team, `namespaces/<ns>/` to the team of the namespace, `stacks/<name>/` to its owner.
 
 **Check:** a pull request with a deliberate error fails; one with a change shows the plan.
@@ -235,12 +237,13 @@ The same with `workbook watch`: the binding goes into the `watch` block of `norc
 ## 5. First apply: the foundation
 
 ```shell
-norca-deployer workbook apply -d cluster-config --stack workbook-global
+norca-deployer workbook apply -d cluster-config --stack workbook-cluster --adopt
 ```
 
-without `--prune`.
+without `--prune`. `--adopt` takes over the imported objects and those the node plan created; a later apply
+needs it only for an object that exists and that no release owns yet.
 
-**Check:** the operation shows what was created; a second `workbook plan --stack workbook-global` is in sync.
+**Check:** the operation shows what was created; a second `workbook plan --stack workbook-cluster` is in sync.
 
 ## 6. Workloads
 

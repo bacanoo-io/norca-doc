@@ -86,8 +86,8 @@ ends with it; the next operation starts a new one.
 - **A process that can't be started fails the operation.** The server never evaluates in its own process
   instead.
 - The validations, tests and forms the servers evaluate outside these operations (reading a version of a
-  module or a stack for an install form, for example) stay in the server's process. The `rigger` program,
-  without `--server`, evaluates on the machine it runs on.
+  module or a stack for an install form, for example) stay in the server's process. `rigger stack render`
+  and `rigger module render` evaluate on the machine they run on.
 
 ## What happens at a limit
 

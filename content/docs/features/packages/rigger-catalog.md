@@ -19,7 +19,7 @@ It is never loaded whole into the browser.
 
 What the catalog shows comes from [registries of the cluster](/docs/rigger/registries#registries-of-the-cluster),
 and an install from the catalog is an install by the servers
-([the program or the servers](/docs/rigger/lifecycle#the-program-or-the-servers)); the rest of Rigger
+([the authoring tool and the servers](/docs/rigger/lifecycle#the-authoring-tool-and-the-servers)); the rest of Rigger
 is described in the [Rigger](/docs/rigger) section.
 
 ## The catalog
@@ -58,9 +58,9 @@ is described in the [Rigger](/docs/rigger) section.
   variable, a condition over the other variables written as a string (`show_if = "persistence_enabled"`,
   `show_if = "job_type == \"service\""`). `rigger module validate` warns of a `show_if` that is not
   such a condition, and the form then always shows the field.
-- The **CLI command** tab shows the same install as a call of the HTTP API. The `rigger` program
-  installs the same module by its name: `norca rigger install <module> -registry <registry> -server`
-  (`norca rigger install <namespace>/<name> -server` for the global registry).
+- The **CLI command** tab shows the same install as a call of the HTTP API. `norca rigger`
+  installs the same module by its name: `norca rigger install <module> -registry <registry>`
+  (`norca rigger install <namespace>/<name>` for the global registry).
 
 ## Applying a stack
 

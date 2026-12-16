@@ -12,11 +12,11 @@ The files on this page are the examples of the `norca-deployer` repository
 
 A small workbook for `norca-deployer workbook`:
 
-- `cluster-config/global/`: the namespaces `apps` and `web`, an ACL policy, an ACL role, an OIDC auth method and
+- `cluster-config/cluster/`: the namespaces `apps` and `web`, an ACL policy, an ACL role, an OIDC auth method and
   a binding rule, a quota, a node pool, an admin network policy, an admission policy, an object kind, and a part
-  of the scheduler and of the autopilot configuration of the region, applied as the stack `workbook-global`;
+  of the scheduler and of the autopilot configuration of the region, applied as the stack `workbook-cluster`;
 - `cluster-config/kv/`: keys of the built-in Consul KV (a `sync` prefix with a JSON file, a `create-only` prefix
-  with an inline entry), applied with `workbook-global`;
+  with an inline entry), applied with `workbook-cluster`;
 - `cluster-config/namespaces/apps/`: a job, a Variable, a secret, an object of the kind, an external service, a
   network policy and an intention, applied as the stack `workbook-ns-apps`. It has no CSI volume: a volume is
   registered only with a running CSI plugin and storage that exists, which a development agent does not have;
@@ -30,7 +30,7 @@ examples/workbook/
 ├── norca-workbook.hcl
 ├── cluster-config/
 │   ├── workbook.hcl
-│   ├── global/
+│   ├── cluster/
 │   │   ├── acl/auth-methods/sso.auth.hcl
 │   │   ├── acl/binding-rules/apps-developers.binding.hcl
 │   │   ├── acl/policies/apps-developer.acl.hcl
@@ -87,11 +87,11 @@ norca-deployer workbook status -d cluster-config
 
 ```text
 $ norca-deployer workbook validate -d cluster-config
-Workbook example is valid: 3 stacks (workbook-global, workbook-ns-apps, web-settings)
+Workbook example is valid: 3 stacks (workbook-cluster, workbook-ns-apps, web-settings)
 
 $ norca-deployer workbook graph -d cluster-config
-1. workbook-global
-   - workbook-global
+1. workbook-cluster
+   - workbook-cluster
 2. workbook-ns-apps
    - workbook-apps
 3. web-settings
@@ -103,7 +103,7 @@ $ norca-deployer workbook graph -d cluster-config
   `namespaces/apps/secrets/api/db.hcl: item password: !env:APP_DB_PASSWORD: the environment variable is not set`.
 - `APP_OIDC_CLIENT_SECRET` is the client secret of the auth method `sso`, read the same way. It goes to the
   servers as a sensitive value and is in no file of the stack and in no revision of the release.
-- Without ACLs the servers refuse the ACL kinds (`ACL support disabled`), and `workbook-global` is rolled back.
+- Without ACLs the servers refuse the ACL kinds (`ACL support disabled`), and `workbook-cluster` is rolled back.
 - The job uses the Docker driver, an image of a private registry and bridge networking: replace the image, and
   give the agent the CNI plugins of bridge mode, or expect the release `workbook-apps` to wait for a deployment
   that never becomes healthy.
@@ -111,7 +111,7 @@ $ norca-deployer workbook graph -d cluster-config
   allocations with a network namespace of their own, and with the default enforcement `required` the scheduler
   places no selected task group in host mode. For the same reason the admin policy `no-metadata` selects `apps`
   only; with `namespaces = ["*"]` no host-mode job of the cluster could be placed.
-- `workbook-global` comes first: it sets the fields of the scheduler and the autopilot configuration that its
+- `workbook-cluster` comes first: it sets the fields of the scheduler and the autopilot configuration that its
   files name, creates the namespaces, registers the object kind that the object of `namespaces/apps/`
   needs, and writes the keys `app/db.json` and `feature/dark-mode` of `kv/` (backend `auto`: the bucket of the
   system bus when the agent runs one, else Variables below `consul/kv`). `stack_order` puts `workbook-ns-apps` right after it; the written stack `web-settings`
@@ -129,7 +129,7 @@ norca-deployer workbook plan -d cluster-config                       # blocked: 
 norca-deployer workbook apply -d cluster-config --prune
 ```
 
-Removing `global/operator/default.scheduler.hcl` and applying with `--prune` writes nothing: the plan shows the
+Removing `cluster/operator/default.scheduler.hcl` and applying with `--prune` writes nothing: the plan shows the
 delete with the warning `scheduler-config "region" leaves the release: nothing is written, its values stay as
 they are`, and the scheduler keeps the `spread` algorithm.
 
@@ -146,7 +146,7 @@ workbook {
   environment = "dev"
 }
 
-# Applied right after workbook-global; the written stack web-settings follows.
+# Applied right after workbook-cluster; the written stack web-settings follows.
 stack_order = ["workbook-ns-apps"]
 ```
 
@@ -175,12 +175,12 @@ limits {
 }
 ```
 
-### global/
+### cluster/
 
 {{< tabs >}}
 {{< tab name="namespaces" >}}
 
-`global/namespaces/apps.namespace.hcl`:
+`cluster/namespaces/apps.namespace.hcl`:
 
 ```hcl
 namespace "apps" {
@@ -188,7 +188,7 @@ namespace "apps" {
 }
 ```
 
-`global/namespaces/web.namespace.hcl`:
+`cluster/namespaces/web.namespace.hcl`:
 
 ```hcl
 namespace "web" {
@@ -199,7 +199,7 @@ namespace "web" {
 {{< /tab >}}
 {{< tab name="quota" >}}
 
-`global/quotas/apps-quota.quota.hcl`:
+`cluster/quotas/apps-quota.quota.hcl`:
 
 ```hcl
 # The resources the namespace apps may use in the region, in the file
@@ -221,7 +221,7 @@ quota "apps-quota" {
 {{< /tab >}}
 {{< tab name="node pool" >}}
 
-`global/node-pools/apps.pool.hcl`:
+`cluster/node-pools/apps.pool.hcl`:
 
 ```hcl
 # The clients that run the jobs of the namespace apps join this pool
@@ -240,7 +240,7 @@ node_pool "apps" {
 {{< /tab >}}
 {{< tab name="ACL policy" >}}
 
-`global/acl/policies/apps-developer.acl.hcl`:
+`cluster/acl/policies/apps-developer.acl.hcl`:
 
 ```hcl
 # The developers of the namespace apps: read and submit jobs, read and write
@@ -266,7 +266,7 @@ policy "apps-developer" {
 {{< /tab >}}
 {{< tab name="ACL role" >}}
 
-`global/acl/roles/apps-developer.role.hcl`:
+`cluster/acl/roles/apps-developer.role.hcl`:
 
 ```hcl
 # The role of the developers of the namespace apps: the policy
@@ -281,7 +281,7 @@ role "apps-developer" {
 {{< /tab >}}
 {{< tab name="auth method" >}}
 
-`global/acl/auth-methods/sso.auth.hcl`:
+`cluster/acl/auth-methods/sso.auth.hcl`:
 
 ```hcl
 # Single sign-on through an OIDC provider. The client secret is not in the
@@ -310,7 +310,7 @@ auth_method "sso" {
 {{< /tab >}}
 {{< tab name="binding rule" >}}
 
-`global/acl/binding-rules/apps-developers.binding.hcl`:
+`cluster/acl/binding-rules/apps-developers.binding.hcl`:
 
 ```hcl
 # A member of the group developers who signs in through sso gets the role
@@ -330,7 +330,7 @@ binding_rule "apps-developers" {
 {{< /tab >}}
 {{< tab name="admin network policy" >}}
 
-`global/network-policies/no-metadata.admin-network.hcl`:
+`cluster/network-policies/no-metadata.admin-network.hcl`:
 
 ```hcl
 # No workload of the namespace apps reaches the metadata service of the
@@ -359,7 +359,7 @@ admin_network_policy "no-metadata" {
 {{< /tab >}}
 {{< tab name="admission policy" >}}
 
-`global/admission-policies/apps-baseline.admission.hcl`:
+`cluster/admission-policies/apps-baseline.admission.hcl`:
 
 ```hcl
 # Checked by the servers on every job of the namespace apps. In a module the
@@ -382,7 +382,7 @@ admission "apps-baseline" {
 {{< /tab >}}
 {{< tab name="object kind" >}}
 
-`global/object-kinds/database-example-com.kind.hcl`:
+`cluster/object-kinds/database-example-com.kind.hcl`:
 
 ```hcl
 # A kind of custom objects: databases the team asks for. The label is the
@@ -424,7 +424,7 @@ kind "database-example-com" {
 {{< /tab >}}
 {{< tab name="scheduler configuration" >}}
 
-`global/operator/default.scheduler.hcl`:
+`cluster/operator/default.scheduler.hcl`:
 
 ```hcl
 # The scheduler configuration of the region, in part: the workbook owns the
@@ -442,7 +442,7 @@ scheduler_config {
 {{< /tab >}}
 {{< tab name="autopilot configuration" >}}
 
-`global/operator/default.autopilot.hcl`:
+`cluster/operator/default.autopilot.hcl`:
 
 ```hcl
 # The autopilot configuration of the region, in part. It also holds the
@@ -466,7 +466,7 @@ autopilot_config {
 
 ```hcl
 # The keys of the built-in Consul KV the workbook manages (the stack
-# workbook-global): the key space of the clients' kv block, and the prefixes.
+# workbook-cluster): the key space of the clients' kv block, and the prefixes.
 namespace = "default"
 path      = "consul/kv"
 
@@ -652,7 +652,7 @@ intention "web-to-api" {
 `namespaces/apps/objects/orders-db.object.hcl`:
 
 ```hcl
-# An object of the kind of global/object-kinds/: workbook-global, applied
+# An object of the kind of cluster/object-kinds/: workbook-cluster, applied
 # before this namespace, registers the kind.
 object "orders-db" {
   kind = "example.com/Database"
@@ -681,7 +681,7 @@ object "orders-db" {
 ```hcl
 # A Rigger stack written by hand. Its name is its directory's; its namespace
 # and region are those of the rigger block (a stack without a region is of
-# global). The module ./modules/settings is not in this directory: the
+# the region of the run). The module ./modules/settings is not in this directory: the
 # deployer copies it from the workbook's modules/.
 rigger {
   name      = "web-settings"
@@ -891,8 +891,8 @@ esac
 NORCA_TOKEN=$APPLY_TOKEN norca-deployer workbook apply -d cluster-config plan.json
 ```
 
-For a stack binding, `rigger` does the same: `rigger fmt --check .`, `rigger stack validate`, and
-`rigger stack plan --server` with exit codes 0, 2 and 1 ([stack bindings](/docs/gitops/stack-bindings#pull-requests-checks-in-ci)).
+For a stack binding, Rigger does the same: `rigger fmt --check .`, `rigger stack validate`, and
+`norca rigger stack plan` with exit codes 0, 2 and 1 ([stack bindings](/docs/gitops/stack-bindings#pull-requests-checks-in-ci)).
 
 ## The watcher as a Norca job
 
@@ -977,16 +977,16 @@ watch {
 
 `watch/workbook-watch.acl.hcl`: the policy of the watcher's job, for a binding whose `auto_apply` names jobs,
 Variables, external services and objects in the namespaces `apps` and `web`. It may not write namespaces,
-quotas or ACL policies, so `workbook-global` stays a manual `workbook apply`. The file has the form of the ACL policy
-files of a workbook: put it below `global/acl/policies/` of the workbook and apply `workbook-global` by hand
-(`workbook apply --stack workbook-global`, with the management token), which also binds it to the job with `job_acl`.
+quotas or ACL policies, so `workbook-cluster` stays a manual `workbook apply`. The file has the form of the ACL policy
+files of a workbook: put it below `cluster/acl/policies/` of the workbook and apply `workbook-cluster` by hand
+(`workbook apply --stack workbook-cluster`, with the management token), which also binds it to the job with `job_acl`.
 
 ```hcl
 # The policy of the watcher's job (bound to its workload identity by
 # job_acl), for a binding whose auto_apply names jobs, Variables, external
 # services and objects in the namespaces apps and web. It may write the
 # releases there and what they hold; it may not write namespaces, quotas or
-# ACL policies, so workbook-global stays a manual workbook apply. A plan-only
+# ACL policies, so workbook-cluster stays a manual workbook apply. A plan-only
 # watcher needs only the read capabilities.
 policy "workbook-watch" {
   name        = "workbook-watch"
@@ -1051,7 +1051,7 @@ policy "workbook-watch" {
 ### The Variable of the job
 
 The job reads its files from the Variable `nomad/jobs/norca-platform` of the namespace `platform`, which must
-exist (add `platform.namespace.hcl` to `global/namespaces/` of the workbook, next to the policy). With
+exist (add `platform.namespace.hcl` to `cluster/namespaces/` of the workbook, next to the policy). With
 [`norca var put`](/docs/commands/var/put), an `@` value reads a file as it is:
 
 ```shell

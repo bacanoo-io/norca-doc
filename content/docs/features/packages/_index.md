@@ -13,8 +13,8 @@ belong to an application are applied with separate commands, and nobody can say 
 version of what was installed, or roll it back. Norca solves this with a package manager that is
 part of the `norca` binary.
 
-The package manager is **Rigger**, the `norca rigger` command tree; the standalone `rigger` program
-has the same commands. It installs:
+The package manager is **Rigger**, the `norca rigger` command tree; the `rigger` program is its
+authoring tool, with the commands that need no cluster. It installs:
 
 - **Modules.** A module is a package written in typed HCL: a directory with its variables, its jobs
   and other resources (namespaces, quotas, node pools, the ACL kinds, network policies and intentions,
@@ -79,9 +79,10 @@ flowchart LR
    `norca rigger release status` shows what drifted from the deployed revision;
    `norca rigger release uninstall` deletes the resources in reverse order.
 
-With `-server` (or `RIGGER_SERVER=1`) the commands send the module or the stack to the servers, which
-fetch and evaluate; an apply of a stack then runs on the leader as an operation with its own log. The
-install form of the web UI and the [install API](/docs/api/rigger-install) work the same way. **The
+**The servers evaluate every module and stack they install.** `norca rigger` packs a stack in a
+directory with every source it uses and sends the package; an apply then runs on the leader as an
+operation with its own log. The install form of the web UI and the
+[install API](/docs/api/rigger-install) name a module, which the servers fetch themselves. **The
 servers fetch only from registries they have synced, and nothing syncs on its own.**
 
 ## Example
@@ -160,12 +161,13 @@ The complete command list is in the [`norca rigger` reference](/docs/commands/ri
 
 - **A registry is synced only when someone asks for it** (`norca rigger registry sync`, **Sync** in
   the web UI). A newer version is not offered until the next sync.
-- **`norca rigger install` takes a directory or a source.** With `--server` the servers install a
-  module of a registry of the cluster they synced. Rigger has no built-in modules.
+- **`norca rigger install` takes a directory or the name of a module** of a registry of the cluster
+  the servers synced. Rigger has no built-in modules.
 - **A release is installed in one region.** For several regions, sync the registry and install in
   each.
-- The servers fetch only from registered sources and bundles, and read no `oci://` and no directory
-  source; the `rigger` program does, on the machine it runs on.
+- The servers fetch by themselves only from registered sources and bundles, and read no `oci://` and
+  no directory source; `norca rigger` reads them on the machine it runs on and sends them in the
+  package.
 - Signatures are key-based; keyless signing is not supported.
 - The [web UI](/docs/features/web-ui) shows Rigger under **Packages**: the releases (module,
   revision, phase, drift, signature) with their resources, revisions, values and events, where a

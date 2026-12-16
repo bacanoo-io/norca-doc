@@ -85,8 +85,8 @@ constraint (no `version`, no `--version`), the newest release (no pre-release). 
 `rigger stack sync` resolves every module and part of a stack that comes from a source and writes
 `rigger.lock.hcl` next to `stack.hcl`: the version, the constraint, the repository, the path, the tag,
 the commit, the tree digest and the signers (see the [format](/docs/rigger/stack-language#the-lock-file)).
-**Commit it with the stack.** Every other command (`validate`, `plan`, `apply`, `status`, `destroy`,
-`publish`, `bundle create`, and the servers) installs exactly what it names.
+**Commit it with the stack.** Every other command (`validate`, `render`, `plan`, `apply`, `status`,
+`destroy`, `publish`, `bundle create`, and the servers) installs exactly what it names.
 
 What is checked against it, and the error when it does not hold:
 
@@ -109,18 +109,19 @@ never answered from the cache.
 rigger stack sync                  # keep the locked versions; add entries for new modules
 rigger stack sync --upgrade        # take the newest version that meets each constraint
 git diff rigger.lock.hcl           # what changes
-rigger stack plan                  # which releases would be upgraded
-rigger stack apply
+norca rigger stack plan                  # which releases would be upgraded
+norca rigger stack apply
 ```
 
 - To move to a new major (or, for `0.x`, minor) version, change the constraint in `stack.hcl`, then
   sync.
-- **The servers move only with a sync of their registry.** A stack applied with `--server`, the
-  install API and the catalog read a registry of the cluster at its last sync; a newer version is not
-  offered until `rigger registry sync <name>`. The version a stack installs is still the one its lock
+- **The servers move only with a sync of their registry.** A published stack, the install API and the
+  catalog read a registry of the cluster at its last sync, and a package's version of the global
+  registry is checked against the index they synced; a newer version is not
+  offered until `norca rigger registry sync <name>`. The version a stack installs is still the one its lock
   file names.
 - **One release without a stack** is upgraded by installing it again with the same `--name`:
-  `rigger install norca/nats --version "~> 2.0" --name nats` takes the newest version that meets the
+  `norca rigger install norca/nats --version "~> 2.0" --name nats` takes the newest version that meets the
   constraint now.
 
 ## The versions of the global registry

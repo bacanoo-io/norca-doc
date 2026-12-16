@@ -18,8 +18,8 @@ read only files work offline; the others talk to one region of the cluster.
 | `workbook validate [--rigger] [--changed-since REF] [--format json]` | Checks the workbook offline: paths, names, kinds, manifest, written stacks, value forms, HCL syntax |
 | `workbook build --out DIR` | Writes the stacks the workbook is applied as, to read or to validate |
 | `workbook graph [--format text\|dot\|mermaid]` | The order of the stacks and, per written stack, which releases wait for which; from the files |
-| `workbook plan [--detailed-exitcode] [--format json] [--out FILE]` | The servers' plan of every stack and what is blocked; `--out` saves it |
-| `workbook apply [PLAN_FILE] [...]` | Plans, shows the plans, asks, and applies the stacks in order; with `PLAN_FILE` applies a saved plan |
+| `workbook plan [--detailed-exitcode] [--format json] [--out FILE] [--full]` | The servers' plan of every stack that changed since their last apply, and what is blocked; `--full` plans every stack; `--out` saves it |
+| `workbook apply [PLAN_FILE] [...] [--full] [--adopt]` | Plans, shows the plans, asks, and applies the stacks in order; with `PLAN_FILE` applies a saved plan |
 | `workbook status [--versions] [--format json] [--addr A]` | The releases of each stack, their revision, status and drift, the last operation, orphan releases, and the versions; with `--addr`, the state of a running `workbook watch` |
 | `workbook diff [--detailed-exitcode]` | Only the drift of the releases (2 with `--detailed-exitcode` when a release drifted) |
 | `workbook runs` | The operations of the workbook's stacks, the newest first |
@@ -84,7 +84,7 @@ The global flags `--secret-key` and `--secret-key-file` give the master key, for
 
 | Output | Schema |
 | --- | --- |
-| `workbook plan` | `norca.io/workbook/plan/v1` |
+| `workbook plan` | `norca.io/workbook/plan/v1`: a stack not sent has `not_sent`, one sent for a reason `send_reason` |
 | `workbook status` | `norca.io/workbook/status/v1` |
 | `workbook validate` | `norca.io/workbook/validate/v1` |
 | `workbook test` | `norca.io/workbook/test/v1` |
@@ -107,20 +107,25 @@ workbook (default: its directory's name).
 
 ```shell
 norca-deployer workbook validate -d cluster-config
-norca-deployer workbook validate -d cluster-config --rigger                    # also rigger stack validate per stack
+norca-deployer workbook validate -d cluster-config --rigger                    # also evaluate each built stack
 norca-deployer workbook validate -d cluster-config --changed-since origin/main --format json
 ```
 
 Checks the workbook **offline**: paths, names, kinds, the manifest, written stacks, value forms, HCL syntax,
 the size of each namespace, and, with `--deploy-plan`, the objects a node plan claims too.
 
-- `--rigger` runs the installed `rigger stack validate` on each built stack (`--rigger-bin` names the program).
+- `--rigger` also evaluates each built stack with the Rigger library of the deployer, as `rigger stack
+  validate` does (no `rigger` program is needed), with each of its value files and the values of the run
+  over them; the sources of the stacks are fetched as for an apply. Offline, this checks the structure of
+  the stacks only: the servers check their jobs at `workbook plan`.
 - `--changed-since REF` also lists the files changed since a Git ref, by the stacks and kinds they change
-  (`modules/<name>/` counts for every written stack that uses it): the summary of a pull request.
+  (`modules/<name>/` counts for every written stack that uses it, and a changed file of a lower
+  [layer](/docs/gitops/platform-workbook#layers-one-fleet-many-regions) counts as the workbook's): the
+  summary of a pull request.
 
 ```text
 $ norca-deployer workbook validate -d cluster-config
-Workbook example is valid: 3 stacks (workbook-global, workbook-ns-apps, web-settings)
+Workbook example is valid: 3 stacks (workbook-cluster, workbook-ns-apps, web-settings)
 ```
 
 ## build and graph
@@ -134,9 +139,9 @@ norca-deployer workbook graph -d cluster-config --format mermaid
 
 ```text
 /tmp/stacks/
-├── workbook-global/
+├── workbook-cluster/
 │   ├── stack.hcl
-│   └── modules/workbook-global/        # metadata.hcl and the files of global/
+│   └── modules/workbook-cluster/        # metadata.hcl and the files of cluster/
 ├── workbook-ns-apps/
 │   ├── stack.hcl                   # rigger { name = "workbook-ns-apps", namespace = "apps" }, module "workbook-apps" (atomic)
 │   ├── secrets.hcl                 # secret "api/db": resolved values as sensitive variables
@@ -152,8 +157,8 @@ A secret's resolved value is never written there: `secrets.hcl` reads it from a 
 For the example workbook:
 
 ```text
-1. workbook-global
-   - workbook-global
+1. workbook-cluster
+   - workbook-cluster
 2. workbook-ns-apps
    - workbook-apps
 3. web-settings
@@ -162,8 +167,8 @@ For the example workbook:
 
 ```mermaid
 flowchart LR
-  subgraph workbook_global__["1. workbook-global"]
-    workbook_global__workbook_global["workbook-global"]
+  subgraph workbook_cluster__["1. workbook-cluster"]
+    workbook_cluster__workbook_global["workbook-cluster"]
   end
   subgraph workbook_ns_apps__["2. workbook-ns-apps"]
     workbook_ns_apps__workbook_apps["workbook-apps"]
@@ -171,7 +176,7 @@ flowchart LR
   subgraph web_settings__["3. web-settings"]
     web_settings__settings["settings"]
   end
-  workbook_global__ -.-> workbook_ns_apps__
+  workbook_cluster__ -.-> workbook_ns_apps__
   workbook_ns_apps__ -.-> web_settings__
 ```
 
@@ -181,17 +186,26 @@ flowchart LR
 norca-deployer workbook plan -d cluster-config
 norca-deployer workbook plan -d cluster-config --detailed-exitcode --format json --out plan.json
 norca-deployer workbook plan -d cluster-config --namespace apps --prune
+norca-deployer workbook plan -d cluster-config --full
 ```
 
-The servers plan every stack (with the plan token of the region, if there is one), and the guards say
-what an apply would block. Nothing is written. With `--detailed-exitcode`: 0 nothing to change, 2 changes
-pending, 3 blocked.
+The servers plan every stack that changed since their last apply (with the plan token of the region, if there
+is one), and the guards say what an apply would block. Nothing is written. With `--detailed-exitcode`: 0
+nothing to change, 2 changes pending, 3 blocked.
+
+- **A stack the servers answer unchanged is not sent**: the plan shows it as `unchanged (not sent)`, and it
+  is in sync. A stack sent for a reason shows it (`sent: its values changed since its last apply`). See
+  [how the workbook is applied](/docs/gitops/platform-workbook#how-the-workbook-is-applied).
+- **`--full`** plans every stack without asking the servers.
+
+> [!NOTE]
+> Without `--full`, `workbook plan` does not report drift. Use `workbook diff`, or `--full`.
 
 A plan compares only what its token may read. **A change the token could not compare** is shown as an update
 with the reason under it, and kept in the JSON plan:
 
 ```text
-  ~ release workbook-global  upgrade
+  ~ release workbook-cluster  upgrade
     ~ acl-policy       shop-dev
         not checked: the token may not read acl-policy
 ```
@@ -203,7 +217,7 @@ either makes the change or is refused for it ([tokens](/docs/gitops/platform-wor
 
 ```shell
 norca-deployer workbook apply -d cluster-config
-norca-deployer workbook apply -d cluster-config --stack workbook-global
+norca-deployer workbook apply -d cluster-config --stack workbook-cluster
 norca-deployer workbook apply -d cluster-config --prune --prune-jobs --yes
 norca-deployer workbook apply -d cluster-config plan.json
 ```
@@ -218,6 +232,8 @@ norca-deployer workbook apply -d cluster-config plan.json
 | `--allow-mixed-versions` | Apply although the servers of the region run different `major.minor` versions |
 | `--max-plan-age D` | How old a saved plan may be (default `24h`) |
 | `--replan` | With `PLAN_FILE`: show the plan made now against the saved one, apply nothing |
+| `--full` | Send every stack, without asking the servers which changed; sets a drifted object back |
+| `--adopt` | Take over, for this run, the objects nobody owns and the releases of another owner ([objects nobody owns](/docs/gitops/platform-workbook#objects-nobody-owns)) |
 
 `workbook apply` plans every stack, checks the guards, shows the plans, asks, and applies the stacks one at a
 time in the order of the workbook. It does not stop for a change window or a `freeze` file, which belong to the
@@ -294,6 +310,7 @@ norca-deployer workbook import -d cluster-config
 norca-deployer workbook import -d cluster-config --kind variable
 norca-deployer workbook import -d cluster-config --kind scheduler-config,autopilot-config
 norca-deployer workbook import -d cluster-config --kind kv-entry --kv-namespace default --kv-path consul/kv
+norca-deployer workbook apply -d cluster-config --adopt     # the imported objects belong to no release yet
 ```
 
 | Flag | Meaning |

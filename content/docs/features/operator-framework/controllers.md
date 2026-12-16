@@ -536,7 +536,7 @@ The project contains:
 - tests against the fake backend and against a dev agent (`envtest`);
 - an operator module in `module/<name>/` that installs the kind, the ACL
   policy of the controller (bound to its job) and the controller job as one
-  release (`rigger install ./module/<name> -name <name>`, or `norca rigger
+  release (`norca rigger install ./module/<name> -name <name>`, or `norca rigger
   install`), with `examples/dev.vars.hcl` for a dev agent;
 - a `README.md` with the local workflow.
 

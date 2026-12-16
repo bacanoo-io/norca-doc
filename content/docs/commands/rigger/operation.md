@@ -5,8 +5,8 @@ description: "The rigger operation command follows, cancels and shows an apply o
 ---
 
 The `rigger operation` command reaches an **operation**: an apply or a destroy of a stack that the
-servers run (`stack apply --server`, `stack destroy --server`, or a request of the
-[stacks API](/docs/api/rigger-stacks#operations)).
+servers run (`norca rigger stack apply`, `norca rigger stack destroy`, a GitOps run, the web UI, or a
+request of the [stacks API](/docs/api/rigger-stacks#operations)). **`norca rigger` only.**
 
 ## Usage
 
@@ -20,7 +20,7 @@ norca rigger operation status <name> [--namespace ns] [--json]
 | --- | --- |
 | `operation follow` | Follows the log of the operation until it ends. Ctrl-C cancels the operation before its next release; a second Ctrl-C leaves it running. |
 | `operation cancel` | Asks the servers to stop the operation before its next release. |
-| `operation status` | Shows the operation. |
+| `operation status` | Shows the operation: its phase, `Running`, then `Succeeded`, `Failed`, `Cancelled` or `Interrupted`. An operation that a change of the leader cut short ends `Interrupted`; apply the stack again. |
 
 ## Operation Options
 
@@ -37,7 +37,7 @@ for 2 minutes, ends the command with `lost the operation <name>: ...` (exit code
 that follows the operation again, which runs on:
 
 ```plaintext
-rigger operation follow shop-20261122-140938-a847 --namespace shop
+norca rigger operation follow shop-20261122-140938-a847 --namespace shop
 ```
 
 ## Examples

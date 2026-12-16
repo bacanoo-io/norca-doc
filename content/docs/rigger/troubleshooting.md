@@ -12,21 +12,45 @@ for a machine. An apply on the servers keeps its full log with its operation:
 
 ## Registries and sources
 
-**`the registry "global" has not been synced: sync it first (rigger registry sync global)`**
+**`the registry "global" has not been synced: sync it first (norca rigger registry sync global)`**
 : The servers read a registry only as they last synced it, and nothing syncs on its own. Run
   `norca rigger registry sync global` (or the registry named) in the region. The deployer does it with
   `rigger.sync_registries`.
 
-**`<source>: the servers fetch only from registered sources, and <repository> is none: register it (...) and sync it (rigger registry sync <name>), or import a bundle of the stack`**
-: A stack applied with `--server` names a git repository the cluster doesn't know. Register it as a
-  registry of the cluster (an object of `rigger.norca.io/Registry`, type `git`) and sync it, import a
-  bundle of the stack, or apply without `--server`.
+**`<source>: the servers fetch only from registered sources, and <repository> is none: register it (...) and sync it (norca rigger registry sync <name>), or import a bundle of the stack`**
+: A stack the servers fetch by name (a published stack, the catalog) names a git repository the cluster
+  doesn't know. Register it as a registry of the cluster (an object of `rigger.norca.io/Registry`, type
+  `git`) and sync it, import a bundle of the stack, or apply the stack from a directory, which
+  `norca rigger` sends with its sources.
 
-**`the servers fetch modules only from the registries of the cluster they have synced (rigger registry sync <name>): install a module of a registered repository with --registry <name>, or install without --server`**
-: `rigger install <git or oci address> --server`. Use `--registry <name>` with the name of the module
-  in a registered repository, or install without `--server`.
+**`the servers fetch modules only from the registries of the cluster they have synced (norca rigger registry sync <name>): install a module of a registered repository with --registry <name>, or use the module in a stack, which goes to them with its sources`**
+: `norca rigger install <git or oci address>`. Use `--registry <name>` with the name of the module in a
+  registered repository, or take the module in a stack.
 
-**`<source> of the registry "<name>" at its last sync: ... (rigger registry sync <name> fetches newer versions)`**
+**`the index of the global registry is not synced on this server yet; run norca rigger registry sync global, or retry`** (503)
+: A package uses a module of the global registry, and the server has no synced index to check it
+  against. The servers never admit it unchecked. Sync the registry `global`; a server that just became
+  leader may need a moment to read it.
+
+**`<release>: the files of <source> <version> differ from the registry's copy at <commit>`**
+: A package holds a version of a registry of the cluster whose files are not those the servers
+  mirrored. The cache of the machine that packed it is stale or was changed: `rigger cache clean`, then
+  apply again.
+
+**`the stack is not a package: send it with norca rigger`**
+: A request of a stack plan or apply carried files without the manifest of a package. Send the stack
+  with `norca rigger`, the deployer or the GitOps operator, which pack it.
+
+**`the package is <n> MiB ..., over the limit of <m> MiB; the largest files: ...`**, **`the package has <n> files, over the limit of 4096; ...`**
+: A package is at most 16 MiB compressed, 64 MiB of files and 4096 files; the refusal names the five
+  largest files. Leave build output and data out of the stack directory (a name starting with a dot is
+  never packed).
+
+**`<command> talks to a cluster; run: norca rigger <command> ...`** (exit code 1)
+: The `rigger` program is the authoring tool and changes no cluster. Run the printed `norca rigger`
+  command.
+
+**`<source> of the registry "<name>" at its last sync: ... (norca rigger registry sync <name> fetches newer versions)`**
 : The version is newer than the last sync of the registry. Sync it.
 
 **`the repository of the registry "<name>" needs read on the Variable "<path>" in the namespace "<ns>"`** (403)
@@ -152,9 +176,9 @@ for a machine. An apply on the servers keeps its full log with its operation:
 
 **`the servers would refuse a change of the plan (the lines refused: above)`** (exit code 1)
 : A change of the plan carries a `refused:` line: a job with policies the token does not hold, a
-  resource the servers reject. `stack apply` applies nothing of such a plan; with `--server` the servers
-  answer `the servers would refuse a change of the plan: ...` (409) and start no operation. Fix the
-  resource or the token and plan again. A `not checked:` line is no refusal.
+  resource the servers reject. `stack apply` applies nothing of such a plan: the servers answer
+  `the servers would refuse a change of the plan: ...` (409) and start no operation. Fix the resource or
+  the token and plan again. A `not checked:` line is no refusal.
 
 **Secret of another stack: `The secret data/admin is of the stack default/site: a stack does not write or keep the secret of another, ...`**
 : Two stacks (or the parts of two stacks) use one secret path in one namespace, or the stack was renamed.
@@ -172,14 +196,27 @@ for a machine. An apply on the servers keeps its full log with its operation:
 **`lost the operation <name>: ...`**
 : The log of an operation of the servers could not be read for 2 minutes, or was refused. The operation
   runs on: follow it again with the command printed under the error
-  (`rigger operation follow <name> --namespace <ns>`).
+  (`norca rigger operation follow <name> --namespace <ns>`).
+
+**An operation ends `Interrupted`**
+: The leader changed while it ran. Nothing was rolled back, and nothing is lost: apply the stack again;
+  the releases already done come back unchanged. The deployer and GitOps retry on their own.
+
+**`acl policy reader exists and no release owns it; give --adopt to take it over`**
+: The object was made outside Rigger: by hand, by a CLI apply command, by the deployer's node plan.
+  Check that the stack declares it as you want it, and apply once with `--adopt`
+  ([taking over](/docs/rigger/lifecycle#taking-over-adopt)).
+
+**`<kind> <name> belongs to object <owner kind>/<owner name>; a release cannot take it over`**
+: A controller owns the object; `--adopt` does not change that. Remove it from the stack, or give it
+  another name.
 
 **A release shows `Drifted`**
-: Something changed or deleted one of its resources outside the release. `rigger release status <name>`
-  lists them. `rigger stack plan` shows the release as `upgrade (drifted)` and `rigger stack apply`
-  writes it again; or roll it back. Drift is never corrected on its own.
+: Something changed or deleted one of its resources outside the release. `norca rigger release status
+  <name>` lists them. `norca rigger stack plan` shows the release as `upgrade (drifted)` and
+  `norca rigger stack apply` writes it again; or roll it back. Drift is never corrected on its own.
 
-**`rigger stack plan` exits with 2**
+**`norca rigger stack plan` exits with 2**
 : There are changes: an install, an upgrade (a drifted release among them), or a removal with
   `--prune`. 0 is no change, 1 a plan the servers would refuse or an error. A CI job that checks for drift
   tests for 2.
@@ -289,8 +326,19 @@ for a machine. An apply on the servers keeps its full log with its operation:
 : A `./` module of a stack, or a child module, has no `version`; remove it.
 
 **"Source outside the root"**
-: A `../` source leaves the directory the stack or module was loaded from. With the deployer's
-  `run_on: server` only the stack directory is copied; keep the modules inside it.
+: A `../` source leaves the files the stack is loaded from: the Git checkout it is in, else the stack
+  directory. Keep the module inside the repository of the stack.
+
+**"Remote module in a local part"**
+: A local part (`./parts/x`, `../../fleet`) names a module of a registry or a repository. Vendor the
+  part (`rigger stack vendor` in its directory), or copy the module into its `modules/`.
+
+**"Part of a part"**
+: A part has a `part` block of its own. Parts are one level deep: take that part in the stack itself.
+
+**"One object per file", "Label and file name differ"** of a plain file
+: A [plain file](/docs/rigger/stack-language#plain-files) of a stack holds one object, labelled with
+  the name of the file. Split the file, or rename it after the object.
 
 ## The process of the evaluations
 
@@ -353,19 +401,24 @@ A network that can't reach GitHub or the git hosts of the modules:
    ```
 
 2. **Carry the bundle and the stack directory** (with its `rigger.lock.hcl`) into the closed network.
-3. **Import the bundle** into the cache of the machine that applies, or into the cluster:
+3. **Import the bundle** into the cache of the machine that applies:
 
    ```shell
-   rigger bundle import platform.riggerbundle            # for the program
-   rigger bundle import platform.riggerbundle --server   # for the servers (object write on rigger.norca.io/Registry)
+   rigger cache import platform.riggerbundle
    ```
 
-4. **Apply** as usual: `rigger stack apply ./platform` or `... --server`. The bundle serves exactly what
-   the lock file pins; nothing else.
+4. **Apply** as usual: `norca rigger stack apply ./platform`. It packs the modules from the cache, so the
+   servers need nothing from outside. The bundle serves exactly what the lock file pins; nothing else.
+
+To let the servers install the modules of the bundle by name (the catalog, the install API), import it
+into the cluster too: `norca rigger bundle import platform.riggerbundle` (object write on
+`rigger.norca.io/Registry`). A stack with modules of the global registry needs the index of the global
+registry synced on the servers, or the stack vendored (`rigger stack vendor`), whose modules are local.
 
 Other ways:
 
 - **A mirror of the global registry**: point the `source` of the cluster's registry `global` at it, and
   `RIGGER_GLOBAL_REGISTRY` of the program. Mirror the repositories of the modules too, and register them.
-- **A checkout of a registry**: `rigger install ./norca-registry/modules/rustfs --name rustfs` installs a
-  module by its path, without any registry.
+- **A checkout of a registry**: `norca rigger install ./norca-registry/modules/rustfs --name rustfs`
+  installs a module by its path, without any registry. Such a module is a local source and never
+  signed for the servers.

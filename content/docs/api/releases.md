@@ -179,7 +179,7 @@ and uninstall endpoints:
   `Manager` is `rigger` for a release of Rigger; `pack` (also when empty) is the manager of the
   releases that the pack manager made, which no longer exists. `Commit` is the git commit a Rigger
   module was fetched at; for a module of a stack's own directory, the commit of the
-  [origin](/docs/api/rigger-stacks#the-origin-of-a-stack-sent-as-files) of the stack. A module that
+  [origin](/docs/api/rigger-stacks#the-origin-of-a-stack-sent-as-a-package) of the stack. A module that
   the servers installed from a [registry of Rigger](/docs/api/rigger-registries) records the name of
   that registry in `Registry`.
 
@@ -283,7 +283,14 @@ and uninstall endpoints:
 
 - `Timeout` `(duration: 5m)` - How long to wait for deployments and hooks, in nanoseconds (at most 2h).
 
-- `TakeOwnership` `(bool: false)` - Take over resources that belong to another release. With ACLs
+- `TakeOwnership` `(bool: false)` - Take over resources that belong to another release, and objects
+  that exist and that no release owns. Without it such an object is a `409 Conflict`:
+  `acl policy reader exists and no release owns it; give --adopt to take it over`. The objects Norca
+  makes itself (the namespaces `default` and `norca-system`, the node pools `all` and `default`, the
+  scheduler and autopilot configuration, the object kinds of the servers) need none, and an object
+  with owner references is never taken (`<kind> <name> belongs to object <owner kind>/<owner name>; a
+  release cannot take it over`). An object the token may not read is not checked, so that its
+  existence is not told. A release that takes objects over records the event `Adopted`. With ACLs
   enabled, the token needs object `write` on `rigger.norca.io/Release` in the namespace of every
   release resources are taken from. A resource another operation is writing at that moment is not
   taken: it is a `409 Conflict` with `TakeOwnership` too. The resources are removed from the releases
@@ -327,7 +334,7 @@ newest revision the other applied fails with `409 Conflict`:
 release "web" is managed by pack: rigger takes it over only when asked to (adopt; the flag -adopt)
 ```
 
-`Adopt` (`rigger stack apply -adopt`, `rigger install -adopt`) takes the release over; from then on
+`Adopt` (`norca rigger stack apply --adopt`, `norca rigger install --adopt`) takes the release over; from then on
 the other manager is the one refused. A rollback to a revision of the other manager needs `Adopt`
 too. Uninstalls and tests are open to both.
 
@@ -347,9 +354,10 @@ owns, so an apply, a dry run or a rollback that would give the release of a stac
 release "web" belongs to the stack apps/platform: it is taken over only when asked to (adopt; the flag -adopt)
 ```
 
-`Adopt` takes the release over (`rigger stack apply -adopt`, `rigger install -adopt`,
-`rigger release rollback -adopt`). A release that no stack owns may become a stack's without it. A
-stack that changes its namespace is a new stack: its old releases need `Adopt`.
+`Adopt` takes the release over (`norca rigger stack apply --adopt`, `norca rigger install --adopt`,
+`norca rigger release rollback --adopt`). A release that no stack owns (one `norca rigger install`
+made) may become a stack's without it; the objects of a release are another matter, see
+`TakeOwnership`. A stack that changes its namespace is a new stack: its old releases need `Adopt`.
 
 ## Plan release
 

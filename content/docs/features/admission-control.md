@@ -113,13 +113,18 @@ flowchart TB
   release is installed, upgraded or rolled back, with the variable `release`;
   their `trusted_keys` require a signed module (see
   [signatures in protected namespaces](/docs/rigger/releases#signatures-in-protected-namespaces)).
-  **A signature covers what is applied only when the servers evaluated the
-  module themselves**, from a registry they synced (an
-  [install](/docs/api/rigger-install) or a [stack](/docs/api/rigger-stacks)
-  that the servers run). For a release that a client evaluated, the digest
-  and the signatures are what the client sends. The rule
-  `release.pack.serverRendered` admits only the first; it also holds for a
-  rollback to such a revision. When a server passes the request on to another
+  **The servers evaluate every release of Rigger** (an
+  [install](/docs/api/rigger-install) or a [stack](/docs/api/rigger-stacks)),
+  and check its sources themselves: the digest and the signatures are those
+  of what they evaluated. `release.pack.serverRendered` is false only for a
+  direct write of the [release API](/docs/api/releases). `release.sources`
+  lists the sources of the release, each `{kind, source, version, signed}`:
+  `kind` is `registry` only for a version the servers vouch for (in the index
+  of the global registry they synced, or their mirror of a registry of the
+  cluster), and `signed` counts only keys the servers hold. A module of a
+  directory is `local` and never signed. The revisions keep their sources, so
+  the rules hold for a rollback to such a revision too
+  ([the sources admission sees](/docs/api/rigger-stacks#the-sources-admission-sees)). When a server passes the request on to another
   server, the mark holds only when the servers verify each other's names
   (`verify_server_hostname` with TLS for RPC): a server takes the word of a
   server of the regions it is joined with for the rendering, and of nobody else.

@@ -54,12 +54,11 @@ norca rigger release status rustfs
 
 See the [install API](/docs/api/rigger-install) for the request and its answer.
 
-[`norca rigger install`](/docs/commands/rigger/install) installs the same module by its name. With
-`-server` the servers fetch it from their last sync, as the request above does; without it the
-program fetches and verifies it itself:
+[`norca rigger install`](/docs/commands/rigger/install) installs the same module by its name; the
+servers fetch it from their last sync, as the request above does:
 
 ```shell
-norca rigger install norca/rustfs -version "~> 0.2" -name rustfs -f rustfs.hcl -server
+norca rigger install norca/rustfs -version "~> 0.2" -name rustfs -f rustfs.hcl
 ```
 
 [`norca rigger search`](/docs/commands/rigger/search) lists the modules of the global registry and

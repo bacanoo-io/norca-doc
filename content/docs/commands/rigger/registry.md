@@ -6,7 +6,8 @@ description: "The rigger registry command lists, syncs and searches the registri
 
 The `rigger registry` command works on the **registries of the cluster**: objects of the kind
 `rigger.norca.io/Registry`, which list modules and stacks. See the
-[registries API](/docs/api/rigger-registries) for the object and its status.
+[registries API](/docs/api/rigger-registries) for the object and its status. **`norca rigger`
+only**; [`rigger search`](/docs/commands/rigger/search) searches a registry without a cluster.
 
 **A registry is never synced on its own.** `sync` fetches the index of one now; searches and installs
 read the registry at its last sync.

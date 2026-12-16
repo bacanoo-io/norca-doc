@@ -24,6 +24,8 @@ norca-deployer -c cluster-deploy.hcl gitops daemon --addr :9095 \
 | `--api-token-env` | `NORCA_GITOPS_API_TOKEN` | The environment variable with the token of the API; without a token the API answers on the loopback interface only |
 | `--tls-cert`, `--tls-key` | | The TLS certificate and key of the daemon; both or neither |
 | `--no-poll` | `false` | Do not poll the Git hosts: run on webhooks only |
+| `--use-login-credentials` | `false` | Also fetch the sources of the stacks with the credentials of `rigger login` and the ssh agent of the person who runs the daemon ([credentials of the sources](/docs/gitops/security#credentials-of-the-sources)) |
+| `--allow-local-sources` | `false` | Take sources of the stacks that are a `file://` URL, a local path or `dir://`; the binding's own repository may be a `file://` URL without it |
 | `--workbook-config FILE` | | A startup configuration of the workbook commands: its placement and proxies, and the values and limits of [workbook bindings](/docs/gitops/workbook-watch#workbook-bindings-of-the-gitops-daemon) |
 | `--server`, `--norca-token-env`, `--norca-ca-cert`, `--norca-insecure-skip-tls-verify` | | The cluster (default `NORCA_ADDR`, `NORCA_TOKEN`, `NORCA_CACERT`) |
 | `--norca-client-cert`, `--norca-client-key` | `NORCA_CLIENT_CERT`, `NORCA_CLIENT_KEY` | The client certificate of a cluster that verifies its clients (`security.verify_https_client`); both or neither |

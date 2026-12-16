@@ -94,7 +94,12 @@ module "shop-api" {
   `RIGGER_VAR_<name>`; `secrets.hcl` names secrets the stack creates once, with generated values
   (`!generate:<name>`).
 - A stack with a `metadata.hcl` is published, signed and versioned like a module, and is applied by its
-  name or taken as a part of another stack.
+  name or taken as a part of another stack (a `part` block). A stack directory of the same repository is
+  a part too: the fleet layer that every region takes ([one fleet, many regions](/docs/rigger/fleet)).
+- Job and resource files at the top of a stack are its [plain files](/docs/rigger/stack-language#plain-files),
+  one release named after the stack, without a module.
+- `norca rigger stack plan` and `apply` send the stack to the servers with every source it uses; the
+  servers evaluate and apply it as an operation.
 
 ## CLI
 
@@ -103,4 +108,4 @@ module "shop-api" {
 | Check, test and render a module | [`norca rigger module`](/docs/commands/rigger/module) |
 | Format the files | [`norca rigger fmt`](/docs/commands/rigger/fmt) |
 | Sync, plan and apply a stack | [`norca rigger stack`](/docs/commands/rigger/stack) |
-| Install one module, of a directory or by its source | [`norca rigger install`](/docs/commands/rigger/install) |
+| Install one module, of a directory or by its name | [`norca rigger install`](/docs/commands/rigger/install) |

@@ -472,11 +472,20 @@ path-like topics, and resumable subscriptions. See
 | `SchedulerConfig`  | The scheduler configuration of the region written        | `operator:read`                                             |
 | `AutopilotConfig`  | The autopilot configuration of the region written        | `operator:read`                                             |
 | `ConsulKV`         | A key of the Consul KV of the system bus written or deleted (never its value) | a Variables rule in the namespace; each event Variables `read` on the path of its key |
+| `RiggerStack`      | The record of a stack of Rigger written or deleted: what the servers applied last of it | object `read` on `rigger.norca.io/Release` in the namespace of the stack |
 
 The keys of `Variables` and `Secret` events are paths, and the keys of
 `CustomObject` events are `group/Kind` and `group/Kind/name` references. For
 these topics a `filter_key` containing `*` is a glob pattern, for example
 `?topic=Variables:crd/db-example-com/*`.
+
+A `RiggerStack` event is in the namespace of its stack and its key is the name of the stack. Its
+payload is the record of the stack (`Record`): whether the last apply succeeded in full, the digest of
+its package, the hash of its values, the digest of what the servers add to the evaluation, and the
+releases and secrets of the stack with their revision and modify index, those of the namespace of the
+stack only. An apply writes the record as it starts and as it ends; a destroy of the stack, or the
+deletion of its namespace, deletes it. The [check of the stacks](/docs/api/rigger-stacks#check-which-stacks-changed)
+compares it.
 
 ### Additional Event Types
 
@@ -498,6 +507,7 @@ these topics a `filter_key` containing `*` is a glob pattern, for example
 | `SchedulerConfig`  | `SchedulerConfigUpdated`                                                                               |
 | `AutopilotConfig`  | `AutopilotConfigUpdated`                                                                               |
 | `ConsulKV`         | `KeySet`, `KeyDeleted`                                                                                 |
+| `RiggerStack`      | `RiggerStackRecorded`, `RiggerStackRecordDeleted`                                                      |
 
 `Scaling`, `Server`, `JobAdmissionDenied`, `VariableAdmissionDenied`, the
 `VolumeAbnormal`, `VolumeRecovered` and `VolumeDrift` events of `CSIVolume`, and

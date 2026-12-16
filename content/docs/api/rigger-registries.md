@@ -166,14 +166,14 @@ listing and reading the object.
 ## Command line
 
 ```shell-session
-$ rigger registry list
-$ rigger registry status global
-$ rigger registry sync global
-$ rigger registry search global nats -kind module
-$ rigger registry select global module norca/nats
-$ rigger registry unselect global module norca/nats
+$ norca rigger registry list
+$ norca rigger registry status global
+$ norca rigger registry sync global
+$ norca rigger registry search global nats -kind module
+$ norca rigger registry select global module norca/nats
+$ norca rigger registry unselect global module norca/nats
 ```
 
 `select` and `unselect` write the selection with a check-and-set on the registry as they read it; the
-UI shows the change after the next `rigger registry sync`. The cluster is that of `NORCA_ADDR` and
+UI shows the change after the next `norca rigger registry sync`. The cluster is that of `NORCA_ADDR` and
 `NORCA_TOKEN`.

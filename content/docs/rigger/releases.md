@@ -5,12 +5,12 @@ weight: 9
 description: "Releases of Rigger in detail: rigger.norca.io/Release objects with revision history, the fixed order of an apply, requirements, install, upgrade, rollback and uninstall on the leader, atomic mode, hooks and tests, drift detection, ownership, signatures in protected namespaces and the permissions of a release."
 ---
 
-An install of a module is a **release**. Rigger evaluates the module and sends the resources it
-gives to the servers through the [release API](/docs/api/releases). The servers apply them in a fixed
+An install of a module is a **release**. Rigger on the servers evaluates the module and applies the
+resources it gives through the [release API](/docs/api/releases). The servers apply them in a fixed
 order, record an immutable revision of the release, and can roll it back, test it, detect drift and
-uninstall it. Who evaluates is a choice: the `rigger` program on the machine it runs on, or the
-servers themselves ([`-server`](/docs/api/rigger-stacks#from-the-command-line), the
-[install API](/docs/api/rigger-install), the [catalog](/docs/features/packages/rigger-catalog)).
+uninstall it. The servers always evaluate: a stack `norca rigger` sends as a
+[package](/docs/api/rigger-stacks#the-package), a stack or module they fetch by name, the
+[install API](/docs/api/rigger-install), the [catalog](/docs/features/packages/rigger-catalog).
 
 The commands of the release lifecycle are on [lifecycle](/docs/rigger/lifecycle); this page is what
 happens on the servers.
@@ -201,7 +201,7 @@ The leader runs one operation per release at a time (a second one gets `409 Conf
    in the release are deleted in reverse order;
 4. waiting for the deployments of the jobs, when the request asks for it (`wait` of a module of a
    stack), up to the timeout (default 5m, at most 2h; `timeout` of a module of a stack, `-timeout`
-   of `rigger install`); the wait ends at a deployment that waits for approval
+   of `norca rigger install`); the wait ends at a deployment that waits for approval
    ([below](#jobs-with-an-approval-gate));
 5. `post-install` or `post-upgrade` hooks;
 6. the revision becomes `deployed`, the previous one `superseded`.
@@ -382,7 +382,7 @@ gate.**
   job <namespace>/<job> waits for approval (norca deployment run, once its deployment is
   created)`). A blocking read of the release returns when a deployment or a job changes its
   `Ready`.
-- **`rigger install`, `rigger stack apply` and `rigger release status`** print the state of the gate:
+- **`norca rigger install`, `norca rigger stack apply` and `norca rigger release status`** print the state of the gate:
   `approval gate: waits for approval: ...`, `rejected: ...`, `superseded, the version was replaced by
   a newer one: ...` or `deployment failed after the approval: ...`. Rigger does not open gates.
 - **Afterwards `Ready` follows the deployments** when the release is read or checked for drift:
@@ -401,7 +401,7 @@ gate.**
   approve, or one that an evaluation is about to create.
 - **A rejection is drift.** The job is back on the version that ran before, so the drift check
   reports the release `Drifted`. Nothing is restored automatically, also not in atomic mode, since
-  the operation has ended. The operator decides: `rigger release rollback` (a version that already
+  the operation has ended. The operator decides: `norca rigger release rollback` (a version that already
   ran is not gated again), or a new install or upgrade, which submits the version for approval
   again.
 - **A failure after the approval** is handled by the deployment (`auto_revert`), as for any job,
@@ -415,7 +415,7 @@ gate.**
 - **Tests:** while a deployment waits, the version that runs is the previous one, so a test run
   tests that one. The [GitOps controller](/docs/gitops/status-and-lifecycle#awaiting-approval) skips
   the tests of a release that waits.
-- **Restores are not gated:** `rigger release rollback`, the restore of a failed atomic operation and
+- **Restores are not gated:** `norca rigger release rollback`, the restore of a failed atomic operation and
   a heal of the GitOps controller submit a version that already ran (a stable version that was never
   gated or was approved), and it rolls out without an approval. A rollback to a revision whose job
   version was never approved is gated again.
@@ -458,8 +458,15 @@ a hook or a job of a release.
 **One release has one owner.** The owner of a release is a stack, by its namespace and name: a stack
 prunes and destroys what it owns. An apply that would give the release of a stack to another stack,
 or a release that another manager applied to Rigger, is refused unless it is taken over with
-`-adopt` (see [one manager](/docs/api/releases#one-manager-per-release) and
+`--adopt` (see [one manager](/docs/api/releases#one-manager-per-release) and
 [one owner](/docs/api/releases#one-owner-per-release) per release).
+
+**An object that exists and that no release owns is taken over only when asked to** (`TakeOwnership`,
+the `--adopt` of a run): a namespace, a policy or a job made by hand, or one an uninstall orphaned. The
+objects Norca makes itself (the namespaces `default` and `norca-system`, the node pools `all` and
+`default`, the scheduler and autopilot configuration, the object kinds of the servers) need no
+take-over, and an object with owner references (a controller's) is never taken. See
+[taking over](/docs/rigger/lifecycle#taking-over-adopt).
 
 `TakeOwnership` takes a resource from the release that owns it (after the operation has recorded
 its result; an operation interrupted by a [leader change](#install-upgrade-rollback-uninstall) by
@@ -477,10 +484,12 @@ after a leader change, as the new leader starts without the claims of the old on
 
 An admission policy with the resource `release` and `trusted_keys` admits, in its namespaces, only
 releases whose package has a valid cosign compatible signature of its digest by one of the keys.
-Rigger sends the digest of the module and its signatures (the files of its `.rigger-signatures`
-directory, see [keys and signatures](/docs/rigger/publishing#keys-and-signatures)); the servers
-verify them themselves. A release without a digest, without a signature or signed by other keys is
-rejected (or only warned about with `action = "warn"`):
+The servers take the digest of the module and the signatures of its version (the files of its
+`.rigger-signatures` directory, see [keys and signatures](/docs/rigger/publishing#keys-and-signatures))
+from the sources they checked, and verify them themselves. **A module of local files has no
+signature for them**: a module in a directory, signed with `rigger key sign`, is refused here. A signed
+release comes from a registry the servers have synced. A release without a digest, without a signature
+or signed by other keys is rejected (or only warned about with `action = "warn"`):
 
 ```hcl {filename="signed-releases.hcl"}
 name   = "signed-releases"
@@ -492,13 +501,17 @@ match {
 trusted_keys = [file("acme.pub")]   # in a file for norca admission-policy apply: the PEM text
 
 rule {
-  expression = "release.pack.serverRendered"
-  message    = "Only modules that the servers fetched and evaluated themselves"
+  expression = "release.sources.all(s, s.kind == 'registry' && s.signed)"
+  message    = "Only signed modules of a registry of the cluster"
 }
 ```
 
 CEL rules of such policies see `release` (`name`, `namespace`, `action`, `pack.{name, version,
-registry, path, digest, signer, signed, trustedSigner, serverRendered}`, `resources`) and `request`.
+registry, path, digest, signer, signed, trustedSigner, serverRendered}`, `sources`, `resources`) and
+`request`. `serverRendered` is true for every release the servers evaluated, and false only for a
+direct write of the release API. `sources` lists the sources the servers checked, each
+`{kind, source, version, signed}`; a release without them (a direct write) has no `sources`, so a rule
+that reads them denies it. See [the sources admission sees](/docs/api/rigger-stacks#the-sources-admission-sees).
 The key ID of the verifying key is recorded as `spec.pack.trustedSigner`. Admission policies are
 described in [Admission control](/docs/features/admission-control).
 
@@ -588,7 +601,7 @@ in detail in the [Releases HTTP API](/docs/api/releases).
 
 | Command | Purpose |
 | --- | --- |
-| [`norca rigger install`](/docs/commands/rigger/install) | Install or upgrade one release of a module, of a directory or by its source |
+| [`norca rigger install`](/docs/commands/rigger/install) | Install or upgrade one release of a module, of a directory or by its name |
 | [`norca rigger stack apply`](/docs/commands/rigger/stack) | Install, upgrade and prune the releases of a stack |
 | [`norca rigger stack plan`](/docs/commands/rigger/stack) | Show what an apply would change |
 | [`norca rigger stack status`](/docs/commands/rigger/stack) | Show the releases of a stack, their revision and drift |

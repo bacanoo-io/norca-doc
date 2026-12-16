@@ -98,7 +98,7 @@ region in `regions/<region>.vars.hcl` (see [multi-region](/docs/deployer/multi-r
 
 ## Rigger
 
-Rigger is the package manager of Norca (`norca rigger`, and the standalone `rigger` program). It
+Rigger is the package manager of Norca (`norca rigger`, and the `rigger` program for authoring). It
 installs modules, packages of jobs and the resources that belong to them, and stacks of modules as
 releases. Its own terms (module, stack, release, registry, lock file, bundle, ...) are in the
 [Rigger glossary](/docs/rigger/glossary).

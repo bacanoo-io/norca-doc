@@ -5,7 +5,7 @@ description: "The rigger release command lists, shows, rolls back, tests and uni
 ---
 
 The `rigger release` command works on one [release](/docs/rigger/releases), without a
-stack, through the [release API](/docs/api/releases).
+stack, through the [release API](/docs/api/releases). **`norca rigger` only.**
 
 ## Usage
 

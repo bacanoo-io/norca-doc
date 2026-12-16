@@ -69,23 +69,38 @@ sequenceDiagram
    Without one, a run that applies or that nobody started by hand first asks the servers
    (`GET /v1/rigger/info`) whether they evaluate stacks in a process of their own, and stops when they do
    not ([unsigned stacks](/docs/gitops/stack-bindings#unsigned-stacks)).
-3. **Plan.** The files of the directory go to the servers with `PUT /v1/rigger/stack/plan`. The servers
-   evaluate the stack, fetch the modules of registries from the registries they have synced, and answer
-   what an apply would do to each release.
-4. **Decide.** A plan with nothing to do means the stack is **in sync**: the run ends. A binding that only
+3. **Pack and check.** The deployer packs the stack with every source it uses, as `norca rigger stack apply`
+   packs it, and [asks the servers](/docs/api/rigger-stacks#check-which-stacks-changed)
+   (`POST /v1/rigger/stack/check`) whether it changed since their last apply. A stack that did not is
+   not sent: it is **in sync**, shown as `unchanged (not sent)`.
+4. **Plan.** The package goes to the servers with `PUT /v1/rigger/stack/plan`. The servers evaluate the
+   stack, check every source it records against the registries they have synced, and answer what an
+   apply would do to each release.
+5. **Decide.** A plan with nothing to do means the stack is **in sync**: the run ends. A binding that only
    plans (`mode = "plan-only"`), a run outside the [change window](/docs/gitops/change-windows-and-freeze)
    and a commit with a `freeze` file end here too, with the plan logged.
-5. **Apply.** Otherwise `PUT /v1/rigger/stack/apply` starts the apply. The servers run it as an
+6. **Apply.** Otherwise `PUT /v1/rigger/stack/apply` starts the apply. The servers run it as an
    **operation**, an object of the kind `rigger.norca.io/Operation`, on the leader. The run passes the
    log of the operation on and waits for its end.
-6. **Record.** The outcome goes into the [binding status](/docs/gitops/status-and-lifecycle) in the
+7. **Record.** The outcome goes into the [binding status](/docs/gitops/status-and-lifecycle) in the
    cluster: the commit seen, applied and good, the operation, the error, the failures in a row.
 
 ### What is sent
 
-- `stack.hcl` must be at the root of the `subpath`. Only that directory is sent, so the stack's own modules
-  (`./modules/...`) must be inside it. Modules of a registry are fetched by the servers from the
-  registries they have synced (see [Rigger stacks of the deployer](/docs/deployer/rigger#modules-of-a-registry)).
+- `stack.hcl` must be at the root of the `subpath`. **The package holds that directory, the stack's own
+  modules and parts, and every module and part of a source its lock file pins** (a registry, Git, OCI),
+  fetched by the deployer. The stack's own modules and parts may be outside the `subpath`
+  (`source = "../../modules/db"`, a fleet layer `../../fleet`), anywhere in the repository: the run fetches
+  the directories they are in at the commit of the stack. The servers fetch nothing for it, but they check
+  each source against the registries they have synced (see
+  [Rigger stacks of the deployer](/docs/deployer/rigger#modules-of-a-registry)).
+- **The credentials of the binding go to its own origin only**: its token or password, `ca_cert_pem` and
+  `insecure_skip_verify` for the sources with the scheme, host and port of the binding's repository, its SSH
+  key for ssh sources on the same host and port. Any other source is read anonymously and verified against
+  the CAs of the system, or with the credentials of the deployer's machine
+  ([security](/docs/gitops/security#credentials-of-the-sources)).
+- The sources stay in a cache between runs, so a run asks each repository only whether it changed. A run
+  packs each stack once, for its plan, its apply and its status.
 - Files and directories whose name starts with a dot (`.env`, `.rigger/`) are not sent.
 - A stack directory can have **4096 files and 64 MiB** at most, and **16 MiB compressed**.
 - The `rigger` block of the stack names its namespace and region. The `namespace` and `region` of the
@@ -102,20 +117,21 @@ sequenceDiagram
 | --- | --- |
 | `Succeeded` | succeeds |
 | `Failed`, `Cancelled` | fails, with the error of the operation |
-| `Interrupted` (the leader of the servers changed) | applies again at once, three operations at most; the releases already done come back unchanged |
+| `Interrupted` (the leader of the servers changed) | applies again at once, three operations at most; the releases already done come back unchanged, and count as changed by the run |
 
 - **One operation of a stack runs at a time.** While another runs, the servers answer `409` and name it;
   the run waits, plans again every 5 seconds, and fails after 10 minutes.
-- **A registry the servers never synced** fails the run at once: sync it (`rigger registry sync <name>`),
+- **A registry the servers never synced** fails the run at once: sync it (`norca rigger registry sync <name>`),
   or name it in `sync_registries` of the binding.
 - **A read of the log that fails** is tried again after 2 seconds (a change of leader fails some); the
   tenth failed read in a row ends the run. Records below `INFO` are not passed on; the servers keep the full
-  log (`rigger operation follow <name>`).
+  log (`norca rigger operation follow <name>`).
 - **The wait for an operation has no time limit of its own.** Stopping the deployer leaves a running
-  operation running; `gitops cancel <binding>` or `rigger operation cancel <name>` stops it before its
+  operation running; `gitops cancel <binding>` or `norca rigger operation cancel <name>` stops it before its
   next release.
-- **A release that another stack owns**, or that another tool applied, is not taken over: the run fails and
-  names it. `gitops run --adopt` takes it over for one run; a binding never does it by itself.
+- **A release that another stack owns**, or that another tool applied, **or an object that exists and no
+  release owns**, is not taken over: the run fails and names it, with the servers' reason.
+  `gitops run --adopt` takes it over for one run; a binding never does it by itself.
 
 ## A run of a workbook binding
 
@@ -131,7 +147,7 @@ sequenceDiagram
     participant S as Norca servers
     D->>G: fetch the workbook into memory
     D->>D: verify the commit, read workbook.hcl and the freeze file
-    D->>D: build the stacks workbook-global, workbook-ns-ns and the written stacks
+    D->>D: build the stacks workbook-cluster, workbook-ns-ns and the written stacks
     D->>D: check the whole workbook: paths, kinds, values, limits
     D->>S: version preflight: agent and servers against requires
     loop every stack, in order

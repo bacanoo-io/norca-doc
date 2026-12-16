@@ -13,10 +13,13 @@ the modules of a region with their values, wired together through their outputs 
 lock file. Every install is a **release**: the servers apply its resources in a fixed order,
 record a revision, and can upgrade, roll back, test, check for drift and uninstall it.
 
-Rigger is part of Norca. The commands are `norca rigger ...` in the `norca` binary, and the
-standalone `rigger` program has the same commands (plus a few generators). The servers of a
-cluster run Rigger too: they fetch, verify and evaluate modules for the web UI, the
-[install API](/docs/api/rigger-install) and `--server`.
+Rigger is part of Norca, in two tools. **`norca rigger`** in the `norca` binary is the operations
+client: it has every command, and alone the commands that talk to a cluster. The **`rigger`** program
+is the authoring tool: validate, test, render, format, vendor, sign and publish, plus the generators,
+without a cluster. **The servers of a cluster evaluate every module and stack they install**: a stack
+`norca rigger` sends as a package with its sources, and what they fetch by name for the web UI and
+the [install API](/docs/api/rigger-install). One stack per region can share a fleet layer: see
+[one fleet, many regions](/docs/rigger/fleet).
 
 ![The parts of Rigger: sources, who evaluates, what is installed, the objects of a release](images/rigger-overview.svg)
 
@@ -51,7 +54,7 @@ norca rigger stack apply ./platform -f values/prod.vars.hcl
 | Part | What it is | Read more |
 | --- | --- | --- |
 | **Module** | A directory of HCL files named after what they hold: `metadata.hcl`, `variables.hcl`, `<name>.norca.hcl` (a job), `<name>.acl.hcl` (an ACL policy), ..., `outputs.hcl`, `tests/`. | [Writing a module](/docs/rigger/writing-a-module), [module language](/docs/rigger/module-language) |
-| **Stack** | A directory with `stack.hcl`: the modules of a region with their values, references between them, a lock file. | [Writing a stack](/docs/rigger/writing-a-stack), [stack language](/docs/rigger/stack-language) |
+| **Stack** | A directory with `stack.hcl`: the modules of a region with their values, references between them, parts, plain job and resource files, a lock file. | [Writing a stack](/docs/rigger/writing-a-stack), [stack language](/docs/rigger/stack-language) |
 | **Release** | One install of a module: a `rigger.norca.io/Release` object with revisions, applied by the servers. | [Lifecycle](/docs/rigger/lifecycle), [releases on the servers](/docs/rigger/releases) |
 | **Registry** | Where versions come from: the global registry (an index), git registry repositories such as the [Norca registry](/docs/rigger/norca-registry), OCI repositories, directories, bundles. | [Registries and sources](/docs/rigger/registries) |
 | **Lock file** | `rigger.lock.hcl` of a stack: the version, commit, tree digest and signers of each module. | [Versions and lock files](/docs/rigger/versions) |
@@ -60,19 +63,20 @@ norca rigger stack apply ./platform -f values/prod.vars.hcl
 ## Pages in this section
 
 {{< cards >}}
-  {{< card link="/docs/rigger/architecture" title="How it fits together" subtitle="The program and the servers, registries and sources, modules, stacks, releases and the objects they make." >}}
+  {{< card link="/docs/rigger/architecture" title="How it fits together" subtitle="The authoring tool and the servers, registries and sources, modules, stacks, releases and the objects they make." >}}
   {{< card link="/docs/rigger/writing-a-module" title="Writing a module" subtitle="From the scaffold to a published, signed version, step by step." >}}
   {{< card link="/docs/rigger/writing-a-stack" title="Writing a stack" subtitle="Several modules, references between them, values, secrets, the lock file." >}}
   {{< card link="/docs/rigger/module-language" title="Module language" subtitle="Every file, block and attribute of a module." >}}
-  {{< card link="/docs/rigger/stack-language" title="Stack language" subtitle="stack.hcl, parts, secrets, values files, the lock file." >}}
+  {{< card link="/docs/rigger/stack-language" title="Stack language" subtitle="stack.hcl, parts, plain files, secrets, values files, the lock file." >}}
+  {{< card link="/docs/rigger/fleet" title="One fleet, many regions" subtitle="A fleet layer and a stack or workbook per region." >}}
   {{< card link="/docs/rigger/expressions-and-functions" title="Expressions and functions" subtitle="References, functions, encoders, runtime references." >}}
   {{< card link="/docs/rigger/versions" title="Versions and lock files" subtitle="Tags, constraints and ~>, the lock file, upgrades." >}}
-  {{< card link="/docs/rigger/lifecycle" title="Lifecycle" subtitle="Install, upgrade, rollback, uninstall, destroy, drift; the program or the servers." >}}
+  {{< card link="/docs/rigger/lifecycle" title="Lifecycle" subtitle="Install, upgrade, rollback, uninstall, destroy, drift, taking over; the authoring tool and the servers." >}}
   {{< card link="/docs/rigger/releases" title="Releases on the servers" subtitle="The release object, the order of an apply, atomic mode, hooks, ownership." >}}
   {{< card link="/docs/rigger/registries" title="Registries and sources" subtitle="The global registry, git and OCI sources, registries of the cluster, bundles." >}}
   {{< card link="/docs/rigger/publishing" title="Publishing and signing" subtitle="Keys, signatures, tags, trust, getting listed in the global registry." >}}
   {{< card link="/docs/rigger/norca-registry" title="Norca registry" subtitle="The operations modules of a Norca cluster." >}}
-  {{< card link="/docs/rigger/configuration" title="Configuration and limits" subtitle="The rigger program, the servers, the /v1/rigger API, limits." >}}
+  {{< card link="/docs/rigger/configuration" title="Configuration and limits" subtitle="The rigger program and norca rigger, the servers, the /v1/rigger API, limits." >}}
   {{< card link="/docs/rigger/permissions" title="Permissions" subtitle="The ACL rights each operation needs." >}}
   {{< card link="/docs/rigger/troubleshooting" title="Troubleshooting" subtitle="Common errors and what to do, offline use." >}}
   {{< card link="/docs/rigger/glossary" title="Glossary and FAQ" subtitle="The terms of Rigger, and common questions." >}}

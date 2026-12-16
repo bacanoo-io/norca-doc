@@ -17,14 +17,14 @@ and an install form. See [Package management](/docs/features/packages) for the f
 
 | Area | Nomad v1.6.5 with Nomad Pack v0.4.2 | Norca | Change |
 | --- | --- | --- | --- |
-| The tool | A separate `nomad-pack` binary, released apart from Nomad | [`norca rigger`](/docs/commands/rigger) in the `norca` binary, and the standalone `rigger` program with the same commands | Changed |
+| The tool | A separate `nomad-pack` binary, released apart from Nomad | [`norca rigger`](/docs/commands/rigger) in the `norca` binary, and the `rigger` program for authoring without a cluster | Changed |
 | Package format | A pack: `metadata.hcl`, `variables.hcl`, `templates/`, `outputs.tpl`, `[[ ]]` templates | A [module](/docs/features/packages/modules): HCL files named after what they hold, no templates; conditions and loops are `dynamic` blocks, `for` expressions and `enabled` | Changed |
 | What a package installs | Jobs | Jobs, namespaces, quotas, node pools, the ACL kinds, network policies and intentions, Variables, keys of the Consul KV, CSI volumes, object kinds, admission policies, external services, custom objects and the scheduler and autopilot configuration, one resource per file | New |
 | Variables | Types and defaults; values from files, `--var` and the environment | Types with optional attributes and defaults; values from files, `-var` and `RIGGER_VAR_<name>`; `validation` blocks, `rule` blocks across variables and `check` blocks, checked before anything is applied | Changed |
 | Secrets of a package | Rendered into the job like any value | A variable with a `secret` block names where the secret store holds the secret, and the task reads it at run time; a sensitive value goes only into a secret item of a Variable, or a write-only secret of an auth method or a CSI volume, and is never stored in the release | New |
 | Tests of a package | Not available | `tests/*.riggertest.hcl`: values in, assertions over the resources, run with `norca rigger module test` without a cluster | New |
 | Several packages together | One pack per run; dependencies vendored into the pack | A [stack](/docs/rigger/writing-a-stack): modules with their values, wired through outputs, applied in the order of their dependencies | New |
-| Where the package is evaluated | On the workstation | On the machine the `rigger` program runs on, or by the servers (`-server`, the install API, the web UI) | Changed |
+| Where the package is evaluated | On the workstation | By the servers: the client sends the stack with its sources, or the servers fetch a module by name (the install API, the web UI) | Changed |
 | How it is applied | The client submits each job | The servers apply the resources in a fixed order, with admission, quotas and the caller's ACL, and wait for the deployments ([releases](/docs/features/packages/releases)) | Changed |
 | Record of an install | The meta of the jobs (`pack.name`, `pack.deployment_name`) | A `rigger.norca.io/Release` object with immutable revisions: module, version, source, values, resources, phase | New |
 | Upgrade | `nomad-pack run` again; job by job | The same install or apply again: one revision, atomic when asked for; resources no longer in the module are deleted | Changed |
