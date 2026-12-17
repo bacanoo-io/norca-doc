@@ -45,7 +45,9 @@ This shows:
 - and the region links of the web UI.
 
 Service discovery and mTLS are region-local: a lookup answers with the instances of one region, and a
-workload certificate is trusted only in the region that issued it.
+workload certificate is trusted only in the region that issued it. To let the services of one region
+reach a service of another, link the regions with the region-link module
+([region links](/docs/networking/region-links)); this example does not.
 
 A third region is added the same way as `eu-2`. With
 [norca-deployer](/docs/deployer/multi-region), each region is **one plan of

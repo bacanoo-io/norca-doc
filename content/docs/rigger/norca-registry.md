@@ -145,10 +145,11 @@ the [deployment examples](/docs/getting-started/examples) use the modules of thi
 | [norca-gitops](/docs/gitops/operator) | 0.3.0 | The GitOps operator: the `gitops.norca.io/Binding` kind and the controller that follows Git repositories and published stacks |
 | [norca-provider](#norca-provider) | 0.5.2 | `norca-provider` of norca-platform as a job: the node providers, load balancer classes and DNS zones of its configuration, registered as NodeProvider, LoadBalancerClass and DNSZone objects, with its ACL policy and a `/healthz` check; the DNSZone object kind (Norca 0.3.0) |
 | [openobserve](#openobserve) | 0.3.1 | OpenObserve (AGPL-3.0, referenced, never shipped) as the observability backend (logs, metrics, traces): single node on a host volume or a cluster of node roles on PostgreSQL, NATS and RustFS, TLS with Norca's workload certificates, root user and the ingest credentials of the collectors in the built-in secret store |
-| [otel-collector](#otel-collector) | 0.4.0 | The OpenTelemetry Collector (contrib, Apache-2.0) on every node: host and Norca agent metrics (scraped, or pushed over OTLP to `127.0.0.1`), the NATS, Forgejo, Consul and PostgreSQL metrics found through the native catalog, an OTLP receiver for the applications, export to OpenObserve trusting Norca's CA |
+| [otel-collector](#otel-collector) | 0.4.1 | The OpenTelemetry Collector (contrib, Apache-2.0) on every node: host and Norca agent metrics (scraped, or pushed over OTLP to `127.0.0.1`), the NATS, Forgejo, Consul, PostgreSQL and region link metrics found through the native catalog, an OTLP receiver for the applications, export to OpenObserve trusting Norca's CA |
 | [postgres](#postgres) | 0.5.0 | A single PostgreSQL server (PostgreSQL License, referenced, never shipped): data on a host volume, superuser, application databases and a `pg_monitor` role from the built-in secret store, optional TLS with Norca's workload certificates, optional periodic dumps to S3 |
 | [postgres-demo](https://github.com/bacanoo-io/norca-registry/blob/main/modules/postgres-demo/README.md) | 0.3.2 | A demonstration of the language of the modules: a single PostgreSQL server, application databases created by a hook job, credentials from the secret store, optional periodic dumps to an S3 store |
 | [redis](https://github.com/bacanoo-io/norca-registry/blob/main/modules/redis/README.md) | 0.5.1 | One Redis server (the official image, referenced, not shipped): a service in the catalog, a password from a Norca Variable that the server requires, optional persistence on a host volume; no replication and no failover |
+| [region-link](/docs/networking/region-links) | 0.1.0 | Links services of independent regions over mTLS through Envoy (an image or a binary, referenced, never shipped): a region exports a service to named peer regions, a peer imports it as a local service of its mesh; the peers trust each other's public CA bundles, given as values, and no trust root, token or secret is shared; one release per region (Norca 0.3.0) |
 | [rustfs](#rustfs) | 0.3.0 | RustFS (Apache-2.0) as the S3 store of the Norca backups: single node or distributed, credentials from the built-in secret store, host volumes, health check roles, optional bucket creation, optional OTLP metrics |
 | [seaweedfs](https://github.com/bacanoo-io/norca-registry/blob/main/modules/seaweedfs/README.md) | 0.2.1 | A single SeaweedFS server (Apache-2.0, release archive referenced, never shipped): master, volume server and filer in one process with `raw_exec`, data in a directory of the node, in the native catalog; the storage of the `seaweedfs-csi` module |
 | [seaweedfs-csi](https://github.com/bacanoo-io/norca-registry/blob/main/modules/seaweedfs-csi/README.md) | 0.1.2 | The SeaweedFS CSI driver (Apache-2.0, binaries referenced, never shipped) on every node with `raw_exec`: the mount service and the driver as a monolith CSI plugin with volume statistics and conditions, the filer found in the native catalog (Norca 0.3.0) |
@@ -446,8 +447,8 @@ a CA rotation all instances restart within seconds.
 
 The [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/) (contrib distribution,
 Apache-2.0) on every node as a system job, shipping to [OpenObserve](#openobserve): metrics of the
-host, the Norca agent and the NATS, Forgejo, Consul and PostgreSQL instances of the
-node, found through the native catalog; in the OTLP mode a receiver on `127.0.0.1:4317` that the
+host, the Norca agent and the NATS, Forgejo, Consul and PostgreSQL instances and the
+[region link](/docs/networking/region-links#metrics) Envoys of the node, found through the native catalog; in the OTLP mode a receiver on `127.0.0.1:4317` that the
 agent of the node pushes to, instead of the scrape of the agent; an OTLP receiver on every node
 (gRPC 4317, HTTP 4318) for the applications; export over OTLP/HTTP with the ingest credentials of the secret store, over TLS that
 trusts Norca's CA.
@@ -463,6 +464,7 @@ trusts Norca's CA.
 | `nomad_otlp_enabled`, `nomad_otlp_port` | `false`, `4317` | OTLP mode: the agent pushes to `127.0.0.1:<nomad_otlp_port>`, no scrape of the agent |
 | `discovery_namespaces` | `["default"]` | the namespaces the collector looks for metrics services in |
 | `*_metrics_enabled` | `true` | NATS, Forgejo, Consul, PostgreSQL |
+| `region_link_metrics_services` | `[]` | the metrics services of the region-link module, one scrape job each, named after the service: `["region-link-metrics", "region-link-out-metrics"]` |
 
 ```shell
 norca operator api -namespace observability -X PUT /v1/rigger/install <<'EOF'

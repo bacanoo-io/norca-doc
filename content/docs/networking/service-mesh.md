@@ -141,6 +141,16 @@ The types of gateways provided by Consul Service Mesh are:
   services outside the mesh and are deployed using the [`terminating`][]
   parameter.
 
+## Between regions
+
+Every region is its own cluster, and a service mesh ends at its border:
+[native mTLS](/docs/features/native-mtls) trusts the certificates of its own region only, and an
+upstream names a service of the job's region. **To reach a service of another region, link the
+regions**: with the region-link module a region exports a service to named peer regions over mTLS
+through Envoy, and a peer imports it as a local service that its mesh clients reach through their
+sidecars, under the intentions of both regions. No trust root, token or secret is shared between the
+regions. See [region links](/docs/networking/region-links).
+
 ## Additional Resources
 
 - Consul Service Mesh documentation

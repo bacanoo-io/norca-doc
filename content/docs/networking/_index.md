@@ -321,6 +321,7 @@ assigned random port numbers and so **Norca service discovery with DNS uses
 
 - [Service Discovery][service discovery]
 - [Service Mesh][service mesh]
+- [Region Links](/docs/networking/region-links/)
 - [Container Network Interface][cni]
 
 [`bridge_network_name`]: /docs/configuration/client#bridge_network_name
