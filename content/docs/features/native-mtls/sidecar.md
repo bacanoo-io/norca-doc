@@ -148,6 +148,14 @@ client {
 
 **Norca does not distribute Envoy**; the client pulls the image like any other task image.
 
+**The client fills in `norca.mtls.envoy_image` and `norca.mtls.envoy_log_level` for every task**: when
+a node does not set them, `${meta.norca.mtls.envoy_image}` and `${meta.norca.mtls.envoy_log_level}`
+read the defaults above (the image built from the four keys) in the configuration and the environment
+of any task, so a job that runs Envoy itself, such as the links of the
+[region-link module](/docs/networking/region-links#envoy), uses the same image as the sidecars. The
+servers see only the meta a node sets: a constraint or an affinity on these keys does not get the
+defaults.
+
 To change the resources, the driver or anything else of the proxy task, define the task in the group yourself
 with `kind = "mtls-proxy:<service>"`; the servers then don't inject one. Its
 configuration is in `${NORCA_SECRETS_DIR}/envoy/bootstrap.json`.
@@ -175,6 +183,10 @@ the job is parsed, validated or registered (HCL or JSON):
 | `upstream "x" { region = "..." }` | `mtls upstream region is not supported: workload mTLS is region-local` |
 | `upstream "x" { gateway = "..." }` | `mtls upstream gateway is not supported: workload mTLS is region-local` |
 | `mtls { mode = "gateway" }` | `mtls mode "gateway" is not supported: workload mTLS is region-local` |
+
+To reach a service of another region, link the regions with the region-link module: a peer imports
+the service as a local service of its own region, which an upstream names as any other.
+See [region links](/docs/networking/region-links).
 
 ## Limits
 

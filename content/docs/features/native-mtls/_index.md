@@ -25,12 +25,24 @@ workload certificate is trusted only in the region that issued it.
 the trust domain as URI SAN (`spiffe://<trust-domain>`). The CA certificate and key are stored in Raft,
 the key encrypted with the active root key of the keyring, like Variables: it is replicated to every
 server, included in every snapshot and [backup](/docs/features/backup-restore), and decryptable after a
-full restore. **The CA is rotated automatically** after two thirds of its lifetime (default 5 years), when
-the trust domain changes, or on request (`PUT /v1/mtls/ca/rotate`); a retired CA stays in the trust
-bundle until the certificates it signed have expired.
+full restore.
 
-**Trust bundle of the region.** The trust bundle holds the CAs of the region only: the active one and
-retired ones whose certificates are still valid. Every region is its own cluster, so **a certificate of
+**The CA rotates in two steps.** At two thirds of the lifetime of the active CA (default 5 years) the
+leader **prepares** the next CA: it enters the trust bundle at once and signs nothing. The leader
+**activates** it [`ca_activation_delay`](/docs/configuration/mtls#mtls-parameters) later (default 30
+days): it signs from then on, the clients issue the certificates of their tasks again with it, and the
+previous CA retires. In between, everyone who trusts the bundle of the region, such as a
+[linked region](/docs/networking/region-links), takes the new CA, so no certificate is ever refused.
+When less than `leaf_cert_ttl` is left of the active CA, the leader activates the prepared one early,
+and logs a warning, so the active CA never expires. The same steps are commands:
+[`norca mtls ca prepare`](/docs/commands/mtls/ca-prepare) and
+[`norca mtls ca activate`](/docs/commands/mtls/ca-activate);
+[`norca mtls ca rotate`](/docs/commands/mtls/ca-rotate) does both at once, as a change of the trust
+domain and `ca_activation_delay = "0"` do. A retired CA stays in the trust bundle until the
+certificates it signed have expired.
+
+**Trust bundle of the region.** The trust bundle holds the CAs of the region only: the active one, the
+prepared one, and retired ones whose certificates are still valid. Every region is its own cluster, so **a certificate of
 one region is not trusted in another.** The default trust domain is `<region>.norca`. A CA of another
 region found in the state (for example from a restored backup of another region) is never served, and
 the leader deletes it.
@@ -125,7 +137,7 @@ job "api" {
 norca job run api.norca.hcl
 norca service intention create web api
 norca service intention check web api    # exit code 0: allowed
-norca operator api /v1/mtls/roots        # the trust bundle of the region
+norca mtls roots                         # the trust bundle of the region
 ```
 
 ## Configuration reference
@@ -139,6 +151,7 @@ The certificate authority is configured in the `server { mtls { ... } }` block. 
 | `trust_domain` | string | `"<region>.norca"` | SPIFFE trust domain of the region. |
 | `leaf_cert_ttl` | duration | `"24h"` | Lifetime of workload certificates (at least 10 minutes). |
 | `ca_cert_ttl` | duration | `"43800h"` (5 years) | Lifetime of the CA certificate (at least ten times `leaf_cert_ttl`). |
+| `ca_activation_delay` | duration | `"720h"` (30 days) | Time between the preparation of the next CA and its activation; `"0"` rotates in one step. |
 
 Job specification: the [`mtls` block](/docs/job-specification/mtls) of a service. Sidecar tasks also read
 client node meta (the Envoy image, see [Envoy image](/docs/features/native-mtls/sidecar#envoy-image)) and
@@ -149,14 +162,17 @@ the [`dns { token }`](/docs/configuration/dns) of the client, with which they re
 | Task | CLI | HTTP API |
 | --- | --- | --- |
 | Manage intentions | [`norca service intention`](/docs/commands/service/intention) | [Service intentions API](/docs/api/service-intentions) |
-| Read the trust bundle | `norca operator api /v1/mtls/roots` | [`GET /v1/mtls/roots`](/docs/api/mtls#read-trust-bundle) |
-| Rotate the CA of a region | `norca operator api -X PUT /v1/mtls/ca/rotate` | [`PUT /v1/mtls/ca/rotate`](/docs/api/mtls#rotate-ca) |
+| Read the trust bundle | [`norca mtls roots`](/docs/commands/mtls/roots) (`-pem` for the certificates) | [`GET /v1/mtls/roots`](/docs/api/mtls#read-trust-bundle) |
+| Prepare the next CA | [`norca mtls ca prepare`](/docs/commands/mtls/ca-prepare) | [`PUT /v1/mtls/ca/prepare`](/docs/api/mtls#prepare-ca) |
+| Activate the prepared CA | [`norca mtls ca activate`](/docs/commands/mtls/ca-activate) | [`PUT /v1/mtls/ca/activate`](/docs/api/mtls#activate-ca) |
+| Rotate the CA in one step | [`norca mtls ca rotate`](/docs/commands/mtls/ca-rotate) | [`PUT /v1/mtls/ca/rotate`](/docs/api/mtls#rotate-ca) |
 
 ## Limits and status
 
 - All three steps of the design are implemented: the CA and app mode, intentions with the Go library,
   and the Envoy sidecar with upstreams. The sidecar is tested with Envoy 1.39 and 1.40.
-- **Region-local**: no trust, upstream or gateway across regions.
+- **Region-local**: no trust, upstream or gateway across regions. To reach a service of another region,
+  link the regions with the region-link module: [region links](/docs/networking/region-links).
 - **TCP only**: there is no HTTP routing, no retries and no L7 intentions.
 - `mtls` blocks require `provider = "nomad"`. The namespace, the job ID and the names of groups with
   mtls services must be valid SPIFFE path segments (letters, digits, `.`, `-`, `_`). A service name that

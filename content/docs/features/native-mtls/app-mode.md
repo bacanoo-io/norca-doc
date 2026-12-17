@@ -226,11 +226,14 @@ The options (`change_mode`, `change_signal`, `change_on`) are described in the
   of a group with several tasks, put the service into that task. When several services apply to a task, a
   restart wins over signals and different signals are all sent.
 - **When:** after the new files are written: a renewal, the re-issue after a CA rotation, or a trust
-  bundle that gained a CA (a rotation of the CA of the region). Removing a retired CA from
-  the bundle does not trigger it: the task can keep trusting it until it restarts for another reason.
+  bundle that gained a CA (the next CA of the region prepared, or a rotation in one step). Removing a
+  retired CA from the bundle does not trigger it: the task can keep trusting it until it restarts for
+  another reason. **A rotation in two steps triggers twice**: when the prepared CA joins the bundle, and
+  when its activation ([`ca_activation_delay`](/docs/configuration/mtls#mtls-parameters) later) brings
+  the re-issued certificate.
 - **Once per burst:** changes within about a second, plus a random splay of up to 5 seconds, lead to one
-  restart or signal. After a CA rotation the new CA reaches the bundle first and the re-issued certificate
-  follows a few seconds later; the client waits for the certificate (up to 2 minutes), so the task is
+  restart or signal. After a CA rotation in one step the new CA reaches the bundle first and the re-issued
+  certificate follows a few seconds later; the client waits for the certificate (up to 2 minutes), so the task is
   restarted once, with the task event "mTLS certificate renewed and trust bundle rotated" (otherwise
   "mTLS certificate renewed" or "mTLS trust bundle rotated").
 - **Only running tasks:** nothing happens while the task is starting, restarting or dead: it reads the
@@ -246,7 +249,8 @@ The options (`change_mode`, `change_signal`, `change_on`) are described in the
 
 > [!WARNING]
 > The renewals of the tasks are spread by the jitter, but **a CA rotation reaches every task of the region at
-> once: all tasks with `change_mode = "restart"` restart within seconds of each other.** Run more than one
+> once: all tasks with `change_mode = "restart"` restart within seconds of each other**, at the preparation
+> and again at the activation of the next CA. Run more than one
 > instance of such services, or use a signal if the application can reload its certificate.
 
 ### Templates

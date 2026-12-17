@@ -465,6 +465,7 @@ path-like topics, and resumable subscriptions. See
 | `Secret`           | Secret metadata and keyed value hash                     | `namespace:list-secrets` on each requested key              |
 | `SecretAccess`     | Audit record of a secret access                          | `operator:read`                                             |
 | `ServiceIntention` | Service intention                                        | `namespace:read-job`                                        |
+| `MTLSRoot`         | A CA of the native mTLS trust bundle of the region (never its key) | none: any token the servers accept              |
 | `Backup`           | Backup or restore                                        | backup read                                                 |
 | `Server`           | A standby server promoted or stepped back                | `operator:read`                                             |
 | `CSIVolume`        | A CSI volume registered or deregistered, or a change of its condition on a node | `namespace:csi-read-volume`              |
@@ -505,6 +506,7 @@ compares it.
 | `Secret`           | `SecretUpserted`, `SecretDeleted`, `SecretExpiring`, `SecretExpired`, `SecretRotationDue`, `SecretRotationDispatched`, `SecretRotationFailed` |
 | `SecretAccess`     | `SecretAccessed`                                                                                       |
 | `ServiceIntention` | `ServiceIntentionUpserted`, `ServiceIntentionDeleted`                                                  |
+| `MTLSRoot`         | `MTLSRootUpserted`, `MTLSRootDeleted`                                                                  |
 | `Backup`           | `BackupCompleted`, `BackupFailed`, `BackupUpdated`, `BackupDeleted`, `BackupRestoreRequested`, `BackupRestoreApproved`, `BackupRestoreStarted`, `BackupRestoreFinished`, `BackupRestoreRejected` |
 | `Server`           | `StandbyPromoted`, `StandbyDemoted`                                                                    |
 | `CSIVolume`        | `VolumeRegistered`, `VolumeDeregistered`, `VolumeAbnormal`, `VolumeRecovered`, `VolumeDrift`           |
@@ -540,6 +542,16 @@ volume ID, the namespace the volume's, the filter key the plugin ID. The payload
 `Volume` is the list stub of the volume (as `GET /v1/volumes` lists it; for a
 deregistration, as it was): it never carries the volume's secrets, mount options,
 parameters or context.
+
+The key of an `MTLSRoot` event is the ID of the CA, its filter key the region; it has no namespace.
+The payload `Root` is the CA with the fields of [`GET /v1/mtls/roots`](/docs/api/mtls#read-trust-bundle)
+(`Active`, `PreparedAt`, `RotatedOutAt`, ...); its `SigningKey` and `SigningKeyID` are always empty.
+`MTLSRootUpserted` comes when the region's CA is created, a next CA is prepared, a prepared CA is
+activated (with a second event for the CA it retires) and a key is re-encrypted after a root key
+rotation; `MTLSRootDeleted` when a retired or a dropped prepared CA leaves the trust bundle. The CAs are public, so **any token the servers accept may
+subscribe**. Watch it, or the gauge `norca.server.mtls.ca.prepared`, to update the peers of
+[region links](/docs/networking/region-links#rotating-a-ca-without-interruption) before a prepared
+CA is activated.
 
 The key of a `Namespace` event is the name of the namespace, and the event is in
 that namespace: a subscription to `default` sees only changes of `default`;
