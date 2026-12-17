@@ -38,7 +38,7 @@ families and subcommands:
 | [`norca secret`](/docs/commands/secret/) | Interact with the secrets of the built-in secret store |
 | [`norca service intention`](/docs/commands/service/intention/) | Interact with service intentions |
 | [`norca service register`](/docs/commands/service/register/) | Register an external service |
-| [`norca mtls`](/docs/commands/mtls/) | List, prepare, activate and rotate the native mTLS certificate authority |
+| [`norca mtls`](/docs/commands/mtls/) | List, prepare, activate and rotate the native mTLS certificate authority; set up the link CA of region links |
 | [`norca operator backup`](/docs/commands/operator/backup/) | List, browse and restore the scheduled backups of a region |
 | [`norca operator unseal`](/docs/commands/operator/unseal/) | Enter an unseal share on a server |
 | [`norca deployment run`](/docs/commands/deployment/run/) | Approve a deployment that waits for approval |

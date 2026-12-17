@@ -10,7 +10,8 @@ description: "ServiceIntention objects allow or deny connections between service
 Mutual TLS proves who is on the other end of a connection; it does not decide whether that peer may
 connect. A `ServiceIntention` is that decision: it allows or denies connections from a source service to
 a destination service. Envoy sidecars enforce intentions on every inbound connection, and applications
-in [app mode](/docs/features/native-mtls/app-mode) enforce them with the `api/mtls` Go library. **Without
+in [app mode](/docs/features/native-mtls/app-mode) enforce them with the `api/mtls` Go library, or in
+their own Envoy with the RBAC file the client writes for them (`envoy_rbac`). **Without
 an intention that allows it, a connection is denied.**
 
 ## How it works
@@ -77,6 +78,13 @@ the services of that region. **To apply the same rules everywhere, create them i
 **Propagation.** Sidecars follow the intentions of their namespace with blocking queries; a change applies
 to new connections within about a second. Established connections keep running until Envoy has drained
 the replaced listener (see [Authorization](/docs/features/native-mtls/sidecar#authorization)).
+**For an app mode service with `envoy_rbac`**, whose Envoy the job runs itself
+([intentions for your own Envoy](/docs/features/native-mtls/app-mode#intentions-for-your-own-envoy)),
+the client writes the change into the RBAC file of the tasks, and **it applies to new connections
+only**: a caller whose intention was removed or denied is refused at its next connection, while its
+established connections stay open until they close by themselves. **To cut a live connection, restart
+the caller's allocation.** The imports of [region links](/docs/networking/region-links#intentions-in-both-regions)
+work this way.
 Changes are also published on the event stream topic `ServiceIntention` (events
 `ServiceIntentionUpserted` and `ServiceIntentionDeleted`).
 

@@ -14,8 +14,7 @@ The `mtls ca activate` command activates the prepared certificate authority of
 - the previous CA **retires**: it stays in the trust bundle until the certificates it signed have
   expired (`leaf_cert_ttl` plus one hour).
 
-Activate once everyone who trusts the bundle of the region holds the new CA, for example the peers of
-a [region link](/docs/networking/region-links#rotating-a-ca-without-interruption), and do not wait
+Activate once everyone outside the region who trusts its bundle holds the new CA, and do not wait
 much longer: the lifetime of the prepared CA started at its preparation. The leader activates a CA it
 prepared by itself [`ca_activation_delay`](/docs/configuration/mtls#mtls-parameters) after the
 preparation.

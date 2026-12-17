@@ -519,6 +519,15 @@ the host of the URL: `github.com` is `github`, a host with `gitlab` or `gitea` i
   flag (`take it over with norca-deployer gitops run --adopt, for this run only`), and its plan marks each
   take-over (`(takes over: no release)`).
 - `--mode`, `--prune` and `--full` are the [policy](#policy) of the run.
+- **Region links.** A run of a binding of a plan with `security.region_links` first keeps the link CA
+  of [region links](/docs/networking/region-links#the-link-ca) in the region, as `apply` does, but never
+  creates the link root: with the root of `ca_dir` it installs the first intermediate of the region, or
+  renews it ([Region links](/docs/deployer/multi-region#region-links)). A plan-only run
+  (`--mode plan-only`, or a binding whose policy is plan-only) only reports an intermediate that is
+  due, and requests and installs nothing. An error of this step stops the run before the binding. The
+  token then needs `operator:read`, and `operator:write` when an intermediate is installed; an
+  encrypted root key needs the master key, only to sign. A root key in the clear is warned about. A run
+  with `--url` reads no plan and does not do it.
 
 ## On apply
 

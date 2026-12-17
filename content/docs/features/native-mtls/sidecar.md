@@ -95,8 +95,10 @@ flowchart LR
 > label without a host mapping, otherwise the application is also reachable without mTLS. Service checks of
 > the native provider still use the application port.
 
-**Changing `mtls` blocks of sidecar services is a destructive update.** Intentions, upstream instances,
-certificate renewals and CA rotations are applied to the running Envoy without restarting it.
+**Changing `mtls` blocks of sidecar services is a destructive update, except for the upstreams.**
+Adding, removing or changing an upstream is an in-place update: the running Envoy takes the new list,
+and the listeners of the other upstreams, with their connections, stay. Intentions, upstream instances,
+certificate renewals and CA rotations are applied to the running Envoy without restarting it too.
 
 ### Authorization
 

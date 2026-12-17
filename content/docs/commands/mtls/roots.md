@@ -24,7 +24,8 @@ The CAs are public: no capability is needed beyond a request the servers accept.
 
 - `-pem` - Print the certificate of every CA of the trust bundle (active, prepared and retired) in
   PEM, one after another, sorted by their start of validity: **the bundle a peer has to trust**, such
-  as the `ca_bundle` of a [linked region](/docs/networking/region-links#ca-bundles).
+  as a tool or a browser that connects to services with workload certificates. Region links don't use
+  it: they trust the [link CA](/docs/networking/region-links#the-link-ca).
 
 - `-json` - Output the trust bundle in JSON format, as
   [`GET /v1/mtls/roots`](/docs/api/mtls#read-trust-bundle) returns it. Keys are never part of it.
@@ -44,7 +45,7 @@ ID                                    State     Trust Domain  Not After         
 ```
 
 ```shell-session
-$ norca mtls roots -pem > files/ca/us.pem
+$ norca mtls roots -pem > norca-mtls-ca.pem
 ```
 
 The command fails while the region has no CA yet: the leader creates it once the keyring is ready.

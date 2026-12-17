@@ -192,6 +192,7 @@ the run knows them, the stack and the operation. A run's entries go through thes
 | `IMAGE` | A [pending image update](/docs/gitops/status-and-lifecycle#pending-image-updates) was cleared or failed |
 | `WARN` | Something the run went on without, such as a status that could not be read |
 | `SUCCESS`, `FAILED` | The end of the run, with its duration |
+| `MAINTAIN` | A pass of the [link CA of region links](#region-links) that changed something or warns; it names no binding |
 
 The log is in memory (`log_buffer_size` entries, shared by the bindings) and is lost when the daemon
 stops; the binding status is in the cluster and stays. Secrets are removed from every entry
@@ -306,6 +307,27 @@ The sources of a stack on the binding's Git host take the same hop; one over ssh
 `https://`), and an OCI source there is fetched directly, not through the hop.
 `placement.inbound = "none"` says no webhook can reach the daemon: the bindings poll. See
 [Placement and proxies](/docs/gitops/placement-and-proxies).
+
+## Region links
+
+With `security.region_links` in the plan, the daemon keeps the link CA of
+[region links](/docs/networking/region-links#the-link-ca) in its region: **when it starts and then every
+hour**, whatever the bindings do and whatever their mode, also with `--no-poll`.
+
+- It gives the region its first intermediate, and renews it when less than a third of its lifetime is
+  left or a request is pending (`norca mtls link-ca request`): it requests, signs with the root of
+  `ca_dir` and installs. A new intermediate chains to the same root, so the links notice nothing.
+- **It never creates the link root**: the first `apply` does
+  ([Region links](/docs/deployer/multi-region#region-links)). A region whose root is missing or
+  different in `ca_dir` stops the step with an error, and nothing changes.
+- A pass that changed something, or whose warnings (a root key in the clear, the end of the root)
+  differ from those of the pass before, is logged with the phase `MAINTAIN`, a failed one with
+  `FAILED`. These entries name no binding, so `gitops logs` without a binding shows them.
+- The token needs `operator:read` to check the intermediate and `operator:write` to install one; a
+  root key encrypted with the master key needs the master key (`--secret-key`, `--secret-key-file`),
+  only to sign.
+- The daemon reads the plan and the master key when it starts: **restart it after adding or changing
+  `security.region_links` or the master key**.
 
 ## Running it
 

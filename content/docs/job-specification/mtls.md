@@ -84,6 +84,19 @@ job "web" {
   or `bundle` (a new CA in the trust bundle only, after a rotation of the CA). Only allowed with
   `change_mode = "signal"` or `"restart"`. Removing a retired CA from the bundle never triggers it.
 
+- `envoy_rbac` `(bool: false)` - The client writes the [intentions](/docs/features/native-mtls/intentions)
+  of the service as an Envoy RBAC filter into `secrets/mtls/rbac.json` of every task of the group, for
+  an Envoy that the job runs itself and that loads the file through extension config discovery (see
+  [intentions for your own Envoy](/docs/features/native-mtls/app-mode#intentions-for-your-own-envoy)).
+  **Only allowed with `mode = "app"`** (`mtls envoy_rbac needs mode app`), and not on a service name
+  interpolated at runtime.
+
+- `link` `(bool: false)` - Every task of the group gets a **link certificate** for
+  [region links](/docs/networking/region-links), signed by the link CA of the region, next to its
+  workload certificate (see [link certificates](/docs/features/native-mtls/app-mode#link-certificates)).
+  **Only allowed with `mode = "app"`** (`mtls link needs mode app`). The tasks wait while the link CA of
+  the region is not installed.
+
 ### `upstream` Parameters
 
 - `service` `(string: <required>)` - Name of the destination service.
@@ -113,9 +126,16 @@ mTLS is region-local`, `mtls upstream gateway is not supported: workload mTLS is
 
 ## Behaviour
 
-- Adding or removing `mtls` on a group, and changing the `mtls` block or the port of a sidecar service,
-  are **destructive updates**. Changing `change_mode`, `change_signal` or `change_on` of an app mode
-  service is an in-place update.
+- Adding or removing `mtls` on a group, adding, removing or renaming a sidecar service, and changing
+  the port or any other field of the `mtls` block of a sidecar service, are **destructive updates**.
+- **Changing only the upstreams of a sidecar service is an in-place update**: the running sidecar takes
+  the new list, the listener of a removed upstream goes away, a new one is added, and the listeners of
+  the other upstreams and their connections stay. A changed `local_port` replaces the listener of that
+  upstream only. The application task is not restarted.
+- Changing `change_mode`, `change_signal`, `change_on`, `envoy_rbac` or `link` of an app mode service,
+  and adding or removing an app mode service in a group that already uses `mtls`, are in-place updates.
+  When the DNS names of the group's mtls services change, the client issues the certificate again at
+  once, not at the next renewal, and applies `change_mode`.
 - For a `sidecar` service the servers inject a prestart sidecar task `mtls-proxy-<service>` (kind
   `mtls-proxy:<service>`) and a dynamic port `mtls-proxy-<service>`. It runs the Envoy image chosen by
   node meta, with 100 MHz and 128 MB, and is constrained to Norca clients. A task of the group with the

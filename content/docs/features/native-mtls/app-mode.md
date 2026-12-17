@@ -29,7 +29,8 @@ secrets directory:
 The certificate carries the URI SAN `spiffe://<trust-domain>/ns/<namespace>/job/<job>/group/<group>`
 and the DNS names `<service>.service.<namespace>.norca`, `<service>.service.<namespace>.<region>.norca`
 (and `<service>.service.norca` in the `default` namespace) of the group's mtls services. The client
-replaces the files at two thirds of the lifetime and after a CA rotation; **an application must re-read
+replaces the files at two thirds of the lifetime, after a CA rotation, and at once when an in-place
+update changes those DNS names (an mtls service added, removed or renamed); **an application must re-read
 them** (the Go library does so), or be signaled or restarted by the client with `change_mode` (see
 [Reacting to renewals](#reacting-to-renewals)).
 
@@ -225,8 +226,9 @@ The options (`change_mode`, `change_signal`, `change_on`) are described in the
   injected Envoy tasks (and Connect proxies); that of a task service only to its task. To restart one task
   of a group with several tasks, put the service into that task. When several services apply to a task, a
   restart wins over signals and different signals are all sent.
-- **When:** after the new files are written: a renewal, the re-issue after a CA rotation, or a trust
-  bundle that gained a CA (the next CA of the region prepared, or a rotation in one step). Removing a
+- **When:** after the new files are written: a renewal, the re-issue after a CA rotation or a change
+  of the group's DNS names, a new [link certificate](#link-certificates), or a trust bundle (or link
+  bundle) that gained a CA (the next CA of the region prepared, or a rotation in one step). Removing a
   retired CA from the bundle does not trigger it: the task can keep trusting it until it restarts for
   another reason. **A rotation in two steps triggers twice**: when the prepared CA joins the bundle, and
   when its activation ([`ca_activation_delay`](/docs/configuration/mtls#mtls-parameters) later) brings
@@ -278,6 +280,108 @@ EOT
 }
 ```
 
+## Intentions for your own Envoy
+
+An application that runs Envoy itself, such as the link Envoy of
+[region links](/docs/networking/region-links), can enforce the intentions of its app mode services
+without a sidecar: with `envoy_rbac = true` the client writes them as an Envoy RBAC filter, and the
+job's Envoy loads it as a file.
+
+```hcl
+service {
+  name     = "us-db"
+  port     = "imports"
+  provider = "nomad"
+
+  mtls {
+    mode       = "app"
+    envoy_rbac = true
+  }
+}
+```
+
+- **The file** is `secrets/mtls/rbac.json` (`${NORCA_SECRETS_DIR}/mtls/rbac.json` in the task), in every
+  task of the group. It is a discovery response with one extension configuration named
+  `norca-intentions`: a network RBAC filter with the action `ALLOW` and the stat prefix
+  `norca_intentions`.
+- **Per `envoy_rbac` service**, its policies allow a connection when the SNI name it asks for is the
+  name the consumers of the service send, `<service>.service.<namespace>.<region>.norca`, **and** the
+  intentions of the service allow the caller. The intentions are evaluated as the sidecars evaluate
+  them: the most specific decides, deny wins, and without a match the connection is denied. **A
+  connection for a name that no service has matches no policy and is refused.**
+- **Before the task starts** the client writes the file: the listener needs it when it loads. It waits
+  up to 10 seconds for the first read of the intentions; until it has read them, the file allows no
+  connection. It writes the file again, atomically, when the intentions or the services of the group
+  change.
+- **An intention change applies to new connections only.** Envoy applies a new filter configuration to
+  the connections that open after it; a caller whose intention was removed or denied is refused at its
+  next connection, but **its established connections stay open** until they close by themselves.
+  **Restart the caller's allocation to cut them.** (An injected sidecar drains its listener instead:
+  see [service intentions](/docs/features/native-mtls/intentions#how-it-works).)
+- The service name must not be interpolated at runtime.
+
+The listener of the job's Envoy terminates TLS with the workload certificate, requires a client
+certificate that chains to the trust bundle, and has the filter as its first network filter, loaded
+through extension config discovery from the file:
+
+```json
+{
+  "name": "norca-intentions",
+  "config_discovery": {
+    "config_source": {
+      "path_config_source": {
+        "path": "<secrets dir>/mtls/rbac.json",
+        "watched_directory": { "path": "<secrets dir>/mtls" }
+      }
+    },
+    "type_urls": ["type.googleapis.com/envoy.extensions.filters.network.rbac.v3.RBAC"]
+  }
+}
+```
+
+The decisions are counted in Envoy's statistics `norca_intentions.rbac.allowed` and
+`norca_intentions.rbac.denied`.
+
+## Link certificates
+
+With `link = true` on an app mode service, every task of the group also gets a **link certificate** for
+[region links](/docs/networking/region-links), signed by the
+[link CA](/docs/networking/region-links#the-link-ca) of the region:
+
+| File | Content |
+| --- | --- |
+| `secrets/mtls/link-cert.pem` | The link certificate and the link intermediate of the region, the chain to present |
+| `secrets/mtls/link-key.pem` | Its private key, generated on the client |
+| `secrets/mtls/link-bundle.pem` | The link root, which the peers' link certificates chain to |
+
+There are no environment variables for them: they are in `${NORCA_SECRETS_DIR}/mtls`.
+
+- **The identity** is the group's under the link trust domain of the region, as the only SAN, a URI:
+  `spiffe://<region>.link/ns/<namespace>/job/<job>/group/<group>`, with the region in lower case. It
+  has no DNS name. The link intermediate can sign only identities under `<region>.link`, so a region
+  can't issue another region's identity.
+- **Its lifetime and renewal follow the workload certificate** (`leaf_cert_ttl`, renewed at about two
+  thirds), never past the end of the intermediate, and `change_mode` applies to it like to the workload
+  certificate. A new intermediate under the same root changes nothing for the peers.
+- **While the link CA of the region is not installed**, a task that starts waits in its prestart, with
+  the task event `Waiting for an mTLS link certificate: the link CA of the region is not installed`,
+  and starts once an intermediate is installed. A region whose name is not one DNS label of letters,
+  digits and `-` can't have a link CA: the task fails.
+- **No workload trusts the link CA**: it serves region links only. Any job may set `link = true`; the
+  peers of a link admit only the exact link identities they are configured with.
+- Removing the last link service of a group stops the renewals; the files stay until the task starts
+  again.
+
+**Clients that support link certificates, `envoy_rbac` and in-place sidecar upstream changes** set the
+node attribute `norca.mtls.link` to `1`. Constrain a job that relies on them:
+
+```hcl
+constraint {
+  attribute = "${attr.norca.mtls.link}"
+  value     = "1"
+}
+```
+
 ## Configuration reference
 
 | Key | Type | Default | Description |
@@ -286,6 +390,8 @@ EOT
 | `service { mtls { change_mode } }` | string | `"noop"` | `"noop"`, `"signal"` or `"restart"`: what happens to the running task after new files were written. App mode only. |
 | `service { mtls { change_signal } }` | string | – | The signal of `change_mode = "signal"`. |
 | `service { mtls { change_on } }` | string | `"any"` | `"any"`, `"certificate"` or `"bundle"`: the changes that trigger `change_mode`. |
+| `service { mtls { envoy_rbac } }` | bool | `false` | Write the intentions of the service as an Envoy RBAC file. App mode only. |
+| `service { mtls { link } }` | bool | `false` | Give the tasks of the group a link certificate for region links. App mode only. |
 | `server { mtls { leaf_cert_ttl } }` | duration | `"24h"` | Lifetime of the workload certificates. See [mtls](/docs/configuration/mtls). |
 
 ## CLI and API
@@ -295,6 +401,7 @@ EOT
 | Read the intentions an application enforces | [`norca service intention list`](/docs/commands/service/intention/list) | [`GET /v1/service-intentions`](/docs/api/service-intentions#list-intentions) |
 | Check a decision the library would make | [`norca service intention check`](/docs/commands/service/intention/check) | – |
 | Read the trust bundle | – | [`GET /v1/mtls/roots`](/docs/api/mtls#read-trust-bundle) |
+| Show the link CA that signs link certificates | [`norca mtls link-ca status`](/docs/commands/mtls/link-ca-status) | [`GET /v1/mtls/link-ca/status`](/docs/api/mtls#read-link-ca-status) |
 
 ## Limits and status
 

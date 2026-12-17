@@ -466,6 +466,7 @@ path-like topics, and resumable subscriptions. See
 | `SecretAccess`     | Audit record of a secret access                          | `operator:read`                                             |
 | `ServiceIntention` | Service intention                                        | `namespace:read-job`                                        |
 | `MTLSRoot`         | A CA of the native mTLS trust bundle of the region (never its key) | none: any token the servers accept              |
+| `MTLSLinkCA`       | The link CA of region links of the region: the pending request and the installed intermediate (never a key) | `operator:read`                 |
 | `Backup`           | Backup or restore                                        | backup read                                                 |
 | `Server`           | A standby server promoted or stepped back                | `operator:read`                                             |
 | `CSIVolume`        | A CSI volume registered or deregistered, or a change of its condition on a node | `namespace:csi-read-volume`              |
@@ -507,6 +508,7 @@ compares it.
 | `SecretAccess`     | `SecretAccessed`                                                                                       |
 | `ServiceIntention` | `ServiceIntentionUpserted`, `ServiceIntentionDeleted`                                                  |
 | `MTLSRoot`         | `MTLSRootUpserted`, `MTLSRootDeleted`                                                                  |
+| `MTLSLinkCA`       | `MTLSLinkCARequested`, `MTLSLinkCAInstalled`, `MTLSLinkCAUpdated`                                      |
 | `Backup`           | `BackupCompleted`, `BackupFailed`, `BackupUpdated`, `BackupDeleted`, `BackupRestoreRequested`, `BackupRestoreApproved`, `BackupRestoreStarted`, `BackupRestoreFinished`, `BackupRestoreRejected` |
 | `Server`           | `StandbyPromoted`, `StandbyDemoted`                                                                    |
 | `CSIVolume`        | `VolumeRegistered`, `VolumeDeregistered`, `VolumeAbnormal`, `VolumeRecovered`, `VolumeDrift`           |
@@ -549,9 +551,19 @@ The payload `Root` is the CA with the fields of [`GET /v1/mtls/roots`](/docs/api
 `MTLSRootUpserted` comes when the region's CA is created, a next CA is prepared, a prepared CA is
 activated (with a second event for the CA it retires) and a key is re-encrypted after a root key
 rotation; `MTLSRootDeleted` when a retired or a dropped prepared CA leaves the trust bundle. The CAs are public, so **any token the servers accept may
-subscribe**. Watch it, or the gauge `norca.server.mtls.ca.prepared`, to update the peers of
-[region links](/docs/networking/region-links#rotating-a-ca-without-interruption) before a prepared
-CA is activated.
+subscribe**. Watch it, or the gauge `norca.server.mtls.ca.prepared`, to give a prepared CA to
+everyone outside the region who trusts its bundle before it is activated.
+
+The key of an `MTLSLinkCA` event is the link trust domain of the region (`<lowered region>.link`); it
+has no namespace and no filter key. The payload `LinkCA` is the link CA of
+[region links](/docs/networking/region-links#the-link-ca) of the region: `TrustDomain`, the
+`PendingCSR` of a pending request, the installed intermediate `CertPEM`, the `RootPEM` it chains to and
+its `RootFingerprint`, and `NotAfter`; its `PendingKey`, `SigningKey` and `KeyID` are always empty.
+`MTLSLinkCARequested` comes when a request replaces the pending key
+([`norca mtls link-ca request`](/docs/commands/mtls/link-ca-request)), `MTLSLinkCAInstalled` when an
+intermediate is installed, and `MTLSLinkCAUpdated` for any other change, such as the keys encrypted
+again after a rotation of the keyring's root key. Subscribing needs `operator:read`, as
+[the status](/docs/api/mtls#read-link-ca-status) does.
 
 The key of a `Namespace` event is the name of the namespace, and the event is in
 that namespace: a subscription to `default` sees only changes of `default`;

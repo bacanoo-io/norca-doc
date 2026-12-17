@@ -13,9 +13,10 @@ a new one if none is prepared.
 - The previous CA **retires** and stays in the trust bundle until the certificates it signed have
   expired.
 - **Peers that trust the bundle of the region but have not taken the new CA yet refuse the
-  certificates it signs**, for example the peers of a [region link](/docs/networking/region-links):
-  new links fail until their values hold it. [`norca mtls ca prepare`](/docs/commands/mtls/ca-prepare)
-  and [`norca mtls ca activate`](/docs/commands/mtls/ca-activate) give them the time.
+  certificates it signs**. [`norca mtls ca prepare`](/docs/commands/mtls/ca-prepare) and
+  [`norca mtls ca activate`](/docs/commands/mtls/ca-activate) give them the time.
+  [Region links](/docs/networking/region-links) are not touched: they trust the link CA, not the
+  workload CA.
 
 ## Usage
 

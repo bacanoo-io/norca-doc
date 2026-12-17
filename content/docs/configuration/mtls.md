@@ -43,14 +43,14 @@ server {
 
 - `ca_activation_delay` `(string: "720h")` - Time between the preparation of the next CA by the
   leader's automatic rotation and its activation (30 days). A prepared CA is in the trust bundle and
-  signs nothing, so that everyone who trusts the bundle of the region, such as a
-  [linked region](/docs/networking/region-links), can take it before it signs. `"0"` turns the two
-  steps off: the automatic rotation then creates and activates the next CA at once. A negative value is
-  refused. **When less than `leaf_cert_ttl` is left of the active CA, the leader activates the prepared
-  CA without waiting for the delay** and logs a warning, so the active CA never expires (with no CA
-  prepared by then, it creates and activates the next one in one step, also with a warning); the leader
-  also warns once when it starts if the delay is longer than a third of `ca_cert_ttl` minus
-  `leaf_cert_ttl`, the longest it can wait. A CA prepared by hand
+  signs nothing, so that everyone outside the region who trusts its bundle can take it before it
+  signs ([region links](/docs/networking/region-links) don't: they trust the link CA). `"0"` turns
+  the two steps off: the automatic rotation then creates and activates the next CA at once. A
+  negative value is refused. **When less than `leaf_cert_ttl` is left of the active CA, the leader
+  activates the prepared CA without waiting for the delay** and logs a warning, so the active CA
+  never expires (with no CA prepared by then, it creates and activates the next one in one step, also
+  with a warning); the leader also warns once when it starts if the delay is longer than a third of
+  `ca_cert_ttl` minus `leaf_cert_ttl`, the longest it can wait. A CA prepared by hand
   ([`norca mtls ca prepare`](/docs/commands/mtls/ca-prepare)) waits for
   [`norca mtls ca activate`](/docs/commands/mtls/ca-activate) until the active CA reaches two thirds of
   its lifetime; then the leader activates it `ca_activation_delay` after its preparation. Its lifetime

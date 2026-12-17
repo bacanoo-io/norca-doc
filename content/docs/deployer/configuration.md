@@ -86,7 +86,7 @@ The body of the block is taken as it is written, one level of indentation less: 
 | Key | Default | Description |
 | --- | --- | --- |
 | `name` | `norca-cluster` | Cluster name; the CN of a generated CA |
-| `region` | `global` | Region of every node in the plan: letters, digits, `_`, `.` and `-` (not first) |
+| `region` | `global` | Region of every node in the plan: letters, digits, `_`, `.` and `-` (not first). With `security.region_links` only letters, digits and `-`, not first or last, at most 63 characters |
 | `datacenter` | `dc1` | Default datacenter; `inventory.*.datacenter` overrides it. Letters, digits, `_`, `.` and `-` (not first) |
 
 ## release
@@ -180,8 +180,10 @@ See [Networking and tuning](/docs/deployer/networking-and-tuning#firewall) for t
 | `acl.management_token_output` | `.norca-deployer/management-token-<region>` | Token file (the region is `metadata.region`) |
 | `acl.policies[]` | | `name`, `description`, `rules` (the policy; a block in HCL) or `rules_file`, `job` (`namespace`, `job_id`, `group`, `task`); see [ACL policies](/docs/deployer/secrets-and-policies#acl-policies). `validate` warns about each one: it belongs in `shared/acl/policies/<name>.acl.hcl` of a [workbook](/docs/gitops/platform-workbook) |
 | `auto_generate_certificates` | | Reserved; certificates are always generated when TLS is on |
+| `region_links.ca` | | The link CA of region links: `AUTO_GENERATE` (`apply` creates the link root once in `ca_dir`), or `"<certificate>,<key>"`, the files of an existing link root (relative to the plan; the key may be encrypted with the master key) |
+| `region_links.ca_dir` | | With `AUTO_GENERATE`: the directory of the link root (`link-root.pem`, `link-root.key`), relative to the plan. The plans of every region name the same directory |
 
-See [Security](/docs/deployer/security).
+See [Security](/docs/deployer/security) and, for `region_links`, [Region links](/docs/deployer/multi-region#region-links).
 
 ## autopilot
 

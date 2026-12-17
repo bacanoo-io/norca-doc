@@ -1,13 +1,14 @@
 ---
 title: "mTLS HTTP API"
 linkTitle: "mTLS"
-description: "The /v1/mtls endpoints read the native mTLS trust bundle of a region, and prepare, activate and rotate its certificate authority."
+description: "The /v1/mtls endpoints read the native mTLS trust bundle of a region, prepare, activate and rotate its certificate authority, and set up the link CA of region links."
 ---
 
-The `/v1/mtls` endpoints (Norca) read the trust bundle of [native mTLS](/docs/features/native-mtls) and
-prepare, activate and rotate the certificate authority of a region. The CLI is
-[`norca mtls`](/docs/commands/mtls). **Workload certificates are not issued through the HTTP API**:
-clients request them over RPC for the tasks they run.
+The `/v1/mtls` endpoints (Norca) read the trust bundle of [native mTLS](/docs/features/native-mtls),
+prepare, activate and rotate the certificate authority of a region, and request, install and read the
+[link CA](#link-ca-of-region-links) of [region links](/docs/networking/region-links). The CLI is
+[`norca mtls`](/docs/commands/mtls). **Workload and link certificates are not issued through the HTTP
+API**: clients request them over RPC for the tasks they run.
 
 ## Read Trust Bundle
 
@@ -88,8 +89,8 @@ The state of a CA:
 Changes of the trust bundle are also events of the topic `MTLSRoot` of the
 [event stream](/docs/api/events#norca-extensions).
 
-Write the CA certificates to a file, for example to let a browser, a tool or a
-[linked region](/docs/networking/region-links) trust workload certificates:
+Write the CA certificates to a file, for example to let a browser or a tool trust workload
+certificates (region links don't: they trust the [link CA](#link-ca-of-region-links)):
 
 ```shell
 $ norca mtls roots -pem > norca-mtls-ca.pem
@@ -215,3 +216,183 @@ $ curl \
   "RootID": "8b0d6e1f-3c4a-4f5e-9a7b-0c2d1e3f4a5b"
 }
 ```
+
+## Link CA of region links
+
+The link CA signs the **link certificates** of [region links](/docs/networking/region-links#the-link-ca):
+one link root, kept outside the clusters, and in each region a link intermediate that the root signed
+for that region only. The endpoints below request the intermediate's key pair, install the signed
+intermediate and read its status. The link root itself never reaches a cluster: it is created and
+used offline ([`norca mtls link-ca create-root`](/docs/commands/mtls/link-ca-create-root) and
+[`sign`](/docs/commands/mtls/link-ca-sign)), or by the deployer
+([`security.region_links`](/docs/deployer/multi-region#region-links)).
+
+**The region name must be one DNS label** of ASCII letters, digits and `-` (not first or last, at most
+63 characters) to use region links: its **link trust domain** is `<lowered region>.link`, for example
+`us-east.link`. Two linked regions must differ after lowering. Request and install answer `400` for
+another name (`the region name must be one DNS label of letters, digits and "-" to use region
+links: ...`), and the status has an empty `TrustDomain`.
+
+Changes of the link CA are events of the topic `MTLSLinkCA` of the
+[event stream](/docs/api/events#norca-extensions). The leader sets the gauge
+[`norca.server.mtls.link_ca.expiry_seconds`](/docs/operations/metrics-reference#server-metrics) to the
+seconds left of the installed intermediate, and logs a warning, at most once an hour, while less than a
+third of its lifetime is left.
+
+**Link certificates.** A client asks for one, over RPC, for every task of a group with an `app` mode
+service with [`link = true`](/docs/job-specification/mtls#mtls-parameters). The servers refuse it with:
+
+| Status | Answer | What the client does |
+| --- | --- | --- |
+| `409` | `task group "<group>" has no app mode mtls service with link = true` | Retries: the servers have an update that removed the link service and the client has not received it yet |
+| `400` | `the region name must be one DNS label of letters, digits and "-" to use region links: ...` | A task that starts fails: the region has no link trust domain |
+| `503` | `the link CA of the region is not installed` | Retries: a task that starts waits in its prestart, with the task event `Waiting for an mTLS link certificate: ...`; a running task keeps its link certificate and retries the renewal (task event `Failed to get the mTLS link certificate: ...`) |
+| `503` | `the link CA intermediate of the region expired at <time>: request and install a new one` | Retries |
+| `503` | `the link CA intermediate of the region is not valid before <time>: check the clocks or install another one` | Retries |
+| `503` | `the link CA of the region is not available: ...`: the servers can't read the installed intermediate or its key | Retries |
+
+## Request Link CA
+
+This endpoint has the leader generate a new ECDSA P-256 key pair for the link intermediate of the
+region and returns its certificate signing request (CSR) in PEM, for the link root to sign. **The key
+never leaves the region**: it is stored in the state, encrypted with the active root key of the
+keyring. A new request replaces a pending one; **an installed intermediate keeps signing** until the
+intermediate of the new request is installed.
+
+| Method | Path                       | Produces           |
+| ------ | -------------------------- | ------------------ |
+| `PUT`  | `/v1/mtls/link-ca/request` | `application/json` |
+
+`POST` is accepted as well.
+
+| Blocking Queries | ACL Required     |
+| ---------------- | ---------------- |
+| `NO`             | `operator:write` |
+
+### Errors
+
+| Status | Answer |
+| --- | --- |
+| `400` | The region name can't use region links, or `native mTLS is disabled in the server configuration` |
+| `409` | `the link CA of the region changed while the request ran: try again` |
+| `503` | The keyring of the region is not ready yet |
+
+### Sample Request
+
+```shell
+$ curl \
+    --request PUT \
+    --header "X-Nomad-Token: <token with operator:write>" \
+    https://localhost:4646/v1/mtls/link-ca/request
+```
+
+### Sample Response
+
+```json
+{
+  "CSR": "-----BEGIN CERTIFICATE REQUEST-----\n...\n-----END CERTIFICATE REQUEST-----\n"
+}
+```
+
+## Install Link CA
+
+This endpoint installs the link intermediate of the pending request, with the link root that signed
+it. The servers check that the intermediate carries the key of the pending request, chains to the
+root, is valid now, carries exactly the name constraint of the region (the one permitted URI domain
+`<lowered region>.link`, critical), is a CA with path length 0 and may sign certificates. The installed
+intermediate replaces the previous one. **Installing the installed intermediate and root again changes
+nothing**, also without a pending request, so a tool can install on every pass.
+
+| Method | Path               | Produces |
+| ------ | ------------------ | -------- |
+| `PUT`  | `/v1/mtls/link-ca` | –        |
+
+`POST` is accepted as well. A successful install answers `200` with an empty body.
+
+| Blocking Queries | ACL Required     |
+| ---------------- | ---------------- |
+| `NO`             | `operator:write` |
+
+### Parameters
+
+- `CertPEM` `(string: <required>)` - The intermediate, one certificate in PEM, at most 64 KiB.
+
+- `RootPEM` `(string: <required>)` - The link root that signed it, one certificate in PEM, at most
+  64 KiB.
+
+Specify these in the JSON body.
+
+### Errors
+
+| Status | Answer |
+| --- | --- |
+| `400` | `the link CA intermediate was refused: <check>`: the check that failed |
+| `400` | `no link CA request is pending: request one (norca mtls link-ca request) and install the intermediate the link root signed for its CSR` |
+| `400` | The region name can't use region links, a certificate is larger than 64 KiB, or `native mTLS is disabled in the server configuration` |
+| `409` | `the link CA of the region changed while the request ran: try again` |
+| `503` | The keyring of the region is not ready yet |
+
+### Sample Payload
+
+```json
+{
+  "CertPEM": "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----\n",
+  "RootPEM": "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----\n"
+}
+```
+
+### Sample Request
+
+```shell
+$ curl \
+    --request PUT \
+    --header "X-Nomad-Token: <token with operator:write>" \
+    --data @payload.json \
+    https://localhost:4646/v1/mtls/link-ca
+```
+
+## Read Link CA Status
+
+This endpoint returns the link CA of the region: its link trust domain, whether an intermediate is
+installed, the start and the end of its validity, the SHA-256 fingerprint of the link root it chains
+to (lower-case hex of the DER, **the same in every linked region**), and whether a request waits for
+its intermediate. It never returns a key. An installed intermediate of another trust domain (from a
+snapshot of another region) is reported as not installed. Renew the intermediate once less than a
+third of its validity is left.
+
+| Method | Path                      | Produces           |
+| ------ | ------------------------- | ------------------ |
+| `GET`  | `/v1/mtls/link-ca/status` | `application/json` |
+
+| Blocking Queries | ACL Required    |
+| ---------------- | --------------- |
+| `YES`            | `operator:read` |
+
+### Parameters
+
+- `region` `(string: "")` - The region of the agent, which is the default. Another region is refused
+  with `400` ([every region is its own cluster](/docs/api#regions)).
+
+### Sample Request
+
+```shell
+$ curl \
+    --header "X-Nomad-Token: <token with operator:read>" \
+    https://localhost:4646/v1/mtls/link-ca/status
+```
+
+### Sample Response
+
+```json
+{
+  "TrustDomain": "us-east.link",
+  "Installed": true,
+  "NotAfter": "2028-12-17T10:20:31Z",
+  "NotBefore": "2026-12-17T10:20:31Z",
+  "RootFingerprint": "3f9a0c1e7b2d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7",
+  "Pending": false
+}
+```
+
+`NotAfter` and `NotBefore` are zero (`0001-01-01T00:00:00Z`) and `RootFingerprint` empty while no
+intermediate is installed.
