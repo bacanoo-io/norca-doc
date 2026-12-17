@@ -403,15 +403,23 @@ without waiting for the delay, and logs a warning, so that the active CA never e
 - **On a node the module publishes the link port** (`port`, 8443, static, on `host_network` when given:
   the interface the peer regions reach) **and, with `metrics_enabled`, the metrics listeners**. Nothing
   of an import is published, and the Envoy admin interface is local to its group.
-- **The local ports** are inside the groups' network namespaces only, from `local_port_base` (19000):
-  the inbound mesh service, the exports (19001 and up), the outbound identity service (19090) and the
-  imports (19100 and up). They stay **outside the clients' dynamic port range**
-  ([`min_dynamic_port`](/docs/configuration/client) to
-  [`max_dynamic_port`](/docs/configuration/client), 20000 to 32000 by default), because
-  the injected sidecars listen on a dynamic port in the same network namespace. The module refuses
-  local ports in 20000-32000, and a link port in that range with `host_network`. **The check knows the
-  default range only**: on clients with another range, choose `local_port_base` so that the local
-  ports are outside it.
+- **The local ports** are inside the groups' network namespaces only and never published, from
+  `local_port_base` (19000):
+
+  | Port | Is |
+  | --- | --- |
+  | `local_port_base` (19000) | The inbound mesh service `region-link-in` |
+  | `local_port_base + 1` and up (19001-) | The exports, one each |
+  | `local_port_base + 90` (19090) | The outbound identity service `region-link-out` |
+  | `local_port_base + 91` (19091) | With `metrics_enabled`, the Envoy admin interface of each group, on `127.0.0.1` only |
+  | `local_port_base + 100` and up (19100-) | The imports, one each |
+
+  **The span `local_port_base` to `local_port_base + 99 + <number of imports>` stays outside the
+  clients' dynamic port range** ([`min_dynamic_port`](/docs/configuration/client) to
+  [`max_dynamic_port`](/docs/configuration/client), 20000 to 32000 by default), because the injected
+  sidecars listen on a dynamic port in the same network namespace. The module refuses that span in
+  20000-32000, and a link port in that range with `host_network`. **The check knows the default range
+  only**: on clients with another range, choose `local_port_base` so that the span is outside it.
 - **Placement**: `datacenters`, `node_pool` and `constraints` place both groups, for example on the
   gateway nodes the peers reach; `inbound_count` and `outbound_count` set the instances, on different
   nodes by default (`distinct_hosts`).
@@ -441,7 +449,8 @@ resolves to is a gateway of its own. A link whose gateway refuses the connection
 is attempted again on the next passing gateway: at most three attempts, and with IP addresses only, at
 most one per address. The check does not use TLS, because a TLS check would pass the gateway and open
 a connection to the exported service each time. So **a gateway with a wrong certificate or CA bundle
-passes the check**; it shows only when a client connects.
+passes the check**; it shows only when a client connects, in the TLS statistics, and in the log at
+`debug`.
 
 **Idle links.** A link that carries no byte for an hour is closed: Envoy's TCP proxy default, which the
 link Envoys and every mesh sidecar on the way keep. Keep long-lived idle connections, such as those of
@@ -501,12 +510,15 @@ norca var get -namespace default nomad/jobs/region-link   # the peers' CA bundle
 | Symptom | Cause | What to check |
 | --- | --- | --- |
 | The receiver closes the connection at the start of the handshake, without a certificate error | **Unknown SNI name**: no chain for it. The caller's `imports[].service` is not an export name of the receiver, the export's `peers` does not name the caller, or a region name differs | `no_filter_chain_match` of the inbound listener; the SNI names in the output `export_chains` of the receiver and `import_routes` of the caller (`rigger module render`) |
-| The TLS handshake fails | **A missing CA**: the peer's `ca_bundle` lacks the root that signed the certificate, after `norca mtls ca rotate` or an activation before the peers took the new root. Or **a wrong peer identity**: `trust_domain`, `namespace`, `job` or a group of `peers.<region>` does not match the peer's release | The outbound Envoy logs `verify cert failed` (`unable to get local issuer certificate` for a CA, `SAN matcher` for an identity); the `ssl.fail_verify_error` and `ssl.fail_verify_san` statistics; `norca mtls roots -pem` in the peer against the item of the Variable |
+| The TLS handshake fails at the caller: the gateway's certificate is refused | **The caller's `peers.<receiver>`** lacks the receiver's CA (after `norca mtls ca rotate` in the receiver, or an activation before the caller took the new root), or its `trust_domain`, `namespace`, `job` or `inbound_group` does not match the receiver's release | The outbound Envoy of the caller verifies: `cluster.import_<peer>_<service>.ssl.fail_verify_error` (CA) and `.ssl.fail_verify_san` (identity); at debug it logs `verify cert failed` (`unable to get local issuer certificate`, or `SAN matcher`). The receiver sees only a TLS alert |
+| The TLS handshake fails at the receiver: the caller's certificate is refused | **The receiver's `peers.<caller>`** lacks the caller's CA (after a rotation in the caller), or its `trust_domain`, `namespace`, `job` or `outbound_group` does not match the caller's release | The inbound Envoy of the receiver verifies: `listener.0.0.0.0_<port>.ssl.fail_verify_error` and `.ssl.fail_verify_san`; at debug it logs `verify cert failed` with `CERTIFICATE_VERIFY_FAILED`. The caller sees only a TLS alert. Compare `norca mtls roots -pem` in the peer with the peer's item of the Variable |
 | The handshake passes, then the connection closes | **An intention denies**: in the receiver from `region-link` to the exported service, or in the caller from the client to the import | `norca service intention check -namespace data default/region-link postgres` in the receiver, `norca service intention check -namespace default apps/billing us-db` in the caller |
 | A new link fails at once | Every gateway of the import fails its health check: the receiver's inbound group is down or its link port is not reachable | `health_check.failure` and `membership_healthy` of the cluster `import_<peer>_<service>` |
 | The link task does not start | The Variable `nomad/jobs/<job_name>` or a peer's item is missing: the bundle templates wait | `norca var get`; apply the release again |
 
-Logs at a higher level: `envoy_log_level = "debug"` for the release.
+**A refused certificate is not logged at the default level `info`**: the link Envoys log verification
+failures at `debug` only. Set `envoy_log_level = "debug"` for the release while you look, or read the
+statistics ([metrics](#metrics)).
 
 ## Reference
 

@@ -14,8 +14,9 @@ The `mtls ca prepare` command prepares the next certificate authority of
 
 In between, everyone who trusts the bundle of the region takes the new CA, for example the peers of a
 [region link](/docs/networking/region-links#rotating-a-ca-without-interruption), with
-[`norca mtls roots -pem`](/docs/commands/mtls/roots). **If a CA is prepared already, the command prints
-it and changes nothing.** The leader prepares the next CA by itself at two thirds of the lifetime of the
+[`norca mtls roots -pem`](/docs/commands/mtls/roots). **If a CA of the configured trust domain is prepared
+already, the command prints it and changes nothing**; a prepared CA of another trust domain is replaced
+by a new one. The leader prepares the next CA by itself at two thirds of the lifetime of the
 active one.
 
 ## Usage

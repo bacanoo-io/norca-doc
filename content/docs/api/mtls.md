@@ -98,8 +98,9 @@ $ norca mtls roots -pem > norca-mtls-ca.pem
 ## Prepare CA
 
 This endpoint prepares the next CA of the region: it enters the trust bundle at once and signs nothing
-until it is activated, so everyone who trusts the bundle of the region can take it first. **If a CA is
-prepared already, the endpoint returns it and changes nothing.** The leader prepares the next CA by
+until it is activated, so everyone who trusts the bundle of the region can take it first. **If a CA of
+the configured trust domain is prepared already, the endpoint returns it and changes nothing**; a
+prepared CA of another trust domain is replaced by a new one. The leader prepares the next CA by
 itself at two thirds of the lifetime of the active one.
 
 | Method | Path                  | Produces           |

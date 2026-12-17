@@ -32,8 +32,9 @@ leader **prepares** the next CA: it enters the trust bundle at once and signs no
 **activates** it [`ca_activation_delay`](/docs/configuration/mtls#mtls-parameters) later (default 30
 days): it signs from then on, the clients issue the certificates of their tasks again with it, and the
 previous CA retires. In between, everyone who trusts the bundle of the region, such as a
-[linked region](/docs/networking/region-links), takes the new CA, so no certificate is ever refused.
-When less than `leaf_cert_ttl` is left of the active CA, the leader activates the prepared one early,
+[linked region](/docs/networking/region-links), takes the new CA: a peer that takes it in time never
+refuses a certificate, though the early activation below can leave less time than the delay. When less
+than `leaf_cert_ttl` is left of the active CA, the leader activates the prepared one early,
 and logs a warning, so the active CA never expires. The same steps are commands:
 [`norca mtls ca prepare`](/docs/commands/mtls/ca-prepare) and
 [`norca mtls ca activate`](/docs/commands/mtls/ca-activate);
