@@ -161,7 +161,7 @@ leader activates a CA it prepared by itself
 | --- | --- |
 | `400` | `no prepared certificate authority` |
 | `409` | `the prepared certificate authority is <ID>, not <root_id>` |
-| `409` | `the prepared certificate authority belongs to trust domain <old>, not <configured>`: the trust domain changed since the preparation; the prepared CA is deleted |
+| `409` | `the prepared certificate authority belongs to trust domain <old>, not <configured>; it was dropped, prepare again`: the trust domain changed since the preparation; the prepared CA is deleted |
 
 ### Sample Request
 

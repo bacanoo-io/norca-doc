@@ -156,6 +156,12 @@ of any task, so a job that runs Envoy itself, such as the links of the
 servers see only the meta a node sets: a constraint or an affinity on these keys does not get the
 defaults.
 
+**Do not set a node meta key `norca` or `norca.mtls`.** Because the client always fills in the two keys
+above, the meta of every task holds `norca.mtls.envoy_image` and `norca.mtls.envoy_log_level`. HCL2
+interpolation reads dotted meta keys as nested objects, so `meta.norca` and `meta.norca.mtls` are
+objects there, and the value of a key `norca` or `norca.mtls` conflicts with them: the object wins and
+the value is lost to `${meta...}`.
+
 To change the resources, the driver or anything else of the proxy task, define the task in the group yourself
 with `kind = "mtls-proxy:<service>"`; the servers then don't inject one. Its
 configuration is in `${NORCA_SECRETS_DIR}/envoy/bootstrap.json`.

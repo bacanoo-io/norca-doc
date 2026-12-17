@@ -34,8 +34,9 @@ days): it signs from then on, the clients issue the certificates of their tasks 
 previous CA retires. In between, everyone who trusts the bundle of the region, such as a
 [linked region](/docs/networking/region-links), takes the new CA: a peer that takes it in time never
 refuses a certificate, though the early activation below can leave less time than the delay. When less
-than `leaf_cert_ttl` is left of the active CA, the leader activates the prepared one early,
-and logs a warning, so the active CA never expires. The same steps are commands:
+than `leaf_cert_ttl` is left of the active CA, the leader activates the prepared one early (or, with
+none prepared, creates and activates the next one in one step), and logs a warning, so the active CA
+never expires. The same steps are commands:
 [`norca mtls ca prepare`](/docs/commands/mtls/ca-prepare) and
 [`norca mtls ca activate`](/docs/commands/mtls/ca-activate);
 [`norca mtls ca rotate`](/docs/commands/mtls/ca-rotate) does both at once, as a change of the trust

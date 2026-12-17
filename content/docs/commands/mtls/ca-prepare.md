@@ -19,6 +19,11 @@ already, the command prints it and changes nothing**; a prepared CA of another t
 by a new one. The leader prepares the next CA by itself at two thirds of the lifetime of the
 active one.
 
+**Activate a CA prepared by hand soon**, once the peers hold it. Its lifetime starts at the
+preparation: left prepared, it is activated by the leader only when the active CA reaches two thirds
+of its lifetime, and by then a good part of its own lifetime is gone, so the next rotation comes
+early.
+
 ## Usage
 
 ```plaintext

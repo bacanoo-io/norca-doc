@@ -148,13 +148,14 @@ What the two sides agree on, for `eu`'s import of `us`'s `db`:
 | The export | `imports[].service = "db"` | `exports[].name = "db"` |
 | The receiver | `imports[].peer = "us"`, a key of `peers` | `us`'s own region name |
 | The caller | `eu`'s own region name | `exports[].peers` names `eu`, a key of `peers` |
-| The gateways | `imports[].addresses`: `us`'s inbound nodes, `host:port` on the link port | `port`, `host_network` and the placement of the inbound group |
+| The gateways | `imports[].addresses`: `us`'s inbound nodes, `host:port` on the link port (IPv4) | `port`, `host_network` and the placement of the inbound group |
 | The identities | `peers.us`: trust domain, namespace, job and inbound group of `us`'s release | `peers.eu`: trust domain, namespace, job and outbound group of `eu`'s release |
 
 **`peers` has no default**: every export and import names a peer, and a release without any link
 (`exports` and `imports` both empty) is refused. Unknown peers, duplicate local names, region names
-that differ only in case, CA bundles without a certificate and ports that collide are refused before
-rendering, with a message.
+that differ only in case, CA bundles without a certificate, IPv6 gateway addresses,
+`distinct_hosts = false` with more than one instance of a group with a static port, and ports that
+collide are refused before rendering, with a message.
 
 ## Install
 
@@ -323,11 +324,13 @@ The roots are public; no key leaves the region.
 their workload identity, without an ACL policy, and the link Envoys take each bundle through
 file-based SDS: **a new bundle is in force for the next TLS handshake, without a restart, and
 established links stay.** So applying a new `ca_bundle` changes the Variable only, and **no allocation
-is replaced**. The Variable belongs to the release; applying the release again restores it.
+is replaced**. The Variable belongs to the release; applying the release again restores it. Without
+the whole Variable the link task waits and does not start; a peer's missing item does not block it,
+and that peer's links fail until the item is back (see [troubleshooting](#troubleshooting)).
 
-What a link admits besides the CA stays in the job: a new or removed peer, or a changed trust domain,
-namespace, job or group of a peer, updates the job, and Norca replaces the allocations of the groups
-it changes.
+**The CA bundle is the only value of a link that does not touch the job.** Everything else is a part
+of it, the Envoy configuration included, and a change replaces allocations: see
+[what still interrupts links](#what-still-interrupts-links).
 
 **A renewal under the same CA needs nothing**: the link Envoys read their certificate and key through
 file-based SDS too, and take a renewed certificate without a restart and without dropping a link.
@@ -366,6 +369,10 @@ norca mtls ca activate -root-id 8b0d6e1f-3c4a-4f5e-9a7b-0c2d1e3f4a5b    # in us
 The new CA signs, the clients of `us` issue the certificates of their tasks again with it, and the old
 CA retires. The peers trust both already.
 
+Activate soon after the peers hold the new root. A CA prepared by hand and never activated is
+activated by the leader once the active CA reaches two thirds of its lifetime; its own lifetime
+started at the preparation, so an old prepared CA brings the next rotation early.
+
 ### Drop the retired CA later
 
 Once the retired CA has left `us`'s trust bundle (`leaf_cert_ttl` plus one hour after the activation),
@@ -384,25 +391,49 @@ for a prepared CA and update the peers within that delay:
   event.
 
 When less than `leaf_cert_ttl` is left of the active CA, the leader activates the prepared CA early,
-without waiting for the delay, and logs a warning, so that the active CA never expires.
+without waiting for the delay, and logs a warning, so that the active CA never expires; with no CA
+prepared by then, it creates and activates the next one in one step, also with a warning.
 `ca_activation_delay = "0"` turns the two steps off.
 
-**What still interrupts links.** No step above replaces an allocation or closes a link. Two changes do:
+### What still interrupts links
+
+No step above replaces an allocation or closes a link. These changes do:
 
 - [`norca mtls ca rotate`](/docs/commands/mtls/ca-rotate) prepares and activates in one step, and so does
   the automatic rotation with `ca_activation_delay = "0"`: the peers refuse the certificates of the new
   CA until their values hold it. **New links fail until then**; established links stay until they end.
-- **A change of the trust domain** rotates the CA in one step and changes the SPIFFE IDs the peers admit,
-  which are a part of their jobs: their `trust_domain` values change with it, and applying them replaces
-  the allocations of their link groups. Connections through a replaced instance are closed and their
-  clients connect again; with two or more instances (`inbound_count`, `outbound_count`) the others keep
-  serving meanwhile.
+- **A change of the trust domain** rotates the CA in one step and changes the SPIFFE IDs the peers
+  admit: their `trust_domain` values change with it, a change to a group as below.
+- **Any change to a group.** The job holds the Envoy configuration of each group, so every value it is
+  made of changes the job: adding or removing an export or a peer of an export (the inbound group); any
+  change to the imports, a new gateway address included (the outbound group); a peer's `trust_domain`,
+  `namespace`, `job` or group (the groups that link with it); `port` and `host_network` (the inbound
+  group); `local_port_base`, the metrics values, `envoy_image`, `envoy_log_level` and
+  `envoy_resources` (both groups). Norca replaces the allocations of each changed group one at a time,
+  and **the links through a replaced instance are closed**; their clients connect again. With one
+  instance (`inbound_count` or `outbound_count` of 1) that direction is down while its instance is
+  replaced.
+
+**Run two or more instances of each group**, on different nodes, and **list every gateway of the peer
+in the callers' `addresses`**: then the other instances carry new links while one is replaced. Only
+`ca_bundle` changes without a replacement.
 
 ## Ports and placement
 
 - **On a node the module publishes the link port** (`port`, 8443, static, on `host_network` when given:
-  the interface the peer regions reach) **and, with `metrics_enabled`, the metrics listeners**. Nothing
-  of an import is published, and the Envoy admin interface is local to its group.
+  the interface the peer regions reach), **one port per injected sidecar**, and, with
+  `metrics_enabled`, the metrics listeners. **No port without mTLS is published** apart from the
+  metrics listeners, and the Envoy admin interface is local to its group.
+- **The link port is reached over IPv4.** The groups run in Norca's
+  [bridge network](/docs/networking#bridge-networking), which has no IPv6: the node maps the link port
+  to the link Envoy over IPv4 only, a `host_network` needs an IPv4 address, and the outbound Envoys
+  reach their gateways over IPv4. A gateway address is an IPv4 address or a DNS name, of which only the
+  A records count; an IPv6 address is refused.
+- **The sidecar ports**: Norca publishes the inbound listener of each injected sidecar on a dynamic
+  port of the node's default network (`mtls-proxy-<service>`), which takes mesh mTLS only: one in the
+  inbound group (`mtls-proxy-region-link-in`), one per import in the outbound group
+  (`mtls-proxy-<local name>`). The mesh clients of the region reach them as every sidecar, in the
+  clients' dynamic port range; the peer regions need only the link port.
 - **The local ports** are inside the groups' network namespaces only and never published, from
   `local_port_base` (19000):
 
@@ -422,7 +453,9 @@ without waiting for the delay, and logs a warning, so that the active CA never e
   only**: on clients with another range, choose `local_port_base` so that the span is outside it.
 - **Placement**: `datacenters`, `node_pool` and `constraints` place both groups, for example on the
   gateway nodes the peers reach; `inbound_count` and `outbound_count` set the instances, on different
-  nodes by default (`distinct_hosts`).
+  nodes by default (`distinct_hosts`). Two instances of a group with a static port (the link port, a
+  static `metrics_port`) never share a node, so `distinct_hosts = false` with more than one of them is
+  refused.
 - **Memory**: each group runs its link Envoy (200 MHz / 128 MB by default) and one injected sidecar
   per mesh service (100 MHz / 128 MB each): one in the inbound group, **one per import** in the
   outbound group.
@@ -444,8 +477,8 @@ them for the release.
 
 **Health checks.** The outbound Envoy checks each gateway address of an import with a **plain TCP
 connection** every 10 seconds (2 failures take it out, 1 success brings it back). A link goes only to
-a gateway that passes; when every gateway fails, a new link fails at once. Every address a DNS name
-resolves to is a gateway of its own. A link whose gateway refuses the connection or the TLS handshake
+a gateway that passes; when every gateway fails, a new link fails at once. Every IPv4 address a DNS
+name resolves to is a gateway of its own. A link whose gateway refuses the connection or the TLS handshake
 is attempted again on the next passing gateway: at most three attempts, and with IP addresses only, at
 most one per address. The check does not use TLS, because a TLS check would pass the gateway and open
 a connection to the exported service each time. So **a gateway with a wrong certificate or CA bundle
@@ -489,8 +522,10 @@ with the name as a label (`envoy_cluster_name="import_us_db"`).
 - **No failover between regions.** An import reaches the gateways of one peer region. When that region
   is down, the import is down; no other region takes over its traffic.
 - **Mesh clients only.** An import is reached only through an upstream of a client's sidecar, so the
-  caller's intentions always apply. Nothing of an import is published on a node, and there is no
-  plain-DNS path to it.
+  caller's intentions always apply. No port of an import without mTLS is published on a node: its
+  local port stays in the group's network namespace, its sidecar's port takes mesh mTLS only. There is
+  no plain-DNS path to it.
+- **IPv4 only**: the links go over IPv4, because the bridge network of the link groups has no IPv6.
 - **Application traffic only.** No Norca control traffic crosses a link, and nothing is discovered
   across regions: the peers' gateway addresses and exported names are values.
 - **TCP only**, as native mTLS: no HTTP routing and no L7 intentions.
@@ -514,7 +549,8 @@ norca var get -namespace default nomad/jobs/region-link   # the peers' CA bundle
 | The TLS handshake fails at the receiver: the caller's certificate is refused | **The receiver's `peers.<caller>`** lacks the caller's CA (after a rotation in the caller), or its `trust_domain`, `namespace`, `job` or `outbound_group` does not match the caller's release | The inbound Envoy of the receiver verifies: `listener.0.0.0.0_<port>.ssl.fail_verify_error` and `.ssl.fail_verify_san`; at debug it logs `verify cert failed` with `CERTIFICATE_VERIFY_FAILED`. The caller sees only a TLS alert. Compare `norca mtls roots -pem` in the peer with the peer's item of the Variable |
 | The handshake passes, then the connection closes | **An intention denies**: in the receiver from `region-link` to the exported service, or in the caller from the client to the import | `norca service intention check -namespace data default/region-link postgres` in the receiver, `norca service intention check -namespace default apps/billing us-db` in the caller |
 | A new link fails at once | Every gateway of the import fails its health check: the receiver's inbound group is down or its link port is not reachable | `health_check.failure` and `membership_healthy` of the cluster `import_<peer>_<service>` |
-| The link task does not start | The Variable `nomad/jobs/<job_name>` or a peer's item is missing: the bundle templates wait | `norca var get`; apply the release again |
+| The link task does not start | The whole Variable `nomad/jobs/<job_name>` is missing: the bundle templates wait | `norca var get`; apply the release again |
+| A peer's links fail at the handshake while the others work | The peer's item of the Variable is missing: its bundle file is empty. A running link Envoy keeps its last bundle; a task that starts starts, and that peer's links fail until the item is back | `norca var get`; apply the release again |
 
 **A refused certificate is not logged at the default level `info`**: the link Envoys log verification
 failures at `debug` only. Set `envoy_log_level = "debug"` for the release while you look, or read the
