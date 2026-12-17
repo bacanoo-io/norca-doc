@@ -53,4 +53,5 @@ $ cat us-east.csr
 ```
 
 The command fails when native mTLS is disabled on the servers (`native mTLS is disabled in the server
-configuration`), and with `503` while the keyring of the region is not ready; try again later.
+configuration`), and with `503` (`native mTLS is not ready: ...`) while not every server of the region
+runs a Norca version that supports it or the keyring is not initialized yet; try again later.

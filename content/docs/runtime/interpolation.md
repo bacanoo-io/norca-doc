@@ -116,8 +116,8 @@ Below is a table documenting common node properties.
 | `${attr.platform.aws.placement.availability-zone}` | Availability Zone of the client (if on AWS EC2)                                                                                                        |
 | `${attr.os.name}`                                  | Operating system of the client (e.g. `ubuntu`, `windows`, `darwin`)                                                                                    |
 | `${attr.os.version}`                               | Version of the client OS                                                                                                                               |
-| `${attr.norca.mtls.link}`                          | `1` on clients that support [region links](/docs/networking/region-links): link certificates (`mtls { link = true }`), the RBAC file of the intentions (`envoy_rbac = true`) and in-place sidecar upstream changes |
 | `${attr.os.build}`                                 | Build number (e.g `14393.5501`) of the client OS (if on Windows)                                                                                       |
+| `${attr.norca.mtls.link}`                          | `1` on clients that support [region links](/docs/networking/region-links): link certificates (`mtls { link = true }`), the RBAC file of the intentions (`envoy_rbac = true`) and in-place sidecar upstream changes |
 
 The full list of node attributes can be obtained by running `norca node status -verbose [node]`.
 

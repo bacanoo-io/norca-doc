@@ -274,8 +274,8 @@ intermediate of the new request is installed.
 | Status | Answer |
 | --- | --- |
 | `400` | The region name can't use region links, or `native mTLS is disabled in the server configuration` |
-| `409` | `the link CA of the region changed while the request ran: try again` |
-| `503` | The keyring of the region is not ready yet |
+| `409` | Starts with `the link CA of the region changed while the request ran: try again` (another change of the link CA came first) |
+| `503` | Starts with `native mTLS is not ready`: not every server of the region runs a Norca version that supports native mTLS yet (`all servers must be running Norca <version> or later`), or the keyring is not initialized yet |
 
 ### Sample Request
 
@@ -329,8 +329,8 @@ Specify these in the JSON body.
 | `400` | `the link CA intermediate was refused: <check>`: the check that failed |
 | `400` | `no link CA request is pending: request one (norca mtls link-ca request) and install the intermediate the link root signed for its CSR` |
 | `400` | The region name can't use region links, a certificate is larger than 64 KiB, or `native mTLS is disabled in the server configuration` |
-| `409` | `the link CA of the region changed while the request ran: try again` |
-| `503` | The keyring of the region is not ready yet |
+| `409` | Starts with `the link CA of the region changed while the request ran: try again` (another change of the link CA came first) |
+| `503` | Starts with `native mTLS is not ready`: not every server of the region runs a Norca version that supports native mTLS yet (`all servers must be running Norca <version> or later`), or the keyring is not initialized yet |
 
 ### Sample Payload
 
@@ -388,7 +388,7 @@ $ curl \
   "TrustDomain": "us-east.link",
   "Installed": true,
   "NotAfter": "2028-12-17T10:20:31Z",
-  "NotBefore": "2026-12-17T10:20:31Z",
+  "NotBefore": "2026-12-17T10:19:31Z",
   "RootFingerprint": "3f9a0c1e7b2d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7",
   "Pending": false
 }
