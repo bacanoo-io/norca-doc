@@ -14,6 +14,7 @@ and compared with the same measurements after it.
 | [Storage update](/docs/technology-updates/storage-update) | Baseline performance test; MessagePack kept; the `bacanoo-io/raft` fork updated; Badger as the default store of the raft log and the client state, with profiles; BoltDB as an option | Done |
 | [Raft protocol](/docs/technology-updates/raft) | The raft fork and its store, protocol 3 only, consistent reads, the Raft metrics of every server; the "v4" extension evaluated and not taken | Done |
 | [Container storage (CSI)](/docs/technology-updates/csi) | The CSI specification completed in phases (volume usage and condition, capacity, live state, access modes); raw_exec plugins; the SeaweedFS CSI driver fork and its modules | In progress |
+| [HTTP/2 on the HTTPS API](/docs/technology-updates/http2) | The HTTPS listener offers HTTP/2, so the requests of the web UI share one connection instead of waiting behind long polls; conditions and limits | Done |
 
 > [!NOTE]
 > A plan here describes intended work. Until its status says otherwise, Norca runs on the libraries
