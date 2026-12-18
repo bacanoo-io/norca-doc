@@ -21,12 +21,10 @@ WCAG 2.1 AA contrast requirements in light and in dark mode and can be operated 
 ### Frame
 
 - **Top bar:** the command palette (`Ctrl K`: navigation, search and actions, including switching the
-  theme), the region switcher, the namespace selector, notifications from the event stream, the
-  light/dark switch, and the token. **The UI shows the region of the agent that serves it**: every
-  region is its own cluster with its own tokens. The region switcher appears when the agent lists the
-  UIs of other regions in [`ui { region_urls }`](/docs/configuration/ui#ui-parameters); its links open
-  the UI of another region in the same tab, where you sign in with a token of that region. The page
-  title names the region.
+  theme), the region, the namespace selector, notifications from the event stream, the light/dark
+  switch, and the token. **The UI manages the region of the agent that serves it, and that region
+  only**: every region is its own cluster with its own tokens, and the UI links to no other region.
+  The top bar and the page title name the region.
 - **Left menu:** grouped, collapsible.
 - **Page header:** title, the namespace in scope, and the page's main action.
 

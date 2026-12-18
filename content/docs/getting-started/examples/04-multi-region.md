@@ -288,21 +288,9 @@ Then stop the agents of eu-2 and eu-1 as in 03.
 
 **The UI of a region shows that region only.** Open each with its own token:
 
-- **Region switcher** (top bar): the [`ui { region_urls }`](/docs/configuration/ui#ui-parameters)
-  of each region links its UI to the other; a link opens the UI of the
-  other region in the same tab, where you sign in with a token of that
-  region. The block of eu-1:
-
-  ```hcl
-  ui {
-    enabled = true   # the default; only enabled = false turns the web UI off
-
-    region_urls = {
-      "eu-2" = "https://10.0.1.11:4646/ui"
-    }
-  }
-  ```
-
+- **Region** (top bar): the name of the region the UI belongs to. The UI
+  has no link to the other region: open its address and sign in with a
+  token of that region.
 - **Dashboard**: the health card of the region (leader, servers, seal, last
   backup, allocations); the page title names the region.
 - **Servers**: the three servers of the region and its leader.
