@@ -163,6 +163,7 @@ leader activates a CA it prepared by itself
 | `400` | `no prepared certificate authority` |
 | `409` | `the prepared certificate authority is <ID>, not <root_id>` |
 | `409` | `the prepared certificate authority belongs to trust domain <old>, not <configured>; it was dropped, prepare again`: the trust domain changed since the preparation; the prepared CA is deleted |
+| `409` | `the prepared certificate authority <ID> can't be activated: ...`: the leader can't decrypt its key, for example after a restore that lost the root key of the keyring that encrypted it; [rotate](#rotate-ca) replaces it |
 
 ### Sample Request
 
@@ -189,6 +190,12 @@ one when none is prepared. The previous CA loses its key and stays in the trust 
 that trust the bundle of the region and have not taken the new CA yet refuse the certificates it
 signs**: use [prepare](#prepare-ca) and [activate](#activate-ca) to give them the time. The leader
 rotates in one step by itself when the trust domain changes, and with `ca_activation_delay = "0"`.
+
+**Rotate is also the recovery of a CA whose key is lost**, for example after a restore that kept a root
+key in the keyring list but lost the key on every server: it never needs the key of the active CA, and
+a prepared CA whose key the leader can't decrypt is deleted instead of activated, and a new CA is
+created and activated in its place. See
+[After a restore that lost a root key](/docs/features/native-mtls#after-a-restore-that-lost-a-root-key).
 
 | Method | Path                 | Produces           |
 | ------ | -------------------- | ------------------ |
@@ -259,6 +266,13 @@ never leaves the region**: it is stored in the state, encrypted with the active 
 keyring. A new request replaces a pending one; **an installed intermediate keeps signing** until the
 intermediate of the new request is installed.
 
+**An installed intermediate that can never sign again is dropped**: one of another region (from a
+snapshot of another region), one whose root key of the keyring is gone, and, with `force`, one whose key
+the leader can't decrypt while the keyring still lists its root key. The region then issues no link
+certificate until the intermediate of the new request is installed; the link certificates already
+issued stay valid until they expire. The root of a dropped intermediate of the region stays named in
+the [status](#read-link-ca-status), so the new request is signed with the same link root.
+
 | Method | Path                       | Produces           |
 | ------ | -------------------------- | ------------------ |
 | `PUT`  | `/v1/mtls/link-ca/request` | `application/json` |
@@ -269,6 +283,15 @@ intermediate of the new request is installed.
 | ---------------- | ---------------- |
 | `NO`             | `operator:write` |
 
+### Parameters
+
+- `force` `(bool: false)` - Also drop an installed intermediate whose key the leader can't decrypt while
+  the keyring still lists the root key that encrypted it: the recovery after a restore that kept the
+  root key in the keyring list but lost the key on every server. Without it such a request answers
+  `503`, because the key may only not have reached the leader yet. **Use it only when the root key is
+  lost on every server.** An intermediate whose key decrypts is kept either way. Specify this as a query
+  parameter.
+
 ### Errors
 
 | Status | Answer |
@@ -276,6 +299,7 @@ intermediate of the new request is installed.
 | `400` | The region name can't use region links, or `native mTLS is disabled in the server configuration` |
 | `409` | Starts with `the link CA of the region changed while the request ran: try again` (another change of the link CA came first) |
 | `503` | Starts with `native mTLS is not ready`: not every server of the region runs a Norca version that supports native mTLS yet (`all servers must be running Norca <version> or later`), or the keyring is not initialized yet |
+| `503` | Starts with `native mTLS is not ready: the root key <key ID> of the link CA is not loaded on this server yet`: the keyring of the leader does not hold the root key that encrypts the installed intermediate. Try again; if the root key is lost on every server, request with `force` |
 
 ### Sample Request
 
@@ -290,9 +314,12 @@ $ curl \
 
 ```json
 {
-  "CSR": "-----BEGIN CERTIFICATE REQUEST-----\n...\n-----END CERTIFICATE REQUEST-----\n"
+  "CSR": "-----BEGIN CERTIFICATE REQUEST-----\n...\n-----END CERTIFICATE REQUEST-----\n",
+  "DroppedIntermediate": false
 }
 ```
+
+`DroppedIntermediate` is `true` when the request dropped the installed intermediate.
 
 ## Install Link CA
 
@@ -394,5 +421,6 @@ $ curl \
 }
 ```
 
-`NotAfter` and `NotBefore` are zero (`0001-01-01T00:00:00Z`) and `RootFingerprint` empty while no
-intermediate is installed.
+`NotAfter` and `NotBefore` are zero (`0001-01-01T00:00:00Z`) while no intermediate is installed.
+`RootFingerprint` is empty then too, except after a request dropped an intermediate of the region
+whose key was lost: it still names the link root of the region, which signs the new intermediate.

@@ -147,7 +147,8 @@ security:
   left or a request is pending. **The renewal runs unattended** in the daemon; a plan-only
   `gitops run` only reports it.
 - **Never a second root**: for a region that already has an intermediate, a missing or different root
-  in `ca_dir` stops the step with an error that names the region's root, and nothing changes.
+  in `ca_dir` stops the step with an error that names the region's root, and nothing changes. The same
+  holds for a region whose intermediate was dropped because its key was lost (see below).
 
 See [Region links](/docs/deployer/multi-region#region-links) and
 [the link root](/docs/deployer/security#the-link-root-of-region-links) of the deployer, and
@@ -188,6 +189,29 @@ expire. An installed intermediate keeps signing until the new one is installed.
 
 The root itself is not rotated automatically: moving the regions to another link root is not
 automated yet. The deployer warns when the root has less than 2 years left.
+
+### After a restore that lost a root key
+
+The key of the intermediate is encrypted with a root key of the keyring, which lives on the disks of
+the servers, not in a snapshot. After a restore that keeps that root key in the keyring list but loses
+the key on every server, the intermediate can never sign again: link certificates are refused (`the
+link CA of the region is not available`), `norca mtls link-ca request` answers `503` (`the root key
+<key ID> of the link CA is not loaded on this server yet`), and the deployer retries. Norca does not
+drop the intermediate by itself, since the key may only not have reached the leader yet.
+
+1. Check that no server holds the root key, then run
+   [`norca mtls link-ca request -force`](/docs/commands/mtls/link-ca-request) in the region. It drops
+   the intermediate and requests a new one; the region keeps its link root, and
+   `norca mtls link-ca status` still shows its fingerprint.
+2. Sign the request with the same link root and install it, or let the next `apply`, `gitops run` or
+   pass of `gitops daemon` do it. The links of the other regions notice nothing: the root is the same.
+   The link certificates already issued stay valid until they expire; renewals wait until the new
+   intermediate is installed.
+3. Remove the lost root key with
+   [`norca operator root keyring remove`](/docs/commands/operator/root/keyring-remove).
+
+The workload CA of the region needs its own recovery after such a restore; see
+[After a restore that lost a root key](/docs/features/native-mtls#after-a-restore-that-lost-a-root-key).
 
 ## The values of both regions
 
@@ -597,6 +621,7 @@ norca var get -namespace default nomad/jobs/region-link/inbound    # the link ta
 | --- | --- | --- |
 | The link task does not start; its event is `Waiting for an mTLS link certificate: ...` | **The link CA of the region is not installed**, or its intermediate expired (the event names which) | `norca mtls link-ca status`; install it ([with the deployer](#with-the-deployer) or [by hand](#without-the-deployer)) |
 | The job is not placed | No client of the region sets the node attribute `norca.mtls.link` | The Norca version of the clients |
+| Link certificates are refused with `the link CA of the region is not available`, and `norca mtls link-ca request` answers `503` `... not loaded on this server yet` for good | A restore lost the root key of the keyring that encrypts the intermediate | [After a restore that lost a root key](#after-a-restore-that-lost-a-root-key) |
 | The link task does not start, without a link CA event | A Variable of the link table is missing: the templates wait | `norca var get`; install the release again |
 | The receiver closes the connection at the start of the handshake, without a certificate error | **Unknown SNI name**: no chain for it. The caller's `imports[].service` is not an export name of the receiver, the export's `peers` does not name the caller, or a region name differs | `no_filter_chain_match` of the inbound listener; the SNI names in the outputs `export_chains` of the receiver and `import_routes` of the caller (`rigger module render`) |
 | The TLS handshake fails at the caller: the gateway's certificate is refused | The receiver's link certificate is of **another link root**, or its namespace, job or inbound group differs from what the caller's values say (`peers.<receiver>`) | `norca mtls link-ca status` in both regions: the same root fingerprint? The outbound Envoy of the caller verifies: `cluster.import_<peer>_<service>.ssl.fail_verify_error` (root) and `.ssl.fail_verify_san` (identity); at `debug` it logs `verify cert failed`. The receiver sees only a TLS alert |

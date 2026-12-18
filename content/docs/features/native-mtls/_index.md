@@ -104,6 +104,30 @@ flowchart LR
   sc1 -->|"mTLS, SNI test-api.service.apps.eu-1.norca"| sc2
 ```
 
+### After a restore that lost a root key
+
+The key of the CA is encrypted with a root key of the keyring, and the keyring lives on the disks of the
+servers, not in a snapshot. A restore that brings back the state but not the keyring of the servers
+(an [operator snapshot restore](/docs/commands/operator/snapshot/restore) onto new servers, for
+example) keeps the root key in the keyring list and loses the key. **The CA can then never sign
+again**, and Norca never replaces it by itself: the key may only not have reached the leader yet, and a
+new CA is a change the operator decides.
+
+- The leader logs `certificate authority maintenance failed` with `no such key`, and names the
+  recovery; [`norca operator root keyring remove`](/docs/commands/operator/root/keyring-remove) refuses
+  to remove the lost key and names it too.
+- If the active root key itself is lost, first make a new one:
+  [`norca operator root keyring rotate`](/docs/commands/operator/root/keyring-rotate).
+- **Workload CA:** [`norca mtls ca rotate`](/docs/commands/mtls/ca-rotate) creates and activates a new
+  CA without the lost key (a prepared CA with the lost key is deleted, not activated). The clients
+  re-issue the certificates of their tasks with the new CA; peers in the region take the new trust
+  bundle as usual.
+- **Link CA of [region links](/docs/networking/region-links):**
+  [`norca mtls link-ca request -force`](/docs/commands/mtls/link-ca-request) drops the intermediate
+  whose key is lost and requests a new one; sign it with the same link root and install it (with the
+  deployer, the next `apply`, `gitops run` or pass of `gitops daemon` does it).
+- Then remove the lost root key with `norca operator root keyring remove`.
+
 ## Example
 
 A service whose application listens on port 8080 behind a sidecar, and an intention that lets `web`

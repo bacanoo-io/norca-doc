@@ -17,6 +17,10 @@ a new one if none is prepared.
   [`norca mtls ca activate`](/docs/commands/mtls/ca-activate) give them the time.
   [Region links](/docs/networking/region-links) are not touched: they trust the link CA, not the
   workload CA.
+- **It is the recovery of a CA whose key is lost** (after a restore that lost the root key of the
+  keyring that encrypted it): it never needs the key of the active CA, and a prepared CA whose key the
+  leader can't decrypt is deleted, not activated; a new CA is created and activated instead. See
+  [After a restore that lost a root key](/docs/features/native-mtls#after-a-restore-that-lost-a-root-key).
 
 ## Usage
 

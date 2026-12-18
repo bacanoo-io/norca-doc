@@ -28,6 +28,10 @@ key.**
 > root key <key ID> encrypts the private key of 1 certificate authority(ies)
 > of the native mTLS - the leader encrypts it with the active root key after
 > a rotation; try again shortly
+>
+> root key <key ID> encrypts the keys of the link CA of the region - the
+> leader encrypts them with the active root key after a rotation; try again
+> shortly
 > ```
 >
 > **Why:** every Variable, and every value of the Consul KV kept on the
@@ -54,6 +58,15 @@ key.**
 > the server and the client; the certificate authority moves to the active
 > key by itself right after any rotation (the leader re-encrypts its key as
 > soon as the active key changes), so that refusal lasts a moment.
+>
+> **A lost key** (a restore kept it in the keyring list but no server holds
+> it) can't be re-encrypted. While the keyring of the leader lacks the key,
+> the refusals for the certificate authorities name their recovery instead:
+> [`norca mtls ca rotate`](/docs/commands/mtls/ca-rotate) for the workload
+> CA and [`norca mtls link-ca request -force`](/docs/commands/mtls/link-ca-request)
+> for the link CA of [region links](/docs/networking/region-links). Once they
+> have run, the key encrypts no CA and can be removed. See
+> [After a restore that lost a root key](/docs/features/native-mtls#after-a-restore-that-lost-a-root-key).
 >
 > The command also fails when the servers run a bus whose KV can't be read at
 > the moment: the key is not removed on a guess. A region without a bus has

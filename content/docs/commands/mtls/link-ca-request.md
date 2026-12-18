@@ -17,6 +17,13 @@ link root to sign with [`norca mtls link-ca sign`](/docs/commands/mtls/link-ca-s
   so a renewal never leaves the region without a link CA.
 - The CSR is for the link trust domain of the region, `<lowered region>.link` (for example
   `us-east.link`). The signer takes the region from its own flag, not from the CSR.
+- **An installed intermediate that can never sign again is dropped**: one of another region (from a
+  snapshot of another region), or one whose key can't be decrypted because its root key is gone from
+  the keyring. The region then issues no link certificate until the intermediate of the new request is
+  installed; the link certificates already issued stay valid until they expire, and the tasks get new
+  ones from the new intermediate when they renew them. The command says so on stderr. **The link root
+  stays the same**: sign the new request with the link root of the region, whose fingerprint
+  [`norca mtls link-ca status`](/docs/commands/mtls/link-ca-status) still shows.
 
 **The region name must be one DNS label** of ASCII letters, digits and `-` (not first or last, at most
 63 characters) to use region links; otherwise the command fails with `the region name must be one DNS
@@ -42,6 +49,16 @@ norca mtls link-ca request [options]
 The general options of the CLI (`-address`, `-region`, `-token`, the TLS and color options); see
 [Commands](/docs/commands#environment-variables).
 
+## Request Options
+
+- `-force`: Also drop an installed intermediate whose key the leader can't decrypt while the keyring
+  still lists the root key that encrypted it. This is the recovery after a restore that kept the root
+  key in the keyring list but lost the key on every server (see
+  [After a restore that lost a root key](/docs/features/native-mtls#after-a-restore-that-lost-a-root-key)).
+  Without `-force` such a request fails with `503` (`the root key <key ID> of the link CA is not loaded
+  on this server yet`), because the key may only not have reached the leader yet. **Use it only when the
+  root key is lost on every server.** An intermediate whose key decrypts is kept either way.
+
 ## Examples
 
 ```shell-session
@@ -50,6 +67,13 @@ $ cat us-east.csr
 -----BEGIN CERTIFICATE REQUEST-----
 ...
 -----END CERTIFICATE REQUEST-----
+```
+
+After a restore that lost the root key of the installed intermediate:
+
+```shell-session
+$ norca mtls link-ca request -force > us-east.csr
+The installed link CA intermediate could never sign again and was dropped: the region issues no link certificate until the intermediate of this request is installed. Sign it with the link root of the region and install it (norca mtls link-ca install).
 ```
 
 The command fails when native mTLS is disabled on the servers (`native mTLS is disabled in the server
