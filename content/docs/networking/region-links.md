@@ -138,6 +138,10 @@ security:
   **encrypted with the master key**, so `ca_dir` can be committed to the plan repository and used from
   every machine or CI runner that has the master key; without one, it stays in the clear (mode 0600)
   with a warning. **Apply one region first and commit `ca_dir` before you apply the next.**
+- **One master key for all regions**: every plan that shares `ca_dir` must use the same master key
+  (the same `NORCA_DEPLOYER_SECRET_KEY`, `--secret-key` or `--secret-key-file`, or a copy of the same
+  `.norca-deployer.key` in the directory each plan is applied from); a run with another master key
+  can't read the root key and stops with an error.
 - **Every `apply`, `gitops run` and pass of `gitops daemon`** (at its start, then every hour) gives the
   region its intermediate, and a new one when less than a third of the lifetime of the current one is
   left or a request is pending. **The renewal runs unattended** in the daemon; a plan-only

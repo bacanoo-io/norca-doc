@@ -15,7 +15,9 @@ The servers check, and refuse the intermediate naming the check that failed
 (`the link CA intermediate was refused: <check>`):
 
 - it carries the key of the pending request;
-- it chains to the given root, and is valid now;
+- it chains to the given root, and is valid now: the root and the intermediate start 5 minutes
+  before they were made, so a signer whose clock is further ahead of the servers' gets
+  `the intermediate is not yet valid` (or `the link root is not yet valid`) with both times;
 - it carries exactly the name constraint of the region (the one permitted URI domain
   `<lowered region>.link`, critical), is a CA with path length 0 and may sign certificates.
 

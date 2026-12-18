@@ -388,7 +388,7 @@ $ curl \
   "TrustDomain": "us-east.link",
   "Installed": true,
   "NotAfter": "2028-12-17T10:20:31Z",
-  "NotBefore": "2026-12-17T10:19:31Z",
+  "NotBefore": "2026-12-17T10:15:31Z",
   "RootFingerprint": "3f9a0c1e7b2d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7",
   "Pending": false
 }

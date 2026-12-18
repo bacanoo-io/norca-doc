@@ -46,7 +46,7 @@ The general options of the CLI (`-address`, `-region`, `-token`, the TLS and col
 $ norca mtls link-ca status
 Trust Domain     = us-east.link
 Installed        = true
-Not Before       = 2026-12-17T10:19:31Z
+Not Before       = 2026-12-17T10:15:31Z
 Not After        = 2028-12-17T10:20:31Z
 Root Fingerprint = 3f9a0c1e7b2d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7
 Pending Request  = false

@@ -369,6 +369,12 @@ There are no environment variables for them: they are in `${NORCA_SECRETS_DIR}/m
   digits and `-` can't have a link CA: the task fails.
 - **No workload trusts the link CA**: it serves region links only. Any job may set `link = true`; the
   peers of a link admit only the exact link identities they are configured with.
+- **Whoever may submit job `<job>` in namespace `<ns>` owns its link identities**: the servers sign
+  the link certificate for any allocation of the job, also in a region that the peers list but that
+  runs no such group (an export-only region of the
+  [region-link module](/docs/networking/region-links) has no `outbound` group, yet the regions that
+  export to it admit its `outbound` identity). Run the release in a namespace where only its operators
+  have `submit-job`, and do not list a peer for an export before that peer's release exists.
 - Removing the last link service of a group stops the renewals; the files stay until the task starts
   again.
 
