@@ -139,7 +139,7 @@ variable "<name>" {
 
 rule "<name>" {
   condition     = <bool expression over var.*>
-  error_message = "..."
+  error_message = "..."       # a string expression over var.*
 }
 ```
 
@@ -232,6 +232,21 @@ rule "auth_needs_password" {
   error_message = "auth_enabled = true needs redis_password: with an empty password Redis accepts every client."
 }
 ```
+
+The `error_message` of a rule, a `check` and a test `assert` is an expression, evaluated with the
+condition when the condition is false, so it can name the value that is wrong:
+
+```hcl
+rule "peers_are_labels" {
+  condition     = alltrue([for p in var.peers : can(regex("^[a-z0-9-]+$", p))])
+  error_message = "the peers ${join(", ", [for p in var.peers : p if !can(regex("^[a-z0-9-]+$", p))])} are not DNS labels"
+}
+```
+
+A rule's message reads `var.<name>` and calls the functions of the condition; the message of a check
+or an assertion reads what its condition reads. A message that reads a sensitive value is not shown,
+and one that can't be evaluated is replaced by a text that says so, with its place in the file: the
+rule fails either way. A message that reads nothing must be a string when the module is loaded.
 
 ## locals.hcl
 
