@@ -196,6 +196,44 @@ To reach a service of another region, link the regions with the region-link modu
 the service as a local service of its own region, which an upstream names as any other.
 See [region links](/docs/networking/region-links).
 
+## Across the datacenters of a region
+
+A region may span several datacenters. The CA, the trust bundle and the intentions belong to the
+region, so the sidecars of all its datacenters trust each other with no further setting.
+
+**Which instances an upstream reaches** is decided by the
+[`discovery`](/docs/job-specification/discovery) block of the destination service, as for the built-in
+DNS: with `prefer = "datacenter"` the sidecar connects to the healthy instances in the datacenter of
+its own client, and adds the rest of the region while fewer than `min_local` instances, or less than
+`overflow_fraction` of all instances, are there. Only instances that accept mTLS count. Without a
+`discovery` block every healthy instance of the region is an endpoint. The sidecar follows the catalog
+and selects again within about a second when instances come, go or change their health. The rules are
+in [topology-aware routing](/docs/features/service-discovery/topology).
+
+```hcl
+service {
+  name     = "db"
+  port     = "db"
+  provider = "nomad"
+
+  mtls {
+    mode = "sidecar"
+  }
+
+  discovery {
+    prefer = "datacenter"   # the caller's datacenter first
+  }
+}
+```
+
+**Ports.** A sidecar connects to the inbound port of the destination sidecar, a dynamic port of the
+allocation (20000-32000 by default), or to the port of an `app` mode service. When instances of
+another datacenter can be selected (no `discovery` block, or an overflow), those ports must be open
+between the networks of the datacenters: with the deployer's `open_ephemeral_ports`,
+`ephemeral_cidrs` (default `cluster_cidrs`) must cover every datacenter of the region. See the
+[firewall table](/docs/deployer/networking-and-tuning#firewall) and
+[multi-datacenter](/docs/deployer/multi-datacenter).
+
 ## Limits
 
 - TCP only: no HTTP routing, retries or L7 intentions.
