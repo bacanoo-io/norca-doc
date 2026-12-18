@@ -36,7 +36,9 @@ server {
   `ca_activation_delay`: the new CA signs at once.
 
 - `leaf_cert_ttl` `(string: "24h")` - Lifetime of workload certificates. At least 10 minutes. Clients
-  renew a certificate after two thirds of its lifetime.
+  renew a certificate after two thirds of its lifetime. The link certificates of
+  [region links](/docs/networking/region-links#the-link-ca) take it too, but never last longer than 24
+  hours.
 
 - `ca_cert_ttl` `(string: "43800h")` - Lifetime of the CA certificate (5 years). At least ten times
   `leaf_cert_ttl`. After two thirds of its lifetime the leader prepares the next CA.

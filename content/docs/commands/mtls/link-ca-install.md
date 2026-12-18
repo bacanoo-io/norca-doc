@@ -28,6 +28,11 @@ Both files hold one certificate in PEM, each at most 64 KiB.
   and those of the old one stay valid until they expire.
 - **Installing the installed intermediate again changes nothing**, also without a pending request.
 - Without a pending request any other intermediate is refused: `no link CA request is pending`.
+- **The root must be the link root of the region, or its next root**
+  ([`norca mtls link-ca trust`](/docs/commands/mtls/link-ca-trust)); the first install of a region
+  takes any root. An intermediate of the next root **switches the region** to it, and the old root
+  stays trusted as the previous root, for the peers that have not switched yet. An intermediate of
+  another root is refused, naming both roots.
 
 If ACLs are enabled, this command requires a token with the `operator:write` capability.
 
@@ -41,6 +46,13 @@ norca mtls link-ca install [options] <intermediate-file> <root-file>
 
 The general options of the CLI (`-address`, `-region`, `-token`, the TLS and color options); see
 [Commands](/docs/commands#environment-variables).
+
+## Install Options
+
+- `-replace-root` - Install an intermediate of any link root and make that root the only one the
+  region trusts: the old root, and a next or previous root, leave the link bundle at once. This is the
+  one-step rotation of a **compromised** link root. **The links with every region that still uses the
+  old root fail until that region is moved to the new root too**; the command warns so.
 
 ## Examples
 

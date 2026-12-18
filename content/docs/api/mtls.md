@@ -231,7 +231,9 @@ $ curl \
 The link CA signs the **link certificates** of [region links](/docs/networking/region-links#the-link-ca):
 one link root, kept outside the clusters, and in each region a link intermediate that the root signed
 for that region only. The endpoints below request the intermediate's key pair, install the signed
-intermediate and read its status. The link root itself never reaches a cluster: it is created and
+intermediate, change the link roots the region trusts during a
+[rotation of the link root](/docs/networking/region-links#rotating-the-link-root) and read its status.
+The key of the link root never reaches a cluster: it is created and
 used offline ([`norca mtls link-ca create-root`](/docs/commands/mtls/link-ca-create-root) and
 [`sign`](/docs/commands/mtls/link-ca-sign)), or by the deployer
 ([`security.region_links`](/docs/deployer/multi-region#region-links)).
@@ -332,6 +334,12 @@ root, is valid now, carries exactly the name constraint of the region (the one p
 intermediate replaces the previous one. **Installing the installed intermediate and root again changes
 nothing**, also without a pending request, so a tool can install on every pass.
 
+**The root must be the root of the region, or its next root** ([trust](#change-link-ca-trust)); the
+first install of a region takes any root. An intermediate of the next root **switches the region**: the
+next root becomes its root, and the old root its previous root, which stays in the link bundle. With
+`ReplaceRoot` any root is taken and becomes the only one the region trusts: the one-step rotation of a
+compromised root, which cuts the links with the regions that still use the old root.
+
 | Method | Path               | Produces |
 | ------ | ------------------ | -------- |
 | `PUT`  | `/v1/mtls/link-ca` | –        |
@@ -349,6 +357,9 @@ nothing**, also without a pending request, so a tool can install on every pass.
 - `RootPEM` `(string: <required>)` - The link root that signed it, one certificate in PEM, at most
   64 KiB.
 
+- `ReplaceRoot` `(bool: false)` - Take an intermediate of any link root, and drop the old root, the
+  next root and the previous root from the link bundle of the region at once.
+
 Specify these in the JSON body.
 
 ### Errors
@@ -358,6 +369,7 @@ Specify these in the JSON body.
 | `400` | `the link CA intermediate was refused: <check>`: the check that failed |
 | `400` | `no link CA request is pending: request one (norca mtls link-ca request) and install the intermediate the link root signed for its CSR` |
 | `400` | The region name can't use region links, a certificate is larger than 64 KiB, or `native mTLS is disabled in the server configuration` |
+| `409` | Starts with `the link CA intermediate was refused: it chains to the link root with SHA-256 fingerprint <new>, but the region uses the root <root>`: the root is neither the root nor the next root of the region |
 | `409` | Starts with `the link CA of the region changed while the request ran: try again` (another change of the link CA came first) |
 | `503` | Starts with `native mTLS is not ready`: not every server of the region runs a Norca version that supports native mTLS yet (`all servers must be running Norca <version> or later`), or the keyring is not initialized yet |
 
@@ -380,12 +392,71 @@ $ curl \
     https://localhost:4646/v1/mtls/link-ca
 ```
 
+## Change Link CA Trust
+
+This endpoint changes the link roots the region trusts besides its root, the steps of a
+[rotation of the link root](/docs/networking/region-links#rotating-the-link-root): it sets the **next
+root**, which enters the link bundle of the region at once and signs nothing, or removes the next or
+the **previous root** (the root before the last switch). A next root replaces an earlier one; setting
+the same next root again changes nothing. The region must have a link root already.
+
+| Method | Path                     | Produces |
+| ------ | ------------------------ | -------- |
+| `PUT`  | `/v1/mtls/link-ca/trust` | –        |
+
+`POST` is accepted as well. A successful change answers `200` with an empty body.
+
+| Blocking Queries | ACL Required     |
+| ---------------- | ---------------- |
+| `NO`             | `operator:write` |
+
+### Parameters
+
+Exactly one of:
+
+- `NextRootPEM` `(string: "")` - The next link root: one self-signed CA certificate in PEM, valid now,
+  at most 64 KiB, neither the root nor the previous root of the region.
+
+- `RemoveNext` `(bool: false)` - Remove the next root.
+
+- `RemovePrevious` `(bool: false)` - Remove the previous root.
+
+Specify these in the JSON body.
+
+### Errors
+
+| Status | Answer |
+| --- | --- |
+| `400` | `a link CA trust change sets the next root, or removes the next or the previous root: exactly one of them` |
+| `400` | Starts with `the next link root was refused`: not one self-signed CA certificate valid now, or it is the root or the previous root of the region |
+| `409` | Starts with `the region has no link root yet` |
+| `409` | Starts with `the link CA of the region changed while the request ran: try again` |
+
+### Sample Payload
+
+```json
+{
+  "NextRootPEM": "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----\n"
+}
+```
+
+### Sample Request
+
+```shell
+$ curl \
+    --request PUT \
+    --header "X-Nomad-Token: <token with operator:write>" \
+    --data @payload.json \
+    https://localhost:4646/v1/mtls/link-ca/trust
+```
+
 ## Read Link CA Status
 
 This endpoint returns the link CA of the region: its link trust domain, whether an intermediate is
 installed, the start and the end of its validity, the SHA-256 fingerprint of the link root it chains
-to (lower-case hex of the DER, **the same in every linked region**), and whether a request waits for
-its intermediate. It never returns a key. An installed intermediate of another trust domain (from a
+to (lower-case hex of the DER, **the same in every linked region**), the fingerprints of its next and
+its previous root during a [rotation](/docs/networking/region-links#rotating-the-link-root), and
+whether a request waits for its intermediate. It never returns a key. An installed intermediate of another trust domain (from a
 snapshot of another region) is reported as not installed. Renew the intermediate once less than a
 third of its validity is left.
 
@@ -419,6 +490,8 @@ $ curl \
   "NotAfter": "2028-12-17T10:20:31Z",
   "NotBefore": "2026-12-17T10:15:31Z",
   "RootFingerprint": "3f9a0c1e7b2d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7",
+  "NextRootFingerprint": "",
+  "PreviousRootFingerprint": "",
   "Pending": false
 }
 ```

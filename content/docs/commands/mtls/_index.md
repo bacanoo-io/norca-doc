@@ -38,6 +38,7 @@ Usage: `norca mtls <subcommand> [options]`
 | [`link-ca sign`](/docs/commands/mtls/link-ca-sign) | Sign the link intermediate of a region with the link root (no cluster needed) |
 | [`link-ca install`](/docs/commands/mtls/link-ca-install) | Install the signed link intermediate in the region |
 | [`link-ca status`](/docs/commands/mtls/link-ca-status) | Show the link CA of the region |
+| [`link-ca trust`](/docs/commands/mtls/link-ca-trust) | Trust the next link root, or remove the next or the previous one: the steps of a rotation of the link root |
 
 The commands that reach a cluster use the [mTLS HTTP API](/docs/api/mtls).
 
@@ -54,3 +55,17 @@ norca mtls link-ca status                            # in region us-east
 
 Repeat `request`, `sign` and `install` in every linked region, and again in each region before its
 intermediate ends (2 years).
+
+A rotation of the link root, in every linked region:
+
+```shell
+norca mtls link-ca create-root -out ./link-ca-next   # the next root, outside the clusters
+norca mtls link-ca trust ./link-ca-next/link-root.pem                  # in every region first
+norca mtls link-ca request > us-east.csr             # then in each region: switch it
+norca mtls link-ca sign -root-cert ./link-ca-next/link-root.pem -root-key ./link-ca-next/link-root.key \
+  -region us-east us-east.csr > us-east-intermediate.pem
+norca mtls link-ca install us-east-intermediate.pem ./link-ca-next/link-root.pem
+norca mtls link-ca trust -remove-previous            # a day after the last switch, in every region
+```
+
+See [Rotating the link root](/docs/networking/region-links#rotating-the-link-root).

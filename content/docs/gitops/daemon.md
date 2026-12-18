@@ -318,10 +318,16 @@ hour**, whatever the bindings do and whatever their mode, also with `--no-poll`.
   left or a request is pending (`norca mtls link-ca request`): it requests, signs with the root of
   `ca_dir` and installs. A new intermediate chains to the same root, so the links notice nothing.
 - **It never creates the link root**: the first `apply` does
-  ([Region links](/docs/deployer/multi-region#region-links)). A region whose root is missing or
-  different in `ca_dir` stops the step with an error, and nothing changes.
-- A pass that changed something, or whose warnings (a root key in the clear, the end of the root)
-  differ from those of the pass before, is logged with the phase `MAINTAIN`, a failed one with
+  ([Region links](/docs/deployer/multi-region#region-links)). A region whose root is missing in
+  `ca_dir`, or different without a rotation of `ca_dir` that led to it, stops the step with an error,
+  and nothing changes.
+- **It rotates an `AUTO_GENERATE` link root on its own**: when a third of its lifetime is left it
+  prepares the next root in `ca_dir`, has the region trust it, switches the region after
+  `activation_delay` and lets the previous root go a day and `previous_root_grace` after the switch
+  ([Rotating the link root](/docs/deployer/multi-region#rotating-the-link-root)). **Commit `ca_dir`**
+  after a pass that says it changed it, so that the plans of every region use the same roots.
+- A pass that changed something, or whose warnings (a root key in the clear, the end of a root it does
+  not rotate) differ from those of the pass before, is logged with the phase `MAINTAIN`, a failed one with
   `FAILED`. These entries name no binding, so `gitops logs` without a binding shows them.
 - The token needs `operator:read` to check the intermediate and `operator:write` to install one; a
   root key encrypted with the master key needs the master key (`--secret-key`, `--secret-key-file`),

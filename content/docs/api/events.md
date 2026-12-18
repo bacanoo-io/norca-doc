@@ -508,7 +508,7 @@ compares it.
 | `SecretAccess`     | `SecretAccessed`                                                                                       |
 | `ServiceIntention` | `ServiceIntentionUpserted`, `ServiceIntentionDeleted`                                                  |
 | `MTLSRoot`         | `MTLSRootUpserted`, `MTLSRootDeleted`                                                                  |
-| `MTLSLinkCA`       | `MTLSLinkCARequested`, `MTLSLinkCAInstalled`, `MTLSLinkCAUpdated`                                      |
+| `MTLSLinkCA`       | `MTLSLinkCARequested`, `MTLSLinkCAInstalled`, `MTLSLinkCATrustUpdated`, `MTLSLinkCAUpdated`            |
 | `Backup`           | `BackupCompleted`, `BackupFailed`, `BackupUpdated`, `BackupDeleted`, `BackupRestoreRequested`, `BackupRestoreApproved`, `BackupRestoreStarted`, `BackupRestoreFinished`, `BackupRestoreRejected` |
 | `Server`           | `StandbyPromoted`, `StandbyDemoted`                                                                    |
 | `CSIVolume`        | `VolumeRegistered`, `VolumeDeregistered`, `VolumeAbnormal`, `VolumeRecovered`, `VolumeDrift`           |
@@ -558,11 +558,15 @@ The key of an `MTLSLinkCA` event is the link trust domain of the region (`<lower
 has no namespace and no filter key. The payload `LinkCA` is the link CA of
 [region links](/docs/networking/region-links#the-link-ca) of the region: `TrustDomain`, the
 `PendingCSR` of a pending request, the installed intermediate `CertPEM`, the `RootPEM` it chains to and
-its `RootFingerprint`, and `NotAfter`; its `PendingKey`, `SigningKey` and `KeyID` are always empty.
-`MTLSLinkCARequested` comes when a request replaces the pending key
+its `RootFingerprint`, the `NextRootPEM` and `PreviousRootPEM` of a
+[rotation of the link root](/docs/networking/region-links#rotating-the-link-root) with their
+`NextRootFingerprint` and `PreviousRootFingerprint`, and `NotAfter`; its `PendingKey`, `SigningKey` and
+`KeyID` are always empty. `MTLSLinkCARequested` comes when a request replaces the pending key
 ([`norca mtls link-ca request`](/docs/commands/mtls/link-ca-request)), `MTLSLinkCAInstalled` when an
-intermediate is installed, and `MTLSLinkCAUpdated` for any other change, such as the keys encrypted
-again after a rotation of the keyring's root key. Subscribing needs `operator:read`, as
+intermediate is installed (also the one that switches the region to its next root, or replaces its
+root), `MTLSLinkCATrustUpdated` when the next or the previous root is set or removed
+([`norca mtls link-ca trust`](/docs/commands/mtls/link-ca-trust)), and `MTLSLinkCAUpdated` for any
+other change, such as the keys encrypted again after a rotation of the keyring's root key. Subscribing needs `operator:read`, as
 [the status](/docs/api/mtls#read-link-ca-status) does.
 
 The key of a `Namespace` event is the name of the namespace, and the event is in

@@ -109,15 +109,16 @@ peer.
 - **Link certificates**: the tasks of a group with an `app` mode service with
   [`link = true`](/docs/features/native-mtls/app-mode#link-certificates) get one, next to their
   workload certificate, in `${NORCA_SECRETS_DIR}/mtls`: `link-cert.pem` (the certificate and the
-  intermediate), `link-key.pem` and `link-bundle.pem` (the link root). It carries the group's link
-  identity as its only name, a URI, and is renewed like the workload certificate (`leaf_cert_ttl`).
-  The client rewrites `link-bundle.pem` of a running task as soon as the link root of the region
-  changes.
+  intermediate), `link-key.pem` and `link-bundle.pem` (the link root, and during a
+  [rotation](#rotating-the-link-root) the next or the previous root). It carries the group's link
+  identity as its only name, a URI, and is renewed like the workload certificate (`leaf_cert_ttl`), but
+  **lasts at most 24 hours**. The client rewrites `link-bundle.pem` of a running task as soon as the
+  link roots of the region change.
   **While the link CA of the region is not installed, such a task waits in its prestart**, with the
   task event `Waiting for an mTLS link certificate: the link CA of the region is not installed`, and
   starts once it is installed.
-- Peers verify a link certificate against the link root only, then match the exact link identity they
-  expect.
+- Peers verify a link certificate against the link roots of their region only, then match the exact
+  link identity they expect.
 
 **Region names.** A region with links needs a name that is **one DNS label of ASCII letters, digits
 and `-`** (not first or last, at most 63 characters): the link trust domain and the SNI names hold
@@ -148,9 +149,14 @@ security:
   region its intermediate, and a new one when less than a third of the lifetime of the current one is
   left or a request is pending. **The renewal runs unattended** in the daemon; a plan-only
   `gitops run` only reports it.
-- **Never a second root**: for a region that already has an intermediate, a missing or different root
-  in `ca_dir` stops the step with an error that names the region's root, and nothing changes. The same
-  holds for a region whose intermediate was dropped because its key was lost (see below).
+- **The root is rotated unattended too**, in two steps: when a third of its lifetime is left the next
+  root is prepared in `ca_dir`, every region trusts it, and the regions switch to it after
+  `activation_delay` (default 30 days). **Commit `ca_dir`** after a run that says it changed it, and run
+  every region within the delay ([rotating the link root](#rotating-the-link-root)).
+- **Never a stray root**: for a region that already has an intermediate, a missing root in `ca_dir`, or
+  a different one that no rotation of `ca_dir` led to, stops the step with an error that names the
+  region's root, and nothing changes. The same holds for a region whose intermediate was dropped
+  because its key was lost (see below).
 
 See [Region links](/docs/deployer/multi-region#region-links) and
 [the link root](/docs/deployer/security#the-link-root-of-region-links) of the deployer, and
@@ -187,10 +193,42 @@ expire. An installed intermediate keeps signing until the new one is installed.
   [`norca.server.mtls.link_ca.expiry_seconds`](/docs/operations/metrics-reference#server-metrics) to
   the seconds left.
 - The [event stream](/docs/api/events#norca-extensions) topic `MTLSLinkCA` has an event for every
-  request and install.
+  request and install, and for every change of the next or the previous root.
 
-The root itself is not rotated automatically: moving the regions to another link root is not
-automated yet. The deployer warns when the root has less than 2 years left.
+### Rotating the link root
+
+The link root lives 10 years. **A region can trust up to three link roots at once**: its root, which
+signs its intermediate, a **next root**, and a **previous root**; the link bundle of its tasks holds all
+of them. That lets the regions move to another root without an interruption of the links:
+
+1. **Trust the next root in every linked region**
+   ([`norca mtls link-ca trust next-root.pem`](/docs/commands/mtls/link-ca-trust)). It enters the
+   link bundles at once and signs nothing.
+2. **Once every region trusts it, switch each region**: request an intermediate, sign it with the next
+   root and install it. An install of an intermediate of the next root makes it the root of the region,
+   and the old root its previous root, which stays in the link bundle: the links with the regions that
+   have not switched yet keep working, both ways.
+3. **Once every region switched and the link certificates of the old intermediates can have expired**
+   (a link certificate lasts at most 24 hours, so a day after the last switch, plus a margin), remove
+   the previous root in every region (`norca mtls link-ca trust -remove-previous`).
+
+An intermediate of a root that is neither the root nor the next root of the region is refused (`409`,
+naming both roots). `norca mtls link-ca trust -remove-next` gives up a rotation before the switch.
+
+**The deployer does these steps by itself** for an `AUTO_GENERATE` root: it prepares the next root when
+a third of the root's lifetime is left (`rotate_root_percent_left`), every run of a region trusts it,
+the first run after `activation_delay` (default `720h`) switches the region, and the previous root
+leaves a day and `previous_root_grace` (default `1h`) after the switch. **Every region must be applied,
+or run its `gitops daemon`, within the activation delay**, so that each trusts the next root before
+another region switches, and soon after the activation; commit `ca_dir` after each step that changed
+it. See [Rotating the link root](/docs/deployer/multi-region#rotating-the-link-root) of the deployer.
+
+**A compromised root** is replaced in one step, never automatically: `norca-deployer pki
+rotate-link-root --immediately` makes a new root, and each region moves to it at its next run; by hand,
+install an intermediate of the new root with
+[`norca mtls link-ca install -replace-root`](/docs/commands/mtls/link-ca-install). The old root, and a
+next or previous root, leave the link bundle of the region at once, so **the links between a region
+that moved and one that has not fail until every region has moved**: apply every region right after.
 
 ### After a restore that lost a root key
 
@@ -474,6 +512,9 @@ links over more releases.
   re-issued ones without a restart.
 - **A renewal of a link intermediate does not touch the links either**: the new one chains to the same
   root.
+- **A rotation of the link root in two steps does not touch them** when every region trusts the next
+  root before the first switch; a one-step rotation cuts the links between the regions that moved and
+  those that have not ([rotating the link root](#rotating-the-link-root)).
 
 ## Upgrading from 0.1.0
 
@@ -604,7 +645,8 @@ so on, with the name as a label (`envoy_cluster_name="import_us_db"`).
   across regions: the peers' gateway addresses and exported names are values.
 - **TCP only**, as native mTLS: no HTTP routing and no L7 intentions.
 - **The size of a link table**: one Variable per direction, at most 64 KiB.
-- **The link root is not rotated automatically.**
+- **A link root rotation needs every region**: the next root must reach every region within the
+  activation delay, and a one-step rotation cuts links until every region has moved.
 - One release per region; the module never installs into several regions in one request.
 
 ## Troubleshooting
@@ -627,6 +669,7 @@ norca var get -namespace default nomad/jobs/region-link/inbound    # the link ta
 | The link task does not start, without a link CA event | A Variable of the link table is missing: the templates wait | `norca var get`; install the release again |
 | The receiver closes the connection at the start of the handshake, without a certificate error | **Unknown SNI name**: no chain for it. The caller's `imports[].service` is not an export name of the receiver, the export's `peers` does not name the caller, or a region name differs | `no_filter_chain_match` of the inbound listener; the SNI names in the outputs `export_chains` of the receiver and `import_routes` of the caller (`rigger module render`) |
 | The TLS handshake fails at the caller: the gateway's certificate is refused | The receiver's link certificate is of **another link root**, or its namespace, job or inbound group differs from what the caller's values say (`peers.<receiver>`) | `norca mtls link-ca status` in both regions: the same root fingerprint? The outbound Envoy of the caller verifies: `cluster.import_<peer>_<service>.ssl.fail_verify_error` (root) and `.ssl.fail_verify_san` (identity); at `debug` it logs `verify cert failed`. The receiver sees only a TLS alert |
+| Links fail after the switch of a link root rotation | A region did not trust the next root before another region switched, or one region dropped the previous root before another switched | `norca mtls link-ca status` in both regions: the `Root Fingerprint` of each must be the `Root`, `Next Root` or `Previous Root Fingerprint` of the other. Trust the missing root (`norca mtls link-ca trust`), or apply the region that is behind |
 | The TLS handshake fails at the receiver: the caller's certificate is refused | The caller's link certificate is of another link root, or its namespace, job or outbound group differs from the receiver's values (`peers.<caller>`) | The inbound Envoy of the receiver verifies: `listener.0.0.0.0_<port>.ssl.fail_verify_error` and `.ssl.fail_verify_san`; at `debug` it logs `verify cert failed`. The caller sees only a TLS alert |
 | A client's connection to an import is closed at once | **An intention of the caller region denies** the client the import, or allows it no longer (established connections stay; see [intentions](#intentions-in-both-regions)) | `norca_intentions.rbac.denied` of the outbound Envoy; `norca service intention check -namespace default apps/billing us-db` |
 | The handshake passes, then the connection closes | **An intention of the receiver denies** `region-link` the exported service | `norca service intention check -namespace data default/region-link postgres` in the receiver |

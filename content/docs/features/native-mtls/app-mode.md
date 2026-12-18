@@ -352,7 +352,7 @@ With `link = true` on an app mode service, every task of the group also gets a *
 | --- | --- |
 | `secrets/mtls/link-cert.pem` | The link certificate and the link intermediate of the region, the chain to present |
 | `secrets/mtls/link-key.pem` | Its private key, generated on the client |
-| `secrets/mtls/link-bundle.pem` | The link root, which the peers' link certificates chain to |
+| `secrets/mtls/link-bundle.pem` | The link root, which the peers' link certificates chain to, and during a [rotation of the link root](/docs/networking/region-links#rotating-the-link-root) the next or the previous root |
 
 There are no environment variables for them: they are in `${NORCA_SECRETS_DIR}/mtls`.
 
@@ -361,9 +361,10 @@ There are no environment variables for them: they are in `${NORCA_SECRETS_DIR}/m
   has no DNS name. The link intermediate can sign only identities under `<region>.link`, so a region
   can't issue another region's identity.
 - **Its lifetime and renewal follow the workload certificate** (`leaf_cert_ttl`, renewed at about two
-  thirds), never past the end of the intermediate, and `change_mode` applies to it like to the workload
-  certificate. A new intermediate under the same root changes nothing for the peers.
-- **`link-bundle.pem` follows the link root of the region**: the client watches it with the trust
+  thirds), but **never longer than 24 hours** and never past the end of the intermediate, and
+  `change_mode` applies to it like to the workload certificate. A new intermediate under the same root
+  changes nothing for the peers.
+- **`link-bundle.pem` follows the link roots of the region**: the client watches it with the trust
   bundle and rewrites the file of a running task as soon as it changes, not only when the task renews
   its link certificate. A new root in it applies `change_mode` like a new CA in `bundle.pem`; a root
   that leaves only rewrites the file.

@@ -522,9 +522,11 @@ the host of the URL: `github.com` is `github`, a host with `gitlab` or `gitea` i
 - **Region links.** A run of a binding of a plan with `security.region_links` first keeps the link CA
   of [region links](/docs/networking/region-links#the-link-ca) in the region, as `apply` does, but never
   creates the link root: with the root of `ca_dir` it installs the first intermediate of the region, or
-  renews it ([Region links](/docs/deployer/multi-region#region-links)). A plan-only run
-  (`--mode plan-only`, or a binding whose policy is plan-only) only reports an intermediate that is
-  due, and requests and installs nothing. An error of this step stops the run before the binding. The
+  renews it ([Region links](/docs/deployer/multi-region#region-links)), and does the steps of a
+  rotation of the link root that are due
+  ([Rotating the link root](/docs/deployer/multi-region#rotating-the-link-root)). A plan-only run
+  (`--mode plan-only`, or a binding whose policy is plan-only) only reports an intermediate and the
+  steps of a rotation that are due, and writes, requests and installs nothing. An error of this step stops the run before the binding. The
   token then needs `operator:read`, and `operator:write` when an intermediate is installed; an
   encrypted root key needs the master key, only to sign. A root key in the clear is warned about. A run
   with `--url` reads no plan and does not do it.
