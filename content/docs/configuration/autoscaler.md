@@ -6,6 +6,8 @@ description: "The \"autoscaler\" block of the server configuration enables and t
 
 **Placement:** `server -> autoscaler`
 
+In a plan of the deployer, the block is the [`autoscaler` section](/docs/deployer/configuration#autoscaler), written to every server.
+
 The `autoscaler` block configures the [built-in autoscaler](/docs/features/autoscaler),
 which runs on the leader server and evaluates the scaling policies of the
 `builtin` engine. **Set the same block on every server:** the autoscaler runs on

@@ -6,6 +6,8 @@ description: "The native_service_discovery blocks of the client and server confi
 
 **Placement:** `client -> native_service_discovery` and `server -> native_service_discovery`
 
+In a plan of the deployer, the server block is the [`native_service_discovery` section](/docs/deployer/configuration#native_service_discovery) and the client block a key of [`client_settings`](/docs/deployer/configuration#client-blocks-of-norca).
+
 The `native_service_discovery` blocks (Norca) set defaults of the
 [health-based catalog](/docs/features/service-discovery/catalog) and of
 [topology-aware routing](/docs/features/service-discovery/topology). The client block and the server

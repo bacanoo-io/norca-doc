@@ -6,6 +6,8 @@ description: "The \"rigger\" block of the server bounds what a server writes int
 
 **Placement:** `server -> rigger`
 
+In a plan of the deployer, the block is [`rigger.server`](/docs/deployer/configuration#riggerserver), written to every server.
+
 The `rigger` block bounds what a server fetches for **Rigger**, the package manager. A server fetches
 the git repositories that its users name: a [registry](/docs/api/rigger-registries) that is synced, and
 the modules and stacks of an [install](/docs/api/rigger-install) or a

@@ -6,6 +6,8 @@ description: "The \"keyring\" block configures the seal that protects the root k
 
 **Placement:** `server -> keyring`
 
+In a plan of the deployer, the block is the [`keyring` section](/docs/deployer/configuration#keyring), written to every server.
+
 The `keyring` block (Norca) configures the seal of the server's keyring: the root keys that encrypt
 Variables and sign workload identities, and the key of the built-in secret store, are wrapped by the seal
 on disk. See [Seal](/docs/features/secrets/seal) and [Operating the seal](/docs/operations/seal-unseal).

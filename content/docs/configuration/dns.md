@@ -6,6 +6,8 @@ description: "The dns block of the client configuration runs the built-in DNS se
 
 **Placement:** `client -> dns`
 
+In a plan of the deployer, the block is a key of [`client_settings`](/docs/deployer/configuration#client-blocks-of-norca), without `token`.
+
 The `dns` block (Norca) configures the [built-in DNS server](/docs/features/service-discovery/dns) of a
 client. The server answers `<service>.service.norca` names (and optionally `*.service.consul` names) with
 the healthy instances of the native catalog, over UDP and TCP. **It is off by default.**

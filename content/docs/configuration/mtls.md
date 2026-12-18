@@ -6,6 +6,8 @@ description: "The mtls block of the server configuration configures the native m
 
 **Placement:** `server -> mtls`
 
+In a plan of the deployer, the block is the [`mtls` section](/docs/deployer/configuration#mtls), written to every server.
+
 The `mtls` block (Norca) configures the certificate authority of
 [native mTLS](/docs/features/native-mtls). The leader of each region runs the CA; it signs the workload
 certificates of task groups with an [`mtls`](/docs/job-specification/mtls) service. **The CA is on by

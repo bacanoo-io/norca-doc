@@ -9,6 +9,8 @@ description: "The \"secrets\" blocks of the server and the client configure the 
 - `server -> secrets`
 - `client -> secrets`
 
+In a plan of the deployer, the server block is [`secrets.server`](/docs/deployer/configuration#secretsserver), written to every server.
+
 The `secrets` blocks (Norca) configure the [built-in secret store](/docs/features/secrets).
 
 - The server

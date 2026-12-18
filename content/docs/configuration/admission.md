@@ -6,6 +6,8 @@ description: "The \"admission\" block of the server configuration configures the
 
 **Placement:** `server -> admission`
 
+In a plan of the deployer, the block is the [`admission` section](/docs/deployer/configuration#admission), written to every server with the files of the webhooks.
+
 The `admission` block configures the webhooks of
 [dynamic admission control](/docs/features/admission-control). **Webhooks can only
 be configured here, never through the API**, so that a token cannot register a
