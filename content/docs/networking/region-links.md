@@ -109,7 +109,8 @@ peer.
 - **Link certificates**: the tasks of a group with an `app` mode service with
   [`link = true`](/docs/features/native-mtls/app-mode#link-certificates) get one, next to their
   workload certificate, in `${NORCA_SECRETS_DIR}/mtls`: `link-cert.pem` (the certificate and the
-  intermediate), `link-key.pem` and `link-bundle.pem` (the link root, and during a
+  intermediate) and `link-key.pem`, which [change together](/docs/features/native-mtls/app-mode#reacting-to-renewals)
+  in one move, and `link-bundle.pem` (the link root, and during a
   [rotation](#rotating-the-link-root) the next or the previous root). It carries the group's link
   identity as its only name, a URI, and is renewed like the workload certificate (`leaf_cert_ttl`), but
   **lasts at most 24 hours**. The client rewrites `link-bundle.pem` of a running task as soon as the

@@ -181,8 +181,13 @@ create the intention that allows it, for example `norca service intention create
 
 The client renews the certificate at about two thirds of its lifetime (16 hours, minus up to 72 minutes
 of jitter, with the default `leaf_cert_ttl` of 24 hours), re-issues it right after a CA rotation, and
-rewrites the bundle when a CA is added or retired. The files are replaced atomically. **An application that
-reloads them itself (the Go library does) needs nothing else.** One that reads them only when it starts
+rewrites the bundle when a CA is added or retired. The files are replaced atomically, and a certificate
+changes together with its key: `cert.pem` and `key.pem` are symbolic links into a hidden directory of
+`secrets/mtls` (`..cert`), which the client swaps for a new one in a single move, so a reader never sees a
+new certificate with the old key. An Envoy that reads them through file-based SDS with `watched_directory`
+on the mtls directory sees one change and reloads the pair. A tool that copies the files must follow the
+links. On Windows clients they are plain files, the key replaced before the certificate. **An application
+that reloads them itself (the Go library does) needs nothing else.** One that reads them only when it starts
 tells the client with `change_mode` what to do with the running task:
 
 ```hcl
@@ -354,7 +359,9 @@ With `link = true` on an app mode service, every task of the group also gets a *
 | `secrets/mtls/link-key.pem` | Its private key, generated on the client |
 | `secrets/mtls/link-bundle.pem` | The link root, which the peers' link certificates chain to, and during a [rotation of the link root](/docs/networking/region-links#rotating-the-link-root) the next or the previous root |
 
-There are no environment variables for them: they are in `${NORCA_SECRETS_DIR}/mtls`.
+There are no environment variables for them: they are in `${NORCA_SECRETS_DIR}/mtls`. `link-cert.pem` and
+`link-key.pem` change together in one move, through the hidden `..link` directory, as the workload pair
+does (see [Reacting to renewals](#reacting-to-renewals)).
 
 - **The identity** is the group's under the link trust domain of the region, as the only SAN, a URI:
   `spiffe://<region>.link/ns/<namespace>/job/<job>/group/<group>`, with the region in lower case. It

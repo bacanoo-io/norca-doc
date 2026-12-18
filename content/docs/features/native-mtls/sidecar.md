@@ -173,7 +173,8 @@ configuration is in `${NORCA_SECRETS_DIR}/envoy/bootstrap.json`.
 The client writes Envoy's configuration as files in `secrets/envoy` of the Envoy task (file-based xDS): a
 static bootstrap whose listeners and clusters come from files, one endpoint file per upstream, and the
 certificate, key and trust bundle as SDS files. It replaces a file atomically and only when its content
-changes, and Envoy reloads it. Once a second, and right after an intention change, the client renders the
+changes, and Envoy reloads it. It reads the certificate and its key from one version of the pair, so the
+two always match. Once a second, and right after an intention change, the client renders the
 configuration from the intentions of the namespace and the healthy instances of the upstreams, which it
 follows with blocking queries. The first configuration waits up to 10 seconds for the servers; **until
 intentions are known, every inbound connection is denied.** Envoy keeps its last configuration when the

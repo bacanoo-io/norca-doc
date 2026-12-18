@@ -61,7 +61,8 @@ pair and sends only a certificate signing request, with the task's workload iden
 
 The certificate (default lifetime 24 hours), its key and the trust bundle are written to
 `secrets/mtls/cert.pem`, `key.pem` and `bundle.pem`, named by the environment variables
-`NORCA_MTLS_CERT_FILE`, `NORCA_MTLS_KEY_FILE`, `NORCA_MTLS_CA_FILE` (and `NORCA_MTLS_SPIFFE_ID`). The
+`NORCA_MTLS_CERT_FILE`, `NORCA_MTLS_KEY_FILE`, `NORCA_MTLS_CA_FILE` (and `NORCA_MTLS_SPIFFE_ID`); the
+certificate and its key [change together](/docs/features/native-mtls/app-mode#reacting-to-renewals). The
 client renews the certificate at two thirds of its lifetime, rewrites the bundle whenever it changes and
 re-issues the certificate after a CA rotation.
 
