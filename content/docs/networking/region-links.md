@@ -111,6 +111,8 @@ peer.
   workload certificate, in `${NORCA_SECRETS_DIR}/mtls`: `link-cert.pem` (the certificate and the
   intermediate), `link-key.pem` and `link-bundle.pem` (the link root). It carries the group's link
   identity as its only name, a URI, and is renewed like the workload certificate (`leaf_cert_ttl`).
+  The client rewrites `link-bundle.pem` of a running task as soon as the link root of the region
+  changes.
   **While the link CA of the region is not installed, such a task waits in its prestart**, with the
   task event `Waiting for an mTLS link certificate: the link CA of the region is not installed`, and
   starts once it is installed.

@@ -15,7 +15,9 @@ API**: clients request them over RPC for the tasks they run.
 This endpoint returns the trust bundle of the region: the CA certificates of the region (the active one,
 the prepared one, which signs nothing until it is activated, and retired ones that still have valid
 certificates), sorted by `NotBefore`. It holds no CA of another region: native mTLS is
-region-local. The certificates are public, so **the endpoint requires no ACL capability**.
+region-local. The certificates are public, so **the endpoint requires no ACL capability**. The index
+of a blocking query also moves when the [link CA](#link-ca-of-region-links) of the region changes,
+since the clients follow the link root with the same query.
 
 | Method | Path             | Produces           |
 | ------ | ---------------- | ------------------ |

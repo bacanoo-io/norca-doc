@@ -363,6 +363,10 @@ There are no environment variables for them: they are in `${NORCA_SECRETS_DIR}/m
 - **Its lifetime and renewal follow the workload certificate** (`leaf_cert_ttl`, renewed at about two
   thirds), never past the end of the intermediate, and `change_mode` applies to it like to the workload
   certificate. A new intermediate under the same root changes nothing for the peers.
+- **`link-bundle.pem` follows the link root of the region**: the client watches it with the trust
+  bundle and rewrites the file of a running task as soon as it changes, not only when the task renews
+  its link certificate. A new root in it applies `change_mode` like a new CA in `bundle.pem`; a root
+  that leaves only rewrites the file.
 - **While the link CA of the region is not installed**, a task that starts waits in its prestart, with
   the task event `Waiting for an mTLS link certificate: the link CA of the region is not installed`,
   and starts once an intermediate is installed. A region whose name is not one DNS label of letters,
