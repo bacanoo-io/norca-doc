@@ -37,7 +37,8 @@ the command exits with 0. Nothing of the new version is placed until then. With
 `norca job status` when the server answers that the version is gated (also for
 the version that removes the gate).
 
-On successful job submission and scheduling, **exit code 0** will be returned. If
+On successful job submission and scheduling, **exit code 0** will be returned,
+also when the placement is blocked at first and then succeeds. If
 there are job placement issues encountered (unsatisfiable constraints, resource
 exhaustion, etc), then the **exit code will be 2**. Any other errors, including
 deployment failures, client connection issues, or internal errors, are indicated

@@ -80,6 +80,10 @@ If ACLs are enabled, this command requires a management token.
 norca operator root keyring remove [options] <key ID>
 ```
 
+The key is given by its ID or by a unique prefix of it, such as the short ID
+that `norca operator root keyring list` shows. A prefix that matches several
+keys is refused.
+
 ## General Options
 
 - `-address=<addr>`: The address of the Norca server. Overrides the `NORCA_ADDR`

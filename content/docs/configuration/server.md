@@ -224,7 +224,9 @@ server {
 - `num_schedulers` `(int: [num-cores])` - Specifies the number of parallel
   scheduler threads to run. This can be as many as one per core, or `0` to
   disallow this server from making any scheduling decisions. This defaults to
-  the number of CPU cores.
+  the number of CPU cores. A negative value is refused when the agent starts; a
+  value above the number of CPU cores is logged as a warning, as the extra
+  workers only compete for the cores.
 
 - `plan_rejection_tracker` <code>([PlanRejectionTracker](#plan_rejection_tracker-parameters))</code> -
   Configuration for the plan rejection tracker that the Norca leader uses to

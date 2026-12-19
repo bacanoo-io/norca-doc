@@ -32,7 +32,10 @@ operator root keyring rotate -full`][]:
 
 1. A new "active" key will be created and "inactive" keys will be marked "rekeying".
 2. Norca will asynchronously decrypt and re-encrypt all variables with the new key.
-3. As each key's variables are encrypted with the new key, the old key will be marked as "deprecated".
+3. Once every variable, and every value of the Consul KV kept on the system bus, is encrypted with
+   the new key, the old key is marked as "inactive". It can be removed with
+   [`norca operator root keyring remove`](/docs/commands/operator/root/keyring-remove)
+   once nothing else needs it.
 
 ## Key Replication
 
