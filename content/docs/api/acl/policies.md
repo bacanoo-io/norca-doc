@@ -23,7 +23,7 @@ The table below shows this endpoint's support for
 
 | Blocking Queries | Consistency Modes | ACL Required                                                                                                                     |
 | ---------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `YES`            | `all`             | `management` for all policies.<br />Output when given a non-management token will be limited to the policies on the token itself |
+| `YES`            | `all`             | `management` for all policies.<br />Output when given a non-management token will be limited to the policies on the token itself; for a workload identity, to the policies associated with its job |
 
 ### Parameters
 
@@ -154,7 +154,7 @@ The table below shows this endpoint's support for
 
 | Blocking Queries | Consistency Modes | ACL Required                                |
 | ---------------- | ----------------- | ------------------------------------------- |
-| `YES`            | `all`             | `management` or token with access to policy |
+| `YES`            | `all`             | `management` or token with access to policy; a workload identity reads the policies associated with its job |
 
 ### Sample Request
 

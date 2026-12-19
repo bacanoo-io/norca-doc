@@ -119,6 +119,11 @@ A policy applied with `-job` matches **the exact job ID**: a policy for the job
 `example` is not granted to a job `example-2` or `ex`. It is granted to every
 allocation of the job, whoever registered the job.
 
+A task can list and read the policies associated with its job with its
+identity token ([ACL Policies API](/docs/api/acl/policies)). The agent
+endpoints (`/v1/agent/...`) accept the token as well, with the capabilities of
+these policies.
+
 ## Children of Parameterized and Periodic Jobs
 
 The allocations of a child job, an instance of a parameterized job made by

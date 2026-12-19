@@ -66,6 +66,19 @@ plugin {
 }
 ```
 
+**A policy with a block that is not one of the rules below is refused**, and
+so is a policy that gives a rule without a label, such as `node` or `agent`,
+more than once:
+
+```plaintext
+invalid acl policy: unknown block "nodes"
+invalid acl policy: block agent is given more than once
+```
+
+A rule with a label, such as `namespace "foo"` or `host_volume "data"`, may be
+given more than once with the same label: the capabilities of all of them
+apply.
+
 ## Namespace Rules
 
 Namespace rules are defined with a `namespace` block. An ACL policy can include

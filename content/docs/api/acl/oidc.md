@@ -98,6 +98,15 @@ The table below shows this endpoint's support for
 - `Code` `(string: <required>)` - The authorization code returned from the OIDC
   providers authorization endpoint.
 
+- `Issuer` `(string: "")` - The `iss` parameter of the authorization response
+  ([RFC 9207](https://www.rfc-editor.org/rfc/rfc9207)): the issuer that sent it.
+  Leave it empty when the provider sent none. The server reads the discovery
+  document of the provider: **a given `Issuer` must be the issuer of the
+  provider**, and when the provider says that it sends the parameter
+  (`authorization_response_iss_parameter_supported`), an empty `Issuer` is
+  refused. Both are refused with `400` and
+  `the authorization response is not from the provider of the auth method`.
+
 ### Sample Payload
 
 ```json
@@ -106,7 +115,8 @@ The table below shows this endpoint's support for
   "RedirectURI": "http://localhost:4649/oidc/callback",
   "ClientNonce": "fpSPuaodKevKfDU3IeXb",
   "State": "st_4i68Nt7FcxDsomestate",
-  "Code": "SplxlOBeZQQYbYS6WxSbIA"
+  "Code": "SplxlOBeZQQYbYS6WxSbIA",
+  "Issuer": "https://some-domain.uk.auth0.com/"
 }
 ```
 

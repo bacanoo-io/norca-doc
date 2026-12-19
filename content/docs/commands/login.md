@@ -74,7 +74,9 @@ requested auth method for a newly minted Norca ACL token.
 
 - `-oidc-callback-addr`: The address to use for the local OIDC callback server.
   This should be given in the form of `<IP>:<PORT>` and defaults to
-  `localhost:4649`.
+  `localhost:4649`. The callback server passes the `iss` parameter of the
+  provider's response on, and the login fails when it names another issuer than
+  the provider of the auth method.
 
 - `-json`: Output the ACL token in JSON format.
 
