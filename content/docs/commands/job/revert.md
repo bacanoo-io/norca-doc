@@ -17,6 +17,12 @@ rolled out at once, without waiting for approval, although its spec has the
 (for example one that was rejected): the command is itself the operator's
 decision.
 
+(Norca) **The new version takes the stability of the version it brings back.**
+Reverting to a version that is marked stable registers a version that is stable
+from the start, before its deployment runs. Reverting to a version that is not
+stable registers one that is not stable either; like any new version, it is
+marked stable when a deployment of it succeeds.
+
 The revert command will use a Consul token with the following preference:
 first the `-consul-token` flag, then the `$CONSUL_HTTP_TOKEN` environment variable.
 Because the consul token used to [run] the targeted job version was not

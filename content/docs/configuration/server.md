@@ -228,6 +228,14 @@ server {
   value above the number of CPU cores is logged as a warning, as the extra
   workers only compete for the cores.
 
+- `worker_shutdown_timeout` `(string: "30s")` - (Norca) Specifies how long a
+  server that shuts down waits for its scheduling workers to stop. A worker that
+  holds an evaluation hands it back to the broker before it stops, so the
+  evaluation does not wait for the broker's nack timeout. When the time runs out,
+  the server logs a warning and goes on with the shutdown; an evaluation a worker
+  still holds is delivered again once its nack timeout passes. `0` disables the
+  wait. A negative value is refused when the agent starts.
+
 - `plan_rejection_tracker` <code>([PlanRejectionTracker](#plan_rejection_tracker-parameters))</code> -
   Configuration for the plan rejection tracker that the Norca leader uses to
   track the history of plan rejections.
