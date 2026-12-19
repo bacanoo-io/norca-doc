@@ -56,7 +56,10 @@ job "example" {
   for details. **Unlike `port`, this setting
   is _not_ inherited from the `service`.**
   If the service `address` is set and the check `address_mode` is not set, the
-  service `address` value will be used for the check address.
+  service `address` value will be used for the check address. With `alloc`, the
+  check reaches the address that the
+  [`address_family`](/docs/job-specification/service#address_family) of its
+  service selects.
 
 - `args` `(array<string>: [])` - Specifies additional arguments to the
   `command`. This only applies to script-based health checks.

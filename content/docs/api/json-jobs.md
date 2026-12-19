@@ -590,6 +590,11 @@ The `Task` object supports the following keys:
 
     - `host` - Use the host IP and port.
 
+  - `AddressFamily`: Selects the address of the allocation network that the
+    service registers, `ipv4` or `ipv6`. Needs `AddressMode` `alloc`. Without
+    it the first address of the network is used. See
+    [`address_family`](/docs/job-specification/service#address_family).
+
   - `Checks`: `Checks` is an array of check objects. A check object defines a
     health check associated with the service. Norca supports the `script`,
     `http` and `tcp` Consul Checks. Script checks are not supported for the
@@ -723,6 +728,11 @@ The Device object supports the following keys:
 
 * `Affinities` - A list to define preferences for which device should be
   chosen. See the affinity reference for more details.
+
+* `MixedModels` - Lets the request take its instances from several device
+  models of a node when no single model has enough. Defaults to `false`.
+  Needs a `Name` of a type or of a vendor and type. See
+  [`mixed_models`](/docs/job-specification/device/).
 
 <a id="ephemeral_disk"></a>
 

@@ -49,7 +49,9 @@ Used to configure a connect service. **Only one of `native`, `sidecar_service`,
 or `gateway` may be realized per `connect` block.**
 
 - `native` - `(bool: false)` - This is used to configure the service as supporting
-  Connect Native applications.
+  Connect Native applications. **A native service must set a
+  [`port`](/docs/job-specification/service#port)**: the clients of the mesh
+  reach it directly on that port.
 
 - `sidecar_service` - <code>([sidecar_service][]: nil)</code> - This is used to
   configure the sidecar service created by Norca for Consul Connect.

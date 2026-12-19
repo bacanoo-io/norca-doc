@@ -85,6 +85,8 @@ job "docs" {
     state before the progress deadline, the deployment is marked as failed.**
   - If the `progress_deadline` is set to `0`, the first allocation to be marked as
     unhealthy causes the deployment to fail.
+  - A paused deployment does not fail on its deadline. When it is resumed, its
+    deadline begins again.
 
   This is specified using a label
   suffix like `"2m"` or `"1h"`.

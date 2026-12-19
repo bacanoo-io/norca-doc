@@ -553,6 +553,13 @@ $ curl \
   [jobs API](/docs/api/jobs/); take care to fetch the version of the job
   associated with this allocation.
 
+- `NetworkStatus` - The network of an allocation that has a network namespace
+  (`bridge` or `cni` mode): `InterfaceName`, `Address` (the first address of
+  the network), `AddressIPv4` and `AddressIPv6` (the first address of each
+  family, empty when the network has none), and `DNS`. A service selects one of
+  the addresses with its
+  [`address_family`](/docs/job-specification/service#address_family).
+
 - `TaskStates` - A map of tasks to their current state and the latest events
   that have affected the state. `TaskState` objects contain the following
   fields:

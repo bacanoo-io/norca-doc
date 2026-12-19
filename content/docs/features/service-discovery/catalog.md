@@ -59,6 +59,12 @@ passed (flapping protection). The leader counts the written changes in the metri
 `norca.server.service_registration.health_updates` and the held-back ones in
 `norca.server.service_registration.health_updates_deferred`, both labelled with the region.
 
+**Registrations that outlive their instance.** The client removes the registrations of a workload
+when it stops, and tries a failed removal again with a backoff. Every 5 minutes the leader removes
+the registrations of allocations that no longer run and of nodes that are down; a node that is only
+disconnected keeps them. When a node that the servers marked down comes back, its client sends the
+registrations of its running allocations again.
+
 **Who filters.** Health filtering is opt-in on the interfaces that kept their Nomad 1.6.5 behaviour,
 and always on where Norca adds the interface:
 

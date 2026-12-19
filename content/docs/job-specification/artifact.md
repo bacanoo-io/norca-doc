@@ -195,6 +195,9 @@ artifact {
 }
 ```
 
+The checksum can also be read from a file with `file:` and the URL of the
+file, such as `checksum = "file:https://example.com/file.zip.sha256"`.
+
 ### Download from an S3-compatible Bucket
 
 These examples download artifacts from Amazon S3. There are several different

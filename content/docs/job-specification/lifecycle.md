@@ -12,7 +12,9 @@ The `lifecycle` block is used to express task dependencies in Norca by
 configuring when a task is run within the lifecycle of a task group.
 
 Main tasks are tasks that do not have a `lifecycle` block. Lifecycle task hooks
-specify when other tasks are run in relation to the main tasks.
+specify when other tasks are run in relation to the main tasks. **A group needs
+at least one main task:** a group whose tasks all have a `lifecycle` block is
+refused.
 There are three different lifecycle hooks, indicating when a task is started:
 
 - `prestart` tasks are started immediately

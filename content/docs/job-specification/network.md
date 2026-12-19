@@ -85,7 +85,9 @@ All other operating systems use the `host` networking mode.
   [interpolation](/docs/runtime/interpolation/).
 
 - `dns` <code>([DNSConfig](#dns-parameters): nil)</code> - Sets the DNS configuration
-  for the allocations. By default all DNS configuration is inherited from the client host.
+  for the allocations. By default all DNS configuration is inherited from the client host;
+  when the CNI plugins of the network (`bridge` or `cni/*` mode) return DNS settings, the
+  tasks get those.
   DNS configuration is only supported on Linux clients at this time.
 
 ### `port` Parameters

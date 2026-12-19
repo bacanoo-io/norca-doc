@@ -58,6 +58,9 @@ Operators can use weights to express relative preference across multiple affinit
 placement is still successful.** This is different from [constraints][constraint] where placement is
 restricted only to nodes that meet the constraint's criteria.
 
+A change of only the affinities of a group does not replace its allocations: they are updated in
+place and stay on their nodes, and the new affinities apply to the allocations placed after it.
+
 > [!TIP]
 > **Norca:** `affinity` looks at node attributes only. To place a group close to,
 > or away from, the allocations of other jobs, use the

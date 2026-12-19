@@ -168,6 +168,14 @@ Connect][connect] integration.
 
   - `host` - Use the host IP and port.
 
+- `address_family` `(string: "")` - Selects the address of the allocation
+  network that the service registers: `"ipv4"` or `"ipv6"`. **It needs
+  `address_mode = "alloc"`.** Without it the service registers the first
+  address of the network. On a dual-stack network this lets one service
+  register the IPv4 address and another the IPv6 one; the checks of the service
+  with `address_mode = "alloc"` reach the same address. When the allocation
+  network has no address of the family, the registration fails.
+
 - `task` `(string: "")` - Specifies the name of the Norca task associated with
   this service definition. Only available on group services. Must be set if this
   service definition represents a Consul Connect-native service and there is more

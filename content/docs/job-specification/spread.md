@@ -52,6 +52,10 @@ allocations may not be perfectly spread. Spread works best on
 attributes with similar number of nodes: identically configured racks
 or similarly configured datacenters.
 
+A change of only the spread criteria of a group does not replace its
+allocations: they are updated in place and stay on their nodes, and the
+new criteria apply to the allocations placed after it.
+
 Spread may be expressed on [attributes][interpolation] or [client metadata][client-meta].
 Additionally, spread may be specified at the [job][job] and [group][group] levels for ultimate flexibility. **Job level spread criteria are inherited by all task groups in the job.**
 

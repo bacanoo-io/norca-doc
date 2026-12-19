@@ -105,7 +105,9 @@ job "docs" {
   of whether there are any defined group [services](/docs/job-specification/group#service)
   and only applies to these services. In addition, tasks may have their own
   [`shutdown_delay`](/docs/job-specification/task#shutdown_delay) which waits
-  between de-registering task services and stopping the task.
+  between de-registering task services and stopping the task. An allocation
+  whose tasks have all exited is stopped without waiting for the group
+  `shutdown_delay`.
 
 - `stop_after_client_disconnect` `(string: "")` - Specifies a duration after
   which a Norca client will stop allocations, if it cannot communicate with the

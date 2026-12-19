@@ -58,8 +58,10 @@ to use GPUs that have at least 4 GiB. This example shows how expressive the
 `device` block can be.
 
 > [!WARNING]
-> Device support is currently limited to Linux, and container based drivers
-> due to the ability to isolate devices to specific tasks.
+> Device support is currently limited to Linux, and to drivers that can
+> isolate devices to specific tasks: the container based drivers, `exec`, and
+> `raw_exec` with cgroups. The device filter of the task's cgroup lets the task
+> open the devices it asks for.
 
 ## `device` Parameters
 
@@ -87,6 +89,17 @@ to use GPUs that have at least 4 GiB. This example shows how expressive the
 - `affinity` <code>([Affinity][]: nil)</code> - Affinity to specify a preference
   for which devices get selected. This can be provided multiple times to define
   additional affinities. See below for available attributes.
+
+- `mixed_models` `(bool: false)` - Lets the request take its instances from
+  several device models of a node when no single model has enough free
+  instances. A model is the group of devices of one vendor, type and model
+  name. The models with the best affinity score are used first, then the ones
+  with more free instances; the constraints apply to each model used. **It
+  needs a `name` of a type or of a vendor and type**, such as `"gpu"` or
+  `"nvidia/gpu"`: a name of one model is refused. Without it a request is
+  served by one model, and a request that only several models together could
+  meet is not placed; the placement failure then ends with
+  `mixed_models lets the request use several models`.
 
 ## `device` Constraint and Affinity Attributes
 
@@ -242,6 +255,19 @@ This example schedules a task with two Nvidia GPUs made available.
 ```hcl
 device "nvidia/gpu" {
   count = 2
+}
+```
+
+### Nvidia GPUs of Several Models
+
+This example schedules a task with three Nvidia GPUs, which may be of
+different models, for example two of one model and one of another on the same
+node.
+
+```hcl
+device "nvidia/gpu" {
+  count        = 3
+  mixed_models = true
 }
 ```
 
