@@ -58,7 +58,10 @@ csi_plugin {
 - `health_timeout` `(duration: <optional>)` - The duration that
   the plugin supervisor will wait before restarting an unhealthy
   CSI plugin. Must be a duration value such as `30s` or `2m`.
-  Defaults to `30s` if not set.
+  Defaults to `30s` if not set. A plugin that does not become healthy
+  within it after the task starts is restarted as a failure of the
+  task: its [`restart`](/docs/job-specification/restart/) policy decides
+  how often, and fails the task when the attempts are used up.
 
 - `stats_interval` `(duration: "1m")` - How often the client asks a
   `node` or `monolith` plugin for the usage of the volumes it has

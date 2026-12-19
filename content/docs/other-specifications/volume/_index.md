@@ -145,8 +145,9 @@ parameters {
   details of these parameters are specific to each storage provider, so consult
   the specific plugin documentation for more information. Only allowed on
   **volume registration**. Note that, like the rest of the volume specification, 
-  this block is declarative, and **an update replaces it in its entirety, therefore 
-  all parameters need to be specified.**
+  this block is declarative, and **an update with a `context` replaces it in its
+  entirety, therefore all parameters need to be specified.** An update without a
+  `context` keeps the context of the volume.
 
 ## Differences Between Create and Register
 
@@ -175,7 +176,8 @@ fields can be updated after the volume is registered:**
 * The `secrets` block can be updated.
 * The `context` block can be updated. The values for this field are typically
   provided by the CSI plugin, and should not be updated unless recommended by
-  the CSI plugin's documentation.
+  the CSI plugin's documentation. An update without a `context` block keeps the
+  context of the volume.
 
 ## Examples
 

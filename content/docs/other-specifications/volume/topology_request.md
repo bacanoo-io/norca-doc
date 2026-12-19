@@ -51,7 +51,11 @@ provider may return an error or may be silently removed by the plugin.**
 ### `topology` Parameters
 
 - `segments` `(map[string]string)` - A map of location types to their values.
-  The specific fields required are defined by the CSI plugin.
+  The specific fields required are defined by the CSI plugin. A node is in a
+  topology when it has each of its segments with the same value; the node may
+  have more segments, such as its rack beside the zone of the volume. The
+  scheduler places a volume with a topology on a node that is in one of the
+  volume's topologies.
 
 ## `topology_request` Examples
 

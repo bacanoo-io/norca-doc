@@ -94,7 +94,10 @@ and/or publishing.
 
 CSI plugins report their health like other Norca jobs. If the plugin
 crashes or otherwise terminates, Norca will launch it again using the
-same `restart` and `reschedule` logic used for other jobs. If plugins
+same `restart` and `reschedule` logic used for other jobs. A plugin task
+that does not become healthy within its
+[`health_timeout`](/docs/job-specification/csi_plugin/) is restarted
+too, and the restart counts against its `restart` policy. If plugins
 are unhealthy, Norca will mark the volumes they manage as
 "unschedulable".
 
@@ -132,6 +135,20 @@ The client then makes RPC calls to the node plugin running on that
 client, and the node plugin mounts the volume to a staging area in
 the Norca data directory. Norca will bind-mount this staged directory
 into each task that mounts the volume.
+
+The staging and publish paths of a volume have the namespace of the
+volume in them: `staging/<namespace>/<volume ID>` and
+`per-alloc/<allocation ID>/<namespace>/<volume ID>`, each followed by
+the usage mode. Two volumes of the same ID in two namespaces can so be
+used on one client without sharing a path or a usage count. The client
+runs one mount, unmount or expand of a volume at a time, so an
+allocation that stops does not unstage a volume that another
+allocation is mounting.
+
+> [!IMPORTANT]
+> **Drain a node before upgrading its client to a version whose paths
+> have the namespace in them.** The volumes mounted before the upgrade
+> stay at their old paths, where the upgraded client does not find them.
 
 This cycle is reversed when a task that claims a volume becomes
 terminal. The client frees the volume locally by making "unpublish"

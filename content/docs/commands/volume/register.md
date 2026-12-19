@@ -123,7 +123,8 @@ Not all fields can be updated after the volume is registered:
 * The `secrets` block can be updated.
 * The `context` block can be updated. The values for this field are typically
   provided by the CSI plugin, and should not be updated unless recommended by
-  the CSI plugin's documentation.
+  the CSI plugin's documentation. An update without a `context` block keeps the
+  context of the volume.
 
 [csi]: https://github.com/container-storage-interface/spec
 [csi_plugins_internals]: /docs/concepts/plugins/csi#csi-plugins
