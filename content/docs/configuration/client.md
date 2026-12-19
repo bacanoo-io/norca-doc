@@ -128,14 +128,18 @@ client {
 - `memory_total_mb` `(int:0)` - Specifies an override for the total memory. If set,
   this value overrides any detected memory.
 
-- `disk_total_mb` `(int:0)` - Specifies an override for the total disk space
-  fingerprint attribute. **This value is not used by the scheduler** unless you have
-  constraints set on the attribute `unique.storage.bytestotal`. The actual total
-  disk space can be determined via the [Read Stats API](/docs/api/client#read-stats)
+- `disk_total_mb` `(int:0)` - Specifies an override for the size of the volume
+  of the allocation directory (the attribute `unique.storage.bytestotal`).
+  **The node offers this size to allocations,** less the disk of
+  [`reserved`](#reserved-parameters); the disk of its allocations counts against it.
+  This value can be seen in `norca node status` under Allocated Resources. The
+  actual total disk space can be determined via the [Read Stats API](/docs/api/client#read-stats)
 
-- `disk_free_mb` `(int:0)` - Specifies the disk space free for scheduling
-  allocations. If set, this value overrides any detected free disk space. This
-  value can be seen in `norca node status` under Allocated Resources.
+- `disk_free_mb` `(int:0)` - Specifies an override for the free disk space
+  fingerprint attribute `unique.storage.bytesfree`. **This value is not used by
+  the scheduler** unless you have constraints set on that attribute: the node
+  offers the size of the volume (`disk_total_mb`), not the space free when the
+  client starts, which already lacks the data of the allocations on the node.
 
 - `min_dynamic_port` `(int:20000)` - Specifies the minimum dynamic port to be
   assigned. Individual ports and ranges of ports may be excluded from dynamic
@@ -168,7 +172,8 @@ client {
   servers this client should join. This list is used to register the client with
   the server nodes and advertise the available resources so that the agent can
   receive work. This may be specified as an IP address or DNS, with or without
-  the port. If the port is omitted, the default port of `4647` is used. (Norca) **The
+  the port. If the port is omitted, the default port of `4647` is used, also for an
+  IPv6 address given bare or in brackets (`fd00::1`, `[fd00::1]`). (Norca) **The
   servers must be in the client's own region**: they refuse the RPCs of a node
   that name another region (see
   [clients](/docs/concepts/architecture#clients)).
@@ -251,6 +256,14 @@ client {
 - `cgroup_parent` `(string: "/nomad")` - Specifies the cgroup parent for which cgroup
   subsystems managed by Norca will be mounted under. Currently this only applies to the
   `cpuset` subsystems. **This field is ignored on non Linux platforms.**
+
+  **A client that runs as root outside dev mode does not start without its
+  cgroups.** It tries to set up the cgroup parent for up to 10 seconds, since
+  at boot the cgroup hierarchy or the systemd slice can appear late, and then
+  exits with `client cannot run tasks without its cgroups`, followed by the
+  path, the step and the cause of the failure. A dev agent, and a client that
+  runs as a normal user, log the failure and run their tasks without cpuset
+  management.
 
 - `native_service_discovery` <code>([native_service_discovery](/docs/configuration/native_service_discovery): nil)</code> -
   (Norca) Makes the service lookups of the client's workloads (templates, Task API) return only
@@ -515,7 +528,10 @@ see the [drivers documentation](/docs/drivers/).
 
 - `memory` `(int: 0)` - Specifies the amount of memory to reserve, in MB.
 
-- `disk` `(int: 0)` - Specifies the amount of disk to reserve, in MB.
+- `disk` `(int: 0)` - Specifies the amount of disk to reserve, in MB. It is
+  taken once from the size of the volume of the allocation directory, which
+  the node offers to allocations. A value that is not less than that size
+  leaves no disk for allocations, and the client logs a warning.
 
 - `reserved_ports` `(string: "")` - Specifies a comma-separated list of ports
   to reserve on all fingerprinted network devices. Ranges can be specified by
@@ -566,6 +582,10 @@ see the [drivers documentation](/docs/drivers/).
   a `PATH` appropriate for the operating system.
 
 ### `template` Parameters
+
+A `template` block that sets some of these fields keeps the defaults of the
+others, the default `function_denylist` among them. To allow every function,
+set `function_denylist = []`.
 
 - `function_denylist` `([]string: ["plugin", "writeToFile"])` - Specifies a
   list of template rendering functions that should be disallowed in job specs.
@@ -630,9 +650,12 @@ see the [drivers documentation](/docs/drivers/).
 
 - `consul_retry` `(map: { attempts = 12 backoff = "250ms" max_backoff = "1m" })`-
   This controls the retry behavior when an error is returned from Consul. The template
-  runner will not exit in the face of failure. Instead, it uses exponential back-off
-  and retry functions to wait for the Consul cluster to become available, as is
-  customary in distributed systems.
+  runner uses exponential back-off and retry functions to wait for the Consul cluster
+  to become available, as is customary in distributed systems. **When the attempts
+  are used up, the template fails its task** (`Template failed: ...`), with the
+  defaults after about five minutes, and the allocation follows the
+  [`reschedule`][reschedule] policy of its group. To keep waiting for good, set
+  `attempts = 0`.
 
   ```hcl
   consul_retry {
@@ -654,10 +677,13 @@ see the [drivers documentation](/docs/drivers/).
   ```
 
 - `vault_retry` `(map: { attempts = 12 backoff = "250ms" max_backoff = "1m" })` -
-  This controls the retry behavior when an error is returned from Vault. Consul
-  Template is highly fault tolerant, meaning it does not exit in the face of failure.
-  Instead, it uses exponential back-off and retry functions to wait for the cluster
-  to become available, as is customary in distributed systems.
+  This controls the retry behavior when an error is returned from Vault. The
+  template runner uses exponential back-off and retry functions to wait for the
+  cluster to become available, as is customary in distributed systems. **When the
+  attempts are used up, the template fails its task** (`Template failed: ...`),
+  with the defaults after about five minutes, and the allocation follows the
+  [`reschedule`][reschedule] policy of its group. To keep waiting for good, set
+  `attempts = 0`.
 
   ```hcl
   vault_retry {
@@ -679,10 +705,13 @@ see the [drivers documentation](/docs/drivers/).
   ```
 
 - `nomad_retry` `(map: { attempts = 12 backoff = "250ms" max_backoff = "1m" })` -
-  This controls the retry behavior when an error is returned from Norca. Consul
-  Template is highly fault tolerant, meaning it does not exit in the face of failure.
-  Instead, it uses exponential back-off and retry functions to wait for the cluster
-  to become available, as is customary in distributed systems.
+  This controls the retry behavior when an error is returned from Norca. The
+  template runner uses exponential back-off and retry functions to wait for the
+  cluster to become available, as is customary in distributed systems. **When the
+  attempts are used up, the template fails its task** (`Template failed: ...`),
+  with the defaults after about five minutes, and the allocation follows the
+  [`reschedule`][reschedule] policy of its group. To keep waiting for good, set
+  `attempts = 0`.
 
   ```hcl
   nomad_retry {
@@ -869,6 +898,7 @@ client {
 ```
 
 [`affinity`]: /docs/job-specification/affinity/
+[reschedule]: /docs/job-specification/reschedule/
 [`constraint`]: /docs/job-specification/constraint/
 [plugin-options]: #plugin-options
 [plugin-block]: /docs/configuration/plugin/

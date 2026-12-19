@@ -121,6 +121,11 @@ Below is a table documenting common node properties.
 
 The full list of node attributes can be obtained by running `norca node status -verbose [node]`.
 
+The cloud attributes, such as `platform.aws.*`, appear once the client detects
+its cloud. A client that does not detect it when it starts, as when the
+metadata service of a booting instance is not reachable yet, tries again for
+about 90 seconds and updates the node when it does.
+
 Here are some examples of using node attributes and properties in a job file:
 
 ```hcl

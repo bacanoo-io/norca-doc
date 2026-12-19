@@ -51,6 +51,11 @@ refer to the [`text/template` package documentation](https://pkg.go.dev/text/tem
   - `"signal"` - send a configurable signal to the task
   - `"script"` - run a script
 
+  A task that keeps running across a restart of its client gets the change mode
+  of the templates whose content changed while the client was down, a script
+  included. A signal is skipped while the task is not running, for example
+  while it restarts: it starts again with the new content.
+
 - `change_signal` `(string: "")` - Specifies the signal to send to the task as a
   string like `"SIGUSR1"` or `"SIGINT"`. This option is required if the
   `change_mode` is `signal`.
@@ -792,14 +797,22 @@ access it by index. This secret was set using
 The `template` block has the following [client configuration
 options](/docs/configuration/client#options):
 
-- `function_denylist` `([]string: ["plugin"])` - Specifies a list of template
-  rendering functions that should be disallowed in job specs. By default, the
-  `plugin` function is disallowed as it allows running arbitrary commands on
-  the host as root (unless Norca is configured to run as a non-root user).
+- `function_denylist` `([]string: ["plugin", "writeToFile"])` - Specifies a list
+  of template rendering functions that should be disallowed in job specs. By
+  default, the `plugin` and `writeToFile` functions are disallowed as they allow
+  running arbitrary commands on the host or writing to its files as root (unless
+  Norca is configured to run as a non-root user).
 
 - `disable_file_sandbox` `(bool: false)` - Allows templates access to arbitrary
   files on the client host via the `file` function. By default, templates can
   access files only within the [task working directory].
+
+- `consul_retry`, `vault_retry`, `nomad_retry` - How often a template tries to
+  reach Consul, Vault or Norca. By default it tries 12 times, waiting from 250ms
+  up to 1 minute between tries, and **then fails its task, after about five
+  minutes**. To keep waiting, set unlimited attempts, for example
+  `consul_retry { attempts = 0 }`. See
+  [`consul_retry`](/docs/configuration/client#template-parameters).
 
 [`changescript`]: /docs/job-specification/change_script/ 'Norca change_script Job Specification'
 [ct]: https://github.com/hashicorp/consul-template 'Consul Template by HashiCorp'
