@@ -125,7 +125,8 @@ client {
 - `allowed_devices` `(list(string): [])` - Devices the tasks may use
   besides the default ones (`null`, `zero`, `full`, `random`, `urandom`,
   `tty`, `console`, `ptmx`, `pts`). With cgroups v2 every task is in a
-  cgroup that only lets it open these devices, even when it runs as root;
+  cgroup that only lets it open these devices, and the devices of its
+  [`device`](/docs/job-specification/device/) requests, even when it runs as root;
   list more by path, e.g. `["/dev/fuse"]` for FUSE mounts (the SeaweedFS
   CSI driver), or `["*"]` for every device. Paths must be under `/dev`. With
   cgroups v1 or `no_cgroups = true` there is no device filter and the

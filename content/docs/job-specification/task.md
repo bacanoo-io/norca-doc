@@ -111,7 +111,8 @@ job "docs" {
   once they receive a shutdown signal. Alternatively, `shutdown_delay` may be
   set to give in flight requests time to complete before shutting down. **This
   `shutdown_delay` only applies to services defined at the task level** by the
-  [`service`](/docs/job-specification/task#service) block. In addition, task
+  [`service`](/docs/job-specification/task#service) block. A restart of the task
+  waits for it too. In addition, task
   groups have their own [`shutdown_delay`](/docs/job-specification/group#shutdown_delay)
   which waits between de-registering group services and stopping tasks.
 
@@ -121,6 +122,8 @@ job "docs" {
   [dynamic user](/docs/drivers/exec2/#dynamic-users). The form
   `norca:<number>`, the name of such a dynamic user, is refused as a `user`
   for every driver.
+  The `exec` and `java` drivers set `USER`, `LOGNAME` and `HOME` of the task to
+  those of this user.
   [Docker][] and [rkt][] images specify their own default users. This can only
   be set on Linux platforms, and clients can restrict
   [which drivers][user_drivers] are allowed to run tasks as

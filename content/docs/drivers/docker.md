@@ -207,8 +207,9 @@ config {
   is `none` for a private IPC namespace. Other values are `host` for sharing
   the host IPC namespace or the name or id of an existing container. Note that
   it is not possible to refer to Docker containers started by Norca since their
-  names are not known in advance. Note that **setting this option also requires the
-  Norca agent to be configured to allow privileged containers.**
+  names are not known in advance. Note that **`host` also requires the docker
+  plugin to allow privileged containers** ([`allow_privileged`](#plugin-options));
+  without it the task is refused.
 
 - `ipv4_address` - (Optional) The IPv4 address to be used for the container when
   using user defined networks. Requires Docker 1.13 or greater.
@@ -310,9 +311,9 @@ config {
   network as trusted and can be resolved as described in the [network block] documentation.
 
 - `pid_mode` - (Optional) `host` or not set (default). Set to `host` to share
-  the PID namespace with the host. Note that this also requires the Norca agent
-  to be configured to allow privileged containers.
-  See below for more details.
+  the PID namespace with the host. Note that **this also requires the docker
+  plugin to allow privileged containers** ([`allow_privileged`](#plugin-options));
+  without it the task is refused. See below for more details.
 
 - `ports` - (Optional) A list of port labels to map into the container (see below).
 
@@ -351,13 +352,17 @@ config {
   container.
 
 - `uts_mode` - (Optional) `host` or not set (default). Set to `host` to share
-  the UTS namespace with the host. Note that this also requires the Norca agent
-  to be configured to allow privileged containers.
+  the UTS namespace with the host. Note that **this also requires the docker
+  plugin to allow privileged containers** ([`allow_privileged`](#plugin-options));
+  without it the task is refused.
 
 - `userns_mode` - (Optional) `host` or not set (default). Set to `host` to use
   the host's user namespace (effectively disabling user namespacing) when user
   namespace remapping is enabled on the docker daemon. This field has no
   effect if the docker daemon does not have user namespace remapping enabled.
+  Note that **`host` also requires the docker plugin to allow privileged
+  containers** ([`allow_privileged`](#plugin-options)); without it the task is
+  refused.
 
 - `volumes` - (Optional) A list of `host_path:container_path` strings to bind
   host paths to container paths. Mounting host paths outside of the [allocation
@@ -886,7 +891,13 @@ plugin "docker" {
 - `allow_privileged` - **Defaults to `false`.** Changing this to true will allow
   containers to use privileged mode, which gives the containers full access to
   the host's devices. Note that **you must set a similar setting on the Docker
-  daemon for this to work.**
+  daemon for this to work.** It also allows tasks to share a namespace of the
+  host: `ipc_mode`, `pid_mode`, `uts_mode` or `userns_mode` set to `host`. Without
+  it such a task is refused with an error such as:
+
+  ```plaintext
+  pid_mode = "host" shares a namespace of the host; the docker plugin allows it only with allow_privileged = true
+  ```
 
 - `pull_activity_timeout` - Defaults to `2m`. If Norca receives no communication
   from the Docker engine during an image pull within this timeframe, Norca will
