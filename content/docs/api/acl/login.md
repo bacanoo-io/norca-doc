@@ -13,9 +13,9 @@ token.
 
 This endpoint creates an ACL Token of the region the request is sent to.
 
-| Method | Path                         | Produces           |
-| ------ | ---------------------------- | ------------------ |
-| `POST` | `/v1/acl/oidc/complete-auth` | `application/json` |
+| Method | Path            | Produces           |
+| ------ | --------------- | ------------------ |
+| `POST` | `/v1/acl/login` | `application/json` |
 
 The table below shows this endpoint's support for
 [blocking queries](/docs/api#blocking-queries) and
