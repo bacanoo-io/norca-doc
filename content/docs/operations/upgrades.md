@@ -94,6 +94,44 @@ instances on older clients as not ready; see
    workload identities, mTLS and the secret store; plan the unseal shares or
    the KMS access for the restarts. See [Seal and unseal](/docs/operations/seal-unseal).
 
+## Breaking changes in the unreleased version
+
+The next Norca release changes the following behaviour. Check each one before
+the upgrade.
+
+- **A client without its cgroups does not start.** A Linux client that runs
+  as root outside dev mode tries to set up the cgroups in which it runs tasks
+  for up to 10 seconds, then exits with
+  `client cannot run tasks without its cgroups` and the path, step and cause
+  of the failure. Before, it logged a warning and ran tasks without cpuset
+  management. See [`cgroup_parent`](/docs/configuration/client#cgroup_parent).
+- **A node offers the size of its disk.** The disk a node offers to
+  allocations (`NodeResources.Disk.DiskMB`) is the size of the volume of the
+  alloc dir, and `reserved.disk` is taken from it once. Before, it was the
+  space that was free when the client started, which already lacked the data
+  of the allocations on the node. **Nodes with running allocations offer more
+  disk.** `disk_free_mb` no longer sets the disk for scheduling; use
+  [`disk_total_mb`](/docs/configuration/client#disk_total_mb) or
+  [`reserved`](/docs/configuration/client#reserved-parameters) `disk`.
+- **A template stops waiting for an unreachable source.** A template whose
+  Consul, Vault or Norca source stays unreachable fails its task after about
+  five minutes instead of waiting forever. Without `consul_retry`,
+  `vault_retry` or `nomad_retry` in the
+  [`template` block of the client](/docs/configuration/client#template-parameters),
+  the template tries 12 times, waiting from 250ms up to 1 minute between tries.
+  To keep waiting, set the retry block of the source with unlimited attempts,
+  for example `consul_retry { attempts = 0 }`.
+- **Drain a node with CSI volumes before its upgrade.** The staging and
+  publish paths of a CSI volume on a client have the namespace of the volume
+  in them (`<namespace>/<volume ID>`), so two volumes of the same ID in two
+  namespaces no longer share a path or a usage count. Volumes that were
+  mounted before the upgrade are not found at their new paths. See
+  [Storage plugins](/docs/concepts/plugins/csi#volume-lifecycle).
+- **Host namespaces of `docker` tasks need `allow_privileged`.** A task with
+  `ipc_mode`, `pid_mode`, `uts_mode` or `userns_mode` set to `host` is refused
+  unless the docker plugin has `allow_privileged = true`. See
+  [Plugin Options](/docs/drivers/docker#plugin-options).
+
 ## Rolling upgrade
 
 Follow [Upgrading](/docs/upgrade): add or upgrade one server at a time, wait
