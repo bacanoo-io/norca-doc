@@ -65,10 +65,11 @@ to communicate with the servers (although the workloads running on the clients
 may need public IPs). **All connections between Norca servers and between clients
 and servers must be secured with mTLS.**
 
-Norca clients are typically not required to be reachable from each other unless
-your workloads need to communicate with each other. The optional [ephemeral disk
-migration][] field is one exception, and requires that clients can reach each
-other on their HTTP ports.
+Norca clients do not need to reach each other, unless your workloads need to
+communicate with each other. The data of an [ephemeral disk migration][] also
+moves through the servers, over the RPC connections of the two clients, so it
+works across datacenters and behind a NAT gateway. The client of the previous
+allocation must still be up and connected to the servers while the data moves.
 
 ## Ports Used
 

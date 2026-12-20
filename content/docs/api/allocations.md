@@ -631,6 +631,11 @@ $ curl \
 
     - `Building Task Directory` - Task is building its file system.
 
+    - `Previous Data Not Migrated` - (Norca) The data of the previous
+      allocation ([`ephemeral_disk { migrate = true }`](/docs/job-specification/ephemeral_disk#migrate))
+      could not be moved, and the task starts without it. `Message` gives the
+      reason.
+
     Depending on the type the event will have applicable annotations.
 
 ## Stop Allocation

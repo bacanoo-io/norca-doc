@@ -400,7 +400,9 @@ When the group has more instances than `spec.replicas`, the operator removes one
      keeps it (`NodeNotEmpty`). Nothing is ever drained, for work that must not be interrupted.
 3. A node with the meta `norca.scale.protect = "true"` is never chosen.
 4. When the drain is complete, or the node still empty, the instance is deleted; its node, once
-   down, is purged.
+   down, is purged. A drain is complete when the allocations of the node have stopped, which can
+   be before a replacement has read the data of [`ephemeral_disk { migrate = true }`](/docs/job-specification/ephemeral_disk#migrate)
+   from the node: data not read by then is lost. Protect the nodes of such jobs.
 
 When no node may go, the condition `ScaleDownBlocked` is set with a `retryAfter` time (10 minutes,
 doubled with each veto in a row, at most 6 hours), and the autoscaler sets the scale back. A drain

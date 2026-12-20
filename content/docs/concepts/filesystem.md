@@ -442,7 +442,12 @@ the job specification uses. The allocation working directory is populated by
 other features in a specific order:
 
 1. The allocation working directory is created.
-2. The ephemeral disk data is [migrated] from any previous allocation.
+2. The ephemeral disk data is [migrated] from any previous allocation. The data
+   of a previous allocation on another client comes as a tar snapshot of its
+   `alloc/data` and task `local` directories, through the servers. Only those
+   directories of the new allocation are written: an entry that would lead out
+   of them, by `../`, an absolute name or a symlink of the snapshot, fails the
+   migration.
 3. [CSI volumes] are staged.
 4. Then, for each task:
    1. Task working directories are created.

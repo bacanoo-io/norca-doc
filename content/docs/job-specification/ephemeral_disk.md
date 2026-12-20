@@ -31,23 +31,48 @@ job "docs" {
 
 ## `ephemeral_disk` Parameters
 
-- `migrate` `(bool: false)` - This specifies that the Norca client should make a
+- <a id="migrate">`migrate`</a> `(bool: false)` - This specifies that the Norca client should make a
   best-effort attempt to migrate the data from the previous allocation, even if
   the previous allocation was on another client.
   - **Enabling `migrate` automatically enables `sticky` as well.**
   - During data migration, the task will block starting until the data migration has completed.
   - Migration is atomic and any partially migrated data will be removed if an error is encountered.
+  - When the previous allocation was on another client, the data moves through
+    the servers, over the RPC connections both clients keep with them, also when
+    the two clients are in different datacenters of the region. The clients do
+    not need to reach each other. Only the client of the new allocation can fetch
+    the data: the servers check that the caller is the node of an allocation
+    that replaces the previous one and migrates its data, and the previous
+    client checks the migrate token the servers gave the new client.
+  - **The client of the previous allocation must still be up and connected to
+    the servers** until the data has moved: the data is read from its disk. A
+    transfer that is cut off (for example by the restart of a server) is started
+    again from the beginning, up to 5 attempts in about a minute.
+  - When the data cannot be moved (the previous client is down or gone, its
+    node was deleted, the snapshot failed, or the attempts ran out), the new
+    allocation starts without it, and each of its tasks gets a `Previous Data Not
+    Migrated` event that gives the reason ("Previous data not migrated: ...").
+    The client emits the [migration metrics][] for each migration.
 
   > [!NOTE]
   > Note that **data migration will not take place** if a client garbage collects a failed
   > allocation or if the allocation has been intentionally stopped via `norca alloc stop`,
   > because the original allocation has already been removed.
 
+  > [!WARNING]
+  > A [node scaler][] that removes a node deletes its machine as soon as the
+  > drain of the node is complete. A drain is complete when the allocations of
+  > the node have stopped, which can be before their replacements have read
+  > the data. Data that a replacement has not read by then is lost, and the
+  > replacement starts without it. Run jobs with `migrate` on nodes that a
+  > node scaler does not remove, or protect their nodes with the node meta
+  > `norca.scale.protect = "true"`.
+
 - `size` `(int: 300)` - Specifies the size of the ephemeral disk in MB. **The
   current Norca ephemeral storage implementation does not enforce this limit;**
   however, it is used during job placement.
 
-- `sticky` `(bool: false)` - Specifies that Norca should make a best-effort
+- <a id="sticky">`sticky`</a> `(bool: false)` - Specifies that Norca should make a best-effort
   attempt to place the updated allocation on the same machine. This will move
   the `local/` and `alloc/data` directories to the new allocation.
 
@@ -69,3 +94,5 @@ ephemeral_disk {
 [resources]: /docs/job-specification/resources/ 'Norca resources Job Specification'
 [filesystem internals]: /docs/concepts/filesystem#templates-artifacts-and-dispatch-payloads 'Filesystem internals documentation'
 [logs documentation]: /docs/job-specification/logs/ 'Norca logs Job Specification'
+[migration metrics]: /docs/operations/metrics-reference#data-migration-metrics
+[node scaler]: /docs/features/node-scaling/nodegroup#the-removal-of-nodes

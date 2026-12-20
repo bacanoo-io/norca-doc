@@ -270,6 +270,19 @@ are enabled.
 | `norca.client.allocs.restart`                 | Number of task restarts                                           | Integer     | Counter | alloc_id, host, job, namespace, task, task_group |
 | `norca.client.allocs.running`                 | Number of running allocations                                     | Integer     | Counter | alloc_id, host, job, namespace, task, task_group |
 
+## Data Migration Metrics
+
+(Norca) The client of a new allocation emits these metrics when it moves the
+data of the previous allocation of another node
+([`ephemeral_disk { migrate = true }`][migrate]), whether allocation metrics
+are enabled or not. The labels name the new allocation.
+
+| Metric                                  | Description                                                                                          | Unit         | Type    | Labels                                       |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------ | ------- | -------------------------------------------- |
+| `norca.client.allocs.migrate.bytes`     | Bytes of the snapshot of the previous allocation that a migration received                           | Bytes        | Counter | alloc_id, host, job, namespace, task_group   |
+| `norca.client.allocs.migrate.duration`  | Time a migration took, from the first attempt to the data in the new allocation                      | Milliseconds | Summary | alloc_id, host, job, namespace, task_group   |
+| `norca.client.allocs.migrate.failed`    | Number of migrations that failed (after all their attempts); the new allocation started without data | Integer      | Counter | alloc_id, host, job, namespace, task_group   |
+
 ## Resync Metrics
 
 (Norca) A client that survived a restore into a new cluster resyncs itself; see
@@ -577,3 +590,4 @@ Agent metrics are emitted by all Norca agents running in either client or server
 
 [tagged-metrics]: /docs/operations/metrics-reference#tagged-metrics
 [sticky]: /docs/job-specification/ephemeral_disk#sticky
+[migrate]: /docs/job-specification/ephemeral_disk#migrate
