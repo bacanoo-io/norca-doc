@@ -121,10 +121,40 @@ client_settings:
     ignore_system_jobs: false
 ```
 
-The deployer's own restarts are rolling and do not need it; it is meant for reboots and maintenance.
+The agent drains the node when it leaves gracefully, on SIGINT. The deployer writes `leave_on_interrupt = true` into
+the `norca.hcl` of such a client, and the service stops the agent with SIGINT: `systemctl stop norca`,
+`rc-service norca stop` and a reboot drain the node. The agent waits for the drain before it exits: after the
+deadline and a 5 second margin it stops waiting; with `force` it waits up to the `max_kill_timeout` of the client
+(30s by default, see [`client_settings.max_kill_timeout`](/docs/deployer/configuration#client_settings)); with `deadline: "0"` it waits until the drain ends. A second SIGINT or SIGTERM ends the wait at once. When the
+agent starts again and the drain was its own, it marks the node eligible again.
+
+The restarts of the deployer (`apply`, `upgrade`, `gitops`) are rolling and do not drain: they set the flag file
+`/run/norca/restart-without-drain` before the restart, and the stop of the service sends SIGTERM instead of SIGINT
+when the flag is there. The agent ends at once, with exit status 1; systemd and OpenRC do not count this as a
+crash, because the stop was asked for, and start the agent once. The start removes a flag that was left. A
+`systemctl restart norca` by hand drains the node, like a stop.
+
+The stop timeout of the service covers the drain: the deadline and 2 minutes, or 2 minutes and the
+`max_kill_timeout` with `force` (the key of `client_settings`, else a literal `max_kill_timeout` in its `extra`), and no limit with `deadline: "0"` (`TimeoutStopSec=infinity`; one year in the
+OpenRC script). Every other node keeps 90 seconds, and a master at least its `worker_shutdown_timeout` and a
+minute. When the stop timeout runs out, systemd sends SIGINT once more, which ends the agent, and SIGKILL after the
+same time again.
+
+Masters do not drain on shutdown: the drain needs `leave_on_interrupt`, which would make the server leave Raft on
+every stop. `drain_on_shutdown` in the `client_settings` of a master is an error; a master does not take it from
+`client_defaults`, and `validate` warns, naming the masters that run a client. Windows clients get no
+`leave_on_interrupt` either, because a Windows service has a single stop, which the deployer's restart sends too;
+`validate` warns about them.
+
+Scaled nodes ([machines of node scaling](/docs/deployer/node-scaling-machines)) get the same: the install script of their machines writes the unit
+(or the OpenRC script) of an inventory client, with the stop timeout of the drain, and the agent template of
+`node_scaling.client` merged with `client_defaults` gets `leave_on_interrupt = true` with `drain_on_shutdown`.
 
 > [!NOTE]
-> Note that with it **a client restart by `apply` also drains the node.**
+> The first `apply` after an upgrade of the deployer changes the unit (or the OpenRC script) of every Linux node,
+> so it restarts each agent once, rolling as usual, with SIGTERM and no drain. The workloads keep running
+> (`KillMode=process`). The clients with `drain_on_shutdown` also get `leave_on_interrupt` in `norca.hcl` in the
+> same restart.
 
 ## Dynamic ports
 
@@ -141,12 +171,12 @@ Without it the agents keep their default range 20000-32000 and the configuration
 
 ## Settings the deployer does not model
 
-`client_settings.extra` and `server_settings.extra` are appended inside the client or server block of `norca.hcl`, for keys such as `max_kill_timeout`, `cpu_total_compute` or `num_schedulers`. The blocks of Norca that the plan has sections for are written from those sections, which the deployer checks: on the servers [`mtls`](/docs/deployer/configuration#mtls), [`keyring`](/docs/deployer/configuration#keyring), [`admission`](/docs/deployer/configuration#admission), [`autoscaler`](/docs/deployer/configuration#autoscaler), [`native_service_discovery`](/docs/deployer/configuration#native_service_discovery), [`rigger.server`](/docs/deployer/configuration#riggerserver), [`secrets.server`](/docs/deployer/configuration#secretsserver), `backup`, `metrics_store` and `bus`; on the clients the [Norca blocks of `client_settings`](/docs/deployer/configuration#client-blocks-of-norca). Do not write those blocks in `extra` as well:
+`client_settings.extra` and `server_settings.extra` are appended inside the client or server block of `norca.hcl`, for keys such as `gc_interval`, `cpu_total_compute` or `num_schedulers`. The blocks of Norca that the plan has sections for are written from those sections, which the deployer checks: on the servers [`mtls`](/docs/deployer/configuration#mtls), [`keyring`](/docs/deployer/configuration#keyring), [`admission`](/docs/deployer/configuration#admission), [`autoscaler`](/docs/deployer/configuration#autoscaler), [`native_service_discovery`](/docs/deployer/configuration#native_service_discovery), [`rigger.server`](/docs/deployer/configuration#riggerserver), [`secrets.server`](/docs/deployer/configuration#secretsserver), `backup`, `metrics_store` and `bus`; on the clients the [Norca blocks of `client_settings`](/docs/deployer/configuration#client-blocks-of-norca). Do not write those blocks in `extra` as well:
 
 ```yaml
 client_settings:
   extra: |
-    max_kill_timeout  = "60s"
+    gc_interval       = "1m"
     cpu_total_compute = 8000
 ```
 
@@ -155,7 +185,7 @@ In an HCL plan the settings are the body of an `extra` block ([content keys](/do
 ```hcl
 client_settings {
   extra {
-    max_kill_timeout  = "60s"
+    gc_interval       = "1m"
     cpu_total_compute = 8000
   }
 }

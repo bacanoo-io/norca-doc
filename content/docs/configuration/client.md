@@ -803,6 +803,33 @@ drain -self -no-deadline`][]. The client drains itself with its node secret ID
 and needs no ACL token for it; with ACLs enabled, the servers let a node secret
 ID drain only its own node.
 
+The agent waits for the drain before it shuts down: up to the `deadline` and a
+margin of 5 seconds, plus the 5 seconds it gives every graceful leave. A forced
+drain is waited for up to the client's [`max_kill_timeout`](#max_kill_timeout)
+and the margin. With `deadline = "0"` the agent waits until the drain is done.
+**A second interrupt or terminate signal ends the wait at once**, and the
+agent shuts down without waiting for the rest of the drain.
+
+After the restart, the node becomes eligible for scheduling again when the
+drain was its own shutdown drain. The client keeps a record of the drain in
+its state, and once it is registered again it marks the node eligible, if the
+node is still ineligible and its last drain is that drain. The node stays
+ineligible when:
+
+- the node was ineligible or an operator drain was running when the agent
+  stopped: the client keeps a record only of a drain that starts on an
+  eligible node, and only when it can read the node from the servers;
+- an operator drained the node after the shutdown drain, since that drain
+  replaces the last drain of the node;
+- an operator ran [`norca node eligibility -disable`][] on the node after the
+  shutdown drain started, also while the agent was down. The client finds it
+  among the node events, of which the servers keep the last ten: when more
+  than ten node events follow it, the node is made eligible again;
+- the client lost its state dir.
+
+A drain that was still running when the agent was stopped, for example by
+`SIGKILL`, ends when the node is marked eligible again.
+
 > [!WARNING]
 > Note that even if no deadline is set, **your init system may send `SIGKILL` to
 > Norca if the drain takes longer than allowed by the service shutdown.** For
@@ -827,7 +854,7 @@ client {
   from the client, regardless of their [`migrate`][] block. Defaults to 1 hour.
 
 - `force` `(bool: false)` - Setting to `true` drains all the allocations on the
-  client immediately, ignoring the [`migrate`][] block.
+  client immediately, ignoring the [`migrate`][] block and the `deadline`.
 
   > [!WARNING]
   > Note if you have
@@ -912,4 +939,5 @@ client {
 [`leave_on_terminate`]: /docs/configuration#leave_on_terminate
 [`migrate`]: /docs/job-specification/migrate/
 [`norca node drain -self -no-deadline`]: /docs/commands/node/drain/
+[`norca node eligibility -disable`]: /docs/commands/node/eligibility/
 [`TimeoutStopSec`]: https://www.freedesktop.org/software/systemd/man/systemd.service.html#TimeoutStopSec=
