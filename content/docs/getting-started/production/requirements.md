@@ -88,6 +88,13 @@ allow the following traffic.**
   of their region. It isn't required that Norca clients can reach this address.
   TCP and UDP.
 
+- **Allocation migration** (Default 4651). This is used by clients to copy the
+  data of a previous allocation directly from each other
+  ([`alloc_migrate`](/docs/configuration/client#alloc_migrate-block)). TCP only,
+  client to client inside a datacenter only, and it requires TLS for RPC. Open
+  it between the clients of the same datacenter; without it, `auto` mode uses
+  the servers instead.
+
 When tasks ask for dynamic ports, they are allocated out of the port range
 between 20,000 and 32,000. This is well under the ephemeral port range suggested
 by the [IANA](https://en.wikipedia.org/wiki/Ephemeral_port). If your operating

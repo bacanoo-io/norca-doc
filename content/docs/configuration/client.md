@@ -253,6 +253,10 @@ client {
   [`leave_on_interrupt`][] or [`leave_on_terminate`][] are set and the client
   receives the appropriate signal.
 
+- `alloc_migrate` <code>([alloc_migrate](#alloc_migrate-block): nil)</code> -
+  Controls how the client receives the data of a previous allocation on another
+  node ([`ephemeral_disk { migrate = true }`][ephemeral_disk_migrate]).
+
 - `cgroup_parent` `(string: "/nomad")` - Specifies the cgroup parent for which cgroup
   subsystems managed by Norca will be mounted under. Currently this only applies to the
   `cpuset` subsystems. **This field is ignored on non Linux platforms.**
@@ -866,6 +870,62 @@ client {
   complete without stopping system job allocations. By default system jobs (and
   CSI plugins) are stopped last.
 
+### `alloc_migrate` Block
+
+The `alloc_migrate` block controls the path by which this client receives the
+data of a previous allocation that ran on another node
+([`ephemeral_disk { migrate = true }`][ephemeral_disk_migrate]). The setting
+belongs to the client of the new allocation, the one that receives the data.
+
+```hcl
+client {
+  alloc_migrate {
+    mode = "auto"
+    port = 4651
+  }
+}
+```
+
+- `mode` `(string: "auto")` - Sets the path of the data. One of:
+  - `auto` - When the previous node is in the same datacenter, the client
+    copies the data directly from it. When the connection cannot be made (it is
+    refused, it is not up within 5 seconds including the TLS handshake, or the
+    previous node publishes no direct address), the client uses the server relay
+    for the rest of the migration. When the previous node is in another
+    datacenter, the client uses the relay at once.
+  - `direct` - Direct only. A failed attempt is retried like a failure of the
+    relay. When the previous node is in another datacenter, the data is not
+    migrated, and the task event `Previous Data Not Migrated` gives the reason
+    `direct mode, the previous allocation is in datacenter <dc>`. When the
+    previous node has no direct listener, the reason is `direct mode, the
+    previous node has no direct listener`.
+  - `relay` - Always through the servers.
+
+- `port` `(int: 4651)` - The TCP port of the direct listener that every client
+  opens. It must be between 1 and 65535 and must not be one of the other ports of
+  the agent (`ports.http`, `rpc`, `serf`, `bus`, `bus_cluster`,
+  `bus_leafnode`). The same port is used to reach the listener of the previous
+  node, so keep it the same on all clients of a datacenter.
+
+There is never a direct path between datacenters: the servers give the direct
+token only to a replacement in the datacenter of the previous node, and the
+previous client checks the token against its own datacenter.
+
+Every client with [`tls { rpc = true }`][tls] opens the listener. Without TLS
+for RPC there is no listener, and `auto` uses the relay. The listener serves
+only the snapshot of an allocation, with no exec, no file system and no API. It
+requires mutual TLS: the connecting client must present a client certificate of
+the region (`client.<region>.norca`) that the agent CA signed. It binds to the
+host of the advertised HTTP address of the client and publishes its address in
+the node attribute `norca.alloc_migrate.address`. It serves 4 transfers at a
+time (the next one is told that the client is busy and tries again), accepts 16
+connections per source IP, and gives a connection 10 seconds for the TLS
+handshake.
+
+TCP `port` must be open between the clients of the same datacenter and nowhere
+else. The previous node must still be up and connected to the servers on both
+paths.
+
 ## `client` Examples
 
 ### Common Setup
@@ -925,6 +985,8 @@ client {
 ```
 
 [`affinity`]: /docs/job-specification/affinity/
+[ephemeral_disk_migrate]: /docs/job-specification/ephemeral_disk#migrate
+[tls]: /docs/configuration/tls/
 [reschedule]: /docs/job-specification/reschedule/
 [`constraint`]: /docs/job-specification/constraint/
 [plugin-options]: #plugin-options

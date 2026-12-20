@@ -44,8 +44,18 @@ job "docs" {
     the data: the servers check that the caller is the node of an allocation
     that replaces the previous one and migrates its data, and the previous
     client checks the migrate token the servers gave the new client.
+  - Inside a datacenter, the data can also go **directly** from the previous
+    client to the new one, over TLS with mutual authentication on the
+    `alloc_migrate` port (default 4651). The new client chooses the path with
+    [`alloc_migrate { mode }`][alloc_migrate]: `auto` (the default) copies
+    directly when the previous node is in the same datacenter and falls back to
+    the relay for the rest of the migration when the connection cannot be made;
+    `direct` never uses the relay, and does not migrate when the previous node
+    is in another datacenter; `relay` always uses the servers. **There is never
+    a direct path between datacenters**; there the data goes through the
+    servers. The task event and the [migration metrics][] name the path used.
   - **The client of the previous allocation must still be up and connected to
-    the servers** until the data has moved: the data is read from its disk. A
+    the servers** on both paths until the data has moved: the data is read from its disk. A
     transfer that is cut off (for example by the restart of a server) is started
     again from the beginning, up to 5 attempts in about a minute.
   - When the data cannot be moved (the previous client is down or gone, its
@@ -94,5 +104,6 @@ ephemeral_disk {
 [resources]: /docs/job-specification/resources/ 'Norca resources Job Specification'
 [filesystem internals]: /docs/concepts/filesystem#templates-artifacts-and-dispatch-payloads 'Filesystem internals documentation'
 [logs documentation]: /docs/job-specification/logs/ 'Norca logs Job Specification'
+[alloc_migrate]: /docs/configuration/client#alloc_migrate-block
 [migration metrics]: /docs/operations/metrics-reference#data-migration-metrics
 [node scaler]: /docs/features/node-scaling/nodegroup#the-removal-of-nodes

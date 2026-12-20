@@ -275,13 +275,14 @@ are enabled.
 (Norca) The client of a new allocation emits these metrics when it moves the
 data of the previous allocation of another node
 ([`ephemeral_disk { migrate = true }`][migrate]), whether allocation metrics
-are enabled or not. The labels name the new allocation.
+are enabled or not. The labels name the new allocation. The label `path` is
+`direct` or `relay`.
 
 | Metric                                  | Description                                                                                          | Unit         | Type    | Labels                                       |
 | --------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------ | ------- | -------------------------------------------- |
-| `norca.client.allocs.migrate.bytes`     | Bytes of the snapshot of the previous allocation that a migration received                           | Bytes        | Counter | alloc_id, host, job, namespace, task_group   |
-| `norca.client.allocs.migrate.duration`  | Time a migration took, from the first attempt to the data in the new allocation                      | Milliseconds | Summary | alloc_id, host, job, namespace, task_group   |
-| `norca.client.allocs.migrate.failed`    | Number of migrations that failed (after all their attempts); the new allocation started without data | Integer      | Counter | alloc_id, host, job, namespace, task_group   |
+| `norca.client.allocs.migrate.bytes`     | Bytes of the snapshot of the previous allocation that a migration received                           | Bytes        | Counter | alloc_id, host, job, namespace, task_group, path |
+| `norca.client.allocs.migrate.duration`  | Time a migration took, from the first attempt to the data in the new allocation                      | Milliseconds | Summary | alloc_id, host, job, namespace, task_group, path |
+| `norca.client.allocs.migrate.failed`    | Number of migrations that failed (after all their attempts); the new allocation started without data | Integer      | Counter | alloc_id, host, job, namespace, task_group, path |
 
 The client of the previous allocation, which sends the data, emits
 `norca.client.allocations.snapshot` (Milliseconds, Summary, label host): the
