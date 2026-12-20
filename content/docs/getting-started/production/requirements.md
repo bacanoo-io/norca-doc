@@ -91,9 +91,11 @@ allow the following traffic.**
 - **Allocation migration** (Default 4651). This is used by clients to copy the
   data of a previous allocation directly from each other
   ([`alloc_migrate`](/docs/configuration/client#alloc_migrate-block)). TCP only,
-  client to client inside a datacenter only, and it requires TLS for RPC. Open
-  it between the clients of the same datacenter; without it, `auto` mode uses
-  the servers instead.
+  client to client inside a datacenter only, and it requires TLS for RPC. Each
+  client publishes its own port, so open the port of every client to the other
+  clients of its datacenter; without it, `auto` mode uses the servers instead.
+  A client with RPC TLS off, or with no host in its advertised HTTP address,
+  opens no listener.
 
 When tasks ask for dynamic ports, they are allocated out of the port range
 between 20,000 and 32,000. This is well under the ephemeral port range suggested

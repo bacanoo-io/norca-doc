@@ -904,8 +904,9 @@ client {
 - `port` `(int: 4651)` - The TCP port of the direct listener that every client
   opens. It must be between 1 and 65535 and must not be one of the other ports of
   the agent (`ports.http`, `rpc`, `serf`, `bus`, `bus_cluster`,
-  `bus_leafnode`). The same port is used to reach the listener of the previous
-  node, so keep it the same on all clients of a datacenter.
+  `bus_leafnode`). Each client publishes its own address and port, and the
+  new client dials the address the previous node published, so the ports may
+  differ between clients. Equal ports only make the firewall rule simpler.
 
 There is never a direct path between datacenters: the servers give the direct
 token only to a replacement in the datacenter of the previous node, and the
@@ -922,8 +923,12 @@ time (the next one is told that the client is busy and tries again), accepts 16
 connections per source IP, and gives a connection 10 seconds for the TLS
 handshake.
 
-TCP `port` must be open between the clients of the same datacenter and nowhere
-else. The previous node must still be up and connected to the servers on both
+The listener also stays closed when the advertised HTTP address names no host
+or when the bind fails; the client then logs an error, removes the node
+attribute, and `auto` uses the relay.
+
+The TCP port of every client must be open to the other clients of its
+datacenter and nowhere else. The previous node must still be up and connected to the servers on both
 paths.
 
 ## `client` Examples

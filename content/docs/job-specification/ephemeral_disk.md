@@ -53,11 +53,12 @@ job "docs" {
     `direct` never uses the relay, and does not migrate when the previous node
     is in another datacenter; `relay` always uses the servers. **There is never
     a direct path between datacenters**; there the data goes through the
-    servers. The task event and the [migration metrics][] name the path used.
+    servers. The [migration metrics][] carry the path used as the label `path`.
   - **The client of the previous allocation must still be up and connected to
-    the servers** on both paths until the data has moved: the data is read from its disk. A
-    transfer that is cut off (for example by the restart of a server) is started
-    again from the beginning, up to 5 attempts in about a minute.
+    the servers** on both paths until the data has moved: the data is read from
+    its disk. A transfer that is cut off (for example by the restart of a
+    server) is started again from the beginning, up to 5 attempts in about a
+    minute.
   - When the data cannot be moved (the previous client is down or gone, its
     node was deleted, the snapshot failed, or the attempts ran out), the new
     allocation starts without it, and each of its tasks gets a `Previous Data Not
