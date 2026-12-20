@@ -283,6 +283,11 @@ are enabled or not. The labels name the new allocation.
 | `norca.client.allocs.migrate.duration`  | Time a migration took, from the first attempt to the data in the new allocation                      | Milliseconds | Summary | alloc_id, host, job, namespace, task_group   |
 | `norca.client.allocs.migrate.failed`    | Number of migrations that failed (after all their attempts); the new allocation started without data | Integer      | Counter | alloc_id, host, job, namespace, task_group   |
 
+The client of the previous allocation, which sends the data, emits
+`norca.client.allocations.snapshot` (Milliseconds, Summary, label host): the
+time it took to send a snapshot of an allocation to its replacement, refused
+requests included.
+
 ## Resync Metrics
 
 (Norca) A client that survived a restore into a new cluster resyncs itself; see
@@ -346,6 +351,7 @@ those listed in [Key Metrics](#key-metrics) above.
 | `norca.server.alloc.get_alloc`                        | Time elapsed for `Alloc.GetAlloc` RPC call                                     | Milliseconds         | Summary | host                                                    |
 | `norca.server.alloc.get_allocs`                       | Time elapsed for `Alloc.GetAllocs` RPC call                                    | Milliseconds         | Summary | host                                                    |
 | `norca.server.alloc.list`                             | Time elapsed for `Alloc.List` RPC call                                         | Milliseconds         | Summary | host                                                    |
+| `norca.server.alloc.snapshot`                         | (Norca) Time a server relayed the data of an allocation to its replacement (`Allocations.Snapshot`), from the request to the end of the stream | Milliseconds | Summary | host |
 | `norca.server.alloc.stop`                             | Time elapsed for `Alloc.Stop` RPC call                                         | Milliseconds         | Summary | host                                                    |
 | `norca.server.alloc.update_desired_transition`        | Time elapsed for `Alloc.UpdateDesiredTransition` RPC call                      | Milliseconds         | Summary | host                                                    |
 | `norca.server.blocked_evals.cpu`                      | Amount of CPU shares requested by blocked evals                                | Integer              | Gauge   | datacenter, host, node_class                            |
