@@ -552,8 +552,11 @@ $ curl \
     [rebalancer](/docs/features/rebalancer), `node:<node ID>` for the node's own
     shutdown drain (`drain_on_shutdown`, by its secret, with ACLs on and off),
     the bare node ID when the node shut down during a drain that was not its
-    own (with ACLs on), `alloc:<allocation ID>` for a workload identity, or empty
-    without ACLs.
+    own, `alloc:<allocation ID>` for a workload identity, or empty without ACLs.
+    The bare node ID comes with ACLs on, and with ACLs off too when the other
+    drain started after the server checked the shutdown drain and before it
+    applied it; a shutdown during a drain that already ran at the check leaves
+    the accessor empty with ACLs off.
 
   - `Meta` - The metadata of the drain: the `Meta` of the request, and the
     `norca.rebalance.*` keys of a rebalance drain.

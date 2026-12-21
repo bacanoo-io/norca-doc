@@ -68,10 +68,13 @@ HCL/JSON editor. Highlights per feature:
   maximum of concurrent drains, the last pass with its age, duration and error,
   and tables of the fragmentation (a value at or above the threshold is marked),
   the plans, the rebalance drains (linked to their client, with who requested a
-  manual move), the cooldowns (marked *backed off* when the rebalancer canceled
-  its own drain) and the skips (the first 10, then *Show all*). The card loads
-  the status when the page renders and on its *Refresh* button; it does not
-  refresh by itself. On the client page, the drain card has a *Started by* item:
+  manual move, `rebalancer` for a drain of the loop), the cooldowns (with the
+  accessor of the last drain, *an earlier drain* when the node's own shutdown
+  drain came after the drain the cooldown runs from, marked *backed off* when
+  the rebalancer canceled its own drain) and the skips (the first 10, then
+  *Show all*). The card loads the status when the page renders and on its
+  *Refresh* button; it does not refresh by itself. On the client page, the
+  drain card has a *Started by* item:
   the rebalancer with the reason, the fragmentation, the scope, who requested a
   manual move and the cancel reason; the node itself for its shutdown drain; or
   the accessor of the caller. A node that does not drain shows its *Last drain*:

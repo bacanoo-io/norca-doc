@@ -39,7 +39,9 @@ norca operator rebalancer status [options]
 ```
 
 If ACLs are enabled, this command requires a token with the `operator:read`
-capability.
+capability. The status shows the job and allocation IDs of every namespace (in
+the plans and the reasons) to any token with `operator:read`, and the
+[`Rebalance` event topic](/docs/api/events) shows the same to `node:read`.
 
 ## Options
 
@@ -65,7 +67,13 @@ shown by its name, or by its ID when it has none.
 - **Rebalance Drains:** the running drains of the rebalancer. `Requested By` is
   who asked for a manual move, `rebalancer` for a drain of the loop.
 - **Cooldowns:** the nodes the rebalancer leaves alone until `Until`. `Last Drain
-  By` is the accessor of the last drain of the node; `Backed Off` is `yes` when
+  By` is the accessor of the last drain of the node, as `Started By` of
+  [`norca node status -verbose`](/docs/commands/node/status) shows it, and `-`
+  without an identity (ACLs off, or the anonymous token). `node:<node ID>` there
+  means the node's own shutdown drain came after the drain the cooldown runs
+  from, which never starts one itself; the bare node ID means the node shut
+  down during that drain, with ACLs on, and with ACLs off too when that drain
+  started after the server checked the shutdown drain. `Backed Off` is `yes` when
   the rebalancer canceled its own drain (a blocked evaluation, `drain_timeout` or
   protection).
 - **Skips:** `Pool`, `Datacenter`, `Node` (empty for a skip of a whole unit),

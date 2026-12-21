@@ -126,9 +126,12 @@ it. It shows `No drain yet` for a node that was never drained.
 - `Started By`: the accessor of the drain: the accessor ID of a token,
   `rebalancer` for a drain of the rebalancer, `node:<node ID>` for the node's own
   shutdown drain ([`drain_on_shutdown`](/docs/configuration/client#drain_on_shutdown-block)),
-  the bare node ID when the node shut down during a drain that was not its own
-  (with ACLs on), `alloc:<allocation ID>` for a workload identity, and `-`
-  without one (ACLs off, or the anonymous token).
+  the bare node ID when the node shut down during a drain that was not its own,
+  `alloc:<allocation ID>` for a workload identity, and `-` without one (ACLs
+  off, or the anonymous token). The bare node ID comes with ACLs on, and with
+  ACLs off too when the other drain started after the server checked the
+  shutdown drain and before it applied it; a shutdown during a drain that
+  already ran at the check shows `-` with ACLs off.
 - `Requested By`: on the drain of a
   [manual move](/docs/commands/operator/rebalancer/move), who asked for it.
 - Then the meta of the drain, by key: the message of `norca node drain -m`, the

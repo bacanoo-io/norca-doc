@@ -26,6 +26,10 @@ The table below shows this endpoint's support for
 | ---------------- | --------------- |
 | `NO`             | `operator:read` |
 
+The status shows the job and allocation IDs of every namespace (in the plans and
+the reasons) to any token with `operator:read`, and the
+[`Rebalance` event topic](/docs/api/events) shows the same to `node:read`.
+
 **The endpoint does not block**: it ignores the `index` of a blocking query and
 answers at once. Poll it to follow the rebalancer, or subscribe to the
 [`Rebalance` events](/docs/api/events).
@@ -174,7 +178,13 @@ $ curl -H "Authorization: Bearer $NORCA_TOKEN" \
     `norca.rebalance.requested_by`), empty for a drain of the loop.
   - `Cooldowns`: the nodes in their [cooldown](/docs/features/rebalancer#the-guards)
     until `Until`, also while the drain that started it runs. `DrainBy` is the
-    accessor of the last drain of the node. `BackedOff` is `true` when the
+    accessor of the last drain of the node, as
+    [`LastDrain.AccessorID`](/docs/api/nodes#read-node) has it.
+    `node:<node ID>` there means the node's own shutdown drain came after the
+    drain the cooldown runs from, which never starts one itself; the bare node
+    ID means the node shut down during that drain, with ACLs on, and with ACLs
+    off too when that drain started after the server checked the shutdown
+    drain; empty means no identity. `BackedOff` is `true` when the
     rebalancer canceled its own drain, and `CancelReason` says why.
 
 Every list is `[]` when it is empty, never `null`.
