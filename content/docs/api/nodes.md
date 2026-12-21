@@ -336,6 +336,7 @@ $ curl \
   "ID": "1ac61e33-a465-2ace-f63f-cffa1285e7eb",
   "LastDrain": {
     "AccessorID": "4e1b7ce1-f8aa-d7ff-09f1-55c3a0fd3988",
+    "CountedStartedAt": "0001-01-01T00:00:00Z",
     "Meta": {
       "message": "node maintenance"
     },
@@ -538,6 +539,32 @@ $ curl \
   - `Timestamp` - Each node event has an ISO 8601 timestamp.
 
   - `CreateIndex` - The Raft index at which the event was committed.
+
+- `LastDrain` - The last drain of the node, running or done, `null` for a node
+  that was never drained. It has the fields:
+
+  - `Status` - `draining`, `complete` or `canceled`.
+
+  - `StartedAt` and `UpdatedAt` - When the drain started, and its last change.
+
+  - `AccessorID` - Who started the drain, or changed it last: the accessor ID of
+    an ACL token, `rebalancer` for a drain of the
+    [rebalancer](/docs/features/rebalancer), `node:<node ID>` for the node's own
+    shutdown drain (`drain_on_shutdown`, by its secret, with ACLs on and off),
+    the bare node ID when the node shut down during a drain that was not its
+    own (with ACLs on), `alloc:<allocation ID>` for a workload identity, or empty
+    without ACLs.
+
+  - `Meta` - The metadata of the drain: the `Meta` of the request, and the
+    `norca.rebalance.*` keys of a rebalance drain.
+
+  - `CountedStartedAt` - (Norca) Set on the node's own shutdown drain only, when
+    another drain came before it: the start of the last drain before it that was
+    not the node's own, the zero time for none. The
+    [cooldown of the rebalancer](/docs/features/rebalancer#the-guards) runs from
+    it, because the node's own drain neither starts nor ends a cooldown. Read it
+    only while `AccessorID` is `node:<node ID>`: after another caller took the
+    drain over, an old value can stay.
 
 - `Resync` - (Norca) The open resync mark of the node, `null` without one. The
   servers mark a node whose client reports a state of another cluster history,

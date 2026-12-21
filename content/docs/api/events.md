@@ -593,11 +593,22 @@ unit with the region scope), `NodeID` and `NodeName` (empty for a skip of a whol
 pool), `Scope` (`datacenter` or `region`), `Fragmentation` (of the pool now) and
 `ExpectedFragmentation` (after the drain), `Utilization` (of the node), `Allocs`
 (the IDs of the allocations the drain moves), `Reason` (why: of the drain, the skip or
-the cancel) and `DryRun` (set when the rebalancer only decides and writes nothing).
-`RebalanceSkipped` comes when a skip is new or its reason changes, not at every pass;
-a reason with numbers in it changes with them. With `DryRun` set, a
+the cancel), `ReasonKind` (the stable kind of the reason on `RebalanceSkipped` and
+`RebalanceCanceled`, such as `utilization`, `cooldown` or `drain_timeout`; see the
+[kinds](/docs/features/rebalancer#reason-kinds)), `DryRun` (set when the rebalancer
+only decides and writes nothing, and on every event of a manual move asked as a dry
+run) and `RequestedBy` (who asked for a
+[manual move](/docs/commands/operator/rebalancer/move): the accessor ID of the token,
+`alloc:<allocation ID>` for a workload identity or `anonymous`; empty on the events
+of the loop). A `RebalanceSkipped` of a pass is published when a skip of a new kind
+appears for a pool, datacenter and node, not at every pass: a reason whose numbers
+change keeps its kind, and the event is not repeated. With `DryRun` set, a
 cancel or a restore that would have happened is a `RebalanceSkipped` event with the
-`Reason` `not canceled in dry_run: <reason>` or `not restored in dry_run`. These events are
+`Reason` `not canceled in dry_run: <reason>` or `not restored in dry_run`. A manual
+move publishes an event for each refusal (`RebalanceSkipped`), dry run
+(`RebalancePlanned`) or start (`RebalancePlanned` and `RebalanceStarted`), never
+held back as repeated; a request that fails with an error (`400`, `404`, not the
+leader) publishes none and is only in the [audit log](/docs/operations/audit-log). These events are
 published by the leader and not written to Raft, so only a subscription served by the
 leader receives them. The system bus carries them on the admin subjects (`<prefix>.admin.<region>.<namespace>.Rebalance`),
 which need the right of the topic for a live subscription and a management token

@@ -37,6 +37,12 @@ The following subcommands are available:
 - [`operator bus status`](/docs/commands/operator/bus/status) - (Norca)
   Display the status of the system bus of a server
 
+- [`operator rebalancer status`](/docs/commands/operator/rebalancer/status) -
+  (Norca) Display the mode, the settings and the last pass of the rebalancer
+
+- [`operator rebalancer move`](/docs/commands/operator/rebalancer/move) -
+  (Norca) Move the work off a node by hand with a rebalance drain
+
 - [`operator metrics-store status`](/docs/commands/operator/metrics-store/status) -
   (Norca) Display the state of the metrics store of a server
 

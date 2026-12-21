@@ -85,7 +85,8 @@ capability.
 
 - `-short`: Display short output. Used only when querying a single node.
 
-- `-verbose`: Show full information.
+- `-verbose`: Show full information, including the `Last Drain` section of a
+  single node (below).
 
 - `-per-page`: How many results to show per page.
 
@@ -108,6 +109,30 @@ when the mark was made and the cluster history the client must adopt, and
 unchanged until it is reset by hand. A client that resyncs by itself shows the
 node as `initializing`. See the
 [disaster recovery runbook](/docs/operations/backup-restore#join-the-other-servers-and-the-clients).
+
+(Norca) With `-verbose`, the single-node view has a `Last Drain` section after
+the node events: the last drain of the node, running or done, and who started
+it. It shows `No drain yet` for a node that was never drained.
+
+- `Status`: `draining`, `complete` or `canceled`.
+- `Started` and `Updated`: when the drain started, and its last change.
+- `Counted Start`: on the node's own shutdown drain that followed another
+  drain. It is the start of that drain, from which the
+  [cooldown of the rebalancer](/docs/features/rebalancer#the-guards) still runs,
+  since the node's own drain neither starts nor ends one. It applies only while
+  `Started By` is `node:<node ID>`: once another caller took the drain over, the
+  line can stay but the cooldown runs from `Started`.
+- `Started By`: the accessor of the drain: the accessor ID of a token,
+  `rebalancer` for a drain of the rebalancer, `node:<node ID>` for the node's own
+  shutdown drain ([`drain_on_shutdown`](/docs/configuration/client#drain_on_shutdown-block)),
+  the bare node ID when the node shut down during a drain that was not its own
+  (with ACLs on), `alloc:<allocation ID>` for a workload identity, and `-`
+  without one (ACLs off, or the anonymous token).
+- `Requested By`: on the drain of a
+  [manual move](/docs/commands/operator/rebalancer/move), who asked for it.
+- Then the meta of the drain, by key: the message of `norca node drain -m`, the
+  `-meta` entries, and the `norca.rebalance.*` keys of a
+  [rebalance drain](/docs/features/rebalancer#the-life-of-one-rebalance).
 
 ## Examples
 
@@ -417,6 +442,9 @@ Time                  Subsystem       Message                        Details
 2018-03-29T17:24:42Z  Driver: docker  Driver docker is not detected  driver: docker,
 2018-03-29T17:23:42Z  Cluster         Node registered                <none>
 
+Last Drain
+No drain yet
+
 Allocated Resources
 CPU            Memory           Disk
 2500/2600 MHz  1.3 GiB/2.0 GiB  1.5 GiB/32 GiB
@@ -465,4 +493,40 @@ unique.network.ip-address = 127.0.0.1
 unique.storage.bytesfree  = 36044333056
 unique.storage.bytestotal = 41092214784
 unique.storage.volume     = /dev/mapper/ubuntu--14--vg-root
+```
+
+The last drain of a node that a manual move of the rebalancer emptied:
+
+```shell
+$ norca node status -verbose 5d2e7f1a
+...
+Last Drain
+Status                        = complete
+Started                       = 2026-12-21T11:16:41Z
+Updated                       = 2026-12-21T11:24:03Z
+Started By                    = rebalancer
+Requested By                  = 7c1a5d2e-0b4f-4f43-9a51-3f0f9c2d6b10
+norca.rebalance               = true
+norca.rebalance.fragmentation = 0.441->0.302
+norca.rebalance.reason        = pool default, datacenter dc1, fragmentation 0.441 -> 0.302, utilization 0.35, 2 allocations
+norca.rebalance.requested_by  = 7c1a5d2e-0b4f-4f43-9a51-3f0f9c2d6b10
+norca.rebalance.scope         = datacenter
+...
+```
+
+The same node after its own shutdown drain: the cooldown of the rebalancer
+still runs from the start of the drain before it.
+
+```shell
+$ norca node status -verbose 5d2e7f1a
+...
+Last Drain
+Status           = complete
+Started          = 2026-12-21T14:02:10Z
+Updated          = 2026-12-21T14:03:55Z
+Counted Start    = 2026-12-21T11:16:41Z
+Started By       = node:5d2e7f1a-8c40-4b1e-9f62-0a7d3c1b9e44
+message          = shutting down
+norca_self_drain = 3b0d6c1e-52a4-4c6f-8e0b-91d7a2f4c3e8
+...
 ```

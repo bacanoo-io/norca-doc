@@ -125,12 +125,20 @@ The same record in the text layout:
 | `Node.UpdateEligibility` | `node_id`, `eligibility` |
 | `Node.Deregister` | `node_id` |
 | `Node.BatchDeregister` | `node_ids` |
+| `Operator.RebalancerMove` | `node_id`, `scope`, `dry_run` |
 | **Consul KV store** | |
 | `Operator.ConsulKVRestore` | `entries` (the number of entries) |
 | `Operator.ConsulKVMigrate` | `path`, `dry_run` |
 
 Durations (`deadline`, the times of the autopilot configuration) are
 nanoseconds in the JSON layout, as in every log line.
+
+`Operator.RebalancerMove` is a [manual move](/docs/commands/operator/rebalancer/move)
+of the rebalancer, recorded with its caller whether it starts a drain, is a dry
+run, is refused or fails. The drain it starts is recorded too, as the
+`Node.UpdateDrain` of the rebalancer (`accessor_id` `rebalancer`), and so are the
+cancel and the restore of the drain that the rebalancer writes later. The drain
+names the caller in its meta `norca.rebalance.requested_by`.
 
 ## Find the records
 

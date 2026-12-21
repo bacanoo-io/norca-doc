@@ -61,6 +61,25 @@ HCL/JSON editor. Highlights per feature:
   the job returns to the version that ran before. The buttons appear only with `submit-job` in the
   namespace. After the decision the panel shows it, who decided (the accessor ID of the token, or
   `alloc:<allocation ID>` for a workload identity) and when.
+- **Rebalancer:** the Servers page has a **Rebalancer** card with the status of the
+  [rebalancer](/docs/features/rebalancer), from the leader of the region. It needs
+  `operator:read`; without it the card is hidden. It shows the mode (Off,
+  Supervising, Dry run, Active), the server, scope, interval, threshold and
+  maximum of concurrent drains, the last pass with its age, duration and error,
+  and tables of the fragmentation (a value at or above the threshold is marked),
+  the plans, the rebalance drains (linked to their client, with who requested a
+  manual move), the cooldowns (marked *backed off* when the rebalancer canceled
+  its own drain) and the skips (the first 10, then *Show all*). The card loads
+  the status when the page renders and on its *Refresh* button; it does not
+  refresh by itself. On the client page, the drain card has a *Started by* item:
+  the rebalancer with the reason, the fragmentation, the scope, who requested a
+  manual move and the cancel reason; the node itself for its shutdown drain; or
+  the accessor of the caller. A node that does not drain shows its *Last drain*:
+  the status, its age and who started it. Forcing a drain of the rebalancer warns
+  that it takes the drain over. The placement panel of a job has a
+  *Rebalancing* row per group: `allowed`, `allowed (scope: datacenter)` or
+  `not allowed`. The UI starts no move; use
+  [`norca operator rebalancer move`](/docs/commands/operator/rebalancer/move).
 - **Quotas, Admission policies, Scaling, Services, Intentions and rules:** see
   [quotas](/docs/features/quotas), [admission control](/docs/features/admission-control),
   [autoscaler](/docs/features/autoscaler), [service discovery](/docs/features/service-discovery),

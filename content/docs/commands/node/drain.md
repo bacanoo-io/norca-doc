@@ -36,6 +36,18 @@ are not placed on another node about to be drained.
 The [node status] command complements this nicely by providing the current drain
 status of a given node.
 
+> [!NOTE]
+> **Norca:** the last drain of a node (`LastDrain`, the `Last Drain` section of
+> `norca node status -verbose`) names its accessor. A drain of this command has
+> the accessor ID of the token, none with ACLs off. **A node's own shutdown drain**
+> ([`drain_on_shutdown`](/docs/configuration/client#drain_on_shutdown-block))
+> **has the accessor `node:<node ID>`**, with ACLs on and off. A drain of the
+> [rebalancer](/docs/features/rebalancer) has `rebalancer`; changing it with this
+> command [takes it over](/docs/features/rebalancer#taking-over-a-drain). Every
+> drain but the node's own starts the
+> [cooldown of the rebalancer](/docs/features/rebalancer#the-guards) for the
+> node.
+
 See the [`migrate` block](/docs/job-specification/migrate) for how allocations
 are migrated off draining nodes.
 
