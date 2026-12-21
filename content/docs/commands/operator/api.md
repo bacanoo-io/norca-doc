@@ -41,6 +41,20 @@ curl \
   https://client.global.norca:4646/v1/jobs
 ```
 
+The body of the response is written to standard output, whatever its status. The
+command exits with `1` when the request fails or when the status of the response
+is `400` or above, and names that status on standard error:
+
+```
+$ norca operator api /v1/job/missing
+Unexpected response code: 404 Not Found
+job not found
+$ echo $?
+1
+```
+
+With `-verbose` the status is in the response lines on standard error instead.
+
 ## General Options
 
 - `-address=<addr>`: The address of the Norca server. Overrides the `NORCA_ADDR`
