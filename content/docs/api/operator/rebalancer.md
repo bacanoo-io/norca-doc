@@ -80,8 +80,8 @@ $ curl -H "Authorization: Bearer $NORCA_TOKEN" \
         "Datacenter": "dc1",
         "Scope": "datacenter",
         "Before": { "CPU": 0.652, "Memory": 0.598, "Max": 0.652 },
-        "After": { "CPU": 0.565, "Memory": 0.541, "Max": 0.565 },
-        "Improvement": 0.087,
+        "After": { "CPU": 0.531, "Memory": 0.512, "Max": 0.531 },
+        "Improvement": 0.121,
         "Utilization": 0.21,
         "Moves": [
           { "AllocID": "6e2b8d1f-0c4a-4b7e-9a35-d1f0e8c2a647", "TargetNodeID": "b71c09de-5f2a-4c8e-a3d1-70e9b4c6f215", "HintDatacenter": "dc1" },
@@ -117,8 +117,8 @@ $ curl -H "Authorization: Bearer $NORCA_TOKEN" \
         "RequestedBy": "",
         "Meta": {
           "norca.rebalance": "true",
-          "norca.rebalance.fragmentation": "0.652->0.565",
-          "norca.rebalance.reason": "pool default, datacenter dc1, fragmentation 0.652 -> 0.565, utilization 0.21, 3 allocations",
+          "norca.rebalance.fragmentation": "0.652->0.531",
+          "norca.rebalance.reason": "pool default, datacenter dc1, fragmentation 0.652 -> 0.531, utilization 0.21, 3 allocations",
           "norca.rebalance.scope": "datacenter"
         }
       }

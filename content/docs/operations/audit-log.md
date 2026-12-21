@@ -136,9 +136,11 @@ nanoseconds in the JSON layout, as in every log line.
 `Operator.RebalancerMove` is a [manual move](/docs/commands/operator/rebalancer/move)
 of the rebalancer, recorded with its caller whether it starts a drain, is a dry
 run, is refused or fails. The drain it starts is recorded too, as the
-`Node.UpdateDrain` of the rebalancer (`accessor_id` `rebalancer`), and so are the
-cancel and the restore of the drain that the rebalancer writes later. The drain
-names the caller in its meta `norca.rebalance.requested_by`.
+`Node.UpdateDrain` of the rebalancer (`accessor_id` `rebalancer`). So are the
+writes the rebalancer makes later: a cancel of the drain as `Node.UpdateDrain`
+and the restore as `Node.UpdateEligibility`, both with `accessor_id`
+`rebalancer`. The drain names the caller in its meta
+`norca.rebalance.requested_by`.
 
 ## Find the records
 

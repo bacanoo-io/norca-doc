@@ -93,11 +93,11 @@ default    dc2         0.231  0.310   0.310
 
 Plans
 Node      Pool     Datacenter  Fragmentation   Utilization  Allocations
-client-4  default  dc1         0.652 -> 0.565  0.210        3
+client-4  default  dc1         0.652 -> 0.531  0.210        3
 
 Rebalance Drains
 Node      Started               Requested By  Reason
-client-4  2026-12-21T10:05:00Z  rebalancer    pool default, datacenter dc1, fragmentation 0.652 -> 0.565, utilization 0.21, 3 allocations
+client-4  2026-12-21T10:05:00Z  rebalancer    pool default, datacenter dc1, fragmentation 0.652 -> 0.531, utilization 0.21, 3 allocations
 
 Cooldowns
 Node      Until                 Last Drain By  Backed Off

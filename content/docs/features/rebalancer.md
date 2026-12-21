@@ -186,7 +186,7 @@ The drain it starts carries meta that stays on the node as the last drain:
 | --- | --- |
 | `norca.rebalance` | `true`: the drain belongs to the rebalancer |
 | `norca.rebalance.reason` | The pool, the datacenter, the fragmentation before and after, the utilization and the number of allocations |
-| `norca.rebalance.fragmentation` | For example `0.652->0.565` |
+| `norca.rebalance.fragmentation` | For example `0.652->0.531` |
 | `norca.rebalance.scope` | `datacenter` or `region` |
 | `norca.rebalance.cancel_reason` | Set when the rebalancer cancels the drain: why |
 | `norca.rebalance.requested_by` | Set on the drain of a [manual move](#moving-a-node-by-hand): who asked for it, the accessor ID of the token, `alloc:<allocation ID>` for a workload identity, or `anonymous` without an identity |
@@ -318,8 +318,8 @@ checks marked *(not for a move)*, because the operator named the node.
   to a datacenter its job allows, and only within the node's datacenter when the
   group sets `rebalance_scope = "datacenter"`.
 - The acceptance: the drain lowers the fragmentation by at least
-  `min_improvement`, and the fragmentation of no dimension grows *(not for a
-  move)*.
+  `min_improvement` (not with `after_drain = "ineligible"`), and the
+  fragmentation of no dimension grows *(not for a move)*.
 - While a drain runs: protection, the blocked evaluation and `drain_timeout`.
 - After the drain: the restore check, before the node is made eligible again.
 

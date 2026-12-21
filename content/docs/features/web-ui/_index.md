@@ -77,7 +77,7 @@ HCL/JSON editor. Highlights per feature:
   the accessor of the caller. A node that does not drain shows its *Last drain*:
   the status, its age and who started it. Forcing a drain of the rebalancer warns
   that it takes the drain over. The placement panel of a job has a
-  *Rebalancing* row per group: `allowed`, `allowed (scope: datacenter)` or
+  *Rebalancing* row per group: `allowed`, `allowed (scope: <rebalance_scope>)` or
   `not allowed`. The UI starts no move; use
   [`norca operator rebalancer move`](/docs/commands/operator/rebalancer/move).
 - **Quotas, Admission policies, Scaling, Services, Intentions and rules:** see
