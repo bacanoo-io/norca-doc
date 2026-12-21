@@ -116,12 +116,13 @@ it. It shows `No drain yet` for a node that was never drained.
 
 - `Status`: `draining`, `complete` or `canceled`.
 - `Started` and `Updated`: when the drain started, and its last change.
-- `Counted Start`: on the node's own shutdown drain that followed another
-  drain. It is the start of that drain, from which the
+- `Counted Start`: only on the node's own shutdown drain (`Started By` is
+  `node:<node ID>`) that followed another drain. It is the start of that drain,
+  from which the
   [cooldown of the rebalancer](/docs/features/rebalancer#the-guards) still runs,
-  since the node's own drain neither starts nor ends one. It applies only while
-  `Started By` is `node:<node ID>`: once another caller took the drain over, the
-  line can stay but the cooldown runs from `Started`.
+  since the node's own drain neither starts nor ends one. Once another caller
+  took the drain over, the line no longer shows, and the cooldown runs from
+  `Started`.
 - `Started By`: the accessor of the drain: the accessor ID of a token,
   `rebalancer` for a drain of the rebalancer, `node:<node ID>` for the node's own
   shutdown drain ([`drain_on_shutdown`](/docs/configuration/client#drain_on_shutdown-block)),
