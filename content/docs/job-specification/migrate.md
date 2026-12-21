@@ -135,9 +135,10 @@ candidate when:
   constraint, a required `separate` or `colocate` rule, or a client status of
   `unknown`.
 
-The allocations of system jobs and of CSI plugins stay on the node and do not
-count. The reason of each node that is left alone is published in a
-`RebalanceSkipped` event.
+The allocations of system jobs, including their CSI plugins, stay on the node
+and do not count. A CSI plugin of any other job moves like its job, so it needs
+`rebalance = true` too. The reason of each node that is left alone is
+published in a `RebalanceSkipped` event.
 
 ### Registration warnings
 

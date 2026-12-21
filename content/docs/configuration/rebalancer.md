@@ -9,6 +9,8 @@ description: "The \"rebalancer\" block of the server configuration enables and t
 The `rebalancer` block configures the [rebalancer](/docs/features/rebalancer),
 which runs on the leader server. **Set the same block on every server:** the
 rebalancer runs on whichever server is the leader. It is off by default.
+**Enable it only once every server runs a version that has the rebalancer**:
+a server without it applies the writes of the rebalancer without its checks.
 
 ```hcl
 server {
@@ -84,9 +86,9 @@ server {
   needs in a datacenter (in the region with `scope = "region"`) to be rebalanced.
   Must be at least `2`.
 
-- `cancel_on_blocked_evals` `(bool: true)` - Cancels a rebalance drain at the
-  first blocked evaluation, created after the drain started, of a job other than
-  a system or sysbatch job that has an allocation on the node.
+- `cancel_on_blocked_evals` `(bool: true)` - Cancels a rebalance drain, at the
+  next pass, after a blocked evaluation, created after the drain started, of a
+  job other than a system or sysbatch job that has an allocation on the node.
 
 - `after_drain` `(string: "eligible")` - The eligibility of a node once its
   rebalance drain is done. `"eligible"` makes the rebalancer mark the node
@@ -98,6 +100,16 @@ server {
   inside each datacenter; `"region"` plans over all the datacenters of the
   region that the jobs allow. A task group can narrow `"region"` with
   [`rebalance_scope`](/docs/job-specification/migrate#rebalance_scope).
+
+## Known limits
+
+- **ACLs off and a change of leader.** The rebalancer writes only on the leader,
+  but a write can still reach the next leader when leadership moves at that
+  moment. With ACLs on, the next leader refuses it. With ACLs off, a drain the
+  rebalancer starts this way applies as a drain of an operator: the rebalancer
+  does not supervise, cancel or restore it, and **the node stays ineligible**
+  after the drain completes. Make it eligible with
+  [`norca node eligibility -enable`](/docs/commands/node/eligibility).
 
 ## Validation
 
