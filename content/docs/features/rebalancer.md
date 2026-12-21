@@ -99,7 +99,9 @@ shows up as a reason in a `RebalanceSkipped` event.
   plan over the limit is a skip, not an error.
 
 A skip is published once, when it is new, and again after the rebalancer
-restarts. A node that started draining, or whose drain changed, between the
+restarts or a new leader takes over. Events are not replayed after a leader
+change, so a subscriber reconnects to the new leader and misses what the old one
+published. A node that started draining, or whose drain changed, between the
 measurement and the write is a skip as well, with the reason, and **never an
 error**.
 
@@ -110,8 +112,8 @@ one an interval after it starts), in this order.
 
 1. **Supervise.** For every running rebalance drain: if
    [`cancel_on_blocked_evals`](/docs/configuration/rebalancer#cancel_on_blocked_evals)
-   is on and an evaluation of a job with an allocation on the node was blocked
-   since the drain started, or if the drain runs past `drain_timeout`, the
+   is on and an evaluation of a job other than a system or sysbatch job that has
+   an allocation on the node was blocked since the drain started, or if the drain runs past `drain_timeout`, the
    rebalancer cancels it (the node becomes eligible again) and publishes
    `RebalanceCanceled` with the reason.
 2. **Restore.** For a node whose rebalance drain completed and that is
@@ -218,7 +220,9 @@ follower sees none of them. Subscribing needs `node:read`, as for the `Node` top
 The payload is a `RebalanceEvent`; see the
 [event types](/docs/api/events#additional-event-types) for its fields. With
 `dry_run` every decision event has `DryRun` set, and the rebalancer writes
-nothing.
+nothing. A cancel or a restore that would have happened shows up as a
+`RebalanceSkipped` event with the reason `not canceled in dry_run: <reason>` or
+`not restored in dry_run`.
 
 ## Metrics
 

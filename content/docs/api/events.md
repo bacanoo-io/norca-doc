@@ -594,7 +594,9 @@ pool), `Scope` (`datacenter` or `region`), `Fragmentation` (of the pool now) and
 `ExpectedFragmentation` (after the drain), `Utilization` (of the node), `Allocs`
 (the IDs of the allocations the drain moves), `Reason` (why: of the drain, the skip or
 the cancel) and `DryRun` (set when the rebalancer only decides and writes nothing).
-`RebalanceSkipped` comes when a skip is new, not at every pass. These events are
+`RebalanceSkipped` comes when a skip is new, not at every pass. With `DryRun` set, a
+cancel or a restore that would have happened is a `RebalanceSkipped` event with the
+`Reason` `not canceled in dry_run: <reason>` or `not restored in dry_run`. These events are
 published by the leader and not written to Raft, so only a subscription served by the
 leader receives them. The system bus carries them on the admin subjects (`<prefix>.admin.<region>.<namespace>.Rebalance`),
 which need the right of the topic for a live subscription and a management token

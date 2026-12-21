@@ -27,7 +27,8 @@ server {
 
 - **The whole block can be changed with a configuration reload** (`SIGHUP`).
   The rebalancer then restarts its loop with the new settings, and its first
-  pass runs one `interval` later.
+  pass runs one `interval` later. **A reload with an invalid block is refused
+  as a whole:** the error is printed and the running settings stay.
 - **`dry_run` writes nothing at all.** The rebalancer decides, logs each
   decision and publishes the events with `DryRun` set, but it starts, cancels and
   restores no drain. A reload that turns `dry_run` on while a rebalance drain
@@ -84,8 +85,8 @@ server {
   Must be at least `2`.
 
 - `cancel_on_blocked_evals` `(bool: true)` - Cancels a rebalance drain at the
-  first blocked evaluation of a job that has an allocation on the node, created
-  after the drain started.
+  first blocked evaluation, created after the drain started, of a job other than
+  a system or sysbatch job that has an allocation on the node.
 
 - `after_drain` `(string: "eligible")` - The eligibility of a node once its
   rebalance drain is done. `"eligible"` makes the rebalancer mark the node
