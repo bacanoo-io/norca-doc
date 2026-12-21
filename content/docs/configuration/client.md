@@ -825,6 +825,9 @@ ineligible when:
   eligible node, and only when it can read the node from the servers;
 - an operator drained the node after the shutdown drain, since that drain
   replaces the last drain of the node;
+- an operator updated the shutdown drain while it ran, or canceled it with
+  `norca node drain -disable -keep-ineligible`: the drain is the operator's from
+  then on, and the client neither ends it nor makes the node eligible;
 - an operator ran [`norca node eligibility -disable`][] on the node after the
   shutdown drain started, also while the agent was down. The client finds it
   among the node events, of which the servers keep the last ten: when more
