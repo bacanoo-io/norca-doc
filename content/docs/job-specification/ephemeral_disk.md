@@ -49,11 +49,15 @@ job "docs" {
     `alloc_migrate` port (default 4651). The new client chooses the path with
     [`alloc_migrate { mode }`][alloc_migrate]: `auto` (the default) copies
     directly when the previous node is in the same datacenter and falls back to
-    the relay for the rest of the migration when the connection cannot be made;
+    the relay for the rest of the migration when the connection cannot be made
+    or the previous node answers that it is busy, that the request is forbidden
+    or that it has no such allocation;
     `direct` never uses the relay, and does not migrate when the previous node
     is in another datacenter; `relay` always uses the servers. **There is never
     a direct path between datacenters**; there the data goes through the
-    servers. The [migration metrics][] carry the path used as the label `path`.
+    servers. The [migration metrics][] carry the path used as the label `path`,
+    and the new client logs it at the `INFO` level (`migrated the data of the
+    previous allocation`, with `path` and `bytes`).
   - **The client of the previous allocation must still be up and connected to
     the servers** on both paths until the data has moved: the data is read from
     its disk. A transfer that is cut off (for example by the restart of a
@@ -62,7 +66,8 @@ job "docs" {
   - When the data cannot be moved (the previous client is down or gone, its
     node was deleted, the snapshot failed, or the attempts ran out), the new
     allocation starts without it, and each of its tasks gets a `Previous Data Not
-    Migrated` event that gives the reason ("Previous data not migrated: ...").
+    Migrated` event that gives the reason and the path of the last attempt
+    ("Previous data not migrated: ... (path: relay)", or `(path: direct)`).
     The client emits the [migration metrics][] for each migration.
 
   > [!NOTE]

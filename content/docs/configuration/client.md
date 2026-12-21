@@ -889,15 +889,20 @@ client {
 - `mode` `(string: "auto")` - Sets the path of the data. One of:
   - `auto` - When the previous node is in the same datacenter, the client
     copies the data directly from it. When the connection cannot be made (it is
-    refused, it is not up within 5 seconds including the TLS handshake, or the
-    previous node publishes no direct address), the client uses the server relay
-    for the rest of the migration. When the previous node is in another
-    datacenter, the client uses the relay at once.
+    refused, it is not up within 5 seconds including the TLS handshake, the TLS
+    handshake or a certificate is refused, or the previous node publishes no
+    direct address), or when the previous node answers that it is busy (503),
+    that the request is forbidden (403) or that it has no such allocation (404),
+    the client uses the server relay for the rest of the migration. The servers
+    check the request again on the relay, which has no limit of transfers. When
+    the previous node is in another datacenter, the client uses the relay at
+    once.
   - `direct` - Direct only. A failed attempt is retried like a failure of the
-    relay. When the previous node is in another datacenter, the data is not
-    migrated, and the task event `Previous Data Not Migrated` gives the reason
-    `direct mode, the previous allocation is in datacenter <dc>`. When the
-    previous node has no direct listener, the reason is `direct mode, the
+    relay: a busy previous node is asked again, and a forbidden or not-found
+    answer is final. When the previous node is in another datacenter, the data
+    is not migrated, and the task event `Previous Data Not Migrated` gives the
+    reason `direct mode, the previous allocation is in datacenter <dc>`. When
+    the previous node has no direct listener, the reason is `direct mode, the
     previous node has no direct listener`.
   - `relay` - Always through the servers.
 
@@ -912,6 +917,12 @@ There is never a direct path between datacenters: the servers give the direct
 token only to a replacement in the datacenter of the previous node, and the
 previous client checks the token against its own datacenter.
 
+The client logs every migration that brought the data at the `INFO` level, as
+`migrated the data of the previous allocation` with the fields `path`
+(`direct` or `relay`) and `bytes`. When the data is not migrated, the message
+of the `Previous Data Not Migrated` task event ends with the path of the last
+attempt, `(path: direct)` or `(path: relay)`.
+
 Every client with [`tls { rpc = true }`][tls] opens the listener. Without TLS
 for RPC there is no listener, and `auto` uses the relay. The listener serves
 only the snapshot of an allocation, with no exec, no file system and no API. It
@@ -919,17 +930,26 @@ requires mutual TLS: the connecting client must present a client certificate of
 the region (`client.<region>.norca`) that the agent CA signed. It binds to the
 host of the advertised HTTP address of the client and publishes its address in
 the node attribute `norca.alloc_migrate.address`. It serves 4 transfers at a
-time (the next one is told that the client is busy and tries again), accepts 16
+time (the next one is told that the client is busy: in `auto` mode the new
+client then uses the relay, in `direct` mode it tries again), accepts 16
 connections per source IP, and gives a connection 10 seconds for the TLS
 handshake.
 
+The listener presents the agent certificate of the client, and the connecting
+client checks it for the name `client.<region>.norca`. An agent that runs both
+a server and a client has one certificate for both: a certificate you make
+yourself needs `client.<region>.norca` as a subject alternative name beside the
+server name, or the migrations from and to that node go through the relay
+(`auto`) or fail (`direct`). The [Norca deployer][deployer_security] adds the
+name on its own.
+
 The listener also stays closed when the advertised HTTP address names no host
-or when the bind fails; the client then logs an error, removes the node
+or when the bind fails; the client then logs a warning, removes the node
 attribute, and `auto` uses the relay.
 
 The TCP port of every client must be open to the other clients of its
-datacenter and nowhere else. The previous node must still be up and connected to the servers on both
-paths.
+datacenter and nowhere else. The previous node must still be up and connected
+to the servers on both paths.
 
 ## `client` Examples
 
@@ -992,6 +1012,7 @@ client {
 [`affinity`]: /docs/job-specification/affinity/
 [ephemeral_disk_migrate]: /docs/job-specification/ephemeral_disk#migrate
 [tls]: /docs/configuration/tls/
+[deployer_security]: /docs/deployer/security#tls-and-the-internal-ca
 [reschedule]: /docs/job-specification/reschedule/
 [`constraint`]: /docs/job-specification/constraint/
 [plugin-options]: #plugin-options
