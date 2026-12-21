@@ -66,12 +66,14 @@ job "docs" {
     the servers** on both paths until the data has moved: the data is read from
     its disk. A transfer that is cut off (for example by the restart of a
     server) is started again from the beginning, up to 5 attempts in about a
-    minute. On the direct path, each attempt that waits for a busy previous
-    client adds up to one more minute; in `direct` mode the 5 attempts can add
-    up to 5 minutes.
+    minute. In `direct` mode a busy previous client is asked again for up to 15
+    minutes, while the new allocation waits to start; these retries do not
+    count against the 5 attempts. Stopping the new allocation, or shutting down
+    its client, ends the wait.
   - When the data cannot be moved (the previous client is down or gone, its
-    node was deleted, the snapshot failed, or the attempts ran out), the new
-    allocation starts without it, and each of its tasks gets a `Previous Data Not
+    node was deleted, the snapshot failed, the attempts ran out, or in `direct`
+    mode the previous client stayed busy for 15 minutes), the new allocation
+    starts without it, and each of its tasks gets a `Previous Data Not
     Migrated` event that gives the reason and the path of the last attempt
     ("Previous data not migrated: ... (path: relay)", or `(path: direct)`).
     The client emits the [migration metrics][] for each migration.

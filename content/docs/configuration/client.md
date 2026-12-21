@@ -900,18 +900,20 @@ client {
     once. When the previous node is busy, the fallback to the relay can come up
     to one minute later.
   - `direct` - Direct only. A failed attempt is retried like a failure of the
-    relay: a busy previous node is asked again, and a forbidden or not-found
-    answer is final. A new client can hold 16 connections to one previous node
-    (4 transfers and 12 waiting requests); past that, or past 64 connections
-    to the previous node in all, a `direct` attempt is refused at once and
-    counts against the 5 attempts. So when many large allocations move from one
-    node, `direct` can still run out of attempts and start allocations without
-    their data; `auto` has no such limit, as it then uses the relay. When the
-    previous node is in another datacenter, the data is not migrated, and the
-    task event `Previous Data Not Migrated` gives the reason `direct mode, the
-    previous allocation is in datacenter <dc>`. When the previous node has no
-    direct listener, the reason is `direct mode, the previous node has no
-    direct listener`.
+    relay, and a forbidden or not-found answer is final. A busy previous node
+    is asked again for up to 15 minutes from the first attempt, while the new
+    allocation waits to start; these retries do not count against the 5
+    attempts. Busy is the answer after the wait for a free transfer, or a
+    connection the previous node closes in the TLS handshake because the new
+    client already holds 16 connections to it (4 transfers and 12 waiting
+    requests) or the previous node holds 64 in all. When the previous node
+    stays busy for 15 minutes, the data is not migrated. Stopping the new
+    allocation, or shutting down its client, ends the wait. When the previous
+    node is in another datacenter, the data is not migrated, and the task event
+    `Previous Data Not Migrated` gives the reason `direct mode, the previous
+    allocation is in datacenter <dc>`. When the previous node has no direct
+    listener, the reason is `direct mode, the previous node has no direct
+    listener`.
   - `relay` - Always through the servers.
 
 - `port` `(int: 4651)` - The TCP port of the direct listener that every client
