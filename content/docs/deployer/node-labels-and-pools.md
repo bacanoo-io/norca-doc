@@ -58,6 +58,14 @@ client_defaults:
 
 `norca-deployer plan` prints the resulting labels of every node.
 
+A node can be kept out of the [rebalancer](/docs/deployer/configuration#rebalancer) with a meta entry; the rebalancer never drains a node that has it:
+
+```yaml
+client_settings:
+  meta:
+    norca.rebalance.protect: "true"
+```
+
 ## Node pools
 
 `client_settings.node_pool` puts a node into a pool; a pool is created when the first node of it registers. `node_pools` adds a description and meta:
@@ -171,7 +179,7 @@ Without it the agents keep their default range 20000-32000 and the configuration
 
 ## Settings the deployer does not model
 
-`client_settings.extra` and `server_settings.extra` are appended inside the client or server block of `norca.hcl`, for keys such as `gc_interval`, `cpu_total_compute` or `num_schedulers`. The blocks of Norca that the plan has sections for are written from those sections, which the deployer checks: on the servers [`mtls`](/docs/deployer/configuration#mtls), [`keyring`](/docs/deployer/configuration#keyring), [`admission`](/docs/deployer/configuration#admission), [`autoscaler`](/docs/deployer/configuration#autoscaler), [`native_service_discovery`](/docs/deployer/configuration#native_service_discovery), [`rigger.server`](/docs/deployer/configuration#riggerserver), [`secrets.server`](/docs/deployer/configuration#secretsserver), `backup`, `metrics_store` and `bus`; on the clients the [Norca blocks of `client_settings`](/docs/deployer/configuration#client-blocks-of-norca). Do not write those blocks in `extra` as well:
+`client_settings.extra` and `server_settings.extra` are appended inside the client or server block of `norca.hcl`, for keys such as `gc_interval`, `cpu_total_compute` or `num_schedulers`. The blocks of Norca that the plan has sections for are written from those sections, which the deployer checks: on the servers [`mtls`](/docs/deployer/configuration#mtls), [`keyring`](/docs/deployer/configuration#keyring), [`admission`](/docs/deployer/configuration#admission), [`autoscaler`](/docs/deployer/configuration#autoscaler), [`native_service_discovery`](/docs/deployer/configuration#native_service_discovery), [`rigger.server`](/docs/deployer/configuration#riggerserver), [`secrets.server`](/docs/deployer/configuration#secretsserver), `backup`, `metrics_store`, `bus` and [`rebalancer`](/docs/deployer/configuration#rebalancer); on the clients the [Norca blocks of `client_settings`](/docs/deployer/configuration#client-blocks-of-norca). Do not write those blocks in `extra` as well:
 
 ```yaml
 client_settings:
