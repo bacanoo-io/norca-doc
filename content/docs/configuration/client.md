@@ -891,19 +891,27 @@ client {
     copies the data directly from it. When the connection cannot be made (it is
     refused, it is not up within 5 seconds including the TLS handshake, the TLS
     handshake or a certificate is refused, or the previous node publishes no
-    direct address), or when the previous node answers that it is busy (503),
-    that the request is forbidden (403) or that it has no such allocation (404),
+    direct address), or when the previous node answers that it is busy (503,
+    after the request waited up to one minute for a free transfer), that the
+    request is forbidden (403) or that it has no such allocation (404),
     the client uses the server relay for the rest of the migration. The servers
     check the request again on the relay, which has no limit of transfers. When
     the previous node is in another datacenter, the client uses the relay at
-    once.
+    once. When the previous node is busy, the fallback to the relay can come up
+    to one minute later.
   - `direct` - Direct only. A failed attempt is retried like a failure of the
     relay: a busy previous node is asked again, and a forbidden or not-found
-    answer is final. When the previous node is in another datacenter, the data
-    is not migrated, and the task event `Previous Data Not Migrated` gives the
-    reason `direct mode, the previous allocation is in datacenter <dc>`. When
-    the previous node has no direct listener, the reason is `direct mode, the
-    previous node has no direct listener`.
+    answer is final. A new client can hold 16 connections to one previous node
+    (4 transfers and 12 waiting requests); past that, or past 64 connections
+    to the previous node in all, a `direct` attempt is refused at once and
+    counts against the 5 attempts. So when many large allocations move from one
+    node, `direct` can still run out of attempts and start allocations without
+    their data; `auto` has no such limit, as it then uses the relay. When the
+    previous node is in another datacenter, the data is not migrated, and the
+    task event `Previous Data Not Migrated` gives the reason `direct mode, the
+    previous allocation is in datacenter <dc>`. When the previous node has no
+    direct listener, the reason is `direct mode, the previous node has no
+    direct listener`.
   - `relay` - Always through the servers.
 
 - `port` `(int: 4651)` - The TCP port of the direct listener that every client
@@ -930,10 +938,13 @@ requires mutual TLS: the connecting client must present a client certificate of
 the region (`client.<region>.norca`) that the agent CA signed. It binds to the
 host of the advertised HTTP address of the client and publishes its address in
 the node attribute `norca.alloc_migrate.address`. It serves 4 transfers at a
-time (the next one is told that the client is busy: in `auto` mode the new
-client then uses the relay, in `direct` mode it tries again), accepts 16
-connections per source IP, and gives a connection 10 seconds for the TLS
-handshake.
+time. A further request waits up to one minute for a free transfer, in the
+order the requests came; only a request with a client certificate of the region
+and valid tokens waits. When the minute ends without a free transfer, the
+request is told that the client is busy: in `auto` mode the new client then
+uses the relay, in `direct` mode it tries again. The listener accepts 16
+connections per source IP and 64 connections after the TLS handshake, waiting
+requests included, and gives a connection 10 seconds for the TLS handshake.
 
 The listener presents the agent certificate of the client, and the connecting
 client checks it for the name `client.<region>.norca`. An agent that runs both

@@ -51,7 +51,11 @@ job "docs" {
     directly when the previous node is in the same datacenter and falls back to
     the relay for the rest of the migration when the connection cannot be made
     or the previous node answers that it is busy, that the request is forbidden
-    or that it has no such allocation;
+    or that it has no such allocation. The previous client sends the data of 4
+    allocations at a time; a further request waits up to one minute for one of
+    them to end, in the order the requests came, before it is told that the
+    client is busy, so in `auto` the fallback to the relay can come up to one
+    minute later when the previous client is busy;
     `direct` never uses the relay, and does not migrate when the previous node
     is in another datacenter; `relay` always uses the servers. **There is never
     a direct path between datacenters**; there the data goes through the
@@ -62,7 +66,9 @@ job "docs" {
     the servers** on both paths until the data has moved: the data is read from
     its disk. A transfer that is cut off (for example by the restart of a
     server) is started again from the beginning, up to 5 attempts in about a
-    minute.
+    minute. On the direct path, each attempt that waits for a busy previous
+    client adds up to one more minute; in `direct` mode the 5 attempts can add
+    up to 5 minutes.
   - When the data cannot be moved (the previous client is down or gone, its
     node was deleted, the snapshot failed, or the attempts ran out), the new
     allocation starts without it, and each of its tasks gets a `Previous Data Not
