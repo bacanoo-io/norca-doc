@@ -901,13 +901,16 @@ client {
     to one minute later.
   - `direct` - Direct only. A failed attempt is retried like a failure of the
     relay, and a forbidden or not-found answer is final. A busy previous node
-    is asked again for up to 15 minutes from the first attempt, while the new
-    allocation waits to start; these retries do not count against the 5
-    attempts. Busy is the answer after the wait for a free transfer, or a
-    connection the previous node closes in the TLS handshake because the new
-    client already holds 16 connections to it (4 transfers and 12 waiting
-    requests) or the previous node holds 64 in all. When the previous node
-    stays busy for 15 minutes, the data is not migrated. Stopping the new
+    is asked again for about 15 minutes from the first attempt (an attempt
+    that is still waiting for a free transfer can end up to a minute later),
+    while the new allocation waits to start; these retries do not count
+    against the 5 attempts. Busy is the busy answer, which the previous node
+    gives after the wait for a free transfer, or at once after the TLS
+    handshake when it already holds 64 connections in all; or a connection
+    the previous node closes in the TLS handshake because the new client
+    already holds 16 connections to it (4 transfers and 12 waiting requests).
+    When the previous node stays busy for about 15 minutes, the data is not
+    migrated. Stopping the new
     allocation, or shutting down its client, ends the wait. When the previous
     node is in another datacenter, the data is not migrated, and the task event
     `Previous Data Not Migrated` gives the reason `direct mode, the previous
