@@ -476,6 +476,7 @@ path-like topics, and resumable subscriptions. See
 | `AutopilotConfig`  | The autopilot configuration of the region written        | `operator:read`                                             |
 | `ConsulKV`         | A key of the Consul KV of the system bus written or deleted (never its value) | a Variables rule in the namespace; each event Variables `read` on the path of its key |
 | `RiggerStack`      | The record of a stack of Rigger written or deleted: what the servers applied last of it | object `read` on `rigger.norca.io/Release` in the namespace of the stack |
+| `Rebalance`        | A decision of the rebalancer: a drain planned, started, canceled or restored, or a pool or node left alone | `node:read`                                        |
 
 The keys of `Variables` and `Secret` events are paths, and the keys of
 `CustomObject` events are `group/Kind` and `group/Kind/name` references. For
@@ -518,6 +519,7 @@ compares it.
 | `AutopilotConfig`  | `AutopilotConfigUpdated`                                                                               |
 | `ConsulKV`         | `KeySet`, `KeyDeleted`                                                                                 |
 | `RiggerStack`      | `RiggerStackRecorded`, `RiggerStackRecordDeleted`                                                      |
+| `Rebalance`        | `RebalancePlanned`, `RebalanceSkipped`, `RebalanceStarted`, `RebalanceCanceled`, `RebalanceRestored`   |
 
 `Scaling`, `Server`, `JobAdmissionDenied`, `VariableAdmissionDenied`, the
 `VolumeAbnormal`, `VolumeRecovered` and `VolumeDrift` events of `CSIVolume`, and
@@ -582,6 +584,21 @@ The key of a `SchedulerConfig` and of an `AutopilotConfig` event is `region`
 payloads are `SchedulerConfig` and `AutopilotConfig`, the configuration as it was
 written, also by a check-and-set that passed and for the default configuration of
 a new cluster.
+
+The events of the `Rebalance` topic tell what the [rebalancer](/docs/features/rebalancer)
+decided. The key is the node ID, or `<node pool>/<datacenter>` for a skip of a whole
+pool, and the filter keys are the node pool and the datacenter. The payload is a
+`RebalanceEvent` with `Time` (of the pass), `NodePool`, `Datacenter` (`*` for a
+unit with the region scope), `NodeID` and `NodeName` (empty for a skip of a whole
+pool), `Scope` (`datacenter` or `region`), `Fragmentation` (of the pool now) and
+`ExpectedFragmentation` (after the drain), `Utilization` (of the node), `Allocs`
+(the IDs of the allocations the drain moves), `Reason` (why: of the drain, the skip or
+the cancel) and `DryRun` (set when the rebalancer only decides and writes nothing).
+`RebalanceSkipped` comes when a skip is new, not at every pass. These events are
+published by the leader and not written to Raft, so only a subscription served by the
+leader receives them. The system bus carries them on the admin subjects (`<prefix>.admin.<region>.<namespace>.Rebalance`),
+which need the right of the topic for a live subscription and a management token
+through a JetStream consumer.
 
 The key of a condition event of `CSIVolume` is the volume ID, its filter keys the
 node ID and the plugin ID. The payload has `Namespace`, `VolumeID`, `PluginID`, `NodeID`,

@@ -77,6 +77,78 @@ on node draining.
   automatically transitioned to unhealthy. This is specified using a label
   suffix like "2m" or "1h".
 
+- `rebalance` `(bool: false)` - (Norca) Lets the [rebalancer](/docs/features/rebalancer)
+  drain a node that runs allocations of this group to gather the free capacity of
+  its node pool. **A group takes part only when it sets `rebalance = true`;**
+  without it, the node stays out of the rebalancer's reach as long as one
+  allocation of the group runs on it. It applies to the allocations of
+  [service jobs](/docs/job-specification/job#type) only. Set at the job level it
+  applies to every group that does not set it itself (the group's value wins).
+
+- `rebalance_scope` `(string: "")` - (Norca) Where the replacements of the group
+  may be placed when the rebalancer drains the node: `"datacenter"` keeps them in
+  the datacenter of the drained node, `"region"` lets them go to any datacenter
+  of the job in the region. Unset is the same as `"region"`, so the setting
+  **only narrows** the scope of the rebalancer: with the rebalancer's own
+  `scope = "datacenter"` every group stays in its datacenter, and `"datacenter"`
+  here makes a group stay when the rebalancer's scope is `"region"`. Any other
+  value is refused at registration. It is inherited from the job level like
+  `rebalance`.
+
+## The rebalancer
+
+The `rebalance` setting is the **opt-in to the [rebalancer](/docs/features/rebalancer)**,
+which is off by default and drains a node of a fragmented node pool so that the
+free capacity gathers on fewer nodes. The drain moves the allocations with this
+`migrate` strategy and the [disruption budget](/docs/job-specification/disruption).
+[`norca job status`](/docs/commands/job/status) lists the groups that opted in
+under `Rebalancing`.
+
+```hcl
+job "docs" {
+  group "web" {
+    count = 3
+
+    migrate {
+      rebalance       = true
+      rebalance_scope = "datacenter"
+    }
+  }
+}
+```
+
+### What makes a node a candidate
+
+The rebalancer drains only a node that is a candidate. A node is **not** a
+candidate when:
+
+- it is [protected](/docs/features/rebalancer#the-guards) with the node meta
+  `norca.rebalance.protect = "true"`, or is in its cooldown after a rebalance
+  drain;
+- an allocation on it belongs to a job of another type, a group that did not set
+  `rebalance = true` (in the version it runs or in the current version of the
+  job), or a job with an active deployment;
+- a sysbatch allocation runs on it;
+- an allocation on it is tied to the node: **static ports, devices, host
+  volumes, a sticky ephemeral disk that does not migrate**, a CSI volume with
+  single-node access or with topology, a `distinct_hosts` or `distinct_property`
+  constraint, a required `separate` or `colocate` rule, or a client status of
+  `unknown`.
+
+The allocations of system jobs and of CSI plugins stay on the node and do not
+count. The reason of each node that is left alone is published in a
+`RebalanceSkipped` event.
+
+### Registration warnings
+
+A job with a group that sets `rebalance = true` is **never refused** for it; the
+registration answers with a warning when the group would move badly or never:
+
+- `group "<name>": migrate.rebalance with count = 1 and no disruption budget: a rebalance stops the only allocation before its replacement runs`
+- `group "<name>": migrate.rebalance with <pin>: the rebalancer never moves this group`,
+  where `<pin>` is `static ports`, `devices`, `host volumes` or
+  `a sticky ephemeral disk that does not migrate`.
+
 [checks]: /docs/job-specification/service#check-parameters
 [count]: /docs/job-specification/group#count
 [drain]: /docs/commands/node/drain/

@@ -95,6 +95,7 @@ the agent that emits it:
 | `norca.state.*` | the state store of the servers | `norca.state.snapshotIndex` |
 | `norca.scheduler.*` | the schedulers | `norca.scheduler.allocs.reschedule.*` |
 | `norca.autoscaler.*` | the built-in autoscaler on the leader | see [Autoscaler telemetry](/docs/features/autoscaler/reference/telemetry) |
+| `norca.rebalancer.*` | the rebalancer on the leader | see [Rebalancer metrics](#rebalancer-metrics) |
 | `norca.badger.<db>.*` | the Badger databases of the Raft log and of the client state | `norca.badger.raft.lsm_bytes` |
 | `norca.agent.*` | every agent | `norca.agent.http.exceeded`, `norca.agent.otlp.export_errors`, `norca.agent.otlp.dropped` |
 | `norca.http.*` | the rate limit of the HTTP API of every agent | `norca.http.rate_limited` |
@@ -288,6 +289,20 @@ The client of the previous allocation, which sends the data, emits
 `norca.client.allocations.snapshot` (Milliseconds, Summary, label host): the
 time it took to send a snapshot of an allocation to its replacement, refused
 requests included.
+
+## Rebalancer Metrics
+
+(Norca) The [rebalancer](/docs/features/rebalancer) emits these metrics on the
+leader, while it is enabled. In `dry_run` the fragmentation and the duration of
+the pass are emitted, and the counters of the drains are not incremented.
+
+| Metric                            | Description                                                                                                         | Unit         | Type    | Labels                  |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------ | ------- | ----------------------- |
+| `norca.rebalancer.fragmentation`  | Fragmentation of the free capacity of the schedulable nodes of a node pool in a datacenter: the larger of the CPU and the memory value, from 0 (all free capacity on one node) to 1 | Ratio        | Gauge   | node_pool, datacenter   |
+| `norca.rebalancer.drains_started` | Number of rebalance drains that were started                                                                        | Integer      | Counter |                         |
+| `norca.rebalancer.drains_canceled` | Number of rebalance drains that were canceled (a blocked evaluation, `drain_timeout`)                              | Integer      | Counter |                         |
+| `norca.rebalancer.drains_restored` | Number of nodes made eligible again after a completed rebalance drain                                              | Integer      | Counter |                         |
+| `norca.rebalancer.reconcile`      | Time one pass of the rebalancer took                                                                                | Milliseconds | Timer   |                         |
 
 ## Resync Metrics
 

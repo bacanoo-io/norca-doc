@@ -416,6 +416,15 @@ attributes:
   - `MinHealthyTime` - Specifies duration a task must be considered healthy
     before the migration is considered healthy.
 
+  - `Rebalance` (Norca) - A boolean, `false` by default. Lets the
+    [rebalancer](/docs/features/rebalancer) drain a node that runs allocations of
+    the group. See the [`migrate` block](/docs/job-specification/migrate#rebalance).
+
+  - `RebalanceScope` (Norca) - `"datacenter"` or `"region"`; unset is
+    `"region"`. `"datacenter"` keeps the replacements of the group in the
+    datacenter of the drained node. See the
+    [`migrate` block](/docs/job-specification/migrate#rebalance_scope).
+
 - `Name` - The name of the task group. **Must be specified.**
 
 - `RestartPolicy` - Specifies the restart policy to be applied to tasks in this group.

@@ -120,6 +120,7 @@ older version, with that version as payload and not the job. They need
 | `SchedulerConfig` | `SchedulerConfigUpdated` | operator read |
 | `AutopilotConfig` | `AutopilotConfigUpdated` | operator read |
 | `ConsulKV` | `KeySet`, `KeyDeleted` (a key of the [Consul KV](/docs/features/service-discovery/consul-compatible-api) on the system bus, never its value) | a Variables rule in the namespace; each event Variables `read` on the path of its key |
+| `Rebalance` | `RebalancePlanned`, `RebalanceSkipped`, `RebalanceStarted`, `RebalanceCanceled`, `RebalanceRestored` (the decisions of the [rebalancer](/docs/features/rebalancer)) | `node:read` |
 
 The keys of `Variables` and `Secret` events are paths, and the keys of
 `CustomObject` events are `group/Kind` or `group/Kind/name` references; for these

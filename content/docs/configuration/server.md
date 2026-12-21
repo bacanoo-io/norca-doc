@@ -57,6 +57,10 @@ server {
   See the
   [`metrics_store` block](/docs/configuration/metrics_store).
 
+- `rebalancer` - (Norca) Enables and tunes the rebalancer, which drains
+  underused nodes of fragmented node pools. See the
+  [`rebalancer` block](/docs/configuration/rebalancer).
+
 - `rigger` - (Norca) Bounds what a server fetches for Rigger, the package
   manager, of one commit of a git repository. See the
   [`rigger` block](/docs/configuration/rigger).
