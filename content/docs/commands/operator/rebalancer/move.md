@@ -16,8 +16,9 @@ drain to complete.
 
 From then on the rebalancer supervises the drain and restores the node as it
 does for a drain of its loop: it cancels the drain when the node gets protected,
-when a moved job gets a blocked evaluation, or after `drain_timeout`, and makes
-the node eligible again after the drain with `after_drain = "eligible"`.
+when the replacement of a moved allocation finds no place, or after
+`drain_timeout`, and makes the node eligible again after the drain with
+`after_drain = "eligible"`.
 
 - **The move needs no configuration** and **works with `enabled = false`**: the
   rebalancer then runs only to supervise and restore the drains it started,

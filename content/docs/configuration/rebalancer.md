@@ -114,8 +114,10 @@ server {
   Must be at least `2`.
 
 - `cancel_on_blocked_evals` `(bool: true)` - Cancels a rebalance drain, at the
-  next pass, after a blocked evaluation, created after the drain started, of a
-  job other than a system or sysbatch job that has an allocation on the node.
+  next pass, when the replacement of an allocation it moved finds no place: an
+  evaluation of the job, created after the drain started, is blocked for the
+  group of that allocation. Work of the job that waited for room before the drain
+  does not cancel it.
 
 - `after_drain` `(string: "eligible")` - The eligibility of a node once its
   rebalance drain is done. `"eligible"` makes the rebalancer mark the node

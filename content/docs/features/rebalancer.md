@@ -177,13 +177,15 @@ one an interval after it starts), in this order.
 1. **Supervise.** For every running rebalance drain, of a pass or of a manual
    move: if the node is protected, if
    [`cancel_on_blocked_evals`](/docs/configuration/rebalancer#cancel_on_blocked_evals)
-   is on and there is a blocked evaluation, created after the drain started, of
-   a job other than a system or sysbatch job that has an allocation on the node,
-   or if the drain runs past `drain_timeout`, the rebalancer cancels it (the node
-   becomes eligible again) and publishes `RebalanceCanceled` with the reason of
-   the first of the three that applies, in this order. An allocation counts
-   while it is not terminal, or when it stopped after the drain started; one
-   that left the node before the drain does not.
+   is on and an allocation that the drain stopped has no replacement while an
+   evaluation of its job, created after the drain started, is blocked for its
+   group, or if the drain runs past `drain_timeout`, the rebalancer cancels it
+   (the node becomes eligible again) and publishes `RebalanceCanceled` with the
+   reason of the first of the three that applies, in this order. A blocked
+   evaluation that gave up because its plans were refused (`max-plan-attempts`)
+   does not tell what it could not move: it cancels the drain when its job has an
+   allocation on the node, or had one that stopped after the drain started.
+   System and sysbatch jobs do not count.
 2. **Restore.** For a node whose rebalance drain completed and that is
    ineligible, with `after_drain = "eligible"`, the rebalancer makes the node
    eligible again and publishes `RebalanceRestored`. See
@@ -477,11 +479,11 @@ drainer sets it from the scope of the drain or the group's `rebalance_scope`
 - Priorities and preemption: a replacement that only fits by preempting other
   work does not fit.
 - The [job autoscaler](/docs/features/autoscaler).
-- Other jobs' blocked evaluations. With `cancel_on_blocked_evals`, a drain is
-  canceled when a job (not a system or sysbatch job) with an allocation on the
-  node that concerns the drain gets a blocked evaluation created after the drain
-  started, for example a scale up of a moved job that no longer fits. A blocked
-  evaluation of any other job does not cancel it.
+- Blocked work that the drain did not cause. With `cancel_on_blocked_evals`, a
+  drain is canceled when the replacement of an allocation it moved finds no
+  place. Another job that waits for room does not cancel it, nor does another
+  group of a moved job, nor a scale up of a group whose moved allocations all
+  have their replacement.
 
 ## Status
 
@@ -660,7 +662,7 @@ alerts and filters against it, not against the text.
 | `dry_run_cancel` | Not canceled in `dry_run`. |
 | `start_changed` | Not started: since the pass read it, the node started draining or is no candidate any more, or its allocations or their jobs changed. |
 | `cancel_changed` | Not canceled: the drain completed or changed since the pass read it. |
-| `blocked_evaluation` | Canceled: a blocked evaluation of a job on the node. |
+| `blocked_evaluation` | Canceled: the replacement of a moved allocation finds no place. |
 | `drain_timeout` | Canceled: the drain ran past `drain_timeout`. |
 | `node_not_ready` | A manual move: the node is not ready. |
 | `node_draining` | A manual move: the node is draining. |
