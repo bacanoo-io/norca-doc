@@ -192,8 +192,8 @@ $ curl \
 - `Checks` `(array)` - The checks that were run: `Name`, the latest `Value`
   read (`HasValue` is false for a check without a measured value), the vote
   `Direction` (`up`, `down`, `none`, or `no data` for a check that was left out
-  because its source gave no value or its strategy failed) and the `Count` it
-  asks for.
+  because its source gave no value, its strategy failed, or no instance runs to
+  lay its value on) and the `Count` it asks for.
 - `Count`, `Direction` `(int, string)` - The result of the checks and where it
   lies from `Desired`.
 - `Outcome` `(string)` - `scaled`, `none` (the checks ask for the count the

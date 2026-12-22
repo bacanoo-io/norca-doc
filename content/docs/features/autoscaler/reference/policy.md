@@ -204,7 +204,7 @@ For the `builtin` engine a policy is rejected at submission if, among others:
 - a check sets both `metric` and `query`, uses an unknown built-in metric, or
   has no query although its strategy needs metrics;
 - `metric_scope` is not `instance` or `group`, or is set for a built-in metric
-  whose scope is known;
+  whose scope is known, or is written into the `strategy` block;
 - `evaluation_interval`, `cooldown` or `cooldown_on_scale_up` is negative or
   below the server's lower bound;
 - `on_check_error`, `on_error` or `scale_during_deployment` has an unknown value;

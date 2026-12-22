@@ -162,6 +162,7 @@ A `check` block is written in one of two forms:
 # other attributes of the check.
 check "cpu" {
   metric   = "norca.cpu"
+  group    = "load"
   strategy = "target-value"
   target   = 70
 }
@@ -169,8 +170,9 @@ check "cpu" {
 # Autoscaler form: a labeled strategy block holds the parameters.
 check "latency" {
   source       = "prometheus"
-  query        = "histogram_quantile(0.95, sum(rate(http_request_seconds_bucket{job=\"api\"}[1m])) by (le))"
+  query        = "histogram_quantile(0.95, sum(rate(http_request_seconds_bucket{job=\"api\"}[1m])) by (le)) >= 0 or vector(0)"
   metric_scope = "group"
+  group        = "load"
 
   strategy "threshold" {
     lower_bound = 0.3
@@ -178,6 +180,12 @@ check "latency" {
   }
 }
 ```
+
+The query ends with `>= 0 or vector(0)` because a quantile without traffic is `NaN`,
+and a check without a value keeps the count up; see
+[when to use it](/docs/features/autoscaler#no-data-and-the-count-held). The two
+checks share a `group`, since a `threshold` check outside its bounds votes for no
+change, and outside a group that vote wins over a lower count.
 
 - `metric` `(string: "")` - A built-in metric: `norca.cpu`, `norca.memory`
   (percent of the reservation), `norca.cpu_mhz` or `norca.memory_mb`. The
@@ -246,7 +254,8 @@ example `target` for `target-value`), at least one check when the policy has a
 schedules, and that a `threshold` check does not ask for more than one data point
 (`within_bounds_trigger`) from
 [a source that gives one](/docs/features/autoscaler/reference/plugins/strategy/threshold#data-points),
-and that `metric_scope` is not set for a built-in metric whose scope is known.
+and that `metric_scope` is not set for a built-in metric whose scope is known, nor
+inside the `strategy` block.
 
 [autoscaling_policy]: /docs/features/autoscaler/reference/policy/
 [`count`]: /docs/job-specification/group#count 'Task Group specification'

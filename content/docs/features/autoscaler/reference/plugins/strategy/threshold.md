@@ -129,7 +129,7 @@ latency, the length of a queue or another value about the whole group, set
 ```hcl
 check "latency" {
   source       = "prometheus"
-  query        = "histogram_quantile(0.95, sum(rate(http_request_seconds_bucket{job=\"api\"}[1m])) by (le))"
+  query        = "histogram_quantile(0.95, sum(rate(http_request_seconds_bucket{job=\"api\"}[1m])) by (le)) >= 0 or vector(0)"
   metric_scope = "group"
   strategy     = "threshold"
   lower        = 0.3
@@ -140,5 +140,13 @@ check "latency" {
 Such a check raises the count again after each cooldown until enough instances run,
 up to `max`; see
 [what a value is about](/docs/features/autoscaler#what-a-value-is-about).
+
+- **`>= 0 or vector(0)`** gives 0 for a service without traffic, whose quantile is
+  `NaN`. Without it the check has no value then, and the count is not lowered. Use it
+  only where an empty result really means idle; see
+  [no data](/docs/features/autoscaler#no-data-and-the-count-held).
+- **Give the check the same `group` as the check that lowers the count.** Outside its
+  bounds it votes for no change, and outside a group that vote wins over a lower
+  count.
 
 [policy_group]: /docs/features/autoscaler/reference/policy#check-options

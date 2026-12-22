@@ -202,11 +202,13 @@ load that the instances share or a latency that every request sees.
 - **`"instance"`, the default: a load per instance.** The value is laid on the
   count that was asked for. With 9 asked for and 5 running, a load of 90 per
   instance is taken as 50, because the 4 that are starting will carry their part.
-  When no instance runs, such a value says nothing, and the check votes for no
-  change.
+  When no instance runs, such a value says nothing: the check is left out like one
+  [without a value](#no-data-and-the-count-held), whatever `on_error` says, so the
+  others may raise the count but not lower it.
 - **`"group"`: a value about the whole group,** used as measured. A latency of
-  0.4 s on 5 instances is not 0.22 s because 4 more were asked for. The value also
-  counts when no instance runs.
+  0.4 s on 5 instances is not 0.22 s because 4 more were asked for. The value of a
+  query to another source also counts when no instance runs. An `app.<name>` value
+  does not: the instances report it.
 
 Which one to write depends on the value and on the strategy:
 
@@ -721,7 +723,9 @@ check on any source without a value, and `on_check_error` decides:
   message names the check and the error.
 
 The rule holds for a query that failed and for a strategy that failed as well as
-for a lack of data, and for all the checks of the policy, whatever their `group`.
+for a lack of data, and for all the checks of the policy, whatever their `group`. A
+check on a [value per instance](#what-a-value-is-about) has none while no instance
+runs; that is no error, so `fail` does not end the evaluation then.
 Its limits:
 
 - **A check outside its `schedule` is not missing,** and holds nothing back.
@@ -734,8 +738,23 @@ Its limits:
 
 > [!WARNING]
 > **A query that gives no result when there is nothing to measure keeps the count
-> up.** Let it give a value for that case, for example with `or vector(0)` at the
-> end of a PromQL query of a rate.
+> up,** and so does one that gives `NaN`: the whole query fails then. A PromQL query
+> of a quantile or a ratio gives `NaN` without traffic, and nothing at all when the
+> series do not exist. **End it with `>= 0 or vector(0)`:** `>= 0` drops the `NaN`, and
+> `vector(0)` stands in for what is missing. `or vector(0)` alone keeps the `NaN`. The
+> query must give one series without labels, as a `sum` or a `histogram_quantile` over
+> `by (le)` does; otherwise the 0 is a second series, and the query fails.
+>
+> **Use `vector(0)` only where an empty result really means idle.** Prometheus also
+> gives an empty result when it cannot scrape the application, and `vector(0)` makes
+> "no load" of that: the count goes down while the application may be too loaded to
+> answer. A 0 that is given only while a target of the job is scraped avoids it:
+> `<query> >= 0 or 0 * max(up{job="api"} == 1)`.
+>
+> **The load of another group** (a built-in metric such as
+> `norca.cpu/<group>/<job>@<namespace>`, or its `app.<name>`) has no value while
+> that group runs no instance, and no query can give one in its place: the policy does
+> not lower its own group until the other one runs again.
 
 A reported value has **no warm-up:** it is valid from its first report, and a
 check on it gives no "insufficient data" error while the leader collects a window.
