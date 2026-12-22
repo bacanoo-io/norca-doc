@@ -476,7 +476,7 @@ path-like topics, and resumable subscriptions. See
 | `AutopilotConfig`  | The autopilot configuration of the region written        | `operator:read`                                             |
 | `ConsulKV`         | A key of the Consul KV of the system bus written or deleted (never its value) | a Variables rule in the namespace; each event Variables `read` on the path of its key |
 | `RiggerStack`      | The record of a stack of Rigger written or deleted: what the servers applied last of it | object `read` on `rigger.norca.io/Release` in the namespace of the stack |
-| `Rebalance`        | A decision of the rebalancer: a drain planned, started, canceled or restored, or a pool or node left alone | `node:read`                                        |
+| `Rebalance`        | A decision of the rebalancer: a drain planned, started, canceled or restored, or a pool or node left alone; or a moved allocation whose replacement runs in another datacenter | `node:read`                                        |
 
 The keys of `Variables` and `Secret` events are paths, and the keys of
 `CustomObject` events are `group/Kind` and `group/Kind/name` references. For
@@ -519,7 +519,7 @@ compares it.
 | `AutopilotConfig`  | `AutopilotConfigUpdated`                                                                               |
 | `ConsulKV`         | `KeySet`, `KeyDeleted`                                                                                 |
 | `RiggerStack`      | `RiggerStackRecorded`, `RiggerStackRecordDeleted`                                                      |
-| `Rebalance`        | `RebalancePlanned`, `RebalanceSkipped`, `RebalanceStarted`, `RebalanceCanceled`, `RebalanceRestored`   |
+| `Rebalance`        | `RebalancePlanned`, `RebalanceSkipped`, `RebalanceStarted`, `RebalanceCanceled`, `RebalanceRestored`, `RebalanceDatacenterChanged`   |
 
 `Scaling`, `Server`, `JobAdmissionDenied`, `VariableAdmissionDenied`, the
 `VolumeAbnormal`, `VolumeRecovered` and `VolumeDrift` events of `CSIVolume`, and
@@ -591,7 +591,11 @@ pool, and the filter keys are the node pool and the datacenter. The payload is a
 `RebalanceEvent` with `Time` (of the pass), `NodePool`, `Datacenter` (`*` for a
 unit with the region scope), `NodeID` and `NodeName` (empty for a skip of a whole
 pool), `Scope` (`datacenter` or `region`), `Fragmentation` (of the pool now) and
-`ExpectedFragmentation` (after the drain), `Utilization` (of the node), `Allocs`
+`ExpectedFragmentation` (after the drain), `Utilization` (of the node),
+`ExpectedScoreChange` (the sum of what the moves change in the
+[scores of the allocations](/docs/configuration/rebalancer#what-max_score_loss-means),
+negative for a loss) and `MaxScoreLoss` (the largest loss of one allocation, `0` for
+none), both set on `RebalancePlanned` and `RebalanceStarted`, `Allocs`
 (the IDs of the allocations the drain moves), `Reason` (why: of the drain, the skip or
 the cancel), `ReasonKind` (the stable kind of the reason on `RebalanceSkipped` and
 `RebalanceCanceled`, such as `utilization`, `cooldown` or `drain_timeout`; see the
@@ -613,6 +617,18 @@ published by the leader and not written to Raft, so only a subscription served b
 leader receives them. The system bus carries them on the admin subjects (`<prefix>.admin.<region>.<namespace>.Rebalance`),
 which need the right of the topic for a live subscription and a management token
 through a JetStream consumer.
+
+`RebalanceDatacenterChanged` is no decision but an outcome: an allocation that a
+rebalance drain moved has its replacement in another datacenter
+([what counts](/docs/features/rebalancer#replacements-in-another-datacenter)). The
+key, `NodeID` and `Datacenter` are those of the drained node, `Scope` is that of its
+drain, `Allocs` holds the one allocation that was replaced, and `ReplacementAllocID`,
+`ReplacementNodeID` and `ReplacementDatacenter` name its replacement and where it was
+placed; the three are empty on the other events. The `Reason` is
+`the replacement of allocation <ID> runs in datacenter <new>, not <old>`, without a
+`ReasonKind`. It is published once, and again after a change of leader, a reload that
+changes the configuration, or a manual move that starts the loop of a disabled
+rebalancer. A replacement that a blocked evaluation placed later is not reported.
 
 The key of a condition event of `CSIVolume` is the volume ID, its filter keys the
 node ID and the plugin ID. The payload has `Namespace`, `VolumeID`, `PluginID`, `NodeID`,

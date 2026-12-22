@@ -58,6 +58,7 @@ $ curl -H "Authorization: Bearer $NORCA_TOKEN" \
     "MinImprovement": 0.1,
     "MaxCandidateUtilization": 0.4,
     "MaxTargetUtilization": 0.85,
+    "MaxScoreLoss": 0.5,
     "NodeCooldown": 21600000000000,
     "NodePools": [],
     "MinPoolNodes": 3,
@@ -87,10 +88,12 @@ $ curl -H "Authorization: Bearer $NORCA_TOKEN" \
         "After": { "CPU": 0.531, "Memory": 0.512, "Max": 0.531 },
         "Improvement": 0.121,
         "Utilization": 0.21,
+        "ScoreChange": -0.4,
+        "MaxScoreLoss": 0.4,
         "Moves": [
-          { "AllocID": "6e2b8d1f-0c4a-4b7e-9a35-d1f0e8c2a647", "TargetNodeID": "b71c09de-5f2a-4c8e-a3d1-70e9b4c6f215", "HintDatacenter": "dc1" },
-          { "AllocID": "d4a7c3e9-2b5f-4a1d-8e60-f3b9c7a1d052", "TargetNodeID": "b71c09de-5f2a-4c8e-a3d1-70e9b4c6f215", "HintDatacenter": "dc1" },
-          { "AllocID": "a90f1e6b-7c2d-4f83-b5a4-0e8d2c6f9b31", "TargetNodeID": "e0a4f5c2-7b1d-4e93-8c2a-5f6d0b9e1a47", "HintDatacenter": "dc1" }
+          { "AllocID": "6e2b8d1f-0c4a-4b7e-9a35-d1f0e8c2a647", "TargetNodeID": "b71c09de-5f2a-4c8e-a3d1-70e9b4c6f215", "HintDatacenter": "dc1", "Scored": true, "ScoreBefore": 1, "ScoreAfter": 1 },
+          { "AllocID": "d4a7c3e9-2b5f-4a1d-8e60-f3b9c7a1d052", "TargetNodeID": "b71c09de-5f2a-4c8e-a3d1-70e9b4c6f215", "HintDatacenter": "dc1", "Scored": true, "ScoreBefore": 0, "ScoreAfter": 0 },
+          { "AllocID": "a90f1e6b-7c2d-4f83-b5a4-0e8d2c6f9b31", "TargetNodeID": "e0a4f5c2-7b1d-4e93-8c2a-5f6d0b9e1a47", "HintDatacenter": "dc1", "Scored": true, "ScoreBefore": 0, "ScoreAfter": -0.4 }
         ]
       }
     ],
@@ -122,7 +125,7 @@ $ curl -H "Authorization: Bearer $NORCA_TOKEN" \
         "Meta": {
           "norca.rebalance": "true",
           "norca.rebalance.fragmentation": "0.652->0.531",
-          "norca.rebalance.reason": "pool default, datacenter dc1, fragmentation 0.652 -> 0.531, utilization 0.21, 3 allocations",
+          "norca.rebalance.reason": "pool default, datacenter dc1, fragmentation 0.652 -> 0.531, utilization 0.21, 3 allocations, score -0.40",
           "norca.rebalance.scope": "datacenter"
         }
       }
@@ -136,7 +139,8 @@ $ curl -H "Authorization: Bearer $NORCA_TOKEN" \
         "BackedOff": false,
         "CancelReason": ""
       }
-    ]
+    ],
+    "DatacenterChanges": []
   }
 }
 ```
@@ -167,7 +171,15 @@ $ curl -H "Authorization: Bearer $NORCA_TOKEN" \
     and `After` the drain, the `Improvement` (the larger drop of the two
     dimensions), the `Utilization` of the node and the expected `Moves`. A move's
     `HintDatacenter` is the datacenter the drainer holds the replacement in,
-    empty when it may go to any datacenter the job allows.
+    empty when it may go to any datacenter the job allows. `ScoreBefore` and
+    `ScoreAfter` are the score the scheduler gives the allocation for its own
+    preferences, on the node it runs on and on the target
+    ([what it means](/docs/configuration/rebalancer#what-max_score_loss-means));
+    `Scored` is `false`, and both are `0`, when the scheduler would not place the
+    allocation on its own node today. `ScoreChange` is the sum of the changes,
+    negative for a loss, and `MaxScoreLoss` the largest loss of one allocation,
+    `0` for none. **`MaxScoreLoss` of `Config` is the limit**, that of a plan is
+    what the drain costs.
   - `Skips`: the units and nodes the pass made no plan or write for, with the
     `Kind` (the stable part, see the
     [kinds](/docs/features/rebalancer#reason-kinds)) and the `Reason` (the text
@@ -186,6 +198,15 @@ $ curl -H "Authorization: Bearer $NORCA_TOKEN" \
     off too when that drain started after the server checked the shutdown
     drain; empty means no identity. `BackedOff` is `true` when the
     rebalancer canceled its own drain, and `CancelReason` says why.
+  - `DatacenterChanges`: the allocations a rebalance drain moved whose
+    replacement runs in another datacenter, for the running drains and for those
+    that ended in the last hour or in the last two intervals, whichever is longer
+    ([what counts](/docs/features/rebalancer#replacements-in-another-datacenter)).
+    Also in a pass of the `supervising` mode. `AllocID`, `Namespace`, `JobID` and
+    `Group` name the allocation; `NodeID`, `NodeName` and `Datacenter` are where it
+    ran; `ReplacementAllocID`, `ReplacementNodeID`, `ReplacementNodeName` and
+    `ReplacementDatacenter` are its replacement and where that was placed. The
+    datacenters are those the nodes have now.
 
 Every list is `[]` when it is empty, never `null`.
 
@@ -263,9 +284,11 @@ $ curl -X PUT -H "Authorization: Bearer $NORCA_TOKEN" \
     "After": { "CPU": 0.302, "Memory": 0.287, "Max": 0.302 },
     "Improvement": 0.139,
     "Utilization": 0.35,
+    "ScoreChange": -1,
+    "MaxScoreLoss": 1,
     "Moves": [
-      { "AllocID": "8f3e2a1c-4b6d-4e0f-a719-2c5d8e3b0f61", "TargetNodeID": "b71c09de-5f2a-4c8e-a3d1-70e9b4c6f215", "HintDatacenter": "dc1" },
-      { "AllocID": "2c9d4b7e-1a3f-4d8c-b602-9e7f1a4c5d38", "TargetNodeID": "e0a4f5c2-7b1d-4e93-8c2a-5f6d0b9e1a47", "HintDatacenter": "dc1" }
+      { "AllocID": "8f3e2a1c-4b6d-4e0f-a719-2c5d8e3b0f61", "TargetNodeID": "b71c09de-5f2a-4c8e-a3d1-70e9b4c6f215", "HintDatacenter": "dc1", "Scored": true, "ScoreBefore": 1, "ScoreAfter": 0 },
+      { "AllocID": "2c9d4b7e-1a3f-4d8c-b602-9e7f1a4c5d38", "TargetNodeID": "e0a4f5c2-7b1d-4e93-8c2a-5f6d0b9e1a47", "HintDatacenter": "dc1", "Scored": true, "ScoreBefore": 0, "ScoreAfter": 0 }
     ]
   },
   "RefusalKind": "",
@@ -275,10 +298,15 @@ $ curl -X PUT -H "Authorization: Bearer $NORCA_TOKEN" \
 
 - `Started` is `true` when the drain started. A dry run that would start it
   returns `Started` `false` with the `Plan`.
+- **A loss of score never refuses a move**: the `Plan` shows it, as in the sample,
+  where the first allocation gives up an affinity. Its `MaxScoreLoss` can be above
+  the `max_score_loss` of the configuration.
 - **A refusal is an answer, not an error**: the status is `200`, `Started` is
   `false`, and `RefusalKind` and `Refusal` give the kind and the reason (for
   example `not_opted_in` and
-  `not a candidate: allocation <ID> of default/web group api does not allow rebalancing`).
+  `not a candidate: allocation <ID> of default/web group api does not allow rebalancing`,
+  or `no_fit` and
+  `allocation <ID> fits no other node: 6 nodes checked, memory (4), max_target_utilization (2)`).
   `Plan` is `null` for a refusal before or by the simulation.
 - `RequestedBy` is the accessor ID of the caller's token, `alloc:<allocation ID>`
   for a workload identity, or `anonymous` without an identity (ACLs off). The

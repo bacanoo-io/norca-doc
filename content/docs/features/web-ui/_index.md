@@ -67,11 +67,15 @@ HCL/JSON editor. Highlights per feature:
   Supervising, Dry run, Active), the server, scope, interval, threshold and
   maximum of concurrent drains, the last pass with its age, duration and error,
   and tables of the fragmentation (a value at or above the threshold is marked),
-  the plans, the rebalance drains (linked to their client, with who requested a
+  the plans (with the change of the
+  [score](/docs/configuration/rebalancer#what-max_score_loss-means)), the
+  rebalance drains (linked to their client, with who requested a
   manual move, `rebalancer` for a drain of the loop), the cooldowns (with the
   accessor of the last drain, *an earlier drain* when the node's own shutdown
   drain came after the drain the cooldown runs from, marked *backed off* when
-  the rebalancer canceled its own drain) and the skips (the first 10, then
+  the rebalancer canceled its own drain), the allocations
+  [moved to another datacenter](/docs/features/rebalancer#replacements-in-another-datacenter)
+  (with both clients, only when there are any) and the skips (the first 10, then
   *Show all*). The card loads the status when the page renders and on its
   *Refresh* button; it does not refresh by itself. On the client page, the
   drain card has a *Started by* item:

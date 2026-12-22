@@ -16,10 +16,12 @@ an operator drains nodes by hand.
 The **rebalancer** is a subsystem of the leader server that does this carefully.
 At every interval it measures the fragmentation of each node pool in each
 datacenter. When a pool is over the threshold, it picks the least used node
-whose allocations all fit on the other nodes, and drains it with the ordinary
-node drain. The drain moves the allocations under their `migrate` strategy and
-the [disruption budget](/docs/features/disruption-budget); the replacements go
-to the nodes that already hold most of the work, and the drained node is left
+whose allocations the scheduler could all place on the other nodes, **by the
+scheduler's own checks and without giving up what a job asked for**, and drains
+it with the ordinary node drain. The drain moves the allocations under their
+`migrate` strategy and the
+[disruption budget](/docs/features/disruption-budget); the scheduler packs the
+replacements onto nodes that already hold work, and the drained node is left
 empty. An empty node is then free for a large allocation, or, with
 `after_drain = "ineligible"`, it takes no new work and stays empty for an
 operator to remove.
@@ -90,13 +92,15 @@ shows up as a reason in a `RebalanceSkipped` event.
   own, and it keeps counting from its start. Anyone else who updates the node's
   own drain takes it over, and from then on it counts as a drain of an operator.
 - **Budgets.** The drain moves the allocations under the `migrate` block and the
-  disruption budget of their groups, as every drain does. A node does not become
-  a candidate when its utilization is over
+  disruption budget of their groups, as every drain does. A node is not drained
+  when its utilization is over
   [`max_candidate_utilization`](/docs/configuration/rebalancer#max_candidate_utilization),
   when an allocation would fill another node over
   [`max_target_utilization`](/docs/configuration/rebalancer#max_target_utilization),
-  or when the drain would not lower the fragmentation by at least
-  [`min_improvement`](/docs/configuration/rebalancer#min_improvement).
+  when the drain would not lower the fragmentation by at least
+  [`min_improvement`](/docs/configuration/rebalancer#min_improvement), or when it
+  would cost an allocation more of its score than
+  [`max_score_loss`](/docs/configuration/rebalancer#max_score_loss).
   [`max_concurrent_drains`](/docs/configuration/rebalancer#max_concurrent_drains)
   limits the drains of the region, whoever started them: a drain of an operator
   counts.
@@ -104,14 +108,27 @@ shows up as a reason in a `RebalanceSkipped` event.
   leaves the system jobs on the node (`IgnoreSystemJobs`). It is never a forced
   drain. Instead the rebalancer cancels a drain that runs longer than
   [`drain_timeout`](/docs/configuration/rebalancer#drain_timeout).
-- **Pins.** An allocation that is tied to its node keeps the node out: a group
-  with static ports, devices, host volumes, or a sticky ephemeral disk that does
-  not migrate; a CSI volume with single-node access or with topology; a
-  `distinct_hosts` or `distinct_property` constraint; a required
-  [`separate`](/docs/job-specification/separate) or
-  [`colocate`](/docs/job-specification/colocate) rule; an allocation whose client
-  status is `unknown`. So does a running sysbatch allocation, and a job with an
-  active deployment. The event gives the node and the reason.
+- **Pins.** An allocation that is tied to its node keeps the node out. These are
+  the pins:
+  - host volumes, and a sticky ephemeral disk that does not migrate: the data is
+    on the node;
+  - a CSI volume that the replacement could claim only after the allocation
+    stopped: one with a single-node access mode, or a `multi-node-single-writer`
+    volume the allocation writes to (a reader of it moves freely);
+  - a CSI volume with requested topologies for which the storage provider
+    returned none, because nothing says where it can be mounted;
+  - the client status `unknown`.
+- **Placement rules are no pins.** Static ports, devices, constraints,
+  `distinct_hosts`, `distinct_property`, required
+  [`separate`](/docs/job-specification/separate) and
+  [`colocate`](/docs/job-specification/colocate) rules and the topology of a CSI
+  volume are checked on every node the allocation could go to
+  ([the planning step](#the-planning-step)). They keep the node out only when no
+  other node meets them.
+- **Work that is not settled.** A running sysbatch allocation keeps the node out,
+  and so does a job with an active deployment, or one that does not place its
+  current version yet: canaries that were not promoted, or a version that waits
+  at the [approval gate](/docs/job-specification/gate).
 - **Not a pool it may touch.** A pool is skipped when it is not in
   [`node_pools`](/docs/configuration/rebalancer#node_pools) (if the list is not
   empty), when it has fewer schedulable nodes than
@@ -136,6 +153,13 @@ leader takes over. The [status](#status) always holds the reason of the last
 pass.
 Events are not replayed after a leader change, so a subscriber reconnects to the
 new leader and misses what the old one published.
+
+**The rebalancer looks again before it writes.** The checks of a pass take time,
+so it reads the state once more right before each start. A node that is no
+candidate any more, or whose allocations, their resources or the versions of
+their jobs changed meanwhile, is a skip (`start_changed`); so is a plan when
+another node of its unit started to drain, or when `max_concurrent_drains` nodes
+drain by then.
 
 The servers check every write of the rebalancer against the node as it is when
 the write applies. A node that started draining, became ineligible or was
@@ -163,29 +187,32 @@ one an interval after it starts), in this order.
    ineligible, with `after_drain = "eligible"`, the rebalancer makes the node
    eligible again and publishes `RebalanceRestored`. See
    [restoring eligibility](#restoring-eligibility).
-3. **Measure and plan.** For every node pool and datacenter it computes the
+3. **Report changed datacenters.** An allocation the drain moved whose
+   replacement runs in another datacenter is in the status, and is published
+   once as `RebalanceDatacenterChanged`. See
+   [replacements in another datacenter](#replacements-in-another-datacenter).
+4. **Measure and plan.** For every node pool and datacenter it computes the
    fragmentation of the free CPU and the free memory of the schedulable nodes,
    per dimension: the share of the free capacity that is not on the node with the
    most. 0 means all the free capacity is on one node. The larger of the two is
    the number of the gauge. A unit under
    [`fragmentation_threshold`](/docs/configuration/rebalancer#fragmentation_threshold)
    is skipped. In the others, the candidates are tried from the least used one:
-   the planner places each allocation of the node on the node that is left with
-   the least memory, then the least CPU, and accepts the first drain that
-   passes the checks of the guards. It publishes `RebalancePlanned`.
-4. **Start.** The best plans, those with the largest improvement first, start
+   the drain of each is [simulated](#the-planning-step), and the first that is
+   accepted is the plan of the unit. It publishes `RebalancePlanned`.
+5. **Start.** The best plans, those with the largest improvement first, start
    while `max_concurrent_drains` allows. The rebalancer starts the drain with
    the identity `rebalancer` and publishes `RebalanceStarted`.
 
-With `enabled = false` a pass does only the first two steps: it supervises and
-restores, and measures, plans and starts nothing.
+With `enabled = false` a pass does only the first three steps: it supervises,
+restores and reports, and measures, plans and starts nothing.
 
 The drain it starts carries meta that stays on the node as the last drain:
 
 | Meta key | Value |
 | --- | --- |
 | `norca.rebalance` | `true`: the drain belongs to the rebalancer |
-| `norca.rebalance.reason` | The pool, the datacenter, the fragmentation before and after, the utilization and the number of allocations |
+| `norca.rebalance.reason` | The pool, the datacenter, the fragmentation before and after, the utilization, the number of allocations and the change of their score |
 | `norca.rebalance.fragmentation` | For example `0.652->0.531` |
 | `norca.rebalance.scope` | `datacenter` or `region` |
 | `norca.rebalance.cancel_reason` | Set when the rebalancer cancels the drain: why |
@@ -193,6 +220,54 @@ The drain it starts carries meta that stays on the node as the last drain:
 
 The drain itself is the ordinary one, so the `Node` events of the drain are
 published as for a drain of an operator.
+
+### The planning step
+
+The rebalancer simulates the drain of a candidate before it plans it: where would
+each allocation go, and what would the move cost it? A first look at CPU and
+memory only refuses most candidates cheaply. The others are checked **as the
+scheduler checks a placement**, one allocation after the other, the one with the
+most memory first:
+
+1. **The targets** are the other schedulable nodes of the unit that the scope
+   allows. A node that the allocation would fill over
+   [`max_target_utilization`](/docs/configuration/rebalancer#max_target_utilization)
+   is left out.
+2. **The checks of the scheduler** run on each target, for the replacement: the
+   current version of the job with its datacenters, drivers, constraints, ports,
+   devices, volumes, network, `distinct_hosts`, `distinct_property`, required
+   `separate` and `colocate` rules and [quotas](/docs/features/quotas).
+3. **The highest score wins.** Of the nodes that pass, the allocation goes to the
+   one the scheduler scores highest; between equal scores, to the fuller one.
+   The allocations after it see it there, with its ports and devices taken.
+4. **The loss of score** is what the allocation gives up of its own preferences:
+   an `affinity`, a `spread`, a node it does not share with others of its group.
+   A drain that costs one allocation more than
+   [`max_score_loss`](/docs/configuration/rebalancer#what-max_score_loss-means)
+   is refused (`score_loss`).
+
+**When an allocation has no target, the node stays as it is** (`no_fit`). The
+reason counts the nodes that were checked and names the most frequent reasons
+against them, as the scheduler gives them, for example
+`allocation <ID> fits no other node: 6 nodes checked, memory (4), max_target_utilization (2)`.
+After the first look at CPU and memory it says only that the allocation fits no
+other node.
+
+**A required `colocate` rule needs a partner that already runs elsewhere.** The
+drain does not move allocations in a fixed order, and of two that leave the node
+together the first could wait for the second for good. So a pair that runs
+together on one node only is not moved.
+
+**Not every candidate is checked in every pass.** A pass has a limited number of
+scheduler checks for each unit, about three seconds of work. The candidates it
+does not get to are skipped with the kind `simulation_limit` and have their turn
+in the next passes, before those that were already checked. This is no fault, and
+there is nothing to do.
+
+**A [manual move](#moving-a-node-by-hand) does not wait for the planning.** A
+pass that is still planning stops at the next allocation, the move runs, and the
+pass starts over at once with a fresh state. After it stopped twice in a row it
+plans to its end, so that many moves cannot keep the rebalancer from planning.
 
 ### The identity
 
@@ -253,7 +328,9 @@ To make the scheduler keep its word, the drain carries a **placement hint**:
   datacenter. With `cancel_on_blocked_evals` on, the rebalancer cancels the
   drain at the next pass after the evaluation is blocked, so other migrations
   of the drain may stop before the cancel. The placement that the blocked
-  evaluation makes later is the scheduler's own and **is not bound by the hint**.
+  evaluation makes later is the scheduler's own and **is not bound by the hint**,
+  nor is it [reported](#replacements-in-another-datacenter) when it changes the
+  datacenter.
 
 ## What the rebalancer takes into account
 
@@ -265,7 +342,9 @@ flowchart TD
   SUP -->|"protected, a blocked evaluation<br/>or past drain_timeout"| CANCEL(["RebalanceCanceled:<br/>the drain is canceled"])
   SUP --> RESTORE["Restore the completed drains<br/>reads: after_drain, the node events<br/>since the drain started (the restore check)"]
   RESTORE -->|"the check passes"| RESTORED(["RebalanceRestored:<br/>the node is eligible again"])
-  RESTORE --> ON{"enabled?"}
+  RESTORE --> MOVED["Look for replacements in another datacenter<br/>reads: the allocations of the drained nodes,<br/>their replacements"]
+  MOVED -->|"a new one"| DCCHANGED(["RebalanceDatacenterChanged"])
+  MOVED --> ON{"enabled?"}
   ON -->|"no: supervising only"| DONE(["End of the pass"])
   ON -->|"yes"| UNIT["Units: pool x datacenter, or the pool<br/>with scope = region<br/>reads: the nodes, scope"]
   UNIT --> USKIP{"Unit skipped?<br/>reads: node_pools, min_pool_nodes,<br/>the scheduler algorithm of the pool,<br/>node groups, draining nodes of the unit"}
@@ -274,14 +353,20 @@ flowchart TD
   THRESHOLD -->|"no"| SKIP
   THRESHOLD -->|"yes"| CAND{"Candidate? the least used first<br/>reads: protection, the cooldown, deployments,<br/>sysbatch, pins, the opt-in,<br/>max_candidate_utilization"}
   CAND -->|"no"| SKIP
-  CAND -->|"yes"| SIM["Simulate the drain by CPU and memory<br/>reads: max_target_utilization, the datacenters<br/>of the jobs, rebalance_scope"]
+  CAND -->|"yes"| CHEAP{"Worth it by CPU and memory only?<br/>reads: max_target_utilization, the datacenters<br/>of the jobs, rebalance_scope,<br/>min_improvement, no dimension grows"}
+  CHEAP -->|"no: the next candidate"| SKIP
+  CHEAP -->|"yes"| LIMIT{"Scheduler checks left<br/>for the unit?"}
+  LIMIT -->|"no: in a later pass"| SKIP
+  LIMIT -->|"yes"| SIM["Simulate the drain with the checks<br/>and the scores of the scheduler<br/>reads: constraints, ports, devices, volumes,<br/>separate, colocate, quotas, affinity, spread,<br/>max_target_utilization"]
   SIM -->|"an allocation fits nowhere:<br/>the next candidate"| SKIP
-  SIM --> ACCEPT{"Accepted?<br/>reads: min_improvement,<br/>no dimension grows"}
+  SIM --> ACCEPT{"Accepted?<br/>reads: no dimension grows,<br/>min_improvement, max_score_loss"}
   ACCEPT -->|"no: the next candidate"| SKIP
   ACCEPT -->|"yes"| PLANNED["RebalancePlanned"]
   PLANNED --> SLOT{"Plans best first:<br/>a free slot?<br/>reads: max_concurrent_drains,<br/>every draining node of the region"}
   SLOT -->|"no"| SKIP
-  SLOT -->|"yes, not in dry_run"| DRAIN(["RebalanceStarted: a drain as rebalancer,<br/>no deadline, the system jobs stay"])
+  SLOT -->|"yes, not in dry_run"| AGAIN{"Still so?<br/>reads the state again: the node, its<br/>allocations and jobs, the draining nodes"}
+  AGAIN -->|"no"| SKIP
+  AGAIN -->|"yes"| DRAIN(["RebalanceStarted: a drain as rebalancer,<br/>no deadline, the system jobs stay"])
   DRAIN --> SCHED["The drainer and the scheduler<br/>reads: migrate, the disruption budget,<br/>the datacenter hint, constraints,<br/>affinities, spread, quotas"]
 ```
 
@@ -305,15 +390,25 @@ checks marked *(not for a move)*, because the operator named the node.
   move)*.
 - The utilization caps: `max_candidate_utilization` of the candidate *(not for a
   move)*, and `max_target_utilization` of every node that takes an allocation.
-- The pins: static ports, devices, host volumes, a sticky `ephemeral_disk`
-  without `migrate`, CSI volumes with single-node access or with topology,
-  `distinct_hosts` and `distinct_property`, a required `separate` or `colocate`
-  rule, and an allocation whose client status is `unknown`.
+- The pins: host volumes, a sticky `ephemeral_disk` without `migrate`, CSI
+  volumes with a single-node access mode, with the only write claim, or with
+  requested topologies only, and an allocation whose client status is `unknown`.
 - The opt-in, `migrate { rebalance = true }`, in the version of the job the
   allocation runs and in its current version.
 - Active or waiting deployments: the latest deployment of a job on the node is
-  pending, initializing, running or paused.
+  pending, initializing, running or paused, has canaries of the current version
+  that were not promoted, whatever its status, or the current version waits at
+  the approval gate.
 - A sysbatch allocation on the node.
+- **Every check of the scheduler, on every target:** drivers, constraints,
+  static ports, devices, the health and the topology of CSI volumes,
+  `distinct_hosts` and `distinct_property`, required `separate` and `colocate`
+  rules, [quotas](/docs/features/quotas) and the free CPU, memory, disk and
+  ports, on the state with the moves of the plan so far.
+- **The scores of the scheduler:** affinities, spreads, preferred `separate` and
+  `colocate` rules, device affinities and the penalty for sharing a node with
+  others of the group. They choose the target, and `max_score_loss` limits what
+  an allocation may lose *(the limit: not for a move)*.
 - With the region scope, the `datacenters` of the job: an allocation moves only
   to a datacenter its job allows, and only within the node's datacenter when the
   group sets `rebalance_scope = "datacenter"`.
@@ -332,21 +427,39 @@ the ordinary node drain, and the scheduler places the replacements:
 - the [approval gate](/docs/job-specification/gate): a replacement placed while a
   new version of the job waits for approval keeps the version of the allocation
   it replaces;
-- [quotas](/docs/features/quotas);
-- the real placement, with the constraints, the affinities, the spread and their
-  weights.
+- the real placement: the scheduler checks and scores the nodes again, on the
+  state it finds when the allocation stops.
 
 The datacenter hint is the only placement constraint a rebalance drain adds; the
 drainer sets it from the scope of the drain or the group's `rebalance_scope`
 ([above](#the-datacenter-scope-and-the-placement-hint)).
 
-**Not weighed.**
+**What stays approximate.** The plan is a forecast, not a reservation:
 
-- **The affinity and spread weights, and the scoring of the scheduler.** The
-  simulation fits CPU and memory only, so a replacement can land on another node
-  than the simulation assumed, and a drain can undo the placement that a weighted
-  affinity or spread chose. A later release plans to weigh the scoring.
-- Priorities and preemption.
+- **The node of a replacement can be another one.** The scheduler ranks a random
+  part of the nodes and not all of them, so it can choose another node that
+  passes the same checks, with another score. The region also goes on between the
+  plan and the placement. When nothing fits any more, `cancel_on_blocked_evals`
+  takes the drain back.
+- **Quotas** are checked for each move by itself. When the current version of a
+  job asks for more than its running allocations, several moves of one drain can
+  together exceed the quota unseen.
+- **CSI volumes per node:** the limit of a CSI plugin does not count the volumes
+  of the moves before it in the same plan.
+- **Sizes:** `max_target_utilization` and the expected fragmentation use the size
+  of the running allocations, not that of a newer version of the job. The checks
+  of the scheduler use the new size, so a target always has the room.
+- **The change of score** leans to the pessimistic side
+  ([how it is measured](/docs/configuration/rebalancer#what-max_score_loss-means)).
+
+**Not checked, not weighed.**
+
+- **The rules of other groups.** A `colocate` or `separate` rule holds for the
+  group that has it. When a group that is not on the node has a `colocate` rule
+  that selects an allocation the drain moves, the rebalancer does not see that it
+  loses its partner. Give the partner no opt-in, or give it the rule as well.
+- Priorities and preemption: a replacement that only fits by preempting other
+  work does not fit.
 - The [job autoscaler](/docs/features/autoscaler).
 - Other jobs' blocked evaluations. With `cancel_on_blocked_evals`, a drain is
   canceled when a job (not a system or sysbatch job) with an allocation on the
@@ -371,10 +484,13 @@ returns it; both need `operator:read`. The
 | `active` | `enabled = true`, `dry_run = false`. |
 
 The last pass holds what that pass saw: when it ran, how long it took and its
-error; the fragmentation of each node pool in each datacenter; the plans; the
+error; the fragmentation of each node pool in each datacenter; the plans, with
+the expected moves and the change of their score; the
 running rebalance drains with `RequestedBy` for those of manual moves; the nodes
 in their cooldown, with the accessor of their last drain and whether the
-rebalancer backed off from its own drain; and the skips, with their kind and
+rebalancer backed off from its own drain; the
+[replacements in another datacenter](#replacements-in-another-datacenter); and
+the skips, with their kind and
 reason (up to 1000). The configuration is the one in effect now, so after a
 reload it can differ from the settings of the last pass, whose `DryRun`,
 `Supervising` and `Scope` are kept with it.
@@ -394,9 +510,12 @@ asks the leader's rebalancer to move the work off one node. It needs
    and the concurrency of the drains, and simulates where the allocations go.
    It skips the checks that pick a node for a pass: the cooldown, the threshold,
    `max_candidate_utilization`, the acceptance and the skips of a whole unit
-   ([the list](#what-the-rebalancer-takes-into-account)). `-scope` sets the
+   ([the list](#what-the-rebalancer-takes-into-account)). **`max_score_loss` is
+   part of the acceptance, so a move is never refused for a loss of score**: it
+   shows the score of each allocation before and after. `-scope` sets the
    scope for this move. Under `dry_run = true` a move is refused unless it is a
-   dry run. A move never runs during a pass.
+   dry run. A move never runs during a pass; a pass that is still planning
+   [stops for it](#the-planning-step).
 2. **The answer.** A refusal comes back with its kind and its reason, a dry run
    with the plan; neither writes anything. Otherwise the rebalancer starts the
    drain with its identity `rebalancer` and the meta of a pass, plus
@@ -440,6 +559,7 @@ follower sees none of them. Subscribing needs `node:read`, as for the `Node` top
 | `RebalanceStarted` | A rebalance drain was started, by a pass or a manual move. Not in `dry_run`. |
 | `RebalanceCanceled` | A rebalance drain was canceled; the `Reason` is the protection of the node (`node protected: norca.rebalance.protect = "true"`), a blocked evaluation of a job (`blocked evaluation of job <namespace>/<job>`) or `drain_timeout <duration> exceeded`, with the kinds `protected`, `blocked_evaluation` and `drain_timeout`. Not in `dry_run`. |
 | `RebalanceRestored` | A node was made eligible after its completed rebalance drain. Not in `dry_run`. |
+| `RebalanceDatacenterChanged` | An allocation a rebalance drain moved has its replacement in [another datacenter](#replacements-in-another-datacenter). Also while the rebalancer only supervises. |
 
 The payload is a `RebalanceEvent`; see the
 [event types](/docs/api/events#additional-event-types) for its fields. With
@@ -452,7 +572,37 @@ The events of a [manual move](#moving-a-node-by-hand) carry `RequestedBy`, who
 asked for it, and are never held back as repeated: each refusal, dry run or
 start publishes its events. A request that fails with an error publishes none.
 The events of the loop have an empty `RequestedBy`, also when they cancel or
-restore the drain of a manual move.
+restore the drain of a manual move, or report a replacement of it.
+
+### Replacements in another datacenter
+
+With the region scope a drain may move an allocation to another datacenter, where
+it is further from its data or its callers. **Each pass looks for such
+replacements and reports them**: in the [status](#status) as long as they are
+recent, and once as a `RebalanceDatacenterChanged` event with the allocation, its
+replacement and both datacenters. With the datacenter scope the
+[hint](#the-datacenter-scope-and-the-placement-hint) keeps the replacements in the
+datacenter of the node, so there is normally nothing to report.
+
+- **Which allocations:** those the drainer marked to migrate, on a node whose last
+  drain is the rebalancer's, by a pass or by a manual move. An `alloc stop` or an
+  eviction of an allocation on that node sets the same mark, so its replacement is
+  reported too.
+- **For how long:** while the drain runs, and after its end for one hour or for two
+  intervals, whichever is longer.
+- **Only the direct replacement counts**, wherever it was moved later. **A
+  replacement that a blocked evaluation places later is not reported**: it has no
+  link to the allocation it stands in for. After a drain with a blocked
+  evaluation, look at the allocations of the job.
+- **The datacenters are those the nodes have now**, not those at the time of the
+  drain.
+- **A change is missed only when the loop restarted meanwhile:** after a reload
+  that shortens the `interval`, and so the time above, or with `enabled = false`,
+  when a drain completed just before a change of leader or a reload. The loop then
+  finds no drain left to supervise and ends without a report.
+- **An event can come twice.** A new leader, a reload that changes the
+  configuration, and with the rebalancer off a manual move that starts the loop
+  again publish every change of the time above once more.
 
 ### Reason kinds
 
@@ -470,15 +620,17 @@ alerts and filters against it, not against the text.
 | `below_threshold` | The fragmentation of the unit is below `fragmentation_threshold`. |
 | `protected` | The node is protected: a skip, a refused move, or the cancel of a running drain. |
 | `cooldown` | The node is in its cooldown. |
-| `deployment` | A job on the node has an active deployment. |
+| `deployment` | A job on the node has an active deployment, or does not place its current version yet (canaries that were not promoted, or the approval gate). |
 | `sysbatch` | A sysbatch allocation runs on the node. |
-| `pinned` | An allocation is tied to the node. |
+| `pinned` | An allocation is tied to the node ([the pins](#the-guards)). |
 | `not_opted_in` | An allocation is of a group that did not opt in. |
 | `utilization` | The node is used above `max_candidate_utilization`. |
 | `no_allocation` | The node has no allocation to move. |
-| `no_fit` | An allocation fits no other node. |
+| `no_fit` | The scheduler could place an allocation on no other node within `max_target_utilization`; the reason names what stood against it. |
 | `low_improvement` | The drain would not lower the fragmentation by `min_improvement`. |
 | `would_grow` | The drain would make the fragmentation of a dimension grow. |
+| `score_loss` | An allocation would lose more of its score than [`max_score_loss`](/docs/configuration/rebalancer#what-max_score_loss-means); the reason names the allocation, the target and the part of the score that lost most. |
+| `simulation_limit` | Not checked in this pass: the scheduler checks of the unit were used up. The node has its turn in one of the next passes. |
 | `not_in_unit` | The node is not one of the unit. |
 | `max_concurrent_drains` | `max_concurrent_drains` is reached. |
 | `restore_operator` | Not restored: the eligibility changed since the drain started. |
@@ -486,7 +638,7 @@ alerts and filters against it, not against the text.
 | `restore_changed` | Not restored: the node changed since the pass read it. |
 | `dry_run_restore` | Not restored in `dry_run`. |
 | `dry_run_cancel` | Not canceled in `dry_run`. |
-| `start_changed` | Not started: the node changed since the pass read it. |
+| `start_changed` | Not started: since the pass read it, the node started draining or is no candidate any more, or its allocations or their jobs changed. |
 | `cancel_changed` | Not canceled: the drain completed or changed since the pass read it. |
 | `blocked_evaluation` | Canceled: a blocked evaluation of a job on the node. |
 | `drain_timeout` | Canceled: the drain ran past `drain_timeout`. |
@@ -504,8 +656,9 @@ drain of a manual move counts in `norca.rebalancer.drains_started`. A pass with
 
 ## Limits and status
 
-- The rebalancer measures CPU and memory only, and does not weigh the scoring of
-  the scheduler ([what it takes into account](#what-the-rebalancer-takes-into-account)).
+- The fragmentation is measured by CPU and memory only. Where the allocations go
+  is a forecast with the checks and scores of the scheduler
+  ([what stays approximate](#what-the-rebalancer-takes-into-account)).
 - It moves allocations of service jobs only, and only of groups that opted in.
 - It drains one node at a time per unit, and at most `max_concurrent_drains` in
   the region.

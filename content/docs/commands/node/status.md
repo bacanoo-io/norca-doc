@@ -512,7 +512,7 @@ Started By                    = rebalancer
 Requested By                  = 7c1a5d2e-0b4f-4f43-9a51-3f0f9c2d6b10
 norca.rebalance               = true
 norca.rebalance.fragmentation = 0.441->0.302
-norca.rebalance.reason        = pool default, datacenter dc1, fragmentation 0.441 -> 0.302, utilization 0.35, 2 allocations
+norca.rebalance.reason        = pool default, datacenter dc1, fragmentation 0.441 -> 0.302, utilization 0.35, 2 allocations, score -1.00
 norca.rebalance.requested_by  = 7c1a5d2e-0b4f-4f43-9a51-3f0f9c2d6b10
 norca.rebalance.scope         = datacenter
 ...

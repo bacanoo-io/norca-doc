@@ -127,18 +127,43 @@ candidate when:
   drain;
 - an allocation on it belongs to a job of another type, a group that did not set
   `rebalance = true` (in the version it runs or in the current version of the
-  job), or a job with an active deployment;
+  job), or a job with an active deployment, with canaries that were not promoted
+  or with a version that waits at the [approval gate](/docs/job-specification/gate);
 - a sysbatch allocation runs on it;
-- an allocation on it is tied to the node: **static ports, devices, host
-  volumes, a sticky ephemeral disk that does not migrate**, a CSI volume with
-  single-node access or with topology, a `distinct_hosts` or `distinct_property`
-  constraint, a required `separate` or `colocate` rule, or a client status of
+- an allocation on it is tied to the node: **host volumes, a sticky ephemeral disk
+  that does not migrate**, a CSI volume with a single-node access mode, a
+  `multi-node-single-writer` volume it writes to, a CSI volume with requested
+  topologies for which the storage provider returned none, or a client status of
   `unknown`.
+
+**Everything else is checked on the nodes the allocation could go to**, as the
+scheduler checks them: constraints, static ports, devices, `distinct_hosts`,
+`distinct_property`, `separate`, `colocate` and the topology of a CSI volume. A
+group with such rules moves when another node meets them.
 
 The allocations of system jobs, including their CSI plugins, stay on the node
 and do not count. A CSI plugin of any other job moves like its job, so it needs
 `rebalance = true` too. The reason of each node that is left alone is
 published in a `RebalanceSkipped` event.
+
+### Why a group is not moved
+
+The [status of the rebalancer](/docs/commands/operator/rebalancer/status) shows for
+each node why it was left alone. These reasons come from the job:
+
+| Kind | What it means for the group | What you can do |
+| --- | --- | --- |
+| `not_opted_in` | The group, or another one on the node, did not set `rebalance = true`, in the version it runs or in the current one | Set it, and let the new version replace the old allocations |
+| `pinned` | The group is tied to its node | Set `migrate = true` on a sticky [`ephemeral_disk`](/docs/job-specification/ephemeral_disk). A group with host volumes or a volume that only one allocation may hold stays |
+| `deployment` | The job is being deployed, has canaries to promote or waits for an approval | Finish the deployment: promote, approve, or submit a new version |
+| `no_fit` | No other node passes the checks of the scheduler; the reason names the most frequent ones | Compare the constraints with the nodes: a static port is free on few nodes, and `distinct_hosts` needs a node without the group. A pair with a required `colocate` rule that runs together on one node only is not moved |
+| `score_loss` | The group could move, but would lose what it asked for: an affinity, a spread, a node without others of its group | Decide whether the preference matters more than the move. The operator can allow more with [`max_score_loss`](/docs/configuration/rebalancer#what-max_score_loss-means) or move the node by hand |
+
+**A small group is moved less often.** With the default `max_score_loss` a group of
+2 or 3 stays when its target already runs another allocation of it, and more than
+half of a group never goes to one node together. A `spread` over
+`${node.unique.name}` asks for an allocation on every node, so such a group stays
+too, unless a node without it has room.
 
 ### Registration warnings
 
@@ -147,8 +172,9 @@ registration answers with a warning when the group would move badly or never:
 
 - `group "<name>": migrate.rebalance with count = 1 and no disruption budget: a rebalance stops the only allocation before its replacement runs`
 - `group "<name>": migrate.rebalance with <pin>: the rebalancer never moves this group`,
-  where `<pin>` is `static ports`, `devices`, `host volumes` or
-  `a sticky ephemeral disk that does not migrate`.
+  where `<pin>` is `host volumes` or
+  `a sticky ephemeral disk that does not migrate`. The other pins depend on the
+  volume or on the state of the allocation and give no warning.
 
 [checks]: /docs/job-specification/check#check-parameters
 [count]: /docs/job-specification/group#count

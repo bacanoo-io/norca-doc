@@ -90,6 +90,15 @@ server {
 - `max_target_utilization` `(float: 0.85)` - The highest utilization a node may
   reach by taking over the allocations of a drained node. Between `0` and `1`.
 
+- `max_score_loss` `(float: 0.5)` - The most that one allocation may lose, by a
+  drain, of the score the scheduler gives it for its own preferences: its
+  affinities and spreads, and not sharing a node with others of its group. **A
+  drain the rebalancer plans itself is refused when it costs one allocation
+  more** (`score_loss`). A [manual move](/docs/commands/operator/rebalancer/move)
+  shows the loss and is never refused for it. A number of at least `0`, not
+  limited to `1`: a large value such as `10` turns the refusal off. See
+  [what the value means](#what-max_score_loss-means).
+
 - `node_cooldown` `(string: "6h")` - How long a node is left alone after its
   last drain by the rebalancer or by an operator, takeovers included, counted
   from the start of that drain. **The node's own shutdown drain
@@ -118,6 +127,88 @@ server {
   inside each datacenter; `"region"` plans over all the datacenters of the
   region that the jobs allow. A task group can narrow `"region"` with
   [`rebalance_scope`](/docs/job-specification/migrate#rebalance_scope).
+
+## What `max_score_loss` means
+
+The scheduler gives every node a score for an allocation. One part of it,
+`binpack`, says how full the node is; the others say how well the node meets what
+the job asked for. **The rebalancer adds up the other parts**, for the node the
+allocation runs on and for the node it would go to. The difference is the loss.
+**Each allocation is compared by itself**: the gain of one does not pay for the
+loss of another. Within one allocation, a gain in one part does offset a loss in
+another.
+
+What an allocation gives up, and what that costs:
+
+| The allocation gives up | Loss | With the default `0.5` |
+| --- | --- | --- |
+| The only [`affinity`](/docs/job-specification/affinity) of its group, or all of them | 1.00 | refused |
+| One of two affinities of the same weight | 0.50 | allowed |
+| The partner of its only preferred [`colocate`](/docs/job-specification/colocate) rule | 1.00 | refused |
+| Its place in an even [`spread`](/docs/job-specification/spread) of one allocation per rack, for a rack that has one | 2.00 | refused |
+| A node without another allocation of its group, for one that runs another: `count = 2` | 1.00 | refused |
+| The same with `count = 3` | 0.67 | refused |
+| The same with `count = 4` | 0.50 | allowed |
+
+So `0.5` keeps an affinity from being lost completely, and the two allocations of
+a `count` of 2 from ending on one node. `1` allows both, and `10` allows
+everything.
+
+**The rule behind the last three rows:** when `k` allocations of a group are on one
+node after the drain, 2 or more, the last one to come there loses `k` divided by
+the `count` of the group. With the default a drain is therefore refused when more
+than half of a group would end on one node, **also when they ran together on the
+drained node before**. This is the usual reason why a small group is not moved.
+
+The reason of the refusal names the part that lost most:
+
+```plaintext
+allocation 6e2b8d1f-0c4a-4b7e-9a35-d1f0e8c2a647 of default/web group api would lose 1.00 of its score on node client-2, more than max_score_loss 0.5: node-affinity 1.00 -> 0.00
+```
+
+| Part | Where it comes from |
+| --- | --- |
+| `node-affinity` | The `affinity` blocks |
+| `allocation-spread` | The `spread` blocks |
+| `job-anti-affinity` | Other allocations of the same group on the node |
+| `alloc-affinity` | The preferred `colocate` and [`separate`](/docs/job-specification/separate) rules |
+| `devices` | The affinities of a [`device`](/docs/job-specification/device) |
+| `node-reschedule-penalty` | An earlier run of the allocation failed on the node |
+
+**How it is measured.** The allocations are moved one after the other in the
+simulation, and the loss is that of each at its turn:
+
+- The target is the node the scheduler scores highest, `binpack` included, as the
+  scheduler will most likely choose it. A node that would cost less but scores
+  lower is not tried.
+- The score after is that on the target, with the moves planned before it.
+- The score before is the higher one of two: on the node as it is today, and with
+  the moves planned before it. So a partner that left first counts as a loss, and
+  so does a node that the allocation has for itself once the others left. The
+  reported change of a plan therefore leans to the pessimistic side. It is not
+  the exact difference between the cluster before and after the drain.
+- **A preferred `colocate` rule keeps the node when its partner runs only
+  there**: the allocation leaves before the partner and loses 1.00, although the
+  partner could follow. It passes only when the partner is moved first, as the one
+  with more memory, to a node that has room for both. A required rule keeps such a
+  pair in place too
+  ([why](/docs/features/rebalancer#the-planning-step)).
+- An allocation that the scheduler would not place on its own node today, for
+  example after a new constraint, has no score and loses nothing.
+
+**A spread over the node name works against the rebalancer.**
+`spread { attribute = "${node.unique.name}" }` asks for an allocation on every
+node, and a drain wants one node without any. Such a group moves only to a node
+that runs none of it; when every node with room runs one, the loss is far above
+the default and the group stays where it is.
+
+**When too little moves**, look at the `score_loss` skips in the
+[status](/docs/commands/operator/rebalancer/status), and then
+
+- move the node [by hand](/docs/commands/operator/rebalancer/move) when the loss
+  is acceptable this once: `-dry-run` shows the score of every allocation before
+  and after; or
+- raise `max_score_loss`, when it is acceptable for every group that opted in.
 
 ## Known limits
 
@@ -148,6 +239,7 @@ reported, in the order of the table above:
   `fragmentation_threshold`, `min_improvement`, `max_candidate_utilization` and
   `max_target_utilization`
 - `rebalancer.max_candidate_utilization must be less than rebalancer.max_target_utilization, not <a> >= <b>`
+- `rebalancer.max_score_loss must be a number of at least 0, not <value>`
 - `rebalancer.node_cooldown must not be negative, not <value>`
 - `rebalancer.min_pool_nodes must be at least 2, not <value>`
 - `rebalancer.after_drain must be "eligible" or "ineligible", not "<value>"`

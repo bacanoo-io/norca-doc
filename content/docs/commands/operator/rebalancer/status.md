@@ -16,7 +16,8 @@ rebalancer. The status holds:
 - the last pass, as that pass saw it: when it ran and how long it took, its
   error, the fragmentation of every node pool in every datacenter, the drains it
   planned, the running rebalance drains with who asked for them, the nodes in
-  their [cooldown](/docs/features/rebalancer#the-guards), and the units and
+  their [cooldown](/docs/features/rebalancer#the-guards), the moved allocations
+  whose replacement runs in another datacenter, and the units and
   nodes it made no plan for, with the kind and the reason of each skip.
 
 | Mode | Meaning |
@@ -47,8 +48,9 @@ the plans and the reasons) to any token with `operator:read`, and the
 
 - `-json`: Output the status in JSON format: the
   [status of the API](/docs/api/operator/rebalancer#read-the-rebalancer-status).
-- `-verbose`: Show every skip of the last pass. Without it the command shows the
-  first 20 and the line `<n> more skips; -verbose shows all`.
+- `-verbose`: Show every skip of the last pass, and full allocation IDs. Without
+  it the command shows the first 20 skips and the line
+  `<n> more skips; -verbose shows all`.
 
 ## Output
 
@@ -56,14 +58,21 @@ The sections come in this order; an empty one prints `None`, and a node is
 shown by its name, or by its ID when it has none.
 
 - **Rebalancer:** `Mode`, `Server` (the leader), `Scope`, `Interval`,
-  `Max Concurrent Drains`, `Last Pass` (the time, its age and how long it took;
+  `Max Concurrent Drains`, `Max Score Loss`
+  ([`max_score_loss`](/docs/configuration/rebalancer#max_score_loss)),
+  `Last Pass` (the time, its age and how long it took;
   `No pass yet` before the first pass) and `Last Error` when the pass, or the
   loop before any pass, failed.
 - **Fragmentation:** per node pool and datacenter, the fragmentation of the free
   CPU and memory and the larger of the two (`F`), with three decimals. A pass
   of the `supervising` mode measures nothing.
 - **Plans:** the drains the pass chose, best first: the fragmentation before and
-  after, the utilization of the node and the number of allocations.
+  after, the utilization of the node, the score and the number of allocations.
+  `Score` is the change of the
+  [scores the scheduler gives the allocations](/docs/configuration/rebalancer#what-max_score_loss-means)
+  for their preferences, over all of them, negative for a loss. An allocation
+  without a score counts nothing in it, and a change below 0.005 shows as
+  `+0.00`; `-json` has the exact value.
 - **Rebalance Drains:** the running drains of the rebalancer. `Requested By` is
   who asked for a manual move, `rebalancer` for a drain of the loop.
 - **Cooldowns:** the nodes the rebalancer leaves alone until `Until`. `Last Drain
@@ -76,6 +85,11 @@ shown by its name, or by its ID when it has none.
   started after the server checked the shutdown drain. `Backed Off` is `yes` when
   the rebalancer canceled its own drain (a blocked evaluation, `drain_timeout` or
   protection).
+- **Moved To Another Datacenter:** the allocations a rebalance drain moved whose
+  replacement runs in another datacenter: the job as `<namespace>/<job>`, the two
+  datacenters and the replacement. An entry stays while the drain runs and for an
+  hour after it, or for two intervals when that is longer
+  ([what counts](/docs/features/rebalancer#replacements-in-another-datacenter)).
 - **Skips:** `Pool`, `Datacenter`, `Node` (empty for a skip of a whole unit),
   `Kind` and `Reason`. The server keeps at most 1000 skips of a pass; a pass with
   more adds the line `<n> skips not kept by the server`.
@@ -92,6 +106,7 @@ Server                = norca-1.global
 Scope                 = datacenter
 Interval              = 5m0s
 Max Concurrent Drains = 1
+Max Score Loss        = 0.5
 Last Pass             = 2026-12-21T10:05:00Z (1m10s ago), took 18ms
 
 Fragmentation
@@ -100,22 +115,26 @@ default    dc1         0.652  0.598   0.652
 default    dc2         0.231  0.310   0.310
 
 Plans
-Node      Pool     Datacenter  Fragmentation   Utilization  Allocations
-client-4  default  dc1         0.652 -> 0.531  0.210        3
+Node      Pool     Datacenter  Fragmentation   Utilization  Score  Allocations
+client-4  default  dc1         0.652 -> 0.531  0.210        -0.40  3
 
 Rebalance Drains
 Node      Started               Requested By  Reason
-client-4  2026-12-21T10:05:00Z  rebalancer    pool default, datacenter dc1, fragmentation 0.652 -> 0.531, utilization 0.21, 3 allocations
+client-4  2026-12-21T10:05:00Z  rebalancer    pool default, datacenter dc1, fragmentation 0.652 -> 0.531, utilization 0.21, 3 allocations, score -0.40
 
 Cooldowns
 Node      Until                 Last Drain By  Backed Off
 client-2  2026-12-21T13:40:12Z  rebalancer     yes
 client-4  2026-12-21T16:05:00Z  rebalancer     no
 
+Moved To Another Datacenter
+None
+
 Skips
 Pool     Datacenter  Node      Kind             Reason
 default  dc1         client-1  utilization      utilization 0.62 above max_candidate_utilization 0.40
 default  dc1         client-2  cooldown         not a candidate: in cooldown until 2026-12-21T13:40:12Z
+default  dc1         client-5  score_loss       allocation 1b7d3f5a-9e2c-4a86-b3d0-c8f41e6a2b97 of default/cache group redis would lose 1.00 of its score on node client-6, more than max_score_loss 0.5: node-affinity 1.00 -> 0.00
 default  dc2                   below_threshold  fragmentation 0.310 below threshold 0.500
 ```
 
@@ -129,6 +148,7 @@ Server                = norca-1.global
 Scope                 = datacenter
 Interval              = 5m0s
 Max Concurrent Drains = 1
+Max Score Loss        = 0.5
 Last Pass             = 2026-12-21T11:20:00Z (40s ago), took 3ms
 
 Fragmentation
@@ -139,14 +159,25 @@ None
 
 Rebalance Drains
 Node      Started               Requested By                          Reason
-client-3  2026-12-21T11:16:41Z  7c1a5d2e-0b4f-4f43-9a51-3f0f9c2d6b10  pool default, datacenter dc1, fragmentation 0.441 -> 0.302, utilization 0.35, 2 allocations
+client-3  2026-12-21T11:16:41Z  7c1a5d2e-0b4f-4f43-9a51-3f0f9c2d6b10  pool default, datacenter dc1, fragmentation 0.441 -> 0.302, utilization 0.35, 2 allocations, score -1.00
 
 Cooldowns
 Node      Until                 Last Drain By  Backed Off
 client-3  2026-12-21T17:16:41Z  rebalancer     no
 
+Moved To Another Datacenter
+None
+
 Skips
 None
+```
+
+With `scope = "region"`, a replacement that left its datacenter shows as:
+
+```plaintext
+Moved To Another Datacenter
+Allocation  Job          From  To   Replacement
+2c9d4b7e    default/web  dc1   dc2  7a41c0d9
 ```
 
 The status in JSON:
