@@ -99,7 +99,7 @@ shown by its name, or by its ID when it has none.
   datacenters and the replacement. An entry stays while the drain runs and for an
   hour after it, or for two intervals when that is longer
   ([what counts](/docs/features/rebalancer#replacements-in-another-datacenter)).
-- **Skips:** `Pool`, `Datacenter`, `Node` (empty for a skip of a whole unit),
+- **Skips:** `Pool`, `Datacenter`, `Node` (`<none>` for a skip of a whole unit),
   `Kind` and `Reason`. The server keeps at most 1000 skips of a pass; a pass with
   more adds the line `<n> skips not kept by the server`.
 
@@ -115,7 +115,7 @@ evaluation was created; a new version of the job starts anew).
 | --- | --- |
 | `planned` | A drain is planned for it on `Node`. The reason says whether it started. |
 | `held` | `Node` was drained for it already. No other node is drained for it while that drain runs and before `Held Until`. |
-| `fits_now` | It fits on `Node` without a drain. That can be any ready node of the region that its job allows. |
+| `fits_now` | It fits on `Node` without a drain. That can be any ready and eligible node of the region that its job allows. |
 | `fits_drained` | It fits on `Node`, which is drained for other work, beside that work. |
 | `no_fit` | No drain makes room for it. The reason counts the checked nodes by what is missing. |
 | `not_checked` | The pass did not look for room for it. The reason says why. |

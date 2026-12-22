@@ -590,9 +590,9 @@ that is too large for an empty node stays blocked.
    [priority](/docs/job-specification/job#priority) comes first, then the one that
    waits longest. System and sysbatch jobs do not count.
 2. **What needs no drain is left out:** work that fits on a node as it is now, which can be
-   any ready node of the region that its job allows, also one of a pool or datacenter the
-   rebalancer skips; work that fits on a node that is being drained for other work, beside that work; and
-   work that [got its drain already](#one-drain-for-one-work).
+   any ready and eligible node of the region that its job allows, also one of a pool or
+   datacenter the rebalancer skips; work that fits on a node that is being drained for
+   other work, beside that work; and work that [got its drain already](#one-drain-for-one-work).
 3. **The node.** The candidates are tried from the least used one. The work has to fit
    **on the drained node itself**, by every check of the scheduler: CPU and memory,
    constraints, ports, devices, volumes, `separate` and `colocate` rules and
@@ -675,7 +675,7 @@ and a reason. The API and the web UI show the same.
 | --- | --- | --- |
 | `planned` | A node is chosen for it. The reason says whether its drain started: `the drain was started`, `dry_run: the drain would start`, or why not, such as `max_concurrent_drains reached` or `not started: <namespace>/<job> group <group> fits on node <name> without a drain`. | Wait for the drain, or free a slot. |
 | `held` | A node was drained for it already, or its drain runs (`the drain for it runs`). No other node is drained for it before `Held Until`. | See below. |
-| `fits_now` | It fits on a node without a drain. That can be any ready node of the region that its job allows, also one of a pool or datacenter the rebalancer skips. | Mostly nothing: the scheduler places it when its evaluation runs. When it stays so for several passes, see below. |
+| `fits_now` | It fits on a node without a drain. That can be any ready and eligible node of the region that its job allows, also one of a pool or datacenter the rebalancer skips. | Mostly nothing: the scheduler places it when its evaluation runs. When it stays so for several passes, see below. |
 | `fits_drained` | It fits on a node that is drained for other work, beside that work. | Wait for that drain. |
 | `no_fit` | No drain makes room for it now. The reason counts the nodes that were checked by what is missing, for example `4 nodes checked, memory (3), its drain is refused: score_loss (1)`. | See below. |
 | `not_checked` | The pass did not look for room for it. The reason says why. | See below. |
@@ -693,7 +693,9 @@ and a reason. The API and the web UI show the same.
   `drain_timeout <duration> exceeded` the allocations did not leave the node in time:
   look at their [disruption budget](/docs/features/disruption-budget), their `migrate`
   block and their shutdown delays, and raise `drain_timeout` when they need that long.
-  With `blocked evaluation of job <job>` a moved allocation found no place.
+  With `blocked evaluation of job <namespace>/<job>` a moved allocation found no place.
+  When the text ends with `; the node is not eligible`, nothing is placed on the node
+  either, as above.
 
 To get a node before `Held Until`, [move one by hand](#moving-a-node-by-hand), or lower
 `node_cooldown`; the time is never shorter than `drain_timeout`.
@@ -701,7 +703,9 @@ To get a node before `Held Until`, [move one by hand](#moving-a-node-by-hand), o
 **`fits_now` for several passes** means that nothing has woken the blocked evaluation of
 the job. The rebalancer does not do it either. Start a new one with
 [`norca job eval <job>`](/docs/commands/job/eval) (with `-namespace` for a job outside of
-the default namespace; it needs `submit-job`). The command follows the evaluation:
+the default namespace). It needs `submit-job`, and `read-job` to follow the evaluation;
+without `read-job` add `-detach`, which only prints the ID of the evaluation. What the
+command tells at the end:
 
 - `finished with status "complete"`: the job has its allocations.
 - `finished with status "complete" but failed to place all allocations:`: the room is gone
@@ -723,7 +727,8 @@ the default namespace; it needs `submit-job`). The command follows the evaluatio
   would not find a place (`no_fit`) or would lose too much (`score_loss`). `score_loss` is
   the usual one when the groups on the nodes
   [spread over the nodes](/docs/configuration/rebalancer#the-trigger-blocked): the default
-  `max_score_loss` refuses each such drain.
+  `max_score_loss` refuses the drain when every node with room runs one of the group
+  already.
 - `its drain would move work of a higher priority`: raise the priority of the waiting
   job, when it is the more important one.
 - `<n> nodes wait for a later pass`: not all candidates had their turn yet.

@@ -192,8 +192,10 @@ allocation and what it would lose. Then
 
 - raise `max_score_loss` above the loss in these skips, when making room is worth an uneven
   spread: `3` is enough for the example, and `10` leaves room for a spread that is uneven
-  already. The limit holds for every group that opted in, but with this trigger only a
-  drain for waiting work makes use of it; or
+  already. **The limit is for all preferences of every group that opted in, not only for
+  the spread**: with `3` or `10` an allocation may also lose all its affinities or its
+  preferred `colocate` partner (1.00 each). Set it back when you change the trigger to
+  `"fragmentation"`: its drains would then move such work although nothing waits; or
 - [move a node by hand](/docs/commands/operator/rebalancer/move) this once: a manual move
   is not refused for its score; or
 - leave it, when the spread matters more than the waiting work.
