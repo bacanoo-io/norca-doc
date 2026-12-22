@@ -117,6 +117,11 @@ and otherwise informs the scheduler of a failure in the plan result. The plan
 result provides feedback to the scheduler, allowing it to terminate or explore
 alternate plans if the previous plan was partially or completely rejected.
 
+**What a stopped allocation has on its node (CPU, memory, ports, cores, devices) is free
+for others when its client reports that it ended,** not when it is told to stop. A
+replacement on the same node can be planned before that; its client starts it after the end
+of the old one. A [quota](/docs/features/quotas) has the room again at the stop.
+
 ### Completing the evaluation
 
 Once the scheduler has finished processing an evaluation, it updates the status

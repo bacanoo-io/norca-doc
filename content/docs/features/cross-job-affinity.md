@@ -208,7 +208,9 @@ runs,** not by the newest version of its job:
 ### Validation and limits
 
 - At most **8** `colocate` and `separate` rules (combined) per task group.
-- `system` and `sysbatch` jobs may only use required rules.
+- `system` and `sysbatch` jobs may only use required rules. A node that a rule refuses
+  counts as a failed placement, and the job
+  [waits for it](/docs/concepts/schedulers#system).
 - A rule that refers to another namespace needs the `read-job` capability in
   that namespace when ACLs are enabled; registration warns if the namespace does
   not exist.

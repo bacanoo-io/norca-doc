@@ -64,7 +64,8 @@ The block can be repeated. **A task group may have at most 8 `colocate` and
   whose domain contains at least one matching allocation are eligible.**
   - The first allocation of a group that its own required `colocate` rule selects may
     be placed anywhere when nothing matches yet.
-  - `system` and `sysbatch` jobs may only use required rules.
+  - `system` and `sysbatch` jobs may only use required rules, and
+    [wait for the nodes](/docs/concepts/schedulers#system) that a rule refuses.
   - **A group blocked by its required rule is tried again when a plan places
     allocations that the rule selects**, in the namespace of the rule; it does
     not wait for a change of the nodes.

@@ -42,7 +42,9 @@ also when the placement is blocked at first and then succeeds. If
 there are job placement issues encountered (unsatisfiable constraints, resource
 exhaustion, etc), then the **exit code will be 2**. Any other errors, including
 deployment failures, client connection issues, or internal errors, are indicated
-by **exit code 1**.
+by **exit code 1**. A `system` or `sysbatch` job also gives
+exit code 2 while one of its nodes cannot take it, although it runs on the others; see
+[which nodes it waits for](/docs/concepts/schedulers#system).
 
 If the job has specified the region, the `-region` flag and `$NORCA_REGION`
 environment variable are overridden and the job's region is used. Every region

@@ -50,7 +50,8 @@ per batch.**
 When ACLs are enabled, this command requires a token with the
 `alloc-lifecycle` and `read-job` capabilities for the job's namespace. The
 `list-jobs` capability is required to run the command with a job prefix instead
-of the exact job ID.
+of the exact job ID. With `-reschedule`, a job of type `system` also needs the
+`submit-job` capability, because the command evaluates the job.
 
 ## General Options
 
@@ -136,6 +137,12 @@ of the exact job ID.
   as [`max_parallel`][], are not taken into account**. This option cannot be used
   with `-task`. Only jobs of type `batch`, `service`, and `system` can be
   rescheduled.
+
+  For a job of type `system` the command waits until the stopped allocation is replaced or
+  has ended: until then it still has its static ports and its devices. When it ended
+  without a replacement, the command evaluates the job again, and it is an error when
+  that places none. **A node that could not take the job before is no error** while the
+  allocation of another node is replaced.
 
 - `-on-error=<ask|fail>`: Determines what action to take when an error happens
   during a restart batch. If `ask` the command stops and waits for user

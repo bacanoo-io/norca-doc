@@ -63,6 +63,19 @@ When used with node pools, system jobs run on all nodes of the pool used by the
 job. The built-in node pool `all` allows placing allocations on all clients in
 the cluster.
 
+**A `system` or `sysbatch` job waits for a node that cannot take it now:** a node without
+room, one that the quota of the namespace has no room for, and one that a required
+[`separate`](/docs/job-specification/separate) or
+[`colocate`](/docs/job-specification/colocate) rule refuses.
+
+- The node counts as a failed placement with its reason for as long as that lasts, so
+  [`norca job run`](/docs/commands/job/run) ends with exit code 2. The job runs on the
+  other nodes.
+- When the reason may be gone, the whole job is evaluated again on all its nodes: for
+  example when an allocation ends on a node it waits for, or the quota has room.
+- A node that a constraint refuses, or that has no value for the `scope` of the rule, is
+  left out. It is no failure when the group runs on another node.
+
 ## System Batch
 
 **The `sysbatch` scheduler is used to register jobs that should be run to completion
