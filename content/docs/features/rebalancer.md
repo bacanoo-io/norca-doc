@@ -262,10 +262,23 @@ together the first could wait for the second for good. So a pair that runs
 together on one node only is not moved.
 
 **Not every candidate is checked in every pass.** A pass has a limited number of
-scheduler checks for each unit, about three seconds of work. The candidates it
-does not get to are skipped with the kind `simulation_limit` and have their turn
-in the next passes, before those that were already checked. This is no fault, and
-there is nothing to do.
+scheduler checks for each unit, 100000. The candidates it does not get to are
+skipped with the kind `simulation_limit` and have their turn in the next passes,
+before those that were already checked. This is no fault, and there is nothing to
+do.
+
+How long that many checks take depends on the groups. Measured with 1000 nodes:
+
+| Group of the allocation | Time of a check | All checks of a unit |
+| --- | --- | --- |
+| No spread and no `distinct_property` | about 25 µs | about 3 seconds |
+| A `spread` over the node name | about 150 µs | about 15 seconds |
+| The spread, and `distinct_property` on the node name | about 200 µs | about 20 seconds |
+
+The time grows with the number of values: a `spread` over 10 racks costs little
+more than none. The rebalancer looks after its running drains at the start of a
+pass, so a cancel or a restore that falls due while a pass plans waits for the
+next one.
 
 **A [manual move](#moving-a-node-by-hand) does not wait for the planning.** A
 pass that is still planning stops at the next allocation, the move runs, and the
