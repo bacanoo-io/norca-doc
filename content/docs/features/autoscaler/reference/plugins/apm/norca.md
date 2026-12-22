@@ -35,11 +35,11 @@ scaling {
 
 | Query | Value |
 | --- | --- |
-| `cluster.cpu_allocated` | CPU of the running allocations, in percent of the CPU of the nodes |
+| `cluster.cpu_allocated` | CPU of the allocations that have not ended, in percent of the CPU of the nodes |
 | `cluster.cpu_used` | CPU the allocations actually use, in percent |
-| `cluster.memory_allocated` | memory of the running allocations, in percent |
+| `cluster.memory_allocated` | memory of the allocations that have not ended, in percent |
 | `cluster.memory_used` | memory the allocations actually use, in percent |
-| `cluster.disk_allocated` | ephemeral disk of the running allocations, in percent |
+| `cluster.disk_allocated` | ephemeral disk of the allocations that have not ended, in percent |
 | `cluster.nodes_ready` | the number of ready, eligible nodes |
 
 These are the cluster gauges of the [metrics store](/docs/configuration/metrics_store#metrics).

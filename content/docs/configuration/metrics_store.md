@@ -272,11 +272,11 @@ series counts 2 towards `max_series`.
 
 | Metric | Labels | Value |
 | --- | --- | --- |
-| `norca.cluster.cpu_allocated` | `dc`, `pool`, `class` | CPU of the running allocations, in percent of the CPU of the ready, eligible nodes after their reserved CPU |
+| `norca.cluster.cpu_allocated` | `dc`, `pool`, `class` | CPU of the allocations that have not ended, in percent of the CPU of the ready, eligible nodes after their reserved CPU |
 | `norca.cluster.cpu_used` | `dc`, `pool`, `class` | CPU the allocations actually use, in percent of the same capacity |
-| `norca.cluster.memory_allocated` | `dc`, `pool`, `class` | memory of the running allocations, in percent |
+| `norca.cluster.memory_allocated` | `dc`, `pool`, `class` | memory of those allocations, in percent |
 | `norca.cluster.memory_used` | `dc`, `pool`, `class` | memory the allocations actually use, in percent |
-| `norca.cluster.disk_allocated` | `dc`, `pool`, `class` | ephemeral disk of the running allocations, in percent |
+| `norca.cluster.disk_allocated` | `dc`, `pool`, `class` | ephemeral disk of those allocations, in percent |
 | `norca.cluster.nodes_ready` | `dc`, `pool`, `class` | ready, eligible nodes |
 | `norca.nodes.down` | `dc`, `pool` | down nodes |
 | `norca.nodes.disconnected` | `dc`, `pool` | disconnected nodes |
@@ -293,12 +293,16 @@ series counts 2 towards `max_series`.
 | `norca.cluster.autopilot_standbys_ready` | | [standby servers](/docs/configuration/server#role) ready for a promotion (healthy, without a vote); stored by the leader only |
 | `norca.cluster.autopilot_standby_promotions` | | standby promotions the leader saw since it became the leader; stored by the leader only |
 | `norca.cluster.autopilot_standby_demotions` | | promoted standbys that stepped back, since the leader became the leader; stored by the leader only |
-| `norca.quota.cpu_mhz_allocated` | `quota` | MHz of the allocations of the namespaces of the quota in the region |
+| `norca.quota.cpu_mhz_allocated` | `quota` | MHz of the allocations of the namespaces of the quota in the region, without those that were told to stop |
 | `norca.quota.cpu_mhz_used` | `quota` | MHz they actually use |
 | `norca.quota.memory_mb_allocated` | `quota` | MiB of the allocations |
 | `norca.quota.memory_mb_used` | `quota` | MiB they actually use |
 
 The label `class` is the node class. The series with `class` empty covers all the nodes of the datacenter and node pool, whatever their class; every node class that is set has a series of its own with the nodes of that class only. A series counts 2 towards `max_series`, so a node class adds six series per datacenter and pool.
+
+**The allocated share counts a stopped allocation until its client reports that it ended,**
+as the scheduler does, here and in the `norca.nodegroup.*_allocated` metrics. A node counts
+with at most its own capacity.
 
 The `used` values come from the clients' usage reports: **a node whose latest
 report is older than two report intervals counts as using nothing.**
