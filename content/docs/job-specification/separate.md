@@ -107,6 +107,8 @@ separate {
   instances cannot be placed.** The evaluation is blocked, and
   `norca job status` lists the rule (for example
   `separate {app=postgres} by ${node.datacenter}`) among the filters.
+- A job that waits because of a required rule is tried again when an allocation that
+  the rule selects ends or is lost.
 - The rule applies only at placement time and is not symmetric.
 - An allocation is selected by the `meta` of the job version it runs, see
   [cross-job affinity](/docs/features/cross-job-affinity#which-allocations-a-rule-selects).

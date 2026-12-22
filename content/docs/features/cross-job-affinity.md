@@ -81,7 +81,10 @@ flowchart TB
 - **Explanation.** A node filtered by a required rule is recorded in the
   placement metrics under the rule's name, for example
   `separate {app=cache} by ${node.datacenter}`, so `norca job status` and
-  `norca job plan` show why a placement failed. The preference score appears as
+  `norca job plan` show why a placement failed. A rule with a
+  namespace shows it before a slash, as in `{analytics/app=cache}`. A rule without one
+  starts with a slash when its selector key could be read as a namespace, as in
+  `{/team/role=db}`. The preference score appears as
   `alloc-affinity` in the placement scores of `norca alloc status -verbose`.
 
 **The rules apply only at placement time.** Running allocations are never moved
