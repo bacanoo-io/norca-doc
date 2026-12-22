@@ -36,8 +36,8 @@ Preemption is enabled by default for system jobs and disabled for service, batch
 ### The priority delta rule
 
 Norca uses the [job priority](/docs/job-specification/job#priority) field to determine what running allocations can be preempted.
-In order to prevent a cascade of preemptions due to jobs close in priority being preempted, **only allocations from jobs with a priority
-delta of more than 10 from the job needing placement are eligible for preemption.**
+In order to prevent a cascade of preemptions due to jobs close in priority being preempted, **only allocations from jobs whose priority
+is at least 10 lower than that of the job needing placement are eligible for preemption.**
 
 ### Example: a node at capacity
 
@@ -53,8 +53,8 @@ If a job `webapp` with priority `75` needs placement on the above node:
 
 - only allocations from `batch-analytics` and `email-marketing` are considered
   eligible to be preempted because they are of a lower priority;
-- allocations from the `cache` job will never be preempted because its priority value `70`
-  is lesser than the required delta of `10`.
+- allocations from the `cache` job will never be preempted because its priority `70` is
+  only `5` lower, less than the required delta of `10`.
 
 Allocations are selected starting from the lowest priority, and scored according
 to how closely they fit the job's required capacity. For example, if the `75` priority job needs 1GB disk and 2GB memory, **Norca will preempt
