@@ -60,6 +60,10 @@ Allocations are selected starting from the lowest priority, and scored according
 to how closely they fit the job's required capacity. For example, if the `75` priority job needs 1GB disk and 2GB memory, **Norca will preempt
 allocations `a1`, `a2` and `a4`** to satisfy those requirements.
 
+Between allocations that are equal in this, the newest is stopped. **An allocation that
+a required [`colocate`](/docs/job-specification/colocate) rule of the job needs as a
+neighbor is not stopped:** Norca looks for other allocations, or for another node.
+
 ## Preemption Visibility
 
 Operators can use the [allocation API](/docs/api/allocations#read-allocation) or the `alloc status` command to get visibility into

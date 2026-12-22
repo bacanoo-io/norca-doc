@@ -108,3 +108,5 @@ separate {
   `norca job status` lists the rule (for example
   `separate {app=postgres} by ${node.datacenter}`) among the filters.
 - The rule applies only at placement time and is not symmetric.
+- An allocation is selected by the `meta` of the job version it runs, see
+  [cross-job affinity](/docs/features/cross-job-affinity#which-allocations-a-rule-selects).

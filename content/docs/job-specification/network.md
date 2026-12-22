@@ -301,6 +301,7 @@ In some cases a port should only be allocated to a specific interface or address
 The `host_network` field of a port will constrain port allocation to a single named host network.
 If `host_network` is set for a port, Norca will schedule the allocations on a node which has defined a `host_network` with the given name.
 If not set the "default" host network is used which is commonly the address with a default route associated with it.
+Host networks of a node can share an address. A static port of that address can then be used in one of them only.
 
 When Norca does port mapping for ports with a defined `host_network`, the port mapping rule will use the host address as the destination address.
 

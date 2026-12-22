@@ -120,3 +120,5 @@ colocate {
   unless it has its own rule.
 - Allocations placed earlier in the same evaluation count, so a rule selecting
   the job itself also acts between its own instances.
+- An allocation is selected by the `meta` of the job version it runs, see
+  [cross-job affinity](/docs/features/cross-job-affinity#which-allocations-a-rule-selects).

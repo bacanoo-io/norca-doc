@@ -522,6 +522,8 @@ see the [drivers documentation](/docs/drivers/).
 
 ### `reserved` Parameters
 
+`cpu`, `memory` and `disk` must not be negative; the agent does not start otherwise.
+
 - `cpu` `(int: 0)` - Specifies the amount of CPU to reserve, in MHz.
 
 - `cores` `(int: 0)` - Specifies the cpuset of CPU cores to reserve. Only

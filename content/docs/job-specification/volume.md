@@ -50,7 +50,8 @@ The Norca server will ensure that the allocations are only scheduled
 on hosts that have a set of volumes that meet the criteria specified
 in the `volume` blocks. These may be [host volumes][host_volume]
 configured on the client, or [CSI volumes][csi_volume] dynamically
-mounted by [CSI plugins][csi_plugin].
+mounted by [CSI plugins][csi_plugin]. A job that waits because the claims of others
+keep it off a CSI volume is tried again when the claim in its way is released.
 
 The Norca client will make the volumes available to tasks according to
 the [volume_mount][volume_mount] block in the `task` configuration.

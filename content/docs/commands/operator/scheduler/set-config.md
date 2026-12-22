@@ -103,6 +103,10 @@ capability.
   is enabled. Note that if this is set to `true`, then system jobs can preempt any
   other jobs. Must be one of `[true|false]`.
 
+When preemption is switched on for a type of job, the jobs of that type that wait for
+room on the nodes are tried again at once. A change of `-scheduler-algorithm` does not
+retry waiting jobs, as it makes no room.
+
 ## Examples
 
 Modify the scheduler algorithm to spread:

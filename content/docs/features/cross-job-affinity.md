@@ -192,7 +192,17 @@ and [`separate`](/docs/job-specification/separate) for the full reference.
 | `weight` | int | `50` (preferences) | Preference weight, a non-zero value from -100 to 100. Must not be set on a required rule. |
 | `required` | bool | `false` | Turns the rule into a hard feasibility filter. |
 
-Validation and limits:
+### Which allocations a rule selects
+
+**A rule selects an allocation by the `meta` of the job version that the allocation
+runs,** not by the newest version of its job:
+
+- After an update that changes the `meta` of a job, an allocation counts by the old
+  values until it is replaced or updated in place.
+- The allocations of a stopped or purged job count until the scheduler stops them. An
+  allocation that ended, or that was told to stop, does not count.
+
+### Validation and limits
 
 - At most **8** `colocate` and `separate` rules (combined) per task group.
 - `system` and `sysbatch` jobs may only use required rules.
@@ -200,7 +210,7 @@ Validation and limits:
   that namespace when ACLs are enabled; registration warns if the namespace does
   not exist.
 - Registration warns when a rule selects more than 1,000 jobs, because the
-  scheduling cost grows with the number of matching allocations.
+  scheduling cost grows with the number of allocations.
 - All servers of the region must run Norca 0.1.0 or later; otherwise jobs with
   these blocks are rejected.
 
@@ -230,9 +240,10 @@ Available in Norca 0.1.0.
   symmetric (as in Kubernetes).
 - Selectors match exact values of `meta` keys; there are no set-based operators
   (`In`, `NotIn`, `Exists`).
-- The cost of a rule is proportional to the number of jobs in the target
-  namespace and to the number of matching allocations, not to the number of
-  nodes.
+- The cost of a rule grows with the number of allocations in the target namespace,
+  not with the number of nodes. Ended allocations add to it until they are garbage
+  collected. The allocations are read once per evaluation, and once more when a plan
+  with a required rule is applied.
 
 ## Design
 

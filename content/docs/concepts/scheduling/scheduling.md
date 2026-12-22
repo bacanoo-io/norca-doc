@@ -96,6 +96,11 @@ density while reducing the probability of correlated failures.
 Once the scheduler has ranked enough nodes, the highest ranking node is
 selected and added to the allocation plan.
 
+**An allocation that finds no room does not hold up the others of its group.** When a
+job is updated, the scheduler still tries the other allocations, also on the nodes
+where the update itself makes room. Those that find none wait in a blocked
+evaluation.
+
 ### Plan queue
 
 When planning is complete, the scheduler submits the plan to the leader which

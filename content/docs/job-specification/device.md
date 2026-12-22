@@ -102,6 +102,11 @@ to use GPUs that have at least 4 GiB. This example shows how expressive the
   meet is not placed; the placement failure then ends with
   `mixed_models lets the request use several models`.
 
+**The requests of all tasks of a group are matched to the devices of a node
+together.** A request that several models can serve, such as `"gpu"`, leaves a model to
+another request that can use no other, such as `"nvidia/gpu/t4"`, even when it would
+prefer that model.
+
 ## `device` Constraint and Affinity Attributes
 
 The set of attributes available for use in a `constraint` or `affinity` are as
