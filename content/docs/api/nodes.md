@@ -559,7 +559,9 @@ $ curl \
     the accessor empty with ACLs off.
 
   - `Meta` - The metadata of the drain: the `Meta` of the request, and the
-    `norca.rebalance.*` keys of a rebalance drain.
+    [`norca.rebalance.*` keys](/docs/features/rebalancer#the-life-of-one-rebalance) of a
+    rebalance drain. `norca.rebalance.blocked_work` names the work the node was drained
+    for, with `trigger = "blocked"`.
 
   - `CountedStartedAt` - (Norca) Set on the node's own shutdown drain only, when
     another drain came before it: the start of the last drain before it that was
@@ -568,6 +570,12 @@ $ curl \
     it, because the node's own drain neither starts nor ends a cooldown. Read it
     only while `AccessorID` is `node:<node ID>`: after another caller took the
     drain over, an old value can stay.
+
+  - `CountedBlockedWork` - (Norca) The work that the drain of `CountedStartedAt` was
+    started for by the rebalancer, as `norca.rebalance.blocked_work` has it, empty for
+    none. The work
+    [keeps its hold](/docs/features/rebalancer#one-drain-for-one-work) when the drained
+    node restarts. Read it only as `CountedStartedAt`.
 
 - `Resync` - (Norca) The open resync mark of the node, `null` without one. The
   servers mark a node whose client reports a state of another cluster history,

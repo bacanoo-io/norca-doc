@@ -747,6 +747,141 @@ $ curl -X POST \
 }
 ```
 
+## Move Allocation
+
+This endpoint (Norca) moves one running allocation to another node or datacenter:
+the allocation is stopped like a migration, and its replacement is placed on the
+target. The servers check first, with the checks of the scheduler, that the
+replacement can be placed there, **and refuse the move when it cannot; the allocation
+then keeps running**. The [disruption budget](/docs/features/disruption-budget) of the
+group applies. The [rebalancer](/docs/features/rebalancer) is not needed.
+
+[`norca alloc move`](/docs/commands/alloc/move) is the same as a command. It also
+follows the move until the replacement is placed, which this endpoint does not: it
+answers as soon as the move is written.
+
+| Method         | Path                            | Produces           |
+| -------------- | ------------------------------- | ------------------ |
+| `PUT` / `POST` | `/v1/allocation/:alloc_id/move` | `application/json` |
+
+The table below shows this endpoint's support for
+[blocking queries](/docs/api#blocking-queries) and
+[required ACLs](/docs/api#acls).
+
+| Blocking Queries | ACL Required                |
+| ---------------- | --------------------------- |
+| `NO`             | `namespace:alloc-lifecycle` |
+
+The capability is needed in the namespace of the allocation. The answer names the
+target node, its datacenter and why it does not fit, without `node:read`.
+
+### Parameters
+
+- `:alloc_id` `(string: <required>)` - Specifies the UUID of the allocation. **This
+  must be the full UUID, not the short 8-character one.** This is specified as part of
+  the path.
+
+- `NodeID` `(string: "")` - The full ID of the node to move the allocation to.
+
+- `Datacenter` `(string: "")` - The datacenter to move the allocation to. The scheduler
+  chooses the node. Not together with `NodeID`. Without both, the servers choose
+  another node of the datacenter the allocation runs in.
+
+- `DryRun` `(bool: false)` - Only check the move. Nothing is changed. The disruption
+  budget is not checked: it is when the move is written.
+
+- `Force` `(bool: false)` - Accept what the move loses or changes: the refusals of the
+  kinds `version_change`, `data_loss` and `batch_restart`. It accepts no other one.
+
+**The body is required and may have no other key**, so that a request that lost its body,
+or a misspelled `DryRun`, does not move the allocation. `{}` is a move without a target.
+The region and the namespace go into the query, not into the body.
+
+### Sample Payload
+
+```json
+{
+  "Datacenter": "dc2"
+}
+```
+
+### Sample Request
+
+```shell-session
+$ curl -X PUT -H "Authorization: Bearer $NORCA_TOKEN" \
+    --data @payload.json \
+    https://localhost:4646/v1/allocation/d402208e-bd46-72ec-882e-899291e22405/move
+```
+
+### Sample Response
+
+```json
+{
+  "AllocID": "d402208e-bd46-72ec-882e-899291e22405",
+  "Datacenter": "dc1",
+  "DryRun": false,
+  "EvalID": "908dc70a-6294-7d01-ebf8-461d31f1e8b3",
+  "Forced": false,
+  "Group": "group1",
+  "HintDatacenter": "dc2",
+  "HintNodeID": "",
+  "JobID": "web",
+  "Moved": true,
+  "Namespace": "default",
+  "NodeID": "4f8b57a2-05e9-b3bd-cd9d-7d8c35c5b11c",
+  "NodeName": "second",
+  "Refusal": "",
+  "RefusalKind": "",
+  "RequestedBy": "anonymous",
+  "ScoreAfter": 0,
+  "ScoreBefore": 0,
+  "Scored": true,
+  "TargetDatacenter": "dc2",
+  "TargetNodeID": "ecdebeb0-49bf-323e-2741-a8c1d1e3b821",
+  "TargetNodeName": "remote",
+  "Unchecked": null,
+  "Warnings": null
+}
+```
+
+- **A refusal is an answer, not an error**: the status is `200`, `Moved` is `false`, and
+  `RefusalKind` and `Refusal` give the
+  [kind](/docs/commands/alloc/move#why-a-move-is-refused) and the reason. This holds for
+  a disruption budget too (`disruption_budget`): there is no `429` as for an
+  [eviction](#evict-allocation).
+- `Moved` is `true` when the move was written. `EvalID` is the evaluation that places the
+  replacement, and is empty otherwise. **A written move is no placed replacement:** the
+  target is not reserved, and the replacement goes elsewhere when the target is taken by
+  then. Follow the evaluation, and read `NextAllocation` of the
+  [allocation](#read-allocation).
+- `HintNodeID` or `HintDatacenter` is where the replacement is sent. With
+  `HintDatacenter` the node in `TargetNodeID` is only the best one at the moment of the
+  check. In a move that was refused before a node was chosen, the target is what the
+  request asked for.
+- `ScoreBefore` and `ScoreAfter` are the
+  [score](/docs/configuration/rebalancer#what-max_score_loss-means) of the allocation for
+  the preferences of its job, on its node and on the target. They say nothing unless
+  `Scored` is `true`.
+- `Warnings` is what `Force` accepted (`Forced` is then `true`). In a refusal it is
+  everything `Force` would have to accept, and it is empty when `Force` would not help.
+- `Unchecked` is what the checks cannot know, such as whether the target reaches a CSI
+  volume with requested topologies only.
+- `RequestedBy` is the accessor ID of the caller's token, `alloc:<allocation ID>` for a
+  workload identity, or `anonymous`.
+
+### Errors
+
+- `400` - No body, an unknown key in it, both `NodeID` and `Datacenter`, or a server that
+  is too old.
+- `403` - The token has no `alloc-lifecycle` in the namespace.
+- `404` - An unknown allocation or node, also for a short ID.
+- `500` - The write failed. **The move may have been written all the same**, for example
+  when the leader changed during the write: read the allocation before you try again.
+
+Every decided request publishes an event on the
+[`Rebalance` topic](/docs/api/events#additional-topics) and is recorded in the
+[audit log](/docs/operations/audit-log) as `Alloc.Move`.
+
 ## Signal Allocation
 
 This endpoint sends a signal to an allocation or task.

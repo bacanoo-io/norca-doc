@@ -14,7 +14,8 @@ rebalancer. The status holds:
   [`rebalancer` block](/docs/configuration/rebalancer): a reload shows at once,
   before the next pass;
 - the last pass, as that pass saw it: when it ran and how long it took, its
-  error, the fragmentation of every node pool in every datacenter, the drains it
+  error, the fragmentation of every node pool in every datacenter, the
+  [blocked work](#blocked-work) with `trigger = "blocked"`, the drains it
   planned, the running rebalance drains with who asked for them, the nodes in
   their [cooldown](/docs/features/rebalancer#the-guards), the moved allocations
   whose replacement runs in another datacenter, and the units and
@@ -48,16 +49,17 @@ the plans and the reasons) to any token with `operator:read`, and the
 
 - `-json`: Output the status in JSON format: the
   [status of the API](/docs/api/operator/rebalancer#read-the-rebalancer-status).
-- `-verbose`: Show every skip of the last pass, and full allocation IDs. Without
-  it the command shows the first 20 skips and the line
-  `<n> more skips; -verbose shows all`.
+- `-verbose`: Show every skip and all blocked work of the last pass, and full
+  allocation IDs. Without it the command shows the first 20 of each, and the line
+  `<n> more skips; -verbose shows all` or `<n> more works; -verbose shows all`.
 
 ## Output
 
 The sections come in this order; an empty one prints `None`, and a node is
 shown by its name, or by its ID when it has none.
 
-- **Rebalancer:** `Mode`, `Server` (the leader), `Scope`, `Interval`,
+- **Rebalancer:** `Mode`, `Server` (the leader), `Trigger`
+  ([`trigger`](/docs/configuration/rebalancer#trigger)), `Scope`, `Interval`,
   `Max Concurrent Drains`, `Max Score Loss`
   ([`max_score_loss`](/docs/configuration/rebalancer#max_score_loss)),
   `Last Pass` (the time, its age and how long it took;
@@ -66,8 +68,15 @@ shown by its name, or by its ID when it has none.
 - **Fragmentation:** per node pool and datacenter, the fragmentation of the free
   CPU and memory and the larger of the two (`F`), with three decimals. A pass
   of the `supervising` mode measures nothing.
+- **Blocked work:** the task groups that wait for room, and what the pass found out
+  about each ([below](#blocked-work)). The section is there only while the live
+  `trigger` is `"blocked"`.
 - **Plans:** the drains the pass chose, best first: the fragmentation before and
-  after, the utilization of the node, the score and the number of allocations.
+  after, the improvement, the utilization of the node, the score and the number of
+  allocations. `Improvement` is by how much the drain makes the largest free block of
+  CPU or of memory on one node larger, as a share of the drained node
+  ([what it means](/docs/configuration/rebalancer#what-min_improvement-means)). It is
+  `0.000` with `after_drain = "ineligible"`.
   `Score` is the change of the
   [scores the scheduler gives the allocations](/docs/configuration/rebalancer#what-max_score_loss-means)
   for their preferences, over all of them, negative for a loss. An allocation
@@ -94,6 +103,41 @@ shown by its name, or by its ID when it has none.
   `Kind` and `Reason`. The server keeps at most 1000 skips of a pass; a pass with
   more adds the line `<n> skips not kept by the server`.
 
+## Blocked work
+
+With [`trigger = "blocked"`](/docs/configuration/rebalancer#the-trigger-blocked) the
+section answers why a job still waits. It has one row for each group with a blocked
+evaluation, the highest priority first and then the one that waits longest: the job, the
+group, the version and the priority of the job, and since when it waits (when its blocked
+evaluation was created; a new version of the job starts anew).
+
+| State | Meaning |
+| --- | --- |
+| `planned` | A drain is planned for it on `Node`. The reason says whether it started. |
+| `held` | `Node` was drained for it already. No other node is drained for it while that drain runs and before `Held Until`. |
+| `fits_now` | It fits on `Node` without a drain. |
+| `fits_drained` | It fits on `Node`, which is drained for other work, beside that work. |
+| `no_fit` | No drain makes room for it. The reason counts the checked nodes by what is missing. |
+| `not_checked` | The pass did not look for room for it. The reason says why. |
+
+[Why does my job still wait?](/docs/features/rebalancer#why-does-my-job-still-wait)
+explains the reasons and tells what to do for each state. A group can be checked for
+several pools and datacenters; the row has the first state of the table that applies.
+The server keeps the first 200 works and counts the rest:
+`<n> works not kept by the server`. `Not looked at in this pass` in place of the table
+means that the last pass did not look for blocked work, for example because it ran before
+the `trigger` was changed or failed early; `None` means that no work waits.
+
+A cluster with one job that is too large and one in a datacenter without nodes, in a pool
+that is smaller than `min_pool_nodes`:
+
+```plaintext
+Blocked work
+Job               Group   Version  Priority  Since                 State        Node  Held Until  Reason
+default/big       group1  0        1         2026-12-22T09:28:26Z  not_checked  -     -           unit default/dc1 is skipped: 1 schedulable nodes, fewer than min_pool_nodes 2
+default/other-dc  group1  0        1         2026-12-22T09:28:26Z  not_checked  -     -           no ready node is in its node pool and datacenters
+```
+
 ## Examples
 
 An active rebalancer that started a drain in its last pass:
@@ -103,6 +147,7 @@ $ norca operator rebalancer status
 Rebalancer
 Mode                  = active
 Server                = norca-1.global
+Trigger               = fragmentation
 Scope                 = datacenter
 Interval              = 5m0s
 Max Concurrent Drains = 1
@@ -115,12 +160,12 @@ default    dc1         0.652  0.598   0.652
 default    dc2         0.231  0.310   0.310
 
 Plans
-Node      Pool     Datacenter  Fragmentation   Utilization  Score  Allocations
-client-4  default  dc1         0.652 -> 0.531  0.210        -0.40  3
+Node      Pool     Datacenter  Fragmentation   Improvement  Utilization  Score  Allocations
+client-4  default  dc1         0.652 -> 0.565  0.200        0.210        -0.40  3
 
 Rebalance Drains
 Node      Started               Requested By  Reason
-client-4  2026-12-21T10:05:00Z  rebalancer    pool default, datacenter dc1, fragmentation 0.652 -> 0.531, utilization 0.21, 3 allocations, score -0.40
+client-4  2026-12-21T10:05:00Z  rebalancer    pool default, datacenter dc1, fragmentation 0.652 -> 0.565, improvement 0.20, utilization 0.21, 3 allocations, score -0.40
 
 Cooldowns
 Node      Until                 Last Drain By  Backed Off
@@ -145,6 +190,7 @@ $ norca operator rebalancer status
 Rebalancer
 Mode                  = supervising
 Server                = norca-1.global
+Trigger               = fragmentation
 Scope                 = datacenter
 Interval              = 5m0s
 Max Concurrent Drains = 1
@@ -159,7 +205,7 @@ None
 
 Rebalance Drains
 Node      Started               Requested By                          Reason
-client-3  2026-12-21T11:16:41Z  7c1a5d2e-0b4f-4f43-9a51-3f0f9c2d6b10  pool default, datacenter dc1, fragmentation 0.441 -> 0.302, utilization 0.35, 2 allocations, score -1.00
+client-3  2026-12-21T11:16:41Z  7c1a5d2e-0b4f-4f43-9a51-3f0f9c2d6b10  pool default, datacenter dc1, fragmentation 0.583 -> 0.479, improvement 0.25, utilization 0.35, 2 allocations, score -1.00
 
 Cooldowns
 Node      Until                 Last Drain By  Backed Off

@@ -476,7 +476,7 @@ path-like topics, and resumable subscriptions. See
 | `AutopilotConfig`  | The autopilot configuration of the region written        | `operator:read`                                             |
 | `ConsulKV`         | A key of the Consul KV of the system bus written or deleted (never its value) | a Variables rule in the namespace; each event Variables `read` on the path of its key |
 | `RiggerStack`      | The record of a stack of Rigger written or deleted: what the servers applied last of it | object `read` on `rigger.norca.io/Release` in the namespace of the stack |
-| `Rebalance`        | A decision of the rebalancer: a drain planned, started, canceled or restored, or a pool or node left alone; or a moved allocation whose replacement runs in another datacenter | `node:read`                                        |
+| `Rebalance`        | A decision of the rebalancer: a drain planned, started, canceled or restored, or a pool or node left alone; or a moved allocation whose replacement runs in another datacenter; or a move of one allocation by an operator | `node:read`                                        |
 
 The keys of `Variables` and `Secret` events are paths, and the keys of
 `CustomObject` events are `group/Kind` and `group/Kind/name` references. For
@@ -519,7 +519,7 @@ compares it.
 | `AutopilotConfig`  | `AutopilotConfigUpdated`                                                                               |
 | `ConsulKV`         | `KeySet`, `KeyDeleted`                                                                                 |
 | `RiggerStack`      | `RiggerStackRecorded`, `RiggerStackRecordDeleted`                                                      |
-| `Rebalance`        | `RebalancePlanned`, `RebalanceSkipped`, `RebalanceStarted`, `RebalanceCanceled`, `RebalanceRestored`, `RebalanceDatacenterChanged`   |
+| `Rebalance`        | `RebalancePlanned`, `RebalanceSkipped`, `RebalanceStarted`, `RebalanceCanceled`, `RebalanceRestored`, `RebalanceDatacenterChanged`, `RebalanceAllocMoved`   |
 
 `Scaling`, `Server`, `JobAdmissionDenied`, `VariableAdmissionDenied`, the
 `VolumeAbnormal`, `VolumeRecovered` and `VolumeDrift` events of `CSIVolume`, and
@@ -591,11 +591,16 @@ pool, and the filter keys are the node pool and the datacenter. The payload is a
 `RebalanceEvent` with `Time` (of the pass), `NodePool`, `Datacenter` (`*` for a
 unit with the region scope), `NodeID` and `NodeName` (empty for a skip of a whole
 pool), `Scope` (`datacenter` or `region`), `Fragmentation` (of the pool now) and
-`ExpectedFragmentation` (after the drain), `Utilization` (of the node),
+`ExpectedFragmentation` (after the drain), `ExpectedImprovement` (by how much the
+drain makes the largest free block of CPU or of memory on one node larger, as a
+[share of the drained node](/docs/configuration/rebalancer#what-min_improvement-means);
+`0` when the node stays ineligible after it), `Utilization` (of the node),
 `ExpectedScoreChange` (the sum of what the moves change in the
 [scores of the allocations](/docs/configuration/rebalancer#what-max_score_loss-means),
 negative for a loss) and `MaxScoreLoss` (the largest loss of one allocation, `0` for
-none), both set on `RebalancePlanned` and `RebalanceStarted`, `Allocs`
+none), both set on `RebalancePlanned` and `RebalanceStarted`, `BlockedWork` (on the same
+two with [`trigger = "blocked"`](/docs/features/rebalancer#room-for-blocked-work): the
+work the drain is for, as `<namespace>/<job>/<group>@<version>`), `Allocs`
 (the IDs of the allocations the drain moves), `Reason` (why: of the drain, the skip or
 the cancel), `ReasonKind` (the stable kind of the reason on `RebalanceSkipped` and
 `RebalanceCanceled`, such as `utilization`, `cooldown` or `drain_timeout`; see the
@@ -632,6 +637,21 @@ replacement of a real drain when `dry_run` was turned on after the drain started
 `ReasonKind`. It is published once, and again after a change of leader, a reload that
 changes the configuration, or a manual move that starts the loop of a disabled
 rebalancer. A replacement that a blocked evaluation placed later is not reported.
+
+`RebalanceAllocMoved` is an allocation that an operator moved with
+[`norca alloc move`](/docs/commands/alloc/move) or the
+[API](/docs/api/allocations#move-allocation). It tells that the move was written, not
+where the replacement was placed: that is in the events of the allocation. The key,
+`NodeID` and `Datacenter` are those of the node the allocation leaves, `Allocs` holds the
+allocation, and `TargetNodeID` and `TargetDatacenter` are where it is sent;
+`TargetNodeID` is empty when the scheduler chooses the node of another datacenter, and
+both are empty on the other events. `RequestedBy` is who asked. A refused move is a
+`RebalanceSkipped` with the same fields and the
+[kind of the refusal](/docs/commands/alloc/move#why-a-move-is-refused) (its target is
+what is known of it, or empty), and a dry run a `RebalancePlanned` with `DryRun`. They
+come also while the rebalancer is off, and the `dry_run` of the rebalancer does not hold
+a move back. A move also publishes
+`AllocationEvicted` on the topics `Allocation` and `Evaluation`, as an eviction does.
 
 The key of a condition event of `CSIVolume` is the volume ID, its filter keys the
 node ID and the plugin ID. The payload has `Namespace`, `VolumeID`, `PluginID`, `NodeID`,

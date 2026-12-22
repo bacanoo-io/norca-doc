@@ -126,6 +126,8 @@ The same record in the text layout:
 | `Node.Deregister` | `node_id` |
 | `Node.BatchDeregister` | `node_ids` |
 | `Operator.RebalancerMove` | `node_id`, `scope`, `dry_run` |
+| **Allocations** | |
+| `Alloc.Move` | `move_alloc_id` (the moved allocation), `node_id`, `datacenter`, `dry_run`, `force` |
 | **Consul KV store** | |
 | `Operator.ConsulKVRestore` | `entries` (the number of entries) |
 | `Operator.ConsulKVMigrate` | `path`, `dry_run` |
@@ -141,6 +143,13 @@ writes the rebalancer makes later: a cancel of the drain as `Node.UpdateDrain`
 and the restore as `Node.UpdateEligibility`, both with `accessor_id`
 `rebalancer`. The drain names the caller in its meta
 `norca.rebalance.requested_by`.
+
+`Alloc.Move` is a [move of one allocation](/docs/commands/alloc/move), recorded with its
+caller whether it is written, is a dry run, is refused or fails. **A refused move has the
+`result` `success`**, as the servers answered it: the kind of the refusal is in the
+[`RebalanceSkipped` event](/docs/api/events#additional-event-types). The moved allocation
+is `move_alloc_id`, because `alloc_id` is the allocation of a caller with a workload
+identity.
 
 ## Find the records
 

@@ -78,8 +78,10 @@ on node draining.
   suffix like "2m" or "1h".
 
 - `rebalance` `(bool: false)` - (Norca) Lets the [rebalancer](/docs/features/rebalancer)
-  drain a node that runs allocations of this group to gather the free capacity of
-  its node pool. **A group takes part only when it sets `rebalance = true`;**
+  drain a node that runs allocations of this group, to gather the free capacity of
+  its node pool or to make
+  [room for blocked work](/docs/features/rebalancer#room-for-blocked-work) of the same or
+  a higher priority. **A group takes part only when it sets `rebalance = true`;**
   without it, the node stays out of the rebalancer's reach as long as one
   allocation of the group runs on it. It applies to the allocations of
   [service jobs](/docs/job-specification/job#type) only. Set at the job level it
@@ -129,6 +131,8 @@ candidate when:
   `rebalance = true` (in the version it runs or in the current version of the
   job), or a job with an active deployment, with canaries that were not promoted
   or with a version that waits at the [approval gate](/docs/job-specification/gate);
+- a group with an allocation on it waits for room itself: it misses another allocation
+  and has a blocked evaluation;
 - a sysbatch allocation runs on it;
 - an allocation on it is tied to the node: **host volumes, a sticky ephemeral disk
   that does not migrate**, a CSI volume with a single-node access mode, a
@@ -156,6 +160,7 @@ each node why it was left alone. These reasons come from the job:
 | `not_opted_in` | The group, or another one on the node, did not set `rebalance = true`, in the version it runs or in the current one | Set it, and let the new version replace the old allocations |
 | `pinned` | The group is tied to its node | Set `migrate = true` on a sticky [`ephemeral_disk`](/docs/job-specification/ephemeral_disk). A group with host volumes or a volume that only one allocation may hold stays |
 | `deployment` | The job is being deployed, has canaries to promote or waits for an approval | Finish the deployment: promote, approve, or submit a new version |
+| `blocked_group` | The group, or another one on the node, misses an allocation that the scheduler finds no room for | Make room for it, or lower its `count` |
 | `no_fit` | No other node has the room and passes the checks of the scheduler; the reason names the most frequent ones, or none when CPU and memory alone ruled the drain out | Compare the constraints with the nodes: a static port is free on few nodes, and `distinct_hosts` needs a node without the group. A pair with a required `colocate` rule that runs together on one node only is not moved |
 | `score_loss` | The group could move, but would lose what it asked for: an affinity, a spread, a node without others of its group | Decide whether the preference matters more than the move. The operator can allow more with [`max_score_loss`](/docs/configuration/rebalancer#what-max_score_loss-means) or move the node by hand |
 

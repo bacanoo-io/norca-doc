@@ -29,7 +29,8 @@ when the replacement of a moved allocation finds no place, or after
   drain.
 
 See [moving a node by hand](/docs/features/rebalancer#moving-a-node-by-hand)
-for the life cycle of the drain.
+for the life cycle of the drain. To move a single allocation, use
+[`norca alloc move`](/docs/commands/alloc/move).
 
 ## Usage
 
@@ -64,7 +65,7 @@ its kind and its reason:
 | --- | --- |
 | The node is ready, not draining and eligible | `node_not_ready` (`node is <status>, not ready`), `node_draining` (`node is draining`), `node_ineligible` (`node is ineligible`) |
 | The rebalancer does not run with `dry_run = true`, or the move is a dry run | `dry_run_config` |
-| The node is a candidate: it is not protected (`norca.rebalance.protect = "true"`), no allocation on it is of a job with an active deployment, of a sysbatch job or [tied to the node](/docs/features/rebalancer#the-guards), and every allocation that moves belongs to a group that opted in, in the version it runs and in the current version of its job | `protected`, `deployment`, `sysbatch`, `pinned`, `not_opted_in` (the reason starts with `not a candidate:`) |
+| The node is a candidate: it is not protected (`norca.rebalance.protect = "true"`), no allocation on it is of a job with an active deployment, of a group that waits for room itself, of a sysbatch job or [tied to the node](/docs/features/rebalancer#the-guards), and every allocation that moves belongs to a group that opted in, in the version it runs and in the current version of its job | `protected`, `deployment`, `blocked_group`, `sysbatch`, `pinned`, `not_opted_in` (the reason starts with `not a candidate:`) |
 | Fewer than `max_concurrent_drains` nodes of the region drain, whoever drains them | `max_concurrent_drains` |
 | No other node of the unit (the pool in the datacenter, or the pool with the region scope) drains | `unit_draining` |
 | The scheduler could place every allocation that moves on another node of the unit without filling it over `max_target_utilization`: its constraints, ports, devices, volumes, rules and quotas are checked on each node. It must place the current version of the job: no canaries wait for their promotion, and no version waits at the approval gate | `no_allocation`, `no_fit`, `deployment` (`job <namespace>/<job> does not place its current version yet`) |
@@ -75,9 +76,12 @@ for a pass:** the node's
 [cooldown](/docs/features/rebalancer#the-guards), the
 `fragmentation_threshold` of the pool, `max_candidate_utilization`, the
 acceptance of the plan (`min_improvement`, `max_score_loss`, and that the
-fragmentation of no dimension grows), and the skips of a whole unit
-(`node_pools`, `min_pool_nodes`, a pool on the `spread` algorithm, a pool and
-datacenter of a node group). The plan still carries the numbers.
+largest free block of CPU or memory on one node does not shrink), and the skips of a
+whole unit (`node_pools`, `min_pool_nodes`, a pool on the `spread` algorithm, a pool and
+datacenter of a node group). The [`trigger`](/docs/configuration/rebalancer#trigger)
+makes no difference either: a move does not look at blocked work. The plan still carries
+the numbers; its `improvement` is
+[by how much the largest free block grows](/docs/configuration/rebalancer#what-min_improvement-means).
 
 **A loss of score is shown and never refuses the move.** The `Score` of each
 allocation says what it gives up: its affinities, its spread, a node without
@@ -134,7 +138,7 @@ A dry run:
 
 ```shell-session
 $ norca operator rebalancer move -node 5d2e7f1a -dry-run
-Dry run: would start a rebalance drain of node client-3 (5d2e7f1a-8c40-4b1e-9f62-0a7d3c1b9e44), scope datacenter: fragmentation 0.441 -> 0.302, 2 allocations
+Dry run: would start a rebalance drain of node client-3 (5d2e7f1a-8c40-4b1e-9f62-0a7d3c1b9e44), scope datacenter: fragmentation 0.583 -> 0.479, improvement 0.250, 2 allocations
 
 Moves
 Allocation  Target Node  Held In  Score
@@ -154,7 +158,7 @@ The move:
 
 ```shell-session
 $ norca operator rebalancer move -node 5d2e7f1a
-Started a rebalance drain of node client-3 (5d2e7f1a-8c40-4b1e-9f62-0a7d3c1b9e44), scope datacenter: fragmentation 0.441 -> 0.302, 2 allocations
+Started a rebalance drain of node client-3 (5d2e7f1a-8c40-4b1e-9f62-0a7d3c1b9e44), scope datacenter: fragmentation 0.583 -> 0.479, improvement 0.250, 2 allocations
 
 Moves
 Allocation  Target Node  Held In  Score

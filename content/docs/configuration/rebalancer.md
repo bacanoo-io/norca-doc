@@ -77,11 +77,17 @@ server {
   capacity of a node pool in a datacenter from which on it is rebalanced. The
   fragmentation of a dimension (CPU or memory) is the share of the free capacity
   that is not on the node with the most free capacity; the larger of the two
-  counts. Between `0` and `1`.
+  counts. Between `0` and `1`. **It holds back small pools only:** for `n` equally
+  used nodes of one size the fragmentation is `1 - 1/n`, so 0.50 with 2 nodes, 0.75
+  with 4 and 0.90 with 10. In a larger pool `min_improvement` decides. Not used with
+  `trigger = "blocked"`.
 
-- `min_improvement` `(float: 0.1)` - The smallest drop of the fragmentation that
-  makes a drain worth starting. Between `0` and `1`. It does not apply with
-  `after_drain = "ineligible"`, where the drained node leaves the pool.
+- `min_improvement` `(float: 0.1)` - The smallest gain that makes a drain worth
+  starting: how much larger the largest free block of CPU or of memory on one node
+  gets, as a share of the drained node. `0.1` is a tenth of that node, **in a pool of
+  any size**. Between `0` and `1`. Not used with `after_drain = "ineligible"`, where
+  the drained node leaves the pool, and with `trigger = "blocked"`. See
+  [what the value means](#what-min_improvement-means).
 
 - `max_candidate_utilization` `(float: 0.4)` - The highest utilization (the larger
   of the CPU and the memory share) of a node that may be drained. Between `0` and
@@ -104,7 +110,8 @@ server {
   from the start of that drain. **The node's own shutdown drain
   (`drain_on_shutdown`) does not count**, and does not end a cooldown that runs
   ([the rule](/docs/features/rebalancer#the-guards)). A manual move ignores the
-  cooldown. Must not be negative.
+  cooldown. Must not be negative. With `trigger = "blocked"` it also sets how long
+  the same work gets [no second drain](/docs/features/rebalancer#one-drain-for-one-work).
 
 - `node_pools` `(array<string>: [])` - The node pools that are rebalanced. An
   empty list means all pools.
@@ -123,12 +130,90 @@ server {
   rebalance drain is done. `"eligible"` makes the rebalancer mark the node
   eligible again, when it is sure that no operator changed it
   ([the rules](/docs/features/rebalancer#restoring-eligibility)); `"ineligible"`
-  leaves it ineligible.
+  leaves it ineligible. Must be `"eligible"` with `trigger = "blocked"`.
 
 - `scope` `(string: "datacenter")` - Where work may move. `"datacenter"` plans
   inside each datacenter; `"region"` plans over all the datacenters of the
   region that the jobs allow. A task group can narrow `"region"` with
   [`rebalance_scope`](/docs/job-specification/migrate#rebalance_scope).
+
+- `trigger` `(string: "fragmentation")` - What a drain is started for.
+  `"fragmentation"` gathers the free capacity of a fragmented pool ahead of need.
+  `"blocked"` drains a node only when work that waits for room would then fit on
+  it, and leaves the nodes alone while nothing waits. See
+  [the trigger `blocked`](#the-trigger-blocked).
+
+## The trigger `blocked`
+
+```hcl
+server {
+  enabled = true
+
+  rebalancer {
+    enabled = true
+    trigger = "blocked"
+  }
+}
+```
+
+With this trigger a drain needs a reason: a task group of a service or batch job
+that the scheduler found no room for, and that fits on the node once it is empty.
+[Room for blocked work](/docs/features/rebalancer#room-for-blocked-work) tells how a
+node is chosen, what is not promised, and why a job can still wait. It changes what
+some keys do:
+
+| Key | With `trigger = "blocked"` |
+| --- | --- |
+| `fragmentation_threshold`, `min_improvement` | Not used. The largest free block of a pool may also shrink. |
+| `after_drain` | Must be `"eligible"`: an ineligible node could not take the work it was emptied for. |
+| `max_candidate_utilization` | Holds. **In a well used pool this is what most often keeps a node from being drained**: with the default only nodes used up to 40 % are drained. |
+| `interval` | Work waits up to this long before a pass looks at it, and the drained node up to this long before it takes work again. |
+| `node_cooldown`, `drain_timeout` | The longer of the two is how long a work that got a drain gets no second one. |
+| All others | Hold as with `"fragmentation"`: the pools, `max_concurrent_drains`, `max_target_utilization`, `max_score_loss`, the protection of nodes and the opt-in of the groups that move. |
+
+Work is never moved for blocked work of a lower
+[priority](/docs/job-specification/job#priority); the same priority is allowed.
+
+## What `min_improvement` means
+
+The largest **free block** of a unit is the most free CPU, and the most free memory,
+that one node has: the largest allocation it could take. A drain is worth it when it
+makes one of the two larger. The improvement is that gain, as a share of what the
+drained node has, and the larger one of the two dimensions. The two are looked at
+apart, and their largest blocks can be on different nodes.
+
+With nodes of one size:
+
+| The unit | Improvement of a drain | With the default `0.1` |
+| --- | --- | --- |
+| The least used node is used to 30 %, and is drained | 0.30 | allowed |
+| The least used node is used to 5 %, and is drained | 0.05 | refused |
+| The least used node is used to 5 %, and one used to 30 % is drained | 0.05 | refused |
+| One node is empty, and any other one is drained | 0.00 | refused |
+
+So for nodes of one size the improvement is at most the utilization of the least used
+node, whatever the number of the nodes. The rebalancer works towards **one large free
+block in each unit**: it does not empty a second node beside an empty one.
+
+**When nothing is drained**, look at the `low_improvement` skips in the
+[status](/docs/commands/operator/rebalancer/status). This check comes before the
+simulation of the drain, so the kind says nothing about whether the allocations would
+fit elsewhere. Then
+
+- leave it: the unit has a free block that is about as large as a drain could make it;
+  or
+- lower `min_improvement`, when a smaller gain is worth moving work for; or
+- use `trigger = "blocked"`, when only work that waits is worth it.
+
+**With `after_drain = "ineligible"`** the drained node leaves the unit, so the
+improvement is `0` and the limit does not apply. What still holds is that the largest
+free block of the nodes that stay does not shrink (`would_grow`):
+
+- Of equal nodes one after the other can leave, pass after pass, until
+  `fragmentation_threshold`, `min_pool_nodes`, `max_target_utilization` or that
+  largest block stops it. Set `min_pool_nodes` to the number of nodes you want to keep.
+- In a unit of two nodes (`min_pool_nodes = 2`) no node ever leaves: the work of the
+  one would always take from the free block of the other.
 
 ## What `max_score_loss` means
 
@@ -262,5 +347,7 @@ reported, in the order of the table above:
 - `rebalancer.min_pool_nodes must be at least 2, not <value>`
 - `rebalancer.after_drain must be "eligible" or "ineligible", not "<value>"`
 - `rebalancer.scope must be "datacenter" or "region", not "<value>"`
+- `rebalancer.trigger must be "fragmentation" or "blocked", not "<value>"`
+- `rebalancer.after_drain must be "eligible" with rebalancer.trigger = "blocked"`
 - `rebalancer.<key> can't parse time duration <value>`, for `interval`,
   `drain_timeout` and `node_cooldown`

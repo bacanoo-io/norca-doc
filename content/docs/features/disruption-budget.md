@@ -34,7 +34,7 @@ The budget applies to **voluntary disruptions** only:
 | --- | --- |
 | Node drains (`norca node drain`) before the deadline | Reducing the group `count` (manual or autoscaler) |
 | Evictions (`POST /v1/allocation/:alloc_id/evict`, `norca alloc stop -respect-disruption`) | Deployments (governed by the [`update`](/docs/job-specification/update) block) |
-| | Involuntary events: node failure, crashes, preemption |
+| Moves of one allocation ([`norca alloc move`](/docs/commands/alloc/move)), also with `-force` | Involuntary events: node failure, crashes, preemption |
 | | Plain `norca alloc stop`, `norca job stop` |
 | | Drains with `-force` or after the drain deadline |
 
@@ -87,6 +87,13 @@ like a migration; the change is published on the event stream with the type
 allocation that is already stopping or migrating does nothing and returns no
 evaluation ID. Allocations of groups without a `disruption` block (and of
 non-service jobs) can always be evicted.
+
+**Moves.** [`norca alloc move`](/docs/commands/alloc/move) is an eviction with a target,
+and the budget is checked in the same way, when the move is written. A move that the
+budget does not allow is refused with the kind `disruption_budget`, the command exits with
+`2`, and the allocation keeps running; `-force` does not change that. A dry run does not
+check the budget. **`norca alloc stop` without `-respect-disruption` does not ask the
+budget at all.**
 
 ## Example
 
@@ -154,6 +161,7 @@ with `MinHealthy` and `MaxUnavailable` (strings or numbers).
 | Task | CLI | HTTP API |
 | --- | --- | --- |
 | Evict an allocation | [`norca alloc stop -respect-disruption`](/docs/commands/alloc/stop) | [`POST /v1/allocation/:alloc_id/evict`](/docs/api/allocations#evict-allocation) |
+| Move an allocation under the budget | [`norca alloc move`](/docs/commands/alloc/move) | [`PUT /v1/allocation/:alloc_id/move`](/docs/api/allocations#move-allocation) |
 | Show the budget state | [`norca job status`](/docs/commands/job/status) | [`GET /v1/job/:job_id/disruption`](/docs/api/jobs#read-job-disruption-budget) |
 | Drain a node under the budget | [`norca node drain`](/docs/commands/node/drain) | [Drain Node](/docs/api/nodes#drain-node) |
 

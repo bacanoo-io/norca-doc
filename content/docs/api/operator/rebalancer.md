@@ -64,7 +64,8 @@ $ curl -H "Authorization: Bearer $NORCA_TOKEN" \
     "MinPoolNodes": 3,
     "CancelOnBlockedEvals": true,
     "AfterDrain": "eligible",
-    "Scope": "datacenter"
+    "Scope": "datacenter",
+    "Trigger": "fragmentation"
   },
   "LastPass": {
     "Time": "2026-12-21T10:05:00Z",
@@ -85,8 +86,8 @@ $ curl -H "Authorization: Bearer $NORCA_TOKEN" \
         "Datacenter": "dc1",
         "Scope": "datacenter",
         "Before": { "CPU": 0.652, "Memory": 0.598, "Max": 0.652 },
-        "After": { "CPU": 0.531, "Memory": 0.512, "Max": 0.531 },
-        "Improvement": 0.121,
+        "After": { "CPU": 0.565, "Memory": 0.510, "Max": 0.565 },
+        "Improvement": 0.2,
         "Utilization": 0.21,
         "ScoreChange": -0.4,
         "MaxScoreLoss": 0.4,
@@ -94,7 +95,8 @@ $ curl -H "Authorization: Bearer $NORCA_TOKEN" \
           { "AllocID": "6e2b8d1f-0c4a-4b7e-9a35-d1f0e8c2a647", "TargetNodeID": "b71c09de-5f2a-4c8e-a3d1-70e9b4c6f215", "HintDatacenter": "dc1", "Scored": true, "ScoreBefore": 1, "ScoreAfter": 1 },
           { "AllocID": "d4a7c3e9-2b5f-4a1d-8e60-f3b9c7a1d052", "TargetNodeID": "b71c09de-5f2a-4c8e-a3d1-70e9b4c6f215", "HintDatacenter": "dc1", "Scored": true, "ScoreBefore": 0, "ScoreAfter": 0 },
           { "AllocID": "a90f1e6b-7c2d-4f83-b5a4-0e8d2c6f9b31", "TargetNodeID": "e0a4f5c2-7b1d-4e93-8c2a-5f6d0b9e1a47", "HintDatacenter": "dc1", "Scored": true, "ScoreBefore": 0, "ScoreAfter": -0.4 }
-        ]
+        ],
+        "BlockedWork": ""
       }
     ],
     "Skips": [
@@ -124,8 +126,8 @@ $ curl -H "Authorization: Bearer $NORCA_TOKEN" \
         "RequestedBy": "",
         "Meta": {
           "norca.rebalance": "true",
-          "norca.rebalance.fragmentation": "0.652->0.531",
-          "norca.rebalance.reason": "pool default, datacenter dc1, fragmentation 0.652 -> 0.531, utilization 0.21, 3 allocations, score -0.40",
+          "norca.rebalance.fragmentation": "0.652->0.565",
+          "norca.rebalance.reason": "pool default, datacenter dc1, fragmentation 0.652 -> 0.565, improvement 0.20, utilization 0.21, 3 allocations, score -0.40",
           "norca.rebalance.scope": "datacenter"
         }
       }
@@ -140,7 +142,10 @@ $ curl -H "Authorization: Bearer $NORCA_TOKEN" \
         "CancelReason": ""
       }
     ],
-    "DatacenterChanges": []
+    "DatacenterChanges": [],
+    "BlockedWork": [],
+    "BlockedWorkDropped": 0,
+    "BlockedWorkChecked": false
   }
 }
 ```
@@ -168,8 +173,15 @@ $ curl -H "Authorization: Bearer $NORCA_TOKEN" \
     `CPU` and `Memory` and the larger of the two (`Max`). Empty in a pass of the
     `supervising` mode, which measures nothing.
   - `Plans`: the drains the pass chose, best first: the fragmentation `Before`
-    and `After` the drain, the `Improvement` (the larger drop of the two
-    dimensions), the `Utilization` of the node and the expected `Moves`. A move's
+    and `After` the drain, the `Improvement`, the `Utilization` of the node and the
+    expected `Moves`. `Improvement` is by how much the drain makes the largest free
+    block of CPU or of memory on one node larger, whichever grows more, as a share of
+    the drained node
+    ([what it means](/docs/configuration/rebalancer#what-min_improvement-means)); its
+    limit is `MinImprovement` of `Config`. It is `0` when the node stays ineligible after
+    the drain. `BlockedWork` is the work the drain makes room for, as
+    `<namespace>/<job>/<group>@<version>`, and empty without `trigger = "blocked"` and for
+    a manual move. A move's
     `HintDatacenter` is the datacenter the drainer holds the replacement in,
     empty when it may go to any datacenter the job allows. `ScoreBefore` and
     `ScoreAfter` are the score the scheduler gives the allocation for its own
@@ -207,6 +219,18 @@ $ curl -H "Authorization: Bearer $NORCA_TOKEN" \
     ran; `ReplacementAllocID`, `ReplacementNodeID`, `ReplacementNodeName` and
     `ReplacementDatacenter` are its replacement and where that was placed. The
     datacenters are those the nodes have now.
+  - `BlockedWork`: with `trigger = "blocked"`, the task groups that wait for room, the
+    highest priority first and then the one that waits longest. `Namespace`, `JobID`,
+    `Group`, `JobVersion` and `Priority` name the work, and `Since` is when its blocked
+    evaluation was created. `State` is `planned`, `held`, `fits_now`, `fits_drained`,
+    `no_fit` or `not_checked`
+    ([what they mean](/docs/features/rebalancer#why-does-my-job-still-wait)), and `Reason`
+    explains it; its numbers and nodes change from pass to pass. `NodeID` and `NodeName`
+    are the node the drain is planned for, the drained node that holds the work, or the
+    node it fits on. `HeldUntil` is set for `held` work only. At most 200 are kept;
+    `BlockedWorkDropped` counts the rest. **`BlockedWorkChecked` is whether the pass looked
+    for room for blocked work**: when it is `false`, an empty list does not say that no
+    work waits.
 
 Every list is `[]` when it is empty, never `null`.
 
@@ -280,16 +304,17 @@ $ curl -X PUT -H "Authorization: Bearer $NORCA_TOKEN" \
     "NodePool": "default",
     "Datacenter": "dc1",
     "Scope": "datacenter",
-    "Before": { "CPU": 0.441, "Memory": 0.398, "Max": 0.441 },
-    "After": { "CPU": 0.302, "Memory": 0.287, "Max": 0.302 },
-    "Improvement": 0.139,
+    "Before": { "CPU": 0.583, "Memory": 0.531, "Max": 0.583 },
+    "After": { "CPU": 0.444, "Memory": 0.479, "Max": 0.479 },
+    "Improvement": 0.25,
     "Utilization": 0.35,
     "ScoreChange": -1,
     "MaxScoreLoss": 1,
     "Moves": [
       { "AllocID": "8f3e2a1c-4b6d-4e0f-a719-2c5d8e3b0f61", "TargetNodeID": "b71c09de-5f2a-4c8e-a3d1-70e9b4c6f215", "HintDatacenter": "dc1", "Scored": true, "ScoreBefore": 1, "ScoreAfter": 0 },
       { "AllocID": "2c9d4b7e-1a3f-4d8c-b602-9e7f1a4c5d38", "TargetNodeID": "e0a4f5c2-7b1d-4e93-8c2a-5f6d0b9e1a47", "HintDatacenter": "dc1", "Scored": true, "ScoreBefore": 0, "ScoreAfter": 0 }
-    ]
+    ],
+    "BlockedWork": ""
   },
   "RefusalKind": "",
   "Refusal": ""

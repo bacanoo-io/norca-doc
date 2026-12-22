@@ -64,10 +64,13 @@ HCL/JSON editor. Highlights per feature:
 - **Rebalancer:** the Servers page has a **Rebalancer** card with the status of the
   [rebalancer](/docs/features/rebalancer), from the leader of the region. It needs
   `operator:read`; without it the card is hidden. It shows the mode (Off,
-  Supervising, Dry run, Active), the server, scope, interval, threshold and
+  Supervising, Dry run, Active), the server, trigger, scope, interval, threshold and
   maximum of concurrent drains, the last pass with its age, duration and error,
   and tables of the fragmentation (a value at or above the threshold is marked),
-  the plans (with the change of the
+  the [blocked work](/docs/features/rebalancer#why-does-my-job-still-wait) with
+  `trigger = "blocked"` (each work with its job, group, priority, since when it waits, its
+  state with the reason, its node and until when it is held; the first 10, then
+  *Show all*), the plans (with the work each makes room for, and the change of the
   [score](/docs/configuration/rebalancer#what-max_score_loss-means)), the
   rebalance drains (linked to their client, with who requested a
   manual move, `rebalancer` for a drain of the loop), the cooldowns (with the
@@ -85,8 +88,11 @@ HCL/JSON editor. Highlights per feature:
   the status, its age and who started it. Forcing a drain of the rebalancer warns
   that it takes the drain over. The placement panel of a job has a
   *Rebalancing* row per group: `allowed`, `allowed (scope: <rebalance_scope>)` or
-  `not allowed`. The UI starts no move; use
-  [`norca operator rebalancer move`](/docs/commands/operator/rebalancer/move).
+  `not allowed`. With `trigger = "blocked"` the threshold is marked *not used*. The states
+  of blocked work are *Planned*, *Held*, *Fits now*, *Fits a drained node*, *No fit* and
+  *Not checked*. The UI starts no move; use
+  [`norca operator rebalancer move`](/docs/commands/operator/rebalancer/move) for a node and
+  [`norca alloc move`](/docs/commands/alloc/move) for one allocation.
 - **Quotas, Admission policies, Scaling, Services, Intentions and rules:** see
   [quotas](/docs/features/quotas), [admission control](/docs/features/admission-control),
   [autoscaler](/docs/features/autoscaler), [service discovery](/docs/features/service-discovery),

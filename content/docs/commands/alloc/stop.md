@@ -7,7 +7,9 @@ upstream:
 ---
 
 The `alloc stop` command stops an existing allocation. When the allocation
-has been shut down, it is rescheduled.
+has been shut down, it is rescheduled. To move an allocation to a node or a
+datacenter, checked before it is stopped, use
+[`norca alloc move`](/docs/commands/alloc/move) (Norca).
 
 ## Usage
 

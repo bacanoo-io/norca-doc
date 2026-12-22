@@ -32,7 +32,7 @@ Each region has three streams:
 | Stream | Content | Who receives it |
 | --- | --- | --- |
 | `NORCA_EVENTS_<region>` | the events of the namespaces: jobs, evaluations, allocations, deployments, services, Variables and secret metadata, CSI volumes, scaling, custom objects, the changes of the Consul KV on the bus (`ConsulKV`, never the value), ... | tokens and workloads by their `cdc` rule |
-| `NORCA_ADMIN_EVENTS_<region>` | ACL objects, node pools, nodes, quotas, admission policies, admin network policies, the audit of the secret store, server roles, backups, the decisions of the rebalancer | live: each topic with the right the event stream API asks for it; through a JetStream consumer: management tokens only |
+| `NORCA_ADMIN_EVENTS_<region>` | ACL objects, node pools, nodes, quotas, admission policies, admin network policies, the audit of the secret store, server roles, backups, the decisions of the rebalancer and the moves of single allocations | live: each topic with the right the event stream API asks for it; through a JetStream consumer: management tokens only |
 | `NORCA_KV_CHANGES_<region>` | the [Consul KV notices](/docs/features/system-bus#consul-kv-notices): the key and the type (`KeySet`, `KeyDeleted`) of each write or delete, **never the value** | by the `cdc` rule |
 
 The subjects are `<prefix>.<region>.<namespace>.<topic>` (prefix `norca`,

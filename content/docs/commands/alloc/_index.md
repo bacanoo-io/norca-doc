@@ -19,6 +19,7 @@ subcommands are available:
 - [`alloc exec`][exec] - Run a command in a running allocation
 - [`alloc fs`][fs] - Inspect the contents of an allocation directory
 - [`alloc logs`][logs] - Streams the logs of a task
+- [`alloc move`][move] - (Norca) Move a running allocation to another node or datacenter
 - [`alloc restart`][restart] - Restart a running allocation or task
 - [`alloc signal`][signal] - Signal a running allocation
 - [`alloc status`][status] - Display allocation status information and metadata
@@ -28,6 +29,7 @@ subcommands are available:
 [exec]: /docs/commands/alloc/exec/ 'Run a command in a running allocation'
 [fs]: /docs/commands/alloc/fs/ 'Inspect the contents of an allocation directory'
 [logs]: /docs/commands/alloc/logs/ 'Streams the logs of a task'
+[move]: /docs/commands/alloc/move/ 'Move a running allocation to another node or datacenter'
 [restart]: /docs/commands/alloc/restart/ 'Restart a running allocation or task'
 [signal]: /docs/commands/alloc/signal/ 'Signal a running allocation'
 [status]: /docs/commands/alloc/status/ 'Display allocation status information and metadata'
