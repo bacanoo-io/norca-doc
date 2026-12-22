@@ -748,8 +748,9 @@ Its limits:
 > **Use `vector(0)` only where an empty result really means idle.** Prometheus also
 > gives an empty result when it cannot scrape the application, and `vector(0)` makes
 > "no load" of that: the count goes down while the application may be too loaded to
-> answer. A 0 that is given only while a target of the job is scraped avoids it:
-> `<query> >= 0 or 0 * max(up{job="api"} == 1)`.
+> answer. A 0 that is given only while every target of the job is scraped avoids it:
+> `<query> >= 0 or 0 * (min(up{job="api"}) == 1)`. Put the query in parentheses when
+> it has an `or`, `and` or `unless` of its own.
 >
 > **The load of another group** (a built-in metric such as
 > `norca.cpu/<group>/<job>@<namespace>`, or its `app.<name>`) has no value while
