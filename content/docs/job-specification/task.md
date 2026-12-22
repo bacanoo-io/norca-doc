@@ -244,8 +244,8 @@ task "server" {
 [rkt]: /docs/plugins/drivers/community/rkt/ 'Norca rkt Driver'
 [service_discovery]: /docs/integrations/consul-integration#service-discovery 'Norca Service Discovery'
 [template]: /docs/job-specification/template/ 'Norca template Job Specification'
-[user_drivers]: /docs/configuration/client#user-checked_drivers
-[user_denylist]: /docs/configuration/client#user-denylist
+[user_drivers]: /docs/configuration/client#options-parameters
+[user_denylist]: /docs/configuration/client#options-parameters
 [max_kill]: /docs/configuration/client#max_kill_timeout
 [kill_signal]: /docs/job-specification/task#kill_signal
 [Workload Identity]: /docs/concepts/workload-identity/ 'Norca Workload Identity'

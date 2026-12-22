@@ -150,7 +150,7 @@ registration answers with a warning when the group would move badly or never:
   where `<pin>` is `static ports`, `devices`, `host volumes` or
   `a sticky ephemeral disk that does not migrate`.
 
-[checks]: /docs/job-specification/service#check-parameters
+[checks]: /docs/job-specification/check#check-parameters
 [count]: /docs/job-specification/group#count
 [drain]: /docs/commands/node/drain/
-[deadline]: /docs/commands/node/drain#deadline
+[deadline]: /docs/commands/node/drain#-deadline

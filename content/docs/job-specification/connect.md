@@ -246,7 +246,7 @@ job "ingress-demo" {
 
 [job]: /docs/job-specification/job/ "Norca job Job Specification"
 
-[service_task]: /docs/job-specification/service#task-1 "Norca service task"
+[service_task]: /docs/job-specification/service#task "Norca service task"
 
 [sidecar_service]: /docs/job-specification/sidecar_service/ "Norca sidecar service Specification"
 

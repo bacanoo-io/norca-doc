@@ -97,4 +97,4 @@ $ norca node status -filter 'Meta.example == "Hello World!"'
 [bind_addr]: /docs/configuration/
 [task-user]: /docs/job-specification/task#user
 [workload-id]: /docs/concepts/workload-identity/
-[dnm]: /docs/api/client#update-node-metadata
+[dnm]: /docs/api/client#update-dynamic-node-metadata

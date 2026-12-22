@@ -562,6 +562,6 @@ advertise and check directly since Norca isn't managing any port assignments.
 [shutdowndelay]: /docs/job-specification/task#shutdown_delay
 [killsignal]: /docs/job-specification/task#kill_signal
 [killtimeout]: /docs/job-specification/task#kill_timeout
-[service_task]: /docs/job-specification/service#task-1
+[service_task]: /docs/job-specification/service#task
 [network_mode]: /docs/job-specification/network#mode
 [on_update]: /docs/job-specification/service#on_update

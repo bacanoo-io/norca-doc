@@ -194,7 +194,7 @@ job "maintenance-linux" {
 ```
 
 [cli_np_apply]: /docs/commands/node-pool/apply/
-[cli_agent_np]: /docs/commands/agent#node-pool
+[cli_agent_np]: /docs/commands/agent#command-line-options
 [client_np]: /docs/configuration/client#node_pool
 [job_np]: /docs/job-specification/job#node_pool
 [np_spec]: /docs/other-specifications/node-pool/

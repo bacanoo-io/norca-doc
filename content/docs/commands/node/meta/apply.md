@@ -84,4 +84,4 @@ norca node meta apply [-node-id ...] [-unset ...] key1=value1 ... kN=vN
 $ norca node meta apply -unset testing,tempvar ready=1 role=preinit-db
 ```
 
-[api]: /docs/api/client#update-node-metadata
+[api]: /docs/api/client#update-dynamic-node-metadata

@@ -3,6 +3,7 @@ SPDX-FileCopyrightText: 2026 Norca contributors
 SPDX-License-Identifier: MPL-2.0
 
 Parameter anchors: reference pages list parameters as "- `name` (type) - ...".
+A list with blank lines between its items wraps the text of each in a <p>.
 Links such as /docs/job-specification/update#max_parallel point to such a list
 item, which Markdown gives no id. This script gives each list item that starts
 with inline code an id equal to that code (when the id is free) and scrolls to
@@ -14,9 +15,14 @@ it when it is the target of the page's fragment.
     var items = document.querySelectorAll("main li, article li");
     for (var i = 0; i < items.length; i++) {
       var li = items[i];
+      var text = li;
       var first = li.firstElementChild;
+      if (first && first.tagName === "P") {
+        text = first;
+        first = first.firstElementChild;
+      }
       if (!first || first.tagName !== "CODE" || li.id) continue;
-      var lead = li.firstChild;
+      var lead = text.firstChild;
       if (lead && lead.nodeType === 3 && lead.textContent.trim() !== "") continue;
       var id = first.textContent.trim();
       if (!/^[A-Za-z0-9_.\-]+$/.test(id) || document.getElementById(id)) continue;

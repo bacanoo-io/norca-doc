@@ -31,7 +31,7 @@ into the plan queue.
 
 ## Details
 
-Preemption is enabled by default for system jobs and disabled for service, batch and sysbatch jobs. Operators can use the [scheduler config](/docs/api/operator#update-scheduler-configuration) API endpoint to disable preemption.
+Preemption is enabled by default for system jobs and disabled for service, batch and sysbatch jobs. Operators can use the [scheduler config](/docs/api/operator/scheduler#update-scheduler-configuration) API endpoint to disable preemption.
 
 ### The priority delta rule
 

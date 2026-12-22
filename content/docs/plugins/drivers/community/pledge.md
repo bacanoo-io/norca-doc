@@ -323,7 +323,7 @@ strace -ff /opt/bin/pledge-1.8.com -p "stdio rpath inet" -- curl example.com
 [download]: https://justine.lol/pledge/#download
 [hack]: https://github.com/shoenig/nomad-pledge-driver/tree/main/hack
 [landlock]: https://docs.kernel.org/security/landlock.html
-[oversub]: /docs/api/operator/scheduler#memoryoversubscriptionenabled-1
+[oversub]: /docs/api/operator/scheduler#MemoryOversubscriptionEnabled
 [pledge]: https://justine.lol/pledge/
 [pledge_github]: https://github.com/jart/pledge
 [plugin_dir]: /docs/configuration#plugin_dir

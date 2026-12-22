@@ -281,4 +281,4 @@ group "two" {
 }
 ```
 
-[checks]: /docs/job-specification/service#check-parameters 'Norca check Job Specification'
+[checks]: /docs/job-specification/check#check-parameters 'Norca check Job Specification'

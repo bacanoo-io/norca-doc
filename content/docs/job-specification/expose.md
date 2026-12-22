@@ -222,4 +222,4 @@ check {
 [path]: /docs/job-specification/expose#path-parameters 'Norca Expose Path Parameters'
 [port]: /docs/job-specification/network#port-parameters 'Norca Port Parameters'
 [network_interface]: /docs/configuration/client#network_interface
-[check]: /docs/job-specification/service#check-parameters
+[check]: /docs/job-specification/check#check-parameters

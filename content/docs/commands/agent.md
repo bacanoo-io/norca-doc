@@ -114,8 +114,8 @@ via CLI arguments. The `agent` command accepts the following arguments:
 - `-network-interface=<interface>`: Equivalent to the Client
   [network_interface] config option.
 
-- `-network-speed=<mbits>`: The default speed for network interfaces in MBits
-  if the link speed can not be determined dynamically. Equivalent to the Client
+- `-network-speed=<mbits>`: The link speed of the fingerprinted network
+  interface in MBits. Overrides the detected speed. Equivalent to the Client
   [`network_speed`](/docs/configuration/client#network_speed) config option.
 
 - `-node=<name>`: Equivalent to the [name] config option.

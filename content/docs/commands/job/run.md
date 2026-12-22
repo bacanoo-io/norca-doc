@@ -341,7 +341,7 @@ $ norca job run example.norca.hcl
 
 [`batch`]: /docs/concepts/schedulers#batch
 [`consul` block `allow_unauthenticated`]: /docs/configuration/consul#allow_unauthenticated
-[deployment status]: /docs/commands/deployment#status
+[deployment status]: /docs/commands/deployment/status
 [eval status]: /docs/commands/eval/status/
 [`go-getter`]: https://github.com/hashicorp/go-getter
 [`job plan` command]: /docs/commands/job/plan/

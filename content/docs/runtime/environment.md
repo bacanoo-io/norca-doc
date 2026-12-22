@@ -176,4 +176,4 @@ passed to the tasks can be controlled using the client configuration
 
 [jobspec]: /docs/job-specification/ 'Norca Job Specification'
 [filesystem internals]: /docs/concepts/filesystem/
-[`env.denylist`]: /docs/configuration/client#env-denylist
+[`env.denylist`]: /docs/configuration/client#options-parameters

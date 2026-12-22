@@ -66,16 +66,14 @@ $ curl \
   settings mentioned below.
 
   - `SchedulerAlgorithm` `(string: "binpack")` - Specifies whether scheduler
-    binpacks or spreads allocations on available nodes. Node pools may set
-    their own [`SchedulerAlgorithm`][np_sched_algo] value that takes precedence
-    over this global value.
+    binpacks or spreads allocations on available nodes. The value applies to
+    every node pool: a node pool [can't set its own][np_sched_config].
 
   - `MemoryOversubscriptionEnabled` `(bool: false)` - When `true`, tasks may
     exceed their reserved memory limit, if the client has excess memory
     capacity. Tasks must specify [`memory_max`](/docs/job-specification/resources#memory_max)
-    to take advantage of memory oversubscription. Node pools may set their own
-    [`MemoryOversubscriptionEnabled`][np_mem_oversubs] value that takes
-    precedence over this global value.
+    to take advantage of memory oversubscription. The value applies to every
+    node pool: a node pool [can't set its own][np_sched_config].
 
   - `RejectJobRegistration` `(bool: false)` - When `true`, the server will return
     permission denied errors for job registration, job dispatch, and job scale APIs,
@@ -151,14 +149,14 @@ server state is authoritative.**
 
 - `SchedulerAlgorithm` `(string: "binpack")` - Specifies whether scheduler
   binpacks or spreads allocations on available nodes. Possible values are
-  `"binpack"` and `"spread"`. This value may also be set per [node
-  pool][np_sched_algo].
+  `"binpack"` and `"spread"`. The value applies to every node
+  pool: a node pool [can't set its own][np_sched_config].
 
 - `MemoryOversubscriptionEnabled` `(bool: false)` - When `true`, tasks may
   exceed their reserved memory limit, if the client has excess memory capacity.
   Tasks must specify [`memory_max`](/docs/job-specification/resources#memory_max)
-  to take advantage of memory oversubscription. This value may also be set per
-  [node pool][np_mem_oversubs].
+  to take advantage of memory oversubscription. The value applies to every
+  node pool: a node pool [can't set its own][np_sched_config].
 
 - `RejectJobRegistration` `(bool: false)` - When `true`, the server will return
   permission denied errors for job registration, job dispatch, and job scale APIs,
@@ -205,5 +203,4 @@ server state is authoritative.**
 - `Index` - Current Raft index when the request was received.
 
 [`default_scheduler_config`]: /docs/configuration/server#default_scheduler_config
-[np_mem_oversubs]: /docs/other-specifications/node-pool#memory_oversubscription_enabled
-[np_sched_algo]: /docs/other-specifications/node-pool#scheduler_algorithm
+[np_sched_config]: /docs/other-specifications/node-pool#scheduler_config

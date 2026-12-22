@@ -135,6 +135,6 @@ times within an `interval`. If the `restart` attempts are reached within the
 and not be restarted again. See the [`restart` block][restart_block] for
 details.
 
-[check_block]: /docs/job-specification/service#check-parameters 'check block'
+[check_block]: /docs/job-specification/check#check-parameters 'check block'
 [restart_block]: /docs/job-specification/restart/ 'restart block'
 [service_block]: /docs/job-specification/service/ 'service block'

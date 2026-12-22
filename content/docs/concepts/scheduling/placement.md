@@ -101,7 +101,7 @@ specific workloads.**
 
 Refer to the [Node Pools][concept_np] concept page for more information.
 
-[api_client_metadata]: /docs/api/client#update-node-metadata
+[api_client_metadata]: /docs/api/client#update-dynamic-node-metadata
 [cli_node_meta]: /docs/commands/node/meta/
 [concept_np]: /docs/concepts/node-pools/
 [config_client_meta]: /docs/configuration/client#meta

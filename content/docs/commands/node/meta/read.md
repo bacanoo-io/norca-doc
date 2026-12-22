@@ -104,4 +104,4 @@ connect.proxy_concurrency = 1
 connect.sidecar_image     = docker.io/envoyproxy/envoy:v${NORCA_envoy_version}
 ```
 
-[api]: /docs/api/client#read-node-metadata
+[api]: /docs/api/client#read-dynamic-node-metadata

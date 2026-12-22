@@ -48,7 +48,7 @@ $ norca job run -json example.json
 ```
 
 [json-jobs-api]: /docs/api/json-jobs/
-[run-json]: /docs/commands/job/run#json
+[run-json]: /docs/commands/job/run#-json
 
 ## Arguments, Blocks, and Expressions
 

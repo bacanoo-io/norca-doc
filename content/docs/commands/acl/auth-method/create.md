@@ -132,4 +132,4 @@ Example config file:
 }
 ```
 
-[configuration]: /docs/api/acl/auth-methods#config
+[configuration]: /docs/api/acl/auth-methods#Config

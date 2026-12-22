@@ -116,8 +116,13 @@ client {
 
   If no non-local IP addresses are found, Norca could fingerprint link-local IPv6
   addresses depending on the client's
-  [`"fingerprint.network.disallow_link_local"`](#fingerprint-network-disallow_link_local)
+  [`"fingerprint.network.disallow_link_local"`](#options-parameters)
   configuration value.
+
+- `network_speed` `(int: 0)` - Specifies an override for the link speed of the
+  fingerprinted interface, in MBits. If set, **this value overrides the detected
+  speed.** With `0` the client uses the speed it detects, or 1000 MBits when it
+  detects none.
 
 - `cpu_total_compute` `(int: 0)` - Specifies an override for the total CPU
   compute. This value should be set to `# Cores * Core MHz`. For example, a

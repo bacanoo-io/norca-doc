@@ -543,5 +543,5 @@ role of a check changes its ID, so the check is registered again.
 [check_restart_block]: /docs/job-specification/check_restart/
 [network]: /docs/job-specification/network/ 'Norca network Job Specification'
 [service]: /docs/job-specification/service/
-[service_task]: /docs/job-specification/service#task-1
+[service_task]: /docs/job-specification/service#task
 [on_update]: /docs/job-specification/service#on_update

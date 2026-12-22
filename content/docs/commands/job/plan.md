@@ -332,9 +332,9 @@ this purpose:
 $ norca job plan -no-color example.norca.hcl | tee /dev/stderr | grep 'Job Modify Index:' | awk -F': ' '{ print $2 }' > check-index || true
 ```
 
-The [`-no-color`](#no-color) flag prevents style characters from impacting
+The [`-no-color`](#-no-color) flag prevents style characters from impacting
 parsing. Colored output may be helpful when analyzing the plan result, so the
-[`-force-color`](#force-color) flag can be used. This will affect how parsing
+[`-force-color`](#-force-color) flag can be used. This will affect how parsing
 is done to avoid hidden control characters. Adding `|| true` at the end
 prevents undesired failures since `norca job plan` returns a non-zero exit code
 if a change is detected.

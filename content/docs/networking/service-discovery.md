@@ -136,6 +136,6 @@ rules to preview canaries.
 [`template`]: /docs/job-specification/template#template-examples
 [ct_nomad_service_fn]: https://github.com/hashicorp/consul-template/blob/main/docs/templating-language.md#nomadservice
 [ct_service_fn]: https://github.com/hashicorp/consul-template/blob/main/docs/templating-language.md#service
-[jobspec_update_blue_green]: /docs/job-specification/update#blue-green-upgrades
+[jobspec_update_blue_green]: /docs/job-specification/update#bluegreen-upgrades
 [jobspec_update_canary]: /docs/job-specification/update#canary-upgrades
 [service mesh]: /docs/networking/service-mesh/

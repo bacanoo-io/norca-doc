@@ -43,5 +43,5 @@ dispatch_payload {
 }
 ```
 
-[localdir]: /docs/runtime/environment#local 'Task Local Directory'
+[localdir]: /docs/runtime/environment#task-directories 'Task Local Directory'
 [parameterized]: /docs/job-specification/parameterized/ 'Norca parameterized Job Specification'

@@ -31,9 +31,9 @@ $ norca job run -json example.json
 ```
 
 [job-inspect]: /docs/commands/job/inspect/
-[job-output]: /docs/commands/job/run#output
+[job-output]: /docs/commands/job/run#-output
 [job-parse]: /docs/api/jobs#parse-job
-[job-run-json]: /docs/commands/job/run#json
+[job-run-json]: /docs/commands/job/run#-json
 
 ## Syntax
 
