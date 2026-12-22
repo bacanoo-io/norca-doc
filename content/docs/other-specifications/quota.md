@@ -113,7 +113,8 @@ Disk, network and device resources are not supported in `region_limit`.
 
 - `cores` `(int: 0)` - Only in `task_max`: the maximum number of reserved cores.
 
-- `memory` `(int: 0)` - Memory in MB.
+- `memory` `(int: 0)` - Memory in MB. In `task_defaults` it is only filled in if it
+  is not higher than the `memory_max` of the task.
 
 - `memory_max` `(int: 0)` - The `memory_max` in MB. In `task_defaults` it is
   only filled in if it is not lower than the memory of the task.

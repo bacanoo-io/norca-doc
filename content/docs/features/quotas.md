@@ -53,7 +53,10 @@ flowchart LR
   with the quota, and `norca job run` shows `Quota limit hit` with the exhausted
   dimension. The plan applier makes the final check, so **parallel schedulers
   cannot exceed a quota together.** A plan that keeps or reduces the usage of an
-  over-committed quota (for example after the limit was lowered) is allowed.
+  over-committed quota (for example after the limit was lowered) is allowed: running
+  work can still be updated and drained while it does not need more than before, and
+  everything else waits. With `enforce = "submit"` a new version of a job whose total
+  demand is above the lowered limit is still rejected.
 - **Usage.** The usage is updated in the same Raft transaction as the
   allocations, so it is always consistent. It counts the reserved resources of
   every non-terminal allocation: `cpu` in MHz (reserved `cores` converted to MHz
@@ -61,7 +64,9 @@ flowchart LR
   `memory_max` is not set), taking task lifecycles into account as the
   scheduler does. Device resources are not counted.
 - **Freeing.** When an allocation stops or a quota is raised, the blocked
-  evaluations of the quota are retried automatically.
+  evaluations of the quota are retried automatically. Work that waits for
+  `memory_max` is also retried when memory oversubscription is switched off for the
+  region or a node pool, because only its `memory` counts then.
 - **Variables.** A write that would make the Variables of the quota's namespaces
   larger than `variables_limit` is rejected.
 - **Regions.** Every region is its own cluster. A quota specification belongs to
@@ -198,7 +203,8 @@ the specification with the usage of the region.
   `memory_max` and counts with its `memory` in that dimension too.
 - Device (GPU), disk, IOPS and network resources cannot be limited.
 - `task_defaults` cannot set `cores`. A task that sets the built-in default
-  values (`cpu = 100`, `memory = 300`) is treated as not setting them.
+  values (`cpu = 100`, `memory = 300`) is treated as not setting them. A default
+  `memory` above the `memory_max` of a task is not filled in.
 - System and sysbatch jobs have no fixed count, so `enforce = "submit"` does not
   check their demand; their placements are still limited by the scheduler.
 - Quota writes need every server of the region on a Norca version that supports
