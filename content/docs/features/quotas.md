@@ -59,10 +59,11 @@ flowchart LR
   demand is above the lowered limit is still rejected.
 - **Usage.** The usage is updated in the same Raft transaction as the
   allocations, so it is always consistent. It counts the reserved resources of
-  every non-terminal allocation: `cpu` in MHz (reserved `cores` converted to MHz
-  with the node's CPU data), `memory` and `memory_max` in MB (`memory` when
+  every allocation that has not ended and was not told to stop: `cpu` in MHz
+  (reserved `cores` converted to MHz with the node's CPU data), `memory` and `memory_max` in MB (`memory` when
   `memory_max` is not set), taking task lifecycles into account as the
-  scheduler does. Device resources are not counted.
+  scheduler does. The CPU of reserved `cores` counts for the whole life of the allocation,
+  whatever the lifecycle of the task. Device resources are not counted.
 - **Freeing.** When an allocation stops or a quota is raised, the blocked
   evaluations of the quota are retried automatically. Work that waits for
   `memory_max` is also retried when memory oversubscription is switched off for the

@@ -526,8 +526,15 @@ see the [drivers documentation](/docs/drivers/).
 
 - `cpu` `(int: 0)` - Specifies the amount of CPU to reserve, in MHz.
 
-- `cores` `(int: 0)` - Specifies the cpuset of CPU cores to reserve. Only
-  supported on Linux.
+- `cores` `(string: "")` - Specifies the cpuset of CPU cores to reserve. No task gets one
+  of them for its [`cores`](/docs/job-specification/resources#cores).
+  - **The MHz of these cores are not offered to tasks, on every system.** When `cpu` is
+    set too, the larger of the two counts, not the sum. The node reports that value as its
+    reserved CPU.
+  - **Tasks without `cores` are kept off these cores on Linux only.** When no other core is
+    left, they run on them.
+  - A task that already has a core that is reserved later keeps it until it is replaced.
+    Until then the core counts twice on the node: for the task and as reserved.
 
   ```hcl
     client {
@@ -548,7 +555,8 @@ see the [drivers documentation](/docs/drivers/).
   to reserve on all fingerprinted network devices. Ranges can be specified by
   using a hyphen separating the two inclusive ends. See also
   [`host_network`](#host_network-block) for reserving ports on specific host
-  networks.
+  networks. An allocation that already uses a port that is added later, here or in a
+  `host_network`, keeps it until it is replaced. New allocations do not get the port.
 
 ### `artifact` Parameters
 

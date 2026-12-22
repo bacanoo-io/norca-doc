@@ -38,6 +38,9 @@ Every number has a [largest value](#largest-values).
   to reserve specifically for the task. **This may not be used with `cpu`.** The behavior
   of setting `cores` is specific to each task driver (e.g. [docker][docker_cpu], [exec][exec_cpu]).
   A task keeps its cores when a new version of the job updates it in place.
+  **The CPU of the cores counts for the whole life of the allocation,** on the node and in
+  the [quota](/docs/features/quotas), also for a `prestart` or `poststop` task: the client
+  holds the cores that long.
 
 - `memory` `(int: 300)` - Specifies the memory required in MB.
 
