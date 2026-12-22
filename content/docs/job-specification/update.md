@@ -113,7 +113,8 @@ job "docs" {
   to be promoted automatically.
 
 - `canary` `(int: 0)` - Specifies that changes to the job that would result in
-  destructive updates should create the specified number of canaries without
+  destructive updates should create the specified number of canaries
+  ([largest value](/docs/job-specification/resources#largest-values)) without
   stopping any previous allocations. Once the operator determines the canaries
   are healthy, they can be promoted which unblocks a rolling update of the
   remaining allocations at a rate of `max_parallel`. **Canary deployments cannot

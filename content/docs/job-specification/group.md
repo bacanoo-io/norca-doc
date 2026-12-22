@@ -43,7 +43,8 @@ job "docs" {
   most 8 `colocate` and `separate` blocks per group.
 
 - `count` `(int)` - Specifies the number of instances that should be running
-  for this group. This value must be non-negative. This defaults to the
+  for this group. This value must be non-negative and has a [largest
+  value](/docs/job-specification/resources#largest-values). This defaults to the
   `min` value specified in the [`scaling`](/docs/job-specification/scaling/)
   block, if present; otherwise, this defaults to `1`.
 

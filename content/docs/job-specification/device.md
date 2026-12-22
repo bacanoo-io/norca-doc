@@ -79,7 +79,8 @@ to use GPUs that have at least 4 GiB. This example shows how expressive the
     given device type will be selected, constraining on the provided vendor, and
     model name. Examples include `"nvidia/gpu/1080ti"` or `"nvidia/gpu/2080ti"`.
 
-- `count` `(int: 1)` - Specifies the number of instances of the given device
+- `count` `(int: 1)` - Specifies the number of instances ([largest
+  value](/docs/job-specification/resources#largest-values)) of the given device
   that are required.
 
 - `constraint` <code>([Constraint][]: nil)</code> - Constraints to restrict

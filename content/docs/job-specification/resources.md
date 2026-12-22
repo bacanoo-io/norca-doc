@@ -30,6 +30,8 @@ job "docs" {
 
 ## `resources` Parameters
 
+Every number has a [largest value](#largest-values).
+
 - `cpu` `(int: 100)` - Specifies the CPU required to run this task in MHz.
 
 - `cores` <code>(`int`: &lt;optional&gt;)</code> - Specifies the number of CPU cores
@@ -134,6 +136,31 @@ resource utilization and considering the following suggestions:
   the allocations on the host may exceed their soft memory limit by almost
   1GB in aggregate before the memory becomes contended and allocations get
   killed.
+
+## Largest values
+
+A job can ask for at most these values. They lie far above any machine; a job
+with a larger or a negative value is refused by `norca job validate`,
+`norca job plan` and `norca job run`, with the field, the value and the limit in
+the message.
+
+| Value | Largest value |
+| --- | --- |
+| `cpu` of a task | 4294967296 MHz |
+| `cores` of a task | 65535 |
+| `memory` and `memory_max` of a task | 4294967296 MB (4 PiB) |
+| [`count` of a `device`](/docs/job-specification/device#device-parameters) | 1048576 |
+| [`size` of the `ephemeral_disk`](/docs/job-specification/ephemeral_disk#ephemeral_disk-parameters) of a group | 1099511627776 MB (1 EiB) |
+| [`mbits` of a `network`](/docs/job-specification/network#network-parameters) | 4294967296 |
+| [`count` of a group](/docs/job-specification/group#group-parameters), [`min` and `max` of its `scaling`](/docs/job-specification/scaling#scaling-parameters), [`canary` of its `update`](/docs/job-specification/update#update-parameters) | 16777216 |
+
+The limits hold for the job as it is stored: also for resources the servers fill
+in from the [`task_defaults`](/docs/other-specifications/quota#task_defaults-and-task_max-parameters)
+of a quota, for the task of a [sidecar](/docs/job-specification/sidecar_task),
+for the count of [`norca job scale`](/docs/commands/job/scale), and when a job is
+reverted to an earlier version. An allocation that asks for more, because it was
+stored without these limits, counts with the largest value for the capacity of
+its node and the usage of its quota.
 
 [api_sched_config]: /docs/api/operator/scheduler#update-scheduler-configuration
 [device]: /docs/job-specification/device/ 'Norca device Job Specification'

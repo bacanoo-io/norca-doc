@@ -61,7 +61,8 @@ All other operating systems use the `host` networking mode.
 
 ## `network` Parameters
 
-- `mbits` <code>(deprecated int: 10)</code> - Specifies the bandwidth required in MBits.
+- `mbits` <code>(deprecated int: 10)</code> - Specifies the bandwidth required in MBits
+  ([largest value](/docs/job-specification/resources#largest-values)).
 
 - `port` <code>([Port](#port-parameters): nil)</code> - Specifies a TCP/UDP port
   allocation and can be used to specify both dynamic ports and reserved ports.

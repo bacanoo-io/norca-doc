@@ -92,7 +92,8 @@ job "docs" {
   > node scaler does not remove, or protect their nodes with the node meta
   > `norca.scale.protect = "true"`.
 
-- `size` `(int: 300)` - Specifies the size of the ephemeral disk in MB. **The
+- `size` `(int: 300)` - Specifies the size of the ephemeral disk in MB
+  ([largest value](/docs/job-specification/resources#largest-values)). **The
   current Norca ephemeral storage implementation does not enforce this limit;**
   however, it is used during job placement.
 

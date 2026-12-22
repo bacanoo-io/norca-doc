@@ -393,7 +393,8 @@ attributes:
   [`separate`](/docs/job-specification/separate) blocks.
 
 - `Count` - Specifies the number of the task groups that should
-  be running. Must be non-negative, defaults to one.
+  be running. Must be non-negative and has a
+  [largest value](/docs/job-specification/resources#largest-values), defaults to one.
 
 - `Disruption` (Norca) - The disruption budget of the group, with
   `MinHealthy` or `MaxUnavailable` (a count or a percentage, as a string or a
@@ -692,7 +693,8 @@ The `Task` object supports the following keys:
 
 ### Resources
 
-The `Resources` object supports the following keys:
+The `Resources` object supports the following keys. Every number has a
+[largest value](/docs/job-specification/resources#largest-values).
 
 - `CPU` - The CPU required in MHz.
 
@@ -754,7 +756,8 @@ The `EphemeralDisk` object supports the following keys:
   original node. During data migration, the task will block starting until the
   data migration has completed. Value is a boolean and the default is `false`.
 
-- `SizeMB` - Specifies the size of the ephemeral disk in MB. Default is `300`.
+- `SizeMB` - Specifies the size of the ephemeral disk in MB
+  ([largest value](/docs/job-specification/resources#largest-values)). Default is `300`.
 
 - `Sticky` - Specifies that Norca should make a best-effort attempt to place the
   updated allocation on the same machine. This will move the `local/` and

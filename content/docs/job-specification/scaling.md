@@ -83,11 +83,13 @@ engine.
 
 - `min` - <code>(int: nil)</code> - The minimum acceptable count for the task group.
   This is honored by the autoscaler, and by Norca during job updates and
-  scaling operations. Defaults to the specified task group [`count`][].
+  scaling operations. Defaults to the specified task group [`count`][], and
+  has the same [largest value](/docs/job-specification/resources#largest-values).
 
 - `max` - <code>(int: &lt;required&gt;)</code> - The maximum acceptable count for the
   task group. This is honored by the autoscaler, and by Norca during job updates
-  and scaling operations.
+  and scaling operations. It has the same
+  [largest value](/docs/job-specification/resources#largest-values) as [`count`][].
 
 - `enabled` - <code>(bool: true)</code> - Whether the scaling policy is enabled.
   This allows temporarily disabling an autoscaling policy without removing it.

@@ -21,7 +21,8 @@ job you wish to scale. If the job contains a single task group, you can omit
 including the task group name as the second argument and the command will perform
 the required lookup. The final argument is the count that you wish the job task
 group to be changed to. The count is the absolute value that will be reflected in
-the job specification.
+the job specification; it has the same [largest
+value](/docs/job-specification/resources#largest-values) as there.
 
 Scale will issue a request to update the matched job and then invoke an interactive
 monitor that exits automatically once the scheduler has processed the request.

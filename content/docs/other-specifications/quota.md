@@ -121,7 +121,8 @@ Disk, network and device resources are not supported in `region_limit`.
 **A task resource equal to the built-in default (`cpu = 100`, `memory = 300`) is
 treated as not set,** because jobs submitted through the HTTP API carry these
 defaults. A zero value in `task_max` means no maximum. The values of
-`task_defaults` must not be negative and must not exceed `task_max`.
+`task_defaults` must not be negative and must not exceed `task_max` or the
+[largest values](/docs/job-specification/resources#largest-values) of a task.
 
 ## JSON form
 
