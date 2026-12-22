@@ -27,8 +27,11 @@ the machines through a provider.
 
 ## Common Policy Configuration Options
 
-The task group target supports the following parameter in its `target` block:
+Both targets support the following parameter in their `target` block:
 
 - `dry-run` `(bool: false)` - If set to `true`, the target will not be scaled.
-  The proposed action is still recorded as a scaling event without a count and
-  published as a `ScalingDecision` event with `DryRun = true`.
+  The proposed action is still recorded, and it starts the cooldown of the policy:
+  - for a task group, as a scaling event without a count, and published as a
+    `ScalingDecision` event with `DryRun = true`;
+  - for a custom object, as a `ScalingDryRun` event in the event log of the object
+    that names the scale the autoscaler would write.

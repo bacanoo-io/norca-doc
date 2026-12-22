@@ -61,4 +61,6 @@ window (`query_window`; an `instant` query reads the latest two minutes), so a
 [`threshold`](/docs/features/autoscaler/reference/plugins/strategy/threshold#data-points)
 check acts on one. A query
 for a series that has no samples in the window fails with an error that names the
-series, and `on_error` of the check decides what the autoscaler does then.
+series. The check then [has no data](/docs/features/autoscaler#no-data-and-the-count-held):
+a [`ScalingCheckNoData`](/docs/api/events) event tells so, and `on_error` of the check
+decides what the autoscaler does.

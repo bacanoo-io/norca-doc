@@ -29,7 +29,8 @@ and the checks of this source return an error.**
 > The window is kept in the memory of the leader. After a leader change the new
 > leader fills it from its [metrics store](/docs/configuration/metrics_store),
 > which every server keeps from the same reports, so the checks continue at
-> once. Without the store the new leader starts with an empty window, and
+> once. Without the store, or when
+> [the store has a gap in the window](/docs/configuration/metrics_store#autoscaler),
 > checks of this source return an "insufficient data" error until one full
 > `metrics_window` has been collected.
 > With the default `on_check_error = "ignore"` such a check is left out of the
@@ -68,9 +69,11 @@ check with this source:
 - `group.cpu_throttled`: percent of the time the tasks were throttled by their
   CPU limit; `group.memory_cache_mb`: page cache, in MiB.
 - `group.oom_kills`: tasks killed for running out of memory in the window, of
-  all allocations.
+  all allocations. **Each kill counts once,** in the window in which the client
+  sees it, also when the task is killed right after its start.
 - `group.allocs_running` and `group.allocs_queued`: allocations that run, and
-  that wait for a placement; the mean over the window.
+  that wait for a placement; the mean over the window, or the current count with
+  `query_window = "instant"`.
 - `app.<name>` and `group.app.<name>`: an
   [application value](/docs/features/autoscaler#application-values) of the
   group's [`metrics`](/docs/job-specification/metrics) block, the average over

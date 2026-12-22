@@ -89,15 +89,18 @@ flowchart LR
 4. **Coordination.** A scale up is capped at what still fits into the
    [namespace quota](/docs/features/quotas): the autoscaler scales to the quota
    ceiling instead of the desired count and publishes a `ScalingQuotaCapped`
-   event. A cluster-wide token bucket limits the number of scaling actions, and
-   a group that changes direction three times within 10 minutes is suspended for
-   15 minutes and gets an error scaling event.
+   event. The ceiling is the number of allocations the group has, at most its
+   count, plus the number that still fits into the quota. A cluster-wide token
+   bucket limits the number of scaling actions, and a group that changes direction
+   three times within 10 minutes is suspended for 15 minutes and gets an error
+   scaling event.
 5. **Execution.** The decision goes through the internal `Job.Scale` path, which
    records a scaling event (visible with `norca job scaling-events`) and creates
-   an evaluation for the scheduler. After a leader change the new leader starts
-   with an empty usage collector, restores cooldowns and suspensions from the
-   scaling events, and reports "insufficient data" for the built-in metrics
-   until one full metrics window has been collected.
+   an evaluation for the scheduler. After a leader change the new leader restores
+   cooldowns and suspensions from the scaling events, and fills its usage window
+   from its [metrics store](/docs/configuration/metrics_store#autoscaler). When the
+   store cannot fill it, the built-in metrics report "insufficient data" until one
+   full metrics window has been collected.
 
 **The built-in autoscaler only runs when every server of the region runs a Norca
 version that supports it** ([version gate](/docs/introduction/compatibility#version-gate-of-the-norca-features)).
@@ -290,7 +293,10 @@ again when it is scaled up.
 **A scaling holds for the job it was checked on.** If the job is registered or
 scaled again between the check and the write, the scaling is refused (`409`)
 and made again on what is stored then; the count, its evaluation and its
-scaling event are written together.
+scaling event are written together. **The autoscaler writes a count only over the one
+it decided on:** when the count changed in the meantime, for example by
+`norca job scale`, the changed count stays, the policy is held with the reason
+`changed`, and it decides again on the new count at its next evaluation.
 
 **An automatic revert keeps the scaling too.** When a failed deployment is
 rolled back ([`auto_revert`](/docs/job-specification/update#auto_revert), or
@@ -352,9 +358,9 @@ have only a `group.*` name.
 | `norca.memory_mb`, `group.memory_mb` | memory used, in MiB | per instance |
 | `group.cpu_throttled` | % of the time the tasks were throttled by their CPU limit | per instance |
 | `group.memory_cache_mb` | page cache, in MiB | per instance |
-| `group.oom_kills` | tasks killed for running out of memory, of all allocations, in the window | a total |
-| `group.allocs_running` | allocations that run, the mean over the window | a total |
-| `group.allocs_queued` | allocations that wait for a placement, the mean over the window | a total |
+| `group.oom_kills` | tasks killed for running out of memory, of all allocations, in the window; each kill counts once | a total |
+| `group.allocs_running` | allocations that run, the mean over the window; the current count with `query_window = "instant"` | a total |
+| `group.allocs_queued` | allocations that wait for a placement, the mean over the window; the current count with `query_window = "instant"` | a total |
 | `app.<name>`, `group.app.<name>` | the application value `<name>` | per instance, or as measured with [`metric_scope = "group"`](#what-a-value-is-about) |
 | `reported.<name>`, `group.reported.<name>` | the value `<name>` an [operator reported](#values-reported-by-an-operator) | as it is |
 
@@ -1106,7 +1112,8 @@ Telemetry of the autoscaler is described in
   used as external plugins.
 - The usage window of the leader is not replicated. A new leader fills it from
   its [metrics store](/docs/configuration/metrics_store#autoscaler), so the
-  built-in metrics do not wait one `metrics_window` after a leader change.
+  built-in metrics do not wait one `metrics_window` after a leader change, unless
+  the store has a gap in that window.
 - **One count and one average cover all datacenters of a group.** Where the
   datacenters must scale apart, use one group per datacenter, each with its own
   policy.

@@ -39,15 +39,15 @@ and **reject invalid policies, so errors show up in `norca job plan` and
   scaling will be performed on the task group. It should be provided as a
   duration (e.g.: `"5s"`, `"1m"`). If omitted the server's
   [`default_cooldown`][server_block] (default `5m`) is used. Must not be lower
-  than the server's `min_cooldown`.
+  than the server's `min_cooldown`, so it cannot be `0`.
 
 - `cooldown_on_scale_up` - The cooldown after a scale up action. Defaults to the
-  value of `cooldown`.
+  value of `cooldown`; the same lower bound applies.
 
 - `evaluation_interval` - Defines how often the policy is evaluated. It should
   be provided as a duration (e.g.: `"5s"`, `"1m"`). If omitted the server's
   [`default_evaluation_interval`][server_block] (default `10s`) is used. Must not
-  be lower than the server's `min_eval_interval`.
+  be lower than the server's `min_eval_interval`, so it cannot be `0`.
 
 - `on_check_error` - Defines how to handle errors during check evaluation.
   Possible values are `"fail"` or `"ignore"`. If set to `"fail"` the policy
@@ -68,7 +68,8 @@ and **reject invalid policies, so errors show up in `norca job plan` and
 - `schedule` - Restricts the evaluation of the policy to a recurring time window,
   see [`schedule` options](#schedule-options).
 
-- `target` - Optional. Without it the policy scales its own task group. Detailed
+- `target` - Optional. Without it the policy scales its own task group. The
+  built-in engine knows `nomad-target` and `custom-object`. Detailed
   information can be found on the [Targets][target_plugin_docs] page.
 
 - `check` - Specifies one or more checks to be executed when determining if a
@@ -155,6 +156,8 @@ schedule {
 
 - `duration` - The length of the window after each `start`.
 
+A `start` or `end` that no year has, such as `"0 0 30 2 *"` (30 February), is refused.
+
 ### Example in a Job
 
 ```hcl
@@ -205,10 +208,12 @@ For the `builtin` engine a policy is rejected at submission if, among others:
   has no query although its strategy needs metrics;
 - `metric_scope` is not `instance` or `group`, or is set for a built-in metric
   whose scope is known, or is written into the `strategy` block;
-- `evaluation_interval`, `cooldown` or `cooldown_on_scale_up` is negative or
-  below the server's lower bound;
+- `evaluation_interval`, `cooldown` or `cooldown_on_scale_up` is `0`, negative or
+  below the server's lower bound (leave the option out for its default);
 - `on_check_error`, `on_error` or `scale_during_deployment` has an unknown value;
-- a `schedule` is invalid;
+- the `target` block is not `nomad-target` or `custom-object` (a target of an external
+  autoscaler needs `engine = "external"`);
+- a `schedule` is invalid, or its `start` or `end` is a time that never comes;
 - a `threshold` check has a `within_bounds_trigger` above 1 on a source that gives
   one data point (see [`threshold`](/docs/features/autoscaler/reference/plugins/strategy/threshold#data-points));
 - the built-in autoscaler is not enabled on the servers and the policy is

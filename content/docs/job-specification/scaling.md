@@ -119,14 +119,14 @@ next to the original document. The attributes of the `policy` block are:
 
 - `evaluation_interval` `(string: <server default>)` - How often the policy is
   evaluated. Must not be lower than the server's `min_eval_interval` (default
-  `10s`).
+  `10s`), so it cannot be `0`; leave it out for the default.
 
 - `cooldown` `(string: <server default>)` - How long no further action is taken
   after a scaling action. Must not be lower than the server's `min_cooldown`
-  (default `10s`).
+  (default `10s`), so it cannot be `0`; leave it out for the default.
 
 - `cooldown_on_scale_up` `(string: <cooldown>)` - The cooldown after a scale up,
-  if it should differ from `cooldown`.
+  if it should differ from `cooldown`. The same lower bound applies.
 
 - `on_check_error` `(string: "ignore")` - `fail` stops the evaluation when a
   check returns an error; `ignore` leaves the failed check out. **While a check is
@@ -143,11 +143,13 @@ next to the original document. The attributes of the `policy` block are:
 
 - `schedule` <code>(block: nil)</code> - Restricts the evaluation to a time
   window: `start` (a 5-field cron expression, UTC) and exactly one of `end` (a
-  cron expression) or `duration`.
+  cron expression) or `duration`. A time that no year has, such as 30 February, is
+  refused.
 
-- `target` <code>(block: nil)</code> - Optional. `target "nomad-target"` (the
-  task group, the default) accepts `dry-run = "true"`; `target "custom-object"`
-  scales a custom object instead of the group. See
+- `target` <code>(block: nil)</code> - Optional. `target "nomad-target"` is the
+  task group, the default; `target "custom-object"` scales a custom object instead of
+  the group. Both accept `dry-run = "true"`. **Any other target is refused:** one of an
+  external autoscaler needs `engine = "external"`. See
   [targets](/docs/features/autoscaler/reference/plugins/target).
 
 - `check "<name>"` <code>(block: nil)</code> - One or more checks. A policy
@@ -249,8 +251,8 @@ own**: the `scaling` block of the parameterized or periodic job applies.
 
 The validation at submission checks, among others: `min <= max`, a known
 strategy and source, the required parameters of the built-in strategies (for
-example `target` for `target-value`), at least one check when the policy has a
-`target` block, unique check names, the lower bounds of the intervals, valid
+example `target` for `target-value`), a known target, at least one check when the
+policy has a `target` block, unique check names, the lower bounds of the intervals, valid
 schedules, and that a `threshold` check does not ask for more than one data point
 (`within_bounds_trigger`) from
 [a source that gives one](/docs/features/autoscaler/reference/plugins/strategy/threshold#data-points),

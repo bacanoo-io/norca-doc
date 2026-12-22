@@ -81,6 +81,10 @@ group "postgres" {
 - `namespace` `(string: <job namespace>)` - The namespace of the object.
   Ignored for cluster-scoped kinds.
 
+- `dry-run` `(bool: false)` - The object keeps its scale, and the proposed action is
+  written to its event log, see
+  [common options](/docs/features/autoscaler/reference/plugins/target#common-policy-configuration-options).
+
 **A target in another namespace needs rights there** when the job is
 submitted: `read-job`, and the `write` capability on the kind (the scale
 operation of the object). A cluster-scoped kind needs both in `namespace "*"`.
@@ -93,7 +97,9 @@ the scale subresource of the object; the controller then derives the group count
 from the object. The cooldown and the oscillation protection are derived from
 the event log of the object, where every change of the scale is recorded. A
 scale up is capped by the namespace quota with the task group as the size of one
-replica. **Only one `target` block is allowed in a policy.**
+replica. An object whose scale is outside `min` and `max` of the policy is brought
+within them, also when the checks ask for no change. **Only one `target` block is
+allowed in a policy.**
 
 ## Not applicable to Norca
 

@@ -82,9 +82,11 @@ server {
   settled while allocations of it start, wait for capacity, migrate from a
   draining node or are being replaced after a node was lost. **Until it
   settles, its policy may scale it up but not down:** what such a group shows is
-  its load on fewer instances than it will have. After the timeout a count that
-  never came to run no longer holds the group, and a scale up is no longer made
-  for a group whose waiting allocations [node scaling cannot help](#events).
+  its load on fewer instances than it will have. The time starts again after a
+  leader change, and when the policy was outside its `schedule` or the job was
+  stopped in between. After the timeout a count that never came to run no longer
+  holds the group, and a scale up is no longer made for a group whose waiting
+  allocations [node scaling cannot help](#events).
   Must be greater than zero.
 
 - `hold_warn` `(string: "10m")` - How long a policy is held for the same reason
@@ -99,8 +101,9 @@ server {
   - After a leader
     change, the new leader fills the window from its
     [metrics store](/docs/configuration/metrics_store); without the store, or
-    for the part of the window the store has no data of, **the built-in metrics
-    report insufficient data until one full window has been collected.**
+    when [the store has a gap in the window](/docs/configuration/metrics_store#autoscaler),
+    **the built-in metrics report insufficient data until one full window has been
+    collected.**
   - A check
     whose `query_window` reaches back beyond this window reads the built-in
     metrics from the metrics store (the mean of the interval averages, the
@@ -234,7 +237,9 @@ group:
 1. The unplaced allocations are packed into virtual nodes of the size of a
    node of the group (`status.allocatable` of the object, or `spec.node.capacity`
    less `spec.node.reserved`), the largest first. Four allocations of 6 GB on
-   nodes of 8 GB need four nodes. **An allocation under `distinct_hosts`, or one
+   nodes of 8 GB need four nodes. Tasks of an allocation that never run at the same
+   time, such as a `prestart` task and the main task, share their CPU and memory: the
+   larger need counts, not the sum. **An allocation under `distinct_hosts`, or one
    that asks for a port by number, needs a node of its own.** An allocation that
    reserves cores (`resources.cores`) is sized with the MHz of one core of the
    group's nodes, read from a node of the group. A group without such a node
@@ -316,7 +321,8 @@ cluster gauges of its datacenter, pool and class instead.
   group.**
 
 **Work blocked by the quota of its namespace is not counted:** more nodes would
-not help it.
+not help it. This goes by task group: another group of the same job that waits for
+room on the nodes is counted.
 
 ### Reserve for the loss of a datacenter
 

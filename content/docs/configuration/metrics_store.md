@@ -565,7 +565,12 @@ example, starts again. The status of the store counts the forgotten series
 A new leader fills the usage window of the
 [built-in autoscaler](/docs/configuration/autoscaler) (`metrics_window`, 5
 minutes by default) from its store, so the built-in metrics do not wait one
-window after a leader change. Checks whose `query_window` is longer than
+window after a leader change. **The store must have taken the reports of the nodes for
+that whole window without a gap;** otherwise the checks of the built-in metrics
+report insufficient data until one full window has been collected. A gap is a time
+without any report that is longer than `sample_interval` and longer than two
+[`client_metrics_interval`](/docs/configuration/autoscaler#autoscaler-parameters)
+(30 seconds by default). Checks whose `query_window` is longer than
 `metrics_window` read the built-in metrics from the store. The same holds for
 the [application values](#application-values-and-scaling-series) of a scaled
 group (`app.<name>`), which the store keeps for this purpose.

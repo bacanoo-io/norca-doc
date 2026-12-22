@@ -26,6 +26,12 @@ The table below shows this endpoint's support for
 
 ### Parameters
 
+The filters can be combined, also with `namespace=*`: a policy is returned when it
+matches all of them.
+
+- `prefix` `(string: "")` - Returns only the policies whose ID starts with this
+  prefix.
+
 - `job` `(string: "")` - Specifies the job ID to filter policies by.
 
 - `type` `(string: "")` - Specifies the type of scaling policy to filter by. `horizontal` is
@@ -101,6 +107,10 @@ The table below shows this endpoint's support for
 
 - `:policy_id` `(string: <required>)` - Specifies the ID of the scaling policy (as returned
   by the scaling policy list endpoint). This is specified as part of the path.
+
+**The token needs its rights in the namespace of the request and in the namespace of
+the policy:** `read-scaling-policy`, or `list-jobs` and `read-job`. Without them in the
+namespace of the policy the answer is the one for an unknown ID (`404`).
 
 ### Sample Request
 
@@ -212,6 +222,7 @@ $ curl \
 | `no data` | No check has a value to decide on, or one has none and the others ask for fewer: the count is not lowered then. `Message` names the check and the error. |
 | `quota` | The quota of the namespace has no room for one more. |
 | `capacity` | A scale up is held: allocations of the group have waited for capacity for `settle_timeout`, and node scaling says none is coming. |
+| `changed` | The count of the group changed, or the job was registered, between the decision and the scaling: nothing was written, and the policy decides again at its next evaluation. |
 | `rate limit` | Dropped by the limit of scaling actions; tried again at the next interval. |
 
 A hold for the same reason that lasts
