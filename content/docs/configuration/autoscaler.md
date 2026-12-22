@@ -92,7 +92,9 @@ server {
 - `hold_warn` `(string: "10m")` - How long a policy is held for the same reason
   (a deployment, canaries waiting for promotion, a group that does not settle,
   no data, ...) before a [`ScalingHeld`](/docs/api/events) event tells about it;
-  another one follows when that hold ends. The reason of a hold is always in
+  another one follows when that hold ends, also when the policy is deleted or
+  disabled. A hold for [`few reports`](/docs/features/autoscaler#few-reports-and-the-count-held)
+  is told again every hour. The reason of a hold is always in
   the [status of the policy](/docs/api/scaling-policies#read-the-status-of-a-scaling-policy).
   Must be greater than zero.
 
@@ -106,8 +108,9 @@ server {
     collected.**
   - A check
     whose `query_window` reaches back beyond this window reads the built-in
-    metrics from the metrics store (the mean of the interval averages, the
-    largest maximum); without points there, from this window only.
+    metrics from the metrics store (the average over the allocations: an interval
+    weighs by the number of allocations that ran in it; the largest maximum);
+    without points there, from this window only.
   - Must not be
     shorter than `client_metrics_interval`.
 

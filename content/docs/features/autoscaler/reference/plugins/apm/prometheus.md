@@ -78,6 +78,10 @@ made, which gives one data point. A range query has a step of 1 second; a window
 11000 points, the most Prometheus answers for a series, gets a wider step in
 whole seconds.
 
+**A series whose newest point is older than
+[`query_max_age`](/docs/features/autoscaler/reference/policy#check-options)** (`5m` by
+default) gives no value.
+
 **The value is taken as a load per instance** unless the check says
 `metric_scope = "group"`, as it should for a latency; see
 [what a value is about](/docs/features/autoscaler#what-a-value-is-about).

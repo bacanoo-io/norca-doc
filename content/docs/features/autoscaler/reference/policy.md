@@ -111,6 +111,16 @@ parameters. **Both forms can be mixed in one policy, but not in one check.**
 - `query_window_offset` - Shifts the end of the query window into the past. It
   should be provided as a duration. Defaults to `0s`.
 
+- `query_max_age` - (Norca) How old the newest point of the query may be, counted from
+  the end of its range. An older point is no value: the check has
+  [no data](/docs/features/autoscaler#no-data-and-the-count-held), and `on_error`
+  decides. So a source that has stopped does not scale the group on its last value.
+  Defaults to `5m`, or to 3 evaluation intervals when that is longer, and must not be
+  below 3 evaluation intervals. **Set it for a source
+  that writes less often than every 5 minutes.** It has no effect on the built-in
+  sources (`nomad-apm` and `norca`). A point that an external plugin sends without a
+  time is taken as current.
+
 - `metric_scope` - (Norca) What the value is about: `"instance"`, the default, is a
   load per instance, and is laid on the count that was asked for; `"group"` is a
   value about the whole group, such as a latency, and is used as measured. For a
@@ -208,6 +218,10 @@ For the `builtin` engine a policy is rejected at submission if, among others:
   has no query although its strategy needs metrics;
 - `metric_scope` is not `instance` or `group`, or is set for a built-in metric
   whose scope is known, or is written into the `strategy` block;
+- `query_max_age` is negative or below 3 evaluation intervals, or is written into the
+  `strategy` block;
+- the job is of type `sysbatch`, unless the policy has no check or scales a custom
+  object;
 - `evaluation_interval`, `cooldown` or `cooldown_on_scale_up` is `0`, negative or
   below the server's lower bound (leave the option out for its default);
 - `on_check_error`, `on_error` or `scale_during_deployment` has an unknown value;

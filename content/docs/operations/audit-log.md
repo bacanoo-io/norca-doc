@@ -64,6 +64,7 @@ The same record in the text layout:
 | `alloc_id`, `job_id`, `namespace`, `task` | The allocation, job, namespace and task of a caller with a workload identity |
 | `remote_ip` | The address of the caller, when the server knows it |
 | the parameters | The parameters of the operation ([below](#recorded-operations)) |
+| `refused` | The kind of the refusal of a move that was not made (`Alloc.Move`, `Operator.RebalancerMove`), such as `not_opted_in`; only when there is one |
 | `result` | `success`, `denied` (permission denied) or `error` |
 | `error` | The error, with `denied` and `error` |
 
@@ -146,10 +147,29 @@ and the restore as `Node.UpdateEligibility`, both with `accessor_id`
 
 `Alloc.Move` is a [move of one allocation](/docs/commands/alloc/move), recorded with its
 caller whether it is written, is a dry run, is refused or fails. **A refused move has the
-`result` `success`**, as the servers answered it: the kind of the refusal is in the
-[`RebalanceSkipped` event](/docs/api/events#additional-event-types). The moved allocation
+`result` `success`**, as the servers answered it: the kind of the refusal is in
+`refused`, and in the [`RebalanceSkipped` event](/docs/api/events#additional-event-types).
+This holds for `Operator.RebalancerMove` too. The moved allocation
 is `move_alloc_id`, because `alloc_id` is the allocation of a caller with a workload
 identity.
+
+## Records of the autoscaler
+
+The [built-in autoscaler](/docs/features/autoscaler) writes a record of its own, in the
+log of the leader, when it does not lower a count because
+[too few allocations report their usage](/docs/features/autoscaler#few-reports-and-the-count-held).
+It is no call, so it has no `result`, and its message is `autoscaler record`. The
+`operation` is `Autoscaler.ScalingHeld`, the `identity` is `token:autoscaler`.
+
+| Key | Value |
+| --- | --- |
+| `policy_id` | The held policy |
+| `namespace`, `job_id`, `task_group` | The task group of the policy; for a custom object also `object_kind` and `object_name` |
+| `reason` | `few reports` |
+| `state` | `held`, first after `hold_warn` and then every hour, or `ended` |
+| `held_since` | When the hold began |
+| `check`, `reporting`, `running` | With `held`: the check, how many allocations its value comes from, and how many ran on average |
+| `policies`, `named_in_the_hour` | Only in the record that stands for the policies that are not named: how many are held, and how many can be named within an hour |
 
 ## Find the records
 

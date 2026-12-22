@@ -159,8 +159,8 @@ flowchart TD
   TARGET --> CHECKS["Every check: value over its query window,<br/>laid on the count asked for; the strategy votes"]
   CHECKS -->|"no check has a value"| H_ND["Hold: no data"]
   CHECKS --> WIN["Winner: up beats none beats down,<br/>larger count wins; clamp to min and max"]
-  WIN --> MISS{"Lower, and a check<br/>has no value?"}
-  MISS -->|"yes"| H_ND
+  WIN --> MISS{"Lower, and a check has no value,<br/>or one from few allocations?"}
+  MISS -->|"yes"| H_FR["Hold: no data,<br/>few reports"]
   MISS -->|"no"| RESULT(["Result: one count<br/>(second diagram)"])
 ```
 
@@ -763,6 +763,10 @@ Its limits:
 > that group runs no instance, and no query can give one in its place: the policy does
 > not lower its own group until the other one runs again.
 
+A value that is too old is none either: `query_max_age` of the
+[check](/docs/features/autoscaler/reference/policy#check-options) says how old the newest
+point of a source may be.
+
 A reported value has **no warm-up:** it is valid from its first report, and a
 check on it gives no "insufficient data" error while the leader collects a window.
 The check that loses its data raises a
@@ -788,6 +792,39 @@ check as `no data`.
 > it takes from the store counts the default time to live from the end of its
 > interval, not the time to live the report asked for. The check can then have
 > **no data for a short time, until the next report.**
+
+### Few reports, and the count held
+
+**The usage of a few allocations does not lower the count.** After a pause of all
+reports the first node that reports again would stand for the whole group. So when a
+check on the CPU or the memory the clients report, or on an `app.<name>` value, asks for
+a lower count, its value must come from at least half of the allocations that ran on
+average. Otherwise the policy is held with the reason
+`few reports`, and its status says for example
+`the count is not lowered: check "cpu" has the usage of 3 of 8 allocations`.
+
+- **The count can still be raised,** and a count above `max` is still lowered to `max`.
+- **A group where most allocations never report usage,** such as with a task driver
+  without statistics, is not scaled down on its usage.
+- **A report with application values and without a measured allocation lifts the hold**
+  for the `app.<name>` checks of the group, because it does not say how many allocations
+  the values come from. So the first such report after a pause of all reports can lower
+  the count by an `app.<name>` check.
+- The checks of a [node group](/docs/features/node-scaling/nodegroup) are not affected.
+
+When the hold has lasted for [`hold_warn`](/docs/configuration/autoscaler#autoscaler-parameters),
+the leader publishes a `ScalingHeld` event and writes an
+[audit record](/docs/operations/audit-log#records-of-the-autoscaler). It does both again
+once an hour while the hold lasts, and when it ends. **At most 100 policies are named
+within an hour:** first those that were not told yet, then those told longest ago. When
+there are more, one audit record an hour gives the number of the held policies. A new
+leader tells a hold again, and a hold that ended around the change of the leader has no
+end record.
+
+The metrics have the reason too: the counter
+[`norca.autoscaler.evaluate.held`](/docs/features/autoscaler/reference/telemetry#policy-metrics)
+and the series
+[`norca.scaling.held`](/docs/configuration/metrics_store#application-values-and-scaling-series).
 
 ### Values reported for a custom object
 
@@ -1101,6 +1138,10 @@ Telemetry of the autoscaler is described in
 - Only horizontal scaling of task groups (`type = "horizontal"`). Task level
   (vertical) policies are stored but not evaluated, and a task policy with
   `engine = "builtin"` is rejected.
+- A policy with checks cannot scale a job of type `sysbatch`, which runs once on each
+  node: it is refused, and `min` and `max` alone are accepted. A policy that scales a
+  custom object is accepted too. A policy that is stored already goes on until the next
+  submission of its job.
 - The number of nodes is scaled by [node scaling](/docs/features/node-scaling),
   not by a policy target: the autoscaler decides the scale of the node groups
   (`norca.io/NodeGroup` objects) and the operator `norca-nodescaler` creates

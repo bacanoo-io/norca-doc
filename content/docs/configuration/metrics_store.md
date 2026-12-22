@@ -226,7 +226,7 @@ soon as a policy for it is enabled. Only scaled groups get these series:
     running count.
   - `norca.scaling.held` has the label `reason` too. It is 1 in every sample
     while the policy is held for that reason (`cooldown`, `deployment`,
-    `settling`, `no data`, `quota`, `capacity` and the other
+    `settling`, `no data`, `few reports`, `quota`, `capacity` and the other
     [hold reasons](/docs/features/autoscaler#how-a-policy-decides)), and 0 once
     in the sample after the hold has ended. **A series that is 1 can also stop
     without a 0**, when the server stops being the leader or the policy is

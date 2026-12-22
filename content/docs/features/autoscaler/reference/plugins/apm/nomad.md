@@ -60,6 +60,9 @@ Each value is the average over the allocations of the task group and over the
 check (default `1m`, limited to `metrics_window`). With
 `query_window = "instant"` only the latest time bucket is used.
 
+**A value from less than half of the running allocations does not lower the count,** see
+[few reports](/docs/features/autoscaler#few-reports-and-the-count-held).
+
 The source accepts more names, which Norca adds next to these (the four above
 stay as they are). They work as the `metric` of a check and as the `query` of a
 check with this source:
@@ -107,8 +110,9 @@ The operations are:
 
 - `max` - the highest metric value among the allocations of the task group.
 
-- `sum` - the average multiplied by the number of running allocations of the
-  task group.
+- `sum` - the average multiplied by the average number of allocations of the task
+  group that ran in the query window. For a window longer than 15 minutes it is the
+  number that runs now.
 
 The metrics are:
 

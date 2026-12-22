@@ -16,7 +16,9 @@ the bounds that Norca honors for `norca job scale` and job updates, and the
 autoscaling policy. The policy of a group is evaluated either by the
 [built-in autoscaler](/docs/features/autoscaler) of the servers (engine
 `builtin`, the default) or by an external autoscaler (engine `external`).
-**This block is not supported within jobs of type `system`.**
+**This block is not supported within jobs of type `system`.** In a job of type
+`sysbatch`, which runs once on each node, the built-in autoscaler does not scale a
+group: a policy with checks is refused, and `min` and `max` alone are accepted.
 
 When placed at the `group` level, the scaling policy is of type horizontal
 application scaling and controls the value of [`count`][] for the group.
@@ -211,6 +213,11 @@ change, and outside a group that vote wins over a lower count.
 
 - `query_window_offset` `(string: "0s")` - Shifts the query window into the past.
 
+- `query_max_age` `(string: "5m")` - How old the newest point of the query may be. An
+  older one is no value, and `on_error` decides. Must be at least 3 evaluation
+  intervals. **Set it for a source that writes less often than every 5 minutes.** See
+  [`check` options](/docs/features/autoscaler/reference/policy#check-options).
+
 - `metric_scope` `(string: "instance")` - What the value is about. `instance` is a
   load per instance, which is laid on the count that was asked for; `group` is a
   value about the whole group, such as a latency, which is used as measured. **Only
@@ -256,7 +263,8 @@ policy has a `target` block, unique check names, the lower bounds of the interva
 schedules, and that a `threshold` check does not ask for more than one data point
 (`within_bounds_trigger`) from
 [a source that gives one](/docs/features/autoscaler/reference/plugins/strategy/threshold#data-points),
-and that `metric_scope` is not set for a built-in metric whose scope is known, nor
+that `metric_scope` is not set for a built-in metric whose scope is known, that
+`query_max_age` is at least 3 evaluation intervals, and that neither of the two is
 inside the `strategy` block.
 
 [autoscaling_policy]: /docs/features/autoscaler/reference/policy/

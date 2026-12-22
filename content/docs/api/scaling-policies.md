@@ -220,6 +220,7 @@ $ curl \
 | `cooldown`, `suspended` | The cooldown after a change of the count; suspended for oscillating. |
 | `settling` | A scale down is held: the group does not run what was asked for (see [`settle_timeout`](/docs/configuration/autoscaler#autoscaler-parameters)). |
 | `no data` | No check has a value to decide on, or one has none and the others ask for fewer: the count is not lowered then. `Message` names the check and the error. |
+| `few reports` | A scale down is held: the usage comes from less than half of the running allocations ([few reports](/docs/features/autoscaler#few-reports-and-the-count-held)). `Message` has both numbers. |
 | `quota` | The quota of the namespace has no room for one more. |
 | `capacity` | A scale up is held: allocations of the group have waited for capacity for `settle_timeout`, and node scaling says none is coming. |
 | `changed` | The count of the group changed, or the job was registered, between the decision and the scaling: nothing was written, and the policy decides again at its next evaluation. |
@@ -246,8 +247,9 @@ returned by the read endpoint:
 - `ScaleDuringDeployment` `(string)` - `never`, `up_only`, or empty (`up_only`
   for the built-in engine, `never` for the external one).
 - `Checks` `(array)` - One object per check with `Name`, `Source`, `Metric`,
-  `Query`, `QueryWindow`, `QueryWindowOffset` (nanoseconds), `QueryInstant`,
-  `Group`, `Strategy`, `StrategyConfig` (a map of strings), `OnError` and
+  `Query`, `QueryWindow`, `QueryWindowOffset` and `QueryMaxAge` (nanoseconds, zero
+  means the default), `QueryInstant`, `Group`, `Strategy`, `StrategyConfig` (a map
+  of strings), `OnError` and
   `MetricScope` (`instance`, `group`, or empty, which means `instance`).
 
 ```json
@@ -287,6 +289,7 @@ returned by the read endpoint:
       "QueryWindow": 0,
       "QueryWindowOffset": 0,
       "QueryInstant": false,
+      "QueryMaxAge": 0,
       "MetricScope": "",
       "Group": "",
       "Strategy": "target-value",
