@@ -77,7 +77,8 @@ the [volume_mount][volume_mount] block in the `task` configuration.
   mounting a unique volume per allocation, so long as the volume's source is
   named appropriately. For example, with the source `myvolume` and `per_alloc
   = true`, the allocation named `myjob.mygroup.mytask[0]` will require a
-  volume ID `myvolume[0]`.
+  volume ID `myvolume[0]`. An allocation whose volume is missing waits for it; the
+  others of the group are placed.
 
   **The `per_alloc` field cannot be true for system jobs, sysbatch jobs, or jobs
   that use canaries.**

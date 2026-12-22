@@ -54,6 +54,9 @@ job "docs" {
   - Allocations that already migrate when the new version is registered are replaced with
     the new version beside the first `max_parallel` updates.
 
+  - An allocation for whose new version no node has room keeps running in the old one, and
+    another allocation of the group is updated in its place.
+
   - `max_parallel = 0` - Specifies that the allocation should use forced updates instead of deployments
 
 - `health_check` `(string: "checks")` - Specifies the mechanism in which
@@ -97,6 +100,9 @@ job "docs" {
     deadline begins again.
   - When a healthy allocation of the deployment is lost, moved or stopped, the one in its
     place has the whole time from then on.
+  - A healthy allocation whose client is disconnected
+    ([`max_client_disconnect`](/docs/job-specification/group#max_client_disconnect)) still
+    counts as healthy, until it is lost or replaced.
   - A task group whose canaries are all healthy and wait for their promotion has no
     deadline.
 
