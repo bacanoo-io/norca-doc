@@ -234,7 +234,8 @@ returned by the read endpoint:
   for the built-in engine, `never` for the external one).
 - `Checks` `(array)` - One object per check with `Name`, `Source`, `Metric`,
   `Query`, `QueryWindow`, `QueryWindowOffset` (nanoseconds), `QueryInstant`,
-  `Group`, `Strategy`, `StrategyConfig` (a map of strings) and `OnError`.
+  `Group`, `Strategy`, `StrategyConfig` (a map of strings), `OnError` and
+  `MetricScope` (`instance`, `group`, or empty, which means `instance`).
 
 ```json
 {
@@ -273,6 +274,7 @@ returned by the read endpoint:
       "QueryWindow": 0,
       "QueryWindowOffset": 0,
       "QueryInstant": false,
+      "MetricScope": "",
       "Group": "",
       "Strategy": "target-value",
       "StrategyConfig": {

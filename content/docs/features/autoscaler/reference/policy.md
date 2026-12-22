@@ -110,6 +110,13 @@ parameters. **Both forms can be mixed in one policy, but not in one check.**
 - `query_window_offset` - Shifts the end of the query window into the past. It
   should be provided as a duration. Defaults to `0s`.
 
+- `metric_scope` - (Norca) What the value is about: `"instance"`, the default, is a
+  load per instance, and is laid on the count that was asked for; `"group"` is a
+  value about the whole group, such as a latency, and is used as measured. For a
+  query to another source than the built-in ones and for `app.<name>`; the other
+  built-in metrics refuse it. See
+  [what a value is about](/docs/features/autoscaler#what-a-value-is-about).
+
 - `group` - Specifies which checks should be treated as correlated when the policy
   is evaluated. Refer to [Check Grouping][concepts_grouping] for more
   information.
@@ -196,6 +203,8 @@ For the `builtin` engine a policy is rejected at submission if, among others:
   ones are listed in the error), or misses a required strategy parameter;
 - a check sets both `metric` and `query`, uses an unknown built-in metric, or
   has no query although its strategy needs metrics;
+- `metric_scope` is not `instance` or `group`, or is set for a built-in metric
+  whose scope is known;
 - `evaluation_interval`, `cooldown` or `cooldown_on_scale_up` is negative or
   below the server's lower bound;
 - `on_check_error`, `on_error` or `scale_during_deployment` has an unknown value;

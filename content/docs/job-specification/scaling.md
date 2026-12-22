@@ -168,8 +168,9 @@ check "cpu" {
 
 # Autoscaler form: a labeled strategy block holds the parameters.
 check "latency" {
-  source = "prometheus"
-  query  = "histogram_quantile(0.95, sum(rate(http_request_seconds_bucket{job=\"api\"}[1m])) by (le))"
+  source       = "prometheus"
+  query        = "histogram_quantile(0.95, sum(rate(http_request_seconds_bucket{job=\"api\"}[1m])) by (le))"
+  metric_scope = "group"
 
   strategy "threshold" {
     lower_bound = 0.3
@@ -199,6 +200,13 @@ check "latency" {
   for the latest value only.
 
 - `query_window_offset` `(string: "0s")` - Shifts the query window into the past.
+
+- `metric_scope` `(string: "instance")` - What the value is about. `instance` is a
+  load per instance, which is laid on the count that was asked for; `group` is a
+  value about the whole group, such as a latency, which is used as measured. **Only
+  for a value the autoscaler does not know:** a query to another source, or
+  `app.<name>`; the other built-in metrics refuse it. Which one fits which value and
+  strategy is in [what a value is about](/docs/features/autoscaler#what-a-value-is-about).
 
 - `group` `(string: "")` - Groups checks with correlated metrics.
 
@@ -237,7 +245,8 @@ example `target` for `target-value`), at least one check when the policy has a
 `target` block, unique check names, the lower bounds of the intervals, valid
 schedules, and that a `threshold` check does not ask for more than one data point
 (`within_bounds_trigger`) from
-[a source that gives one](/docs/features/autoscaler/reference/plugins/strategy/threshold#data-points).
+[a source that gives one](/docs/features/autoscaler/reference/plugins/strategy/threshold#data-points),
+and that `metric_scope` is not set for a built-in metric whose scope is known.
 
 [autoscaling_policy]: /docs/features/autoscaler/reference/policy/
 [`count`]: /docs/job-specification/group#count 'Task Group specification'

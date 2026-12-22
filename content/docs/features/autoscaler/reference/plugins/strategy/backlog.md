@@ -86,7 +86,8 @@ The usual source is a [value reported by an operator](/docs/features/autoscaler#
 average is then the backlog), or the value of another group through the
 `/<group>/<job>@<namespace>` suffix, work too. **The value is used as it is** for
 any source: it is not laid on the count that was asked for, as a value per
-instance is.
+instance is, and `metric_scope` makes no difference. A rate over all instances works
+the same way: 500 requests per second with a `target` of 100 need 5.
 
 **A backlog that is negative or not a finite number is an error,** not a
 backlog. The check fails like any check that cannot be evaluated, and

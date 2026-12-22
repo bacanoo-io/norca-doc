@@ -48,6 +48,13 @@ characteristics:
 >   sure you have a good grasp of your query result dynamic as the number of
 >   instances changes.
 
+**A total over all instances does not have them:** the length of a queue or a rate of
+the whole group does not fall when there are more instances, so this strategy asks
+for more and more. Use [`backlog`](/docs/features/autoscaler/reference/plugins/strategy/backlog)
+for it. A latency works when it falls with the load of an instance; leave
+`metric_scope` out for it. See
+[what a value is about](/docs/features/autoscaler#what-a-value-is-about).
+
 To fine-tune scaling decisions you can adjust the `threshold` configuration.
 This value defines a range between `1 ± threshold` where scaling actions with a
 scaling factor within this range are ignored. For example, with the default

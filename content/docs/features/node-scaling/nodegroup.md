@@ -64,6 +64,7 @@ Durations are written as numbers with `s`, `m`, `h` or `d`: `30s`, `15m`, `1h30m
 | `source` | The source of the metric, for example `norca` (the cluster gauges). |
 | `query` | The query of the source, for example `cluster.cpu_allocated`. |
 | `query_window` | The range of the query. |
+| `metric_scope` | `instance` (the default) or `group`: [what the value is about](/docs/features/autoscaler#what-a-value-is-about), with the nodes of the group as its instances. Leave it out for the source `norca`, whose scope is known: such a check fails, and the status of the policy says why. |
 | `strategy` | Exactly one strategy with its settings: `strategy "target-value" { target = 70 }`. |
 | `on_error` | `fail` or `ignore`. With `ignore`, the default, a check without a value is left out, and the others still raise the group. |
 

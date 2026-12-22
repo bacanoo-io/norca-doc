@@ -120,4 +120,25 @@ happens: by default the check is left out and the count is not lowered. The stat
 of the policy names the key and the source, and a `ScalingCheckNoData` event tells
 it once.
 
+## Latencies and queues
+
+The bounds are compared with the value laid on the count that was asked for. **For a
+latency, the length of a queue or another value about the whole group, set
+`metric_scope = "group"`**, so that they are compared with the value as measured:
+
+```hcl
+check "latency" {
+  source       = "prometheus"
+  query        = "histogram_quantile(0.95, sum(rate(http_request_seconds_bucket{job=\"api\"}[1m])) by (le))"
+  metric_scope = "group"
+  strategy     = "threshold"
+  lower        = 0.3
+  delta        = 1
+}
+```
+
+Such a check raises the count again after each cooldown until enough instances run,
+up to `max`; see
+[what a value is about](/docs/features/autoscaler#what-a-value-is-about).
+
 [policy_group]: /docs/features/autoscaler/reference/policy#check-options

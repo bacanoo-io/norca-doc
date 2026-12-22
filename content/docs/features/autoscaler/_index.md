@@ -118,8 +118,9 @@ that was asked for:
   (`norca.cpu` and the others), "measured" is the average number of running
   allocations over the query window, so a drain inside the window does not
   bend the result; for other sources it is what runs now. Totals (a `sum`
-  query, the usage of another group, a `pass-through` value) are used as they
-  are.
+  query, the usage of another group, a `pass-through` or `backlog` value) are
+  used as they are, and so is the value of a check that says so with
+  `metric_scope`, see [what a value is about](#what-a-value-is-about).
 - **A change is made when the result differs from the count that was asked
   for**, never to ask for the same count again.
 - **A group that is not settled is not scaled down.** What it shows is its load
@@ -190,6 +191,59 @@ which `norca scaling policy info` prints: the count asked for and what runs,
 what each check read and voted for, the result, and why nothing was done. A hold
 that lasts [`hold_warn`](/docs/configuration/autoscaler#autoscaler-parameters)
 raises a `ScalingHeld` event.
+
+### What a value is about
+
+The autoscaler knows what its built-in metrics measure. It cannot know it for a
+query to another source, or for a value the application reports: `0.4` may be a
+load that the instances share or a latency that every request sees.
+**`metric_scope` of the check says it:**
+
+- **`"instance"`, the default: a load per instance.** The value is laid on the
+  count that was asked for. With 9 asked for and 5 running, a load of 90 per
+  instance is taken as 50, because the 4 that are starting will carry their part.
+  When no instance runs, such a value says nothing, and the check votes for no
+  change.
+- **`"group"`: a value about the whole group,** used as measured. A latency of
+  0.4 s on 5 instances is not 0.22 s because 4 more were asked for. The value also
+  counts when no instance runs.
+
+Which one to write depends on the value and on the strategy:
+
+| The value | Strategy | `metric_scope` |
+| --- | --- | --- |
+| A load per instance: CPU, sessions or requests in flight of one instance | `target-value`, or `threshold` | leave it out |
+| A latency, a share of failed requests | `threshold` | `"group"` |
+| | `target-value` | leave it out |
+| The length of a queue, a lag | `backlog` | makes no difference |
+| | `threshold`, to go up in steps | `"group"` |
+| A rate or another total over all instances | `backlog`, with what one instance carries as `target` | makes no difference |
+
+- **A total does not fit `target-value`, with either scope.** The strategy
+  multiplies the count by the ratio of the value to the target, and a total does
+  not fall when there are more instances: a total of 100 with a target of 20 needs
+  5 instances, and at 5 `target-value` asks for `5 x 100 / 20` = 25. It gives 5
+  only from a count of 0. `backlog` gives 5 from any count. Another way is a query
+  that divides the total by the number of instances: that is a load per instance.
+- **A latency with `target-value`** is laid on the instances that made it: at twice
+  the target, 5 running instances need 10. With 10 asked for, `"group"` would ask
+  for 20.
+
+> [!WARNING]
+> **With `"group"` a check does not see the instances that are on their way.** While
+> they start, or when they never start, the value stays where it is, and the check
+> raises the count again after every cooldown. **Only `max` and the cooldown bound
+> it.** Example: a latency that needs 4 instances, `delta = 1`, a cooldown of 5
+> minutes, and new instances that never start: 2 become 14 within an hour, and then
+> `max`. The default scope stays at 4. So set a `max` the group may really reach,
+> and a cooldown (`cooldown_on_scale_up`) longer than an instance takes to start.
+
+The built-in metrics refuse the key, because their scope is known: `norca.*`,
+`group.*`, `reported.*`, every query of the usage, and `source = "norca"`. **An
+application value (`app.<name>`) takes it**: it is a load per instance unless the
+check says `"group"`, for example for a latency the application measures or a
+queue that every worker reports the same way. The value of another group
+(`/<group>/<job>@<namespace>`) is always used as measured, and refuses the key too.
 
 ### Scaling and the versions of a job
 
@@ -299,7 +353,7 @@ have only a `group.*` name.
 | `group.oom_kills` | tasks killed for running out of memory, of all allocations, in the window | a total |
 | `group.allocs_running` | allocations that run, the mean over the window | a total |
 | `group.allocs_queued` | allocations that wait for a placement, the mean over the window | a total |
-| `app.<name>`, `group.app.<name>` | the application value `<name>` | per instance |
+| `app.<name>`, `group.app.<name>` | the application value `<name>` | per instance, or as measured with [`metric_scope = "group"`](#what-a-value-is-about) |
 | `reported.<name>`, `group.reported.<name>` | the value `<name>` an [operator reported](#values-reported-by-an-operator) | as it is |
 
 - **`app.<name>`** is the average of the value over the allocations of the
