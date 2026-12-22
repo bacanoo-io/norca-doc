@@ -750,8 +750,8 @@ $ curl -X POST \
 ## Move Allocation
 
 This endpoint (Norca) moves one running allocation to another node or datacenter:
-the allocation is stopped like a migration, and its replacement is placed on the
-target. The servers check first, with the checks of the scheduler, that the
+the allocation is stopped like a migration, without waiting for a healthy replacement,
+and its replacement is sent to the target. The servers check first, with the checks of the scheduler, that the
 replacement can be placed there, **and refuse the move when it cannot; the allocation
 then keeps running**. The [disruption budget](/docs/features/disruption-budget) of the
 group applies. The [rebalancer](/docs/features/rebalancer) is not needed.
@@ -784,14 +784,18 @@ target node, its datacenter and why it does not fit, without `node:read`.
 - `NodeID` `(string: "")` - The full ID of the node to move the allocation to.
 
 - `Datacenter` `(string: "")` - The datacenter to move the allocation to. The scheduler
-  chooses the node. Not together with `NodeID`. Without both, the servers choose
-  another node of the datacenter the allocation runs in.
+  chooses the node when it places the replacement. Not together with `NodeID`. Without
+  both, or with the datacenter the allocation runs in, the servers choose another node of
+  that datacenter during the check, and the answer has it in `HintNodeID`.
 
 - `DryRun` `(bool: false)` - Only check the move. Nothing is changed. The disruption
   budget is not checked: it is when the move is written.
 
 - `Force` `(bool: false)` - Accept what the move loses or changes: the refusals of the
   kinds `version_change`, `data_loss` and `batch_restart`. It accepts no other one.
+
+- `AllocID` `(string: "")` - Not needed. It is accepted when it equals the ID of the
+  path; another ID is an error.
 
 **The body is required and may have no other key**, so that a request that lost its body,
 or a misspelled `DryRun`, does not move the allocation. `{}` is a move without a target.
@@ -807,8 +811,10 @@ The region and the namespace go into the query, not into the body.
 
 ### Sample Request
 
+To a cluster without ACLs; with ACLs, add the token as for every request.
+
 ```shell-session
-$ curl -X PUT -H "Authorization: Bearer $NORCA_TOKEN" \
+$ curl -X PUT \
     --data @payload.json \
     https://localhost:4646/v1/allocation/d402208e-bd46-72ec-882e-899291e22405/move
 ```
@@ -851,8 +857,9 @@ $ curl -X PUT -H "Authorization: Bearer $NORCA_TOKEN" \
   [eviction](#evict-allocation).
 - `Moved` is `true` when the move was written. `EvalID` is the evaluation that places the
   replacement, and is empty otherwise. **A written move is no placed replacement:** the
-  target is not reserved, and the replacement goes elsewhere when the target is taken by
-  then. Follow the evaluation, and read `NextAllocation` of the
+  target is not reserved. When it is taken by then, the replacement goes to another node,
+  and when no node has room any more, the allocation is stopped and its replacement waits
+  until there is room. Follow the evaluation, and read `NextAllocation` of the
   [allocation](#read-allocation).
 - `HintNodeID` or `HintDatacenter` is where the replacement is sent. With
   `HintDatacenter` the node in `TargetNodeID` is only the best one at the moment of the
@@ -871,8 +878,8 @@ $ curl -X PUT -H "Authorization: Bearer $NORCA_TOKEN" \
 
 ### Errors
 
-- `400` - No body, an unknown key in it, both `NodeID` and `Datacenter`, or a server that
-  is too old.
+- `400` - No body, an unknown key in it, an `AllocID` other than that of the path, both
+  `NodeID` and `Datacenter`, or a server that is too old.
 - `403` - The token has no `alloc-lifecycle` in the namespace.
 - `404` - An unknown allocation or node, also for a short ID.
 - `500` - The write failed. **The move may have been written all the same**, for example

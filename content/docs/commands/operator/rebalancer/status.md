@@ -42,7 +42,7 @@ norca operator rebalancer status [options]
 
 If ACLs are enabled, this command requires a token with the `operator:read`
 capability. The status shows the job and allocation IDs of every namespace (in
-the plans and the reasons) to any token with `operator:read`, and the
+the plans, the blocked work and the reasons) to any token with `operator:read`, and the
 [`Rebalance` event topic](/docs/api/events) shows the same to `node:read`.
 
 ## Options

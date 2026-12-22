@@ -90,7 +90,8 @@ HCL/JSON editor. Highlights per feature:
   *Rebalancing* row per group: `allowed`, `allowed (scope: <rebalance_scope>)` or
   `not allowed`. With `trigger = "blocked"` the threshold is marked *not used*. The states
   of blocked work are *Planned*, *Held*, *Fits now*, *Fits a drained node*, *No fit* and
-  *Not checked*. The UI starts no move; use
+  *Not checked*. Without a row the table says *No blocked work waits for room.*, or
+  *Blocked work was not looked at in this pass.* when the pass cannot tell. The UI starts no move; use
   [`norca operator rebalancer move`](/docs/commands/operator/rebalancer/move) for a node and
   [`norca alloc move`](/docs/commands/alloc/move) for one allocation.
 - **Quotas, Admission policies, Scaling, Services, Intentions and rules:** see

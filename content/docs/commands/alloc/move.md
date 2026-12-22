@@ -8,7 +8,9 @@ The `alloc move` command (Norca) moves one running allocation to another node or
 datacenter. The servers first check, with the checks of the scheduler, that the
 replacement can be placed there. **When it cannot, the move is refused and the
 allocation keeps running.** Otherwise the allocation is stopped like a migration
-of a node drain, and its replacement is placed on the target.
+of a node drain, and its replacement is sent to the target. **The allocation does not
+wait for a healthy replacement**: a group with `count = 1` is interrupted until the
+replacement runs.
 
 | You want to | Use |
 | --- | --- |
@@ -18,7 +20,8 @@ of a node drain, and its replacement is placed on the target.
 
 - **The target is not reserved.** When other work takes it before the replacement
   is placed, the replacement goes to another node, which can be the one it came
-  from. The command says so and exits with `1`.
+  from. **When no node has room any more, the allocation is stopped and its
+  replacement waits until there is room.** The command says so and exits with `1`.
 - **The [disruption budget](/docs/features/disruption-budget) of the group
   applies**, also with `-force`.
 - **The [rebalancer](/docs/features/rebalancer) is not needed.** The move works
@@ -103,7 +106,9 @@ datacenter when the scheduler chose another node than the servers expected.
   enough.
 
 - `-datacenter=<datacenter>`: The datacenter to move the allocation to. The
-  scheduler chooses the node. Cannot be used with `-node`.
+  scheduler chooses the node when it places the replacement. For the datacenter the
+  allocation runs in already, the servers choose another node of it during the check,
+  as without a target. Cannot be used with `-node`.
 
 - `-dry-run`: Only check the move and show its target. Nothing is changed. **The
   disruption budget is not checked**: it is when the move is written.
@@ -173,6 +178,11 @@ standard error, each after `Allocation <ID>`:
 | `stopped, but no replacement was found within 30s.` | The scheduler has not placed it yet. | Look at the job with [`job status`](/docs/commands/job/status). |
 | `still runs on <node> and is not marked any more: ...` | An update of the job at the same time took the mark of the move back. Nothing was moved. | Move it again. |
 | `still runs on <node>: it is marked to move, but did not stop within 30s.` | The evaluation of the move has not done its work. | Look at the evaluation with `eval status`. |
+| `what became of the move is not known, because the server that answers is behind the move.` | The move was written, but the server the command asks does not have it yet. | Look at the allocation with [`alloc status`](/docs/commands/alloc/status). |
+
+The text `The move was written, but what became of it could not be read: <error>` names
+no allocation at its start: reading the state failed until the wait was over. Look at the
+allocation with `alloc status`.
 
 When the replacement could not be placed in the step that stopped the allocation,
 the command adds that the data of the ephemeral disk did not move with it.

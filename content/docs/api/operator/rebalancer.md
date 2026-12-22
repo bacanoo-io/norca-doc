@@ -26,8 +26,8 @@ The table below shows this endpoint's support for
 | ---------------- | --------------- |
 | `NO`             | `operator:read` |
 
-The status shows the job and allocation IDs of every namespace (in the plans and
-the reasons) to any token with `operator:read`, and the
+The status shows the job and allocation IDs of every namespace (in the plans, the
+blocked work and the reasons) to any token with `operator:read`, and the
 [`Rebalance` event topic](/docs/api/events) shows the same to `node:read`.
 
 **The endpoint does not block**: it ignores the `index` of a blocking query and

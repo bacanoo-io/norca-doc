@@ -257,6 +257,12 @@ block in each unit**, not many: once it is there, the rebalancer leaves the rest
 unit alone, although its fragmentation may still be high. The fragmentation is a share
 of the free capacity of the whole unit, and one drain changes it little in a large one.
 
+> [!IMPORTANT]
+> **The size of a pool does not hold the rebalancer back.** With the default settings
+> expect drains in each unit that has no nearly empty node, also in one of hundreds of
+> nodes, as soon as the jobs on its least used nodes opted in. Set `dry_run = true` first
+> and look at the plans in the [status](#status).
+
 With `after_drain = "ineligible"` the drained node leaves the unit, and only the second
 rule holds, for the nodes that stay
 ([what follows from it](/docs/configuration/rebalancer#what-min_improvement-means)).
@@ -613,7 +619,7 @@ moved, whatever waits.
   10 works for a unit: the first one always, and nine others that change once every
   candidate had its turn without a plan, so each work has its turn. With 1000 nodes and
   10 works a pass gets to about 90 candidates, and to about 25 when each of the jobs has
-  1000 allocations of an older version. The others wait with `simulation_limit`.
+  1000 allocations. The others wait with `simulation_limit`.
 - **Two works can need two steps.** When each of two fits beside the work a node is
   drained for, but not both, the drain for the second starts a pass later.
 
@@ -649,8 +655,10 @@ cooldown is over: it is skipped with the kind `cooldown` and the reason
 > [!IMPORTANT]
 > **Canceling the drain by hand does not stop the rebalancer.** The canceled node is in
 > its cooldown, but the next pass can choose another node for the same work. To stop it,
-> set `enabled = false` and reload the servers, or
-> [protect](#the-guards) the nodes that must not be drained.
+> set `enabled = false`, reload the servers, **and then cancel the drain** with
+> `norca node drain -disable <node>`: turning the rebalancer off starts no new drain, but
+> lets a running one go on. To keep it from single nodes only,
+> [protect](#the-guards) them; that cancels their rebalance drain too.
 
 ### Why does my job still wait?
 
@@ -661,17 +669,38 @@ and a reason. The API and the web UI show the same.
 | State | What it means | What you can do |
 | --- | --- | --- |
 | `planned` | A node is chosen for it. The reason says whether its drain started: `the drain was started`, `dry_run: the drain would start`, or why not, such as `max_concurrent_drains reached`. | Wait for the drain, or free a slot. |
-| `held` | A node was drained for it already, or its drain runs (`the drain for it runs`). | While the drain runs, wait. When it is over and the work still waits, other work took the room, or the node did not become eligible: look at the node with `norca node status`. No other node is drained before `Held Until`. To get one earlier, [move a node by hand](#moving-a-node-by-hand) or lower `node_cooldown` (`drain_timeout` is the least). |
+| `held` | A node was drained for it already, or its drain runs (`the drain for it runs`). No other node is drained for it before `Held Until`. | See below. |
 | `fits_now` | It fits on a node without a drain. | Nothing: the scheduler places it when its evaluation runs. When it stays so for several passes, run [`norca job eval`](/docs/commands/job/eval). |
 | `fits_drained` | It fits on a node that is drained for other work, beside that work. | Wait for that drain. |
 | `no_fit` | No drain makes room for it now. The reason counts the nodes that were checked by what is missing, for example `4 nodes checked, memory (3), its drain is refused: score_loss (1)`. | See below. |
 | `not_checked` | The pass did not look for room for it. The reason says why. | See below. |
 
+**`held`**, by its reason:
+
+- `the drain for it runs`: wait for it. `norca node status` shows what is still on the
+  node.
+- `the node was drained for it`: the drain is over, and the work still waits. Either the
+  scheduler has not placed it yet, or other work took the room.
+- `the node was drained for it, but is not eligible`: nothing is placed on the node. Make
+  it eligible with `norca node eligibility -enable <node>`, unless someone keeps it out
+  on purpose.
+- `the drain for it was canceled: <reason>`: the rebalancer gave the drain up. With
+  `drain_timeout <duration> exceeded` the allocations did not leave the node in time:
+  look at their [disruption budget](/docs/features/disruption-budget), their `migrate`
+  block and their shutdown delays, and raise `drain_timeout` when they need that long.
+  With `blocked evaluation of job <job>` a moved allocation found no place.
+
+To get a node before `Held Until`, [move one by hand](#moving-a-node-by-hand), or lower
+`node_cooldown`; the time is never shorter than `drain_timeout`.
+
 **`no_fit`**, by its reason:
 
-- `no node of its units may be drained: see the skips`: no node is a candidate. The
-  [skips](#reason-kinds) say why for each node. The usual ones are `not_opted_in`,
-  `utilization` (above `max_candidate_utilization`, 0.4 by default) and `cooldown`.
+- `no node of its units may be drained: see the skips`: every node was ruled out before
+  the checks of the scheduler. Either it is no candidate, or its allocations do not fit
+  on the other nodes by CPU and memory alone. The [skips](#reason-kinds) say why for each
+  node. The usual kinds are `not_opted_in`, `utilization` (above
+  `max_candidate_utilization`, 0.4 by default), `cooldown` and `no_fit`. With `no_fit`
+  the pool is too full to empty a node: it needs more capacity.
 - `memory`, `cpu` or another check of the scheduler: the work does not fit even on the
   empty node. Compare what the group asks for with what a node offers.
 - `its drain is refused: <kind>`: the work would fit, but the allocations of the node
@@ -685,6 +714,8 @@ and a reason. The API and the web UI show the same.
 **`not_checked`**, by its reason:
 
 - `a pass checks only 10 works of a unit, this one in another pass`: its turn comes.
+- `not simulated: the scheduler checks of the pass are used up`: other units used them.
+  [One of the next passes](#the-planning-step) begins with this one.
 - `<work> comes first in its unit`: a unit has one drain at a time.
 - `the search of its unit ended with <work>, which gets no drain there: this one in another
   pass`: its turn comes.
@@ -708,6 +739,13 @@ configuration and its last pass.
 shows it, and [`GET /v1/operator/rebalancer`](/docs/api/operator/rebalancer)
 returns it; both need `operator:read`. The
 [web UI](/docs/features/web-ui) shows it as a card on the Servers page.
+
+**Who sees the names of jobs.** The rebalancer works on the whole region, so what it tells
+is not limited to the namespaces of a token. The status shows the jobs of every namespace,
+with their groups, to any token with `operator:read`: in the plans, the reasons and the
+blocked work. The [events](#events) and the meta of a drain on its node
+(`norca.rebalance.reason` and `norca.rebalance.blocked_work`) show them to any token with
+`node:read`.
 
 | Mode | When |
 | --- | --- |
@@ -796,7 +834,8 @@ owner of a job can use it.
   cooldown, and the rebalancer does not supervise it.
 - **The [disruption budget](/docs/features/disruption-budget) holds**, also with `-force`.
 - **The target is a wish, not a reservation.** The replacement is placed there when the
-  room is still free, and elsewhere otherwise.
+  room is still free, and on another node otherwise. When no node has room any more, the
+  allocation is stopped all the same, and its replacement waits until there is room.
 - Its events are on the [`Rebalance` topic](#events), and the audit log has `Alloc.Move`.
 
 The rebalancer can move the allocation again later, when the group opted in and the node

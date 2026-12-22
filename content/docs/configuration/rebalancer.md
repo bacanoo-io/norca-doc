@@ -89,6 +89,12 @@ server {
   the drained node leaves the pool, and with `trigger = "blocked"`. See
   [what the value means](#what-min_improvement-means).
 
+  > [!IMPORTANT]
+  > **With the default an enabled rebalancer drains nodes in large pools too**, not only
+  > in pools of a few nodes: it does so wherever no node is nearly empty and the least
+  > used ones may be drained. Set `dry_run = true` first and look at the plans in the
+  > [status](/docs/commands/operator/rebalancer/status).
+
 - `max_candidate_utilization` `(float: 0.4)` - The highest utilization (the larger
   of the CPU and the memory share) of a node that may be drained. Between `0` and
   `1`, and less than `max_target_utilization`.
