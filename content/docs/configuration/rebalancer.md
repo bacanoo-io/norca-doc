@@ -180,6 +180,26 @@ some keys do:
 Work is never moved for blocked work of a lower
 [priority](/docs/job-specification/job#priority); the same priority is allowed.
 
+**The default `max_score_loss` can refuse every drain.** It does when the groups on the
+nodes spread over them. An example: a group with `count = 4` and
+`spread { attribute = "${node.unique.name}" }` runs in a pool of four nodes, one allocation
+on each. Whichever node is drained, its allocation joins another one of the group and loses 2.50 of
+its score: 2.00 for the spread and 0.50 for the shared node. That is above the default
+`0.5`, so the blocked work waits although there is room in total. The
+[status](/docs/commands/operator/rebalancer/status) shows it: the work is `no_fit` with
+`its drain is refused: score_loss`, and the `score_loss` skip of each node names the
+allocation and what it would lose. Then
+
+- raise `max_score_loss` above the loss in these skips, when making room is worth an uneven
+  spread: `3` is enough for the example, and `10` leaves room for a spread that is uneven
+  already. The limit holds for every group that opted in, but with this trigger only a
+  drain for waiting work makes use of it; or
+- [move a node by hand](/docs/commands/operator/rebalancer/move) this once: a manual move
+  is not refused for its score; or
+- leave it, when the spread matters more than the waiting work.
+
+[What the value means](#what-max_score_loss-means) has the losses of other rules.
+
 ## What `min_improvement` means
 
 The largest **free block** of a unit is the most free CPU, and the most free memory,

@@ -209,12 +209,12 @@ the command adds that the data of the ephemeral disk did not move with it.
 Check a move without changing anything:
 
 ```shell-session
-$ norca alloc move -dry-run -node 4f8b57a2-05e9-b3bd-cd9d-7d8c35c5b11c 463f03b0
+$ norca alloc move -dry-run -node 1264651d eea2bb53
 Dry run, nothing was changed. The allocation can move:
-Allocation = 463f03b0
-Job        = web, group group1, namespace default
-From       = first (dbd69c89), datacenter dc1
-To         = second (4f8b57a2), datacenter dc1
+Allocation = eea2bb53
+Job        = web, group api, namespace default
+From       = client-5 (89c8de55), datacenter dc2
+To         = client-3 (1264651d), datacenter dc1
 Score      = 0.00 -> 0.00
 ```
 
@@ -223,70 +223,97 @@ such as an affinity, on its node and on the target
 ([what it means](/docs/configuration/rebalancer#what-max_score_loss-means)). A loss
 is shown and never refuses the move.
 
-Move the allocation to the node:
+Move the allocation to the node, here in another datacenter:
 
 ```shell-session
-$ norca alloc move -node 4f8b57a2-05e 463f03b0
-Allocation = 463f03b0
-Job        = web, group group1, namespace default
-From       = first (dbd69c89), datacenter dc1
-To         = second (4f8b57a2), datacenter dc1
+$ norca alloc move -node 1264651d eea2bb53
+Allocation = eea2bb53
+Job        = web, group api, namespace default
+From       = client-5 (89c8de55), datacenter dc2
+To         = client-3 (1264651d), datacenter dc1
 Score      = 0.00 -> 0.00
-Evaluation = 09b52e06-4942-62ca-0b22-5f6f0f19fd0d
-==> 2026-12-22T07:51:37Z: Monitoring evaluation "09b52e06"
-    2026-12-22T07:51:37Z: Evaluation triggered by job "web"
-    2026-12-22T07:51:37Z: Allocation "d402208e" created: node "4f8b57a2", group "group1"
-    2026-12-22T07:51:38Z: Allocation "d402208e" status changed: "pending" -> "running" (Tasks are running)
-    2026-12-22T07:51:38Z: Evaluation status changed: "pending" -> "complete"
-==> 2026-12-22T07:51:38Z: Evaluation "09b52e06" finished with status "complete"
-Allocation 463f03b0 moved: its replacement d402208e is placed on second (4f8b57a2)
+Evaluation = 78cc745b-caa5-48c6-a048-03a42d06294c
+==> 2026-12-22T12:26:10+01:00: Monitoring evaluation "78cc745b"
+    2026-12-22T12:26:10+01:00: Evaluation triggered by job "web"
+    2026-12-22T12:26:11+01:00: Evaluation within deployment: "a20f5f2a"
+    2026-12-22T12:26:11+01:00: Allocation "2ca4bb1d" created: node "1264651d", group "api"
+    2026-12-22T12:26:11+01:00: Evaluation status changed: "pending" -> "complete"
+==> 2026-12-22T12:26:11+01:00: Evaluation "78cc745b" finished with status "complete"
+==> 2026-12-22T12:26:11+01:00: Monitoring deployment "a20f5f2a"
+
+2026-12-22T12:26:11+01:00
+ID          = a20f5f2a
+Job ID      = web
+Job Version = 0
+Status      = successful
+Description = Deployment completed successfully
+
+Deployed
+Task Group  Desired  Placed  Healthy  Unhealthy  Progress Deadline
+api         1        1       1        0          2026-12-22T12:35:06+01:00
+Allocation eea2bb53 moved: its replacement 2ca4bb1d is placed on client-3 (1264651d)
 ```
 
-A refused move:
+The deployment is that of the job version. It can be an older one that was complete
+before the move.
 
-```shell-session
-$ norca alloc move -node 4f8b57a2-05e9-b3bd-cd9d-7d8c35c5b11c fd60a0cb
-Refused to move allocation fd60a0cb: job default/report is a batch job: the replacement starts over (batch_restart)
+A move that would leave data behind is refused, with exit code `2`. The text says what
+`-force` would accept:
+
+```plaintext
+Refused to move allocation e2f7b0ce: the data of the allocation stays on node client-3: the group has host volumes (data_loss)
 Nothing was changed.
 -force would accept:
-  * job default/report is a batch job: the replacement starts over
-$ echo $?
-2
+  * the data of the allocation stays on node client-3: the group has host volumes
+```
+
+The port of the group is in use on the target; `-force` does not help:
+
+```plaintext
+Refused to move allocation 14ba8120: the allocation does not fit node client-4: network: reserved port collision http=18080 (no_fit)
+Nothing was changed.
+```
+
+The disruption budget does not allow the move, with or without `-force`:
+
+```plaintext
+Refused to move allocation 57ff6411: disruption budget exceeded: task group "api" has 2 healthy allocations and requires 2 (disruption_budget)
+Nothing was changed.
 ```
 
 Move an allocation to another datacenter, with the result as JSON:
 
 ```shell-session
-$ norca alloc move -json -datacenter dc2 d402208e
+$ norca alloc move -json -datacenter dc2 48fa9a1c-5cf8-3d28-2ca7-8e61675fff7c
 {
     "Replacement": {
-        "AllocID": "591e8df4-f28b-f746-0581-6d716ecf5c53",
-        "NodeID": "ecdebeb0-49bf-323e-2741-a8c1d1e3b821",
-        "NodeName": "remote"
+        "AllocID": "eea2bb53-15f9-84d1-78a5-f899fa7f0554",
+        "NodeID": "89c8de55-2900-6088-1cdb-b744b8be1eaf",
+        "NodeName": "client-5"
     },
     "Result": {
-        "AllocID": "d402208e-bd46-72ec-882e-899291e22405",
+        "AllocID": "48fa9a1c-5cf8-3d28-2ca7-8e61675fff7c",
         "Datacenter": "dc1",
         "DryRun": false,
-        "EvalID": "908dc70a-6294-7d01-ebf8-461d31f1e8b3",
+        "EvalID": "6a15c20c-e04c-f831-811d-a97a634c4462",
         "Forced": false,
-        "Group": "group1",
+        "Group": "api",
         "HintDatacenter": "dc2",
         "HintNodeID": "",
         "JobID": "web",
         "Moved": true,
         "Namespace": "default",
-        "NodeID": "4f8b57a2-05e9-b3bd-cd9d-7d8c35c5b11c",
-        "NodeName": "second",
+        "NodeID": "a8cf2aa7-2a13-6320-842d-e11ce8919390",
+        "NodeName": "client-4",
         "Refusal": "",
         "RefusalKind": "",
-        "RequestedBy": "anonymous",
+        "RequestedBy": "b1ed4990-7f02-174a-3788-72a5d50ea4c9",
         "ScoreAfter": 0.0,
         "ScoreBefore": 0.0,
         "Scored": true,
         "TargetDatacenter": "dc2",
-        "TargetNodeID": "ecdebeb0-49bf-323e-2741-a8c1d1e3b821",
-        "TargetNodeName": "remote",
+        "TargetNodeID": "89c8de55-2900-6088-1cdb-b744b8be1eaf",
+        "TargetNodeName": "client-5",
         "Unchecked": null,
         "Warnings": null
     }
@@ -297,3 +324,42 @@ The fields of `Result` are those of the
 [API](/docs/api/allocations#move-allocation). With `-datacenter` the node in
 `TargetNodeID` is only the best one at the moment of the check; `Replacement` has the
 node the scheduler chose.
+
+A move that was accepted, but whose target was taken by another move before the
+replacement was placed. The job allows only these two nodes, and the one the allocation
+came from is not eligible any more, so no node is left and the command exits with `1`:
+
+```plaintext
+Allocation = ab8a182b
+Job        = proxy, group haproxy, namespace default
+From       = client-4 (a8cf2aa7), datacenter dc1
+To         = client-2 (7ed44fb8), datacenter dc1
+Score      = 0.00 -> 0.00
+Evaluation = 7b4e46bb-e3e6-0dd2-8cda-423c626c7ec2
+==> 2026-12-22T12:28:28+01:00: Monitoring evaluation "7b4e46bb"
+    2026-12-22T12:28:28+01:00: Evaluation triggered by job "proxy"
+    2026-12-22T12:28:29+01:00: Evaluation within deployment: "dd4ddc14"
+    2026-12-22T12:28:29+01:00: Evaluation status changed: "pending" -> "complete"
+==> 2026-12-22T12:28:29+01:00: Evaluation "7b4e46bb" finished with status "complete" but failed to place all allocations:
+    2026-12-22T12:28:29+01:00: Task Group "haproxy" (failed to place 1 allocation):
+      * Constraint "${node.unique.name} regexp ^(client-4|client-2)$": 1 nodes excluded by filter
+      * Resources exhausted on 1 nodes
+      * Dimension "network: reserved port collision http=18080" exhausted on 1 nodes
+    2026-12-22T12:28:29+01:00: Evaluation "5a160b0e" waiting for additional capacity to place remainder
+==> 2026-12-22T12:28:29+01:00: Monitoring deployment "dd4ddc14"
+
+2026-12-22T12:28:29+01:00
+ID          = dd4ddc14
+Job ID      = proxy
+Job Version = 0
+Status      = successful
+Description = Deployment completed successfully
+
+Deployed
+Task Group  Desired  Placed  Healthy  Unhealthy  Progress Deadline
+haproxy     1        1       1        0          2026-12-22T12:38:22+01:00
+Allocation ab8a182b stopped, but not placed: evaluation 5a160b0e is blocked
+```
+
+**The last line counts.** The successful deployment above it is the one that placed the
+old allocation. The replacement is placed as soon as there is room.

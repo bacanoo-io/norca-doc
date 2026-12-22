@@ -227,7 +227,7 @@ $ curl -H "Authorization: Bearer $NORCA_TOKEN" \
     ([what they mean](/docs/features/rebalancer#why-does-my-job-still-wait)), and `Reason`
     explains it; its numbers and nodes change from pass to pass. `NodeID` and `NodeName`
     are the node the drain is planned for, the drained node that holds the work, or the
-    node it fits on. `HeldUntil` is set for `held` work only. At most 200 are kept;
+    node it fits on, for `fits_now` any ready node of the region. `HeldUntil` is set for `held` work only. At most 200 are kept;
     `BlockedWorkDropped` counts the rest. **`BlockedWorkChecked` is whether the pass looked
     for room for blocked work**: when it is `false`, an empty list does not say that no
     work waits.

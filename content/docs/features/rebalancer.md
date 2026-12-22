@@ -168,9 +168,13 @@ new leader and misses what the old one published.
 **The rebalancer looks again before it writes.** The checks of a pass take time,
 so it reads the state once more right before each start. A node that is no
 candidate any more, or whose allocations, their resources or the versions of
-their jobs changed meanwhile, is a skip (`start_changed`). So is a plan when
+their jobs changed meanwhile, is a skip (`start_changed`). So is, with
+`trigger = "blocked"`, a drain whose work does not wait any more or has room on another
+node by then: the reason names that node. So is a plan when
 another node of its unit started to drain (`unit_draining`), or when as many nodes
-drain by then as `max_concurrent_drains` allows (`max_concurrent_drains`).
+drain by then as `max_concurrent_drains` allows (`max_concurrent_drains`). **With
+`dry_run` there is no start and so no second look**: it can show a plan that a real pass
+would refuse.
 
 The servers check every write of the rebalancer against the node as it is when
 the write applies. A node that started draining, became ineligible or was
@@ -585,9 +589,10 @@ that is too large for an empty node stays blocked.
    `<namespace>/<job>/<group>@<version>`. The highest
    [priority](/docs/job-specification/job#priority) comes first, then the one that
    waits longest. System and sysbatch jobs do not count.
-2. **What needs no drain is left out:** work that fits on a node as it is now, work
-   that fits on a node that is being drained for other work, beside that work, and work
-   that [got its drain already](#one-drain-for-one-work).
+2. **What needs no drain is left out:** work that fits on a node as it is now, which can be
+   any ready node of the region that its job allows, also one of a pool or datacenter the
+   rebalancer skips; work that fits on a node that is being drained for other work, beside that work; and
+   work that [got its drain already](#one-drain-for-one-work).
 3. **The node.** The candidates are tried from the least used one. The work has to fit
    **on the drained node itself**, by every check of the scheduler: CPU and memory,
    constraints, ports, devices, volumes, `separate` and `colocate` rules and
@@ -668,9 +673,9 @@ and a reason. The API and the web UI show the same.
 
 | State | What it means | What you can do |
 | --- | --- | --- |
-| `planned` | A node is chosen for it. The reason says whether its drain started: `the drain was started`, `dry_run: the drain would start`, or why not, such as `max_concurrent_drains reached`. | Wait for the drain, or free a slot. |
+| `planned` | A node is chosen for it. The reason says whether its drain started: `the drain was started`, `dry_run: the drain would start`, or why not, such as `max_concurrent_drains reached` or `not started: <namespace>/<job> group <group> fits on node <name> without a drain`. | Wait for the drain, or free a slot. |
 | `held` | A node was drained for it already, or its drain runs (`the drain for it runs`). No other node is drained for it before `Held Until`. | See below. |
-| `fits_now` | It fits on a node without a drain. | Nothing: the scheduler places it when its evaluation runs. When it stays so for several passes, run [`norca job eval`](/docs/commands/job/eval). |
+| `fits_now` | It fits on a node without a drain. That can be any ready node of the region that its job allows, also one of a pool or datacenter the rebalancer skips. | Mostly nothing: the scheduler places it when its evaluation runs. When it stays so for several passes, see below. |
 | `fits_drained` | It fits on a node that is drained for other work, beside that work. | Wait for that drain. |
 | `no_fit` | No drain makes room for it now. The reason counts the nodes that were checked by what is missing, for example `4 nodes checked, memory (3), its drain is refused: score_loss (1)`. | See below. |
 | `not_checked` | The pass did not look for room for it. The reason says why. | See below. |
@@ -693,6 +698,17 @@ and a reason. The API and the web UI show the same.
 To get a node before `Held Until`, [move one by hand](#moving-a-node-by-hand), or lower
 `node_cooldown`; the time is never shorter than `drain_timeout`.
 
+**`fits_now` for several passes** means that nothing has woken the blocked evaluation of
+the job. The rebalancer does not do it either. Start a new one with
+[`norca job eval <job>`](/docs/commands/job/eval) (with `-namespace` for a job outside of
+the default namespace; it needs `submit-job`). The command follows the evaluation:
+
+- `finished with status "complete"`: the job has its allocations.
+- `finished with status "complete" but failed to place all allocations:`: the room is gone
+  again; the lines after it say what is missing.
+- The evaluation stays `pending`: the servers do not process evaluations now, for example
+  because the [evaluation broker is paused](/docs/commands/operator/scheduler/set-config).
+
 **`no_fit`**, by its reason:
 
 - `no node of its units may be drained: see the skips`: every node was ruled out before
@@ -704,7 +720,10 @@ To get a node before `Held Until`, [move one by hand](#moving-a-node-by-hand), o
 - `memory`, `cpu` or another check of the scheduler: the work does not fit even on the
   empty node. Compare what the group asks for with what a node offers.
 - `its drain is refused: <kind>`: the work would fit, but the allocations of the node
-  would not find a place (`no_fit`) or would lose too much (`score_loss`).
+  would not find a place (`no_fit`) or would lose too much (`score_loss`). `score_loss` is
+  the usual one when the groups on the nodes
+  [spread over the nodes](/docs/configuration/rebalancer#the-trigger-blocked): the default
+  `max_score_loss` refuses each such drain.
 - `its drain would move work of a higher priority`: raise the priority of the waiting
   job, when it is the more important one.
 - `<n> nodes wait for a later pass`: not all candidates had their turn yet.
@@ -946,7 +965,7 @@ alerts and filters against it, not against the text.
 | `restore_changed` | Not restored: the node changed since the pass read it. |
 | `dry_run_restore` | Not restored in `dry_run`. |
 | `dry_run_cancel` | Not canceled in `dry_run`. |
-| `start_changed` | Not started: since the pass read it, the node started draining or is no candidate any more, its allocations or their jobs changed, or the blocked work it is for does not wait any more. |
+| `start_changed` | Not started: since the pass read it, the node started draining or is no candidate any more, its allocations or their jobs changed, or the blocked work it is for does not wait any more, or fits on another node without a drain. |
 | `cancel_changed` | Not canceled: the drain completed or changed since the pass read it. |
 | `blocked_evaluation` | Canceled: the replacement of a moved allocation finds no place. |
 | `drain_timeout` | Canceled: the drain ran past `drain_timeout`. |

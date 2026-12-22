@@ -115,7 +115,7 @@ evaluation was created; a new version of the job starts anew).
 | --- | --- |
 | `planned` | A drain is planned for it on `Node`. The reason says whether it started. |
 | `held` | `Node` was drained for it already. No other node is drained for it while that drain runs and before `Held Until`. |
-| `fits_now` | It fits on `Node` without a drain. |
+| `fits_now` | It fits on `Node` without a drain. That can be any ready node of the region that its job allows. |
 | `fits_drained` | It fits on `Node`, which is drained for other work, beside that work. |
 | `no_fit` | No drain makes room for it. The reason counts the checked nodes by what is missing. |
 | `not_checked` | The pass did not look for room for it. The reason says why. |
@@ -128,8 +128,79 @@ The server keeps the first 200 works and counts the rest:
 means that the last pass did not look for blocked work, for example because it ran before
 the `trigger` was changed or failed early; `None` means that no work waits.
 
-A cluster with one job that is too large and one in a datacenter without nodes, in a pool
-that is smaller than `min_pool_nodes`:
+The next five examples are of a cluster with four nodes in `dc1` and one in `dc2`, a job
+`web` with one allocation on each node of `dc1`, and a job `report` that needs more room
+than any of them has left. `web` spreads over the nodes, so
+[`max_score_loss`](/docs/configuration/rebalancer#the-trigger-blocked) is `10`. A drain was
+started for the work:
+
+```plaintext
+Blocked work
+Job             Group  Version  Priority  Since                 State    Node      Held Until  Reason
+default/report  build  6        50        2026-12-22T11:36:28Z  planned  client-3  -           the drain was started
+```
+
+The next pass, while the drain runs. With `node_cooldown = "1m"` and
+`drain_timeout = "5m"` the work is held for 5 minutes from the start of the drain:
+
+```plaintext
+Blocked work
+Job             Group  Version  Priority  Since                 State  Node      Held Until            Reason
+default/report  build  6        50        2026-12-22T11:36:28Z  held   client-3  2026-12-22T11:41:41Z  the drain for it runs
+
+Rebalance Drains
+Node      Started               Requested By  Reason
+client-3  2026-12-22T11:36:41Z  rebalancer    room for blocked work default/report/build@6, pool default, datacenter dc1, fragmentation 0.750 -> 0.705, improvement 0.31, utilization 0.31, 1 allocations, score -2.50
+```
+
+It fits without a drain, on a node of a datacenter that the rebalancer skips because it
+has too few nodes:
+
+```plaintext
+Blocked work
+Job             Group  Version  Priority  Since                 State     Node      Held Until  Reason
+default/report  build  4        50        2026-12-22T11:35:25Z  fits_now  client-5  -           it fits on a node without a drain
+
+Skips
+Pool     Datacenter  Node    Kind             Reason
+default  dc2         <none>  min_pool_nodes   1 schedulable nodes, fewer than min_pool_nodes 3
+default  dc1         <none>  no_blocked_work  no blocked work waits for room in this unit
+```
+
+No node meets a constraint of the job:
+
+```plaintext
+Blocked work
+Job             Group  Version  Priority  Since                 State   Node  Held Until  Reason
+default/report  build  2        50        2026-12-22T11:33:26Z  no_fit  -     -           4 nodes checked, ${meta.gpu} = true (4)
+
+Skips
+Pool     Datacenter  Node      Kind                 Reason
+default  dc2         <none>    min_pool_nodes       1 schedulable nodes, fewer than min_pool_nodes 3
+default  dc1         client-3  blocked_work_no_fit  default/report group build: ${meta.gpu} = true
+default  dc1         client-2  blocked_work_no_fit  default/report group build: ${meta.gpu} = true
+default  dc1         client-4  blocked_work_no_fit  default/report group build: ${meta.gpu} = true
+default  dc1         client-1  blocked_work_no_fit  default/report group build: ${meta.gpu} = true
+```
+
+The waiting job has a lower priority than the one that would have to move:
+
+```plaintext
+Blocked work
+Job             Group  Version  Priority  Since                 State   Node  Held Until  Reason
+default/report  build  3        40        2026-12-22T11:34:27Z  no_fit  -     -           4 nodes checked, its drain would move work of a higher priority (4)
+
+Skips
+Pool     Datacenter  Node      Kind                   Reason
+default  dc2         <none>    min_pool_nodes         1 schedulable nodes, fewer than min_pool_nodes 3
+default  dc1         client-3  blocked_work_priority  default/web has priority 50, above the priority 40 of the blocked work default/report/build@3
+default  dc1         client-2  blocked_work_priority  default/web has priority 50, above the priority 40 of the blocked work default/report/build@3
+default  dc1         client-4  blocked_work_priority  default/web has priority 50, above the priority 40 of the blocked work default/report/build@3
+default  dc1         client-1  blocked_work_priority  default/web has priority 50, above the priority 40 of the blocked work default/report/build@3
+```
+
+Another cluster, with one job that is too large and one in a datacenter without nodes, in
+a pool that is smaller than `min_pool_nodes`:
 
 ```plaintext
 Blocked work
@@ -180,7 +251,7 @@ Pool     Datacenter  Node      Kind             Reason
 default  dc1         client-1  utilization      utilization 0.62 above max_candidate_utilization 0.40
 default  dc1         client-2  cooldown         not a candidate: in cooldown until 2026-12-21T13:40:12Z
 default  dc1         client-5  score_loss       allocation 1b7d3f5a-9e2c-4a86-b3d0-c8f41e6a2b97 of default/cache group redis would lose 1.00 of its score on node client-6, more than max_score_loss 0.5: node-affinity 1.00 -> 0.00
-default  dc2                   below_threshold  fragmentation 0.310 below threshold 0.500
+default  dc2         <none>    below_threshold  fragmentation 0.310 below threshold 0.500
 ```
 
 A disabled rebalancer that supervises the drain of a manual move:
