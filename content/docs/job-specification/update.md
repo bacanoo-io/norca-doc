@@ -46,6 +46,14 @@ job "docs" {
 - `max_parallel` `(int: 1)` - Specifies the number of allocations within a task group that can be
   updated at the same time. The task groups themselves are updated in parallel.
 
+  - An allocation of the deployment that is lost, or that migrates before it is healthy,
+    takes one of these places until its replacement is healthy. So does a place that
+    [`stop_after_client_disconnect`](/docs/job-specification/group#stop_after_client_disconnect)
+    holds.
+
+  - Allocations that already migrate when the new version is registered are replaced with
+    the new version beside the first `max_parallel` updates.
+
   - `max_parallel = 0` - Specifies that the allocation should use forced updates instead of deployments
 
 - `health_check` `(string: "checks")` - Specifies the mechanism in which
@@ -87,13 +95,19 @@ job "docs" {
     unhealthy causes the deployment to fail.
   - A paused deployment does not fail on its deadline. When it is resumed, its
     deadline begins again.
+  - When a healthy allocation of the deployment is lost, moved or stopped, the one in its
+    place has the whole time from then on.
+  - A task group whose canaries are all healthy and wait for their promotion has no
+    deadline.
 
   This is specified using a label
   suffix like `"2m"` or `"1h"`.
 
 - `auto_revert` `(bool: false)` - Specifies if the job should auto-revert to the
   last stable job on deployment failure. A job is marked as stable if all the
-  allocations as part of its deployment were marked healthy. (Norca) For a
+  allocations as part of its deployment were marked healthy. A deployment is
+  successful only when all its allocations that run are healthy: one that was healthy
+  and is lost does not count for its replacement. (Norca) For a
   job with ACL policies associated with it, marking versions stable, failing
   the deployment and setting the health of its allocations need a token that
   holds those policies; with the server option
@@ -117,8 +131,10 @@ job "docs" {
   ([largest value](/docs/job-specification/resources#largest-values)) without
   stopping any previous allocations. Once the operator determines the canaries
   are healthy, they can be promoted which unblocks a rolling update of the
-  remaining allocations at a rate of `max_parallel`. **Canary deployments cannot
-  be used with volumes when `per_alloc = true`.**
+  remaining allocations at a rate of `max_parallel`. Allocations that migrate when
+  the new version is registered are part of the update: the canaries are placed first,
+  and until the promotion the allocations migrate with the version they run.
+  **Canary deployments cannot be used with volumes when `per_alloc = true`.**
 
 - `stagger` `(string: "30s")` - Specifies the delay between each set of
   [`max_parallel`](#max_parallel) updates when updating system jobs. **This

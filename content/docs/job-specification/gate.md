@@ -224,6 +224,10 @@ rejecting needs a token that holds them, as failing any of its deployments does.
 - **A lost or failed allocation is replaced with the job version it ran**, not
   with the waiting one, and outside the deployment. **The allocations on a
   draining node migrate** the same way, with the version they run.
+- **The previous version keeps its count and its groups,** also a count that was set by
+  scaling, and also a group that the waiting version removes: what is lost, fails or
+  migrates there is replaced up to that count. Nothing starts again that was stopped,
+  removed or scaled down before.
 - **A leader change loses nothing:** the gate is part of the deployment in the
   state of the region, and the new leader leaves the deployment waiting until an
   operator decides.
