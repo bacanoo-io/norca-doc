@@ -139,20 +139,22 @@ resource utilization and considering the following suggestions:
 
 ## Largest values
 
-A job can ask for at most these values. They lie far above any machine; a job
-with a larger or a negative value is refused by `norca job validate`,
-`norca job plan` and `norca job run`, with the field, the value and the limit in
-the message.
+A job can ask for at most these values. The amounts are sized by the largest
+machines, with a wide margin; the count of a group is enough for 10000 clients
+with 100 allocations each. A job with a larger or a negative value is refused by
+`norca job validate`, `norca job plan` and `norca job run`, with the field, the
+value and the limit in the message.
 
 | Value | Largest value |
 | --- | --- |
-| `cpu` of a task | 4294967296 MHz |
+| `cpu` of a task | 67108864 MHz |
 | `cores` of a task | 65535 |
-| `memory` and `memory_max` of a task | 4294967296 MB (4 PiB) |
-| [`count` of a `device`](/docs/job-specification/device#device-parameters) | 1048576 |
-| [`size` of the `ephemeral_disk`](/docs/job-specification/ephemeral_disk#ephemeral_disk-parameters) of a group | 1099511627776 MB (1 EiB) |
-| [`mbits` of a `network`](/docs/job-specification/network#network-parameters) | 4294967296 |
-| [`count` of a group](/docs/job-specification/group#group-parameters), [`min` and `max` of its `scaling`](/docs/job-specification/scaling#scaling-parameters), [`canary` of its `update`](/docs/job-specification/update#update-parameters) | 16777216 |
+| `memory` and `memory_max` of a task | 268435456 MB (256 TiB) |
+| [`count` of a `device`](/docs/job-specification/device#device-parameters) | 65536 |
+| [`size` of the `ephemeral_disk`](/docs/job-specification/ephemeral_disk#ephemeral_disk-parameters) of a group | 1073741824 MB (1 PiB) |
+| [`mbits` of a `network`](/docs/job-specification/network#network-parameters) | 67108864 |
+| [`max_files` and `max_file_size`](/docs/job-specification/logs#logs-parameters) of a `logs` block | 1073741824 |
+| [`count` of a group](/docs/job-specification/group#group-parameters), [`min` and `max` of its `scaling`](/docs/job-specification/scaling#scaling-parameters), [`canary` of its `update`](/docs/job-specification/update#update-parameters) | 1048576 |
 
 The limits hold for the job as it is stored: also for resources the servers fill
 in from the [`task_defaults`](/docs/other-specifications/quota#task_defaults-and-task_max-parameters)

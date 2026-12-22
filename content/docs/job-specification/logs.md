@@ -47,12 +47,15 @@ please see the [`norca alloc logs`][logs-command] command.
 ## `logs` Parameters
 
 - `max_files` `(int: 10)` - Specifies the maximum number of rotated files Norca
-  will retain for `stdout` and `stderr`. Each stream is tracked individually, so
-  specifying a value of 2 will create 4 files - 2 for stdout and 2 for stderr
+  will retain for `stdout` and `stderr`
+  ([largest value](/docs/job-specification/resources#largest-values)).
+  Each stream is tracked individually, so specifying a value of 2 will create 4
+  files - 2 for stdout and 2 for stderr
 
 - `max_file_size` `(int: 10)` - Specifies the maximum size of each rotated file
-  in `MB`. If the amount of disk resource requested for the task is less than
-  the total amount of disk space needed to retain the rotated set of files,
+  in `MB` ([largest value](/docs/job-specification/resources#largest-values)).
+  If the amount of disk resource requested for the task is less than the total
+  amount of disk space needed to retain the rotated set of files,
   **Norca will return a validation error when a job is submitted.**
 
 - `disabled` `(bool: false)` - Specifies that log collection should be disabled for

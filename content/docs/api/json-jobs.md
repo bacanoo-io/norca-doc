@@ -981,10 +981,11 @@ The `LogConfig` object configures the log rotation policy for a task's `stdout` 
 - `Disabled` - Disables log collection.
 
 - `MaxFiles` - The maximum number of rotated files Norca will retain for
-  `stdout` and `stderr`, each tracked individually.
+  `stdout` and `stderr`, each tracked individually
+  ([largest value](/docs/job-specification/resources#largest-values)).
 
 - `MaxFileSizeMB` - The size of each rotated file. The size is specified in
-  `MB`.
+  `MB` ([largest value](/docs/job-specification/resources#largest-values)).
 
 If the amount of disk resource requested for the task is less than the total
 amount of disk space needed to retain the rotated set of files, **Norca will return
