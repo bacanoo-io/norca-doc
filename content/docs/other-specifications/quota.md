@@ -117,7 +117,8 @@ Disk, network and device resources are not supported in `region_limit`.
   is not higher than the `memory_max` of the task.
 
 - `memory_max` `(int: 0)` - The `memory_max` in MB. In `task_defaults` it is
-  only filled in if it is not lower than the memory of the task.
+  only filled in if it is not lower than the memory of the task. In `task_max` it is
+  compared with the `memory` of a task without `memory_max`.
 
 **A task resource equal to the built-in default (`cpu = 100`, `memory = 300`) is
 treated as not set,** because jobs submitted through the HTTP API carry these

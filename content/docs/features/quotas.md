@@ -201,6 +201,9 @@ the specification with the usage of the region.
   memory oversubscription. Where memory oversubscription is disabled (the
   scheduler configuration, or the node pool of the job) an allocation has no
   `memory_max` and counts with its `memory` in that dimension too.
+- `task_max.memory_max` is compared with the `memory` of a task that sets no
+  `memory_max`. A `task_defaults.memory` above it is accepted in the quota, but every
+  job that takes the default is then rejected.
 - Device (GPU), disk, IOPS and network resources cannot be limited.
 - `task_defaults` cannot set `cores`. A task that sets the built-in default
   values (`cpu = 100`, `memory = 300`) is treated as not setting them. A default
