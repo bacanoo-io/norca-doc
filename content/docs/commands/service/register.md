@@ -15,7 +15,8 @@ catalog, the built-in DNS and the Consul-compatible API like the services of all
 norca service register [options] <service_name>
 ```
 
-The command takes the name of the service. **Exactly one of `-address` and `-alias` is required.**
+The command takes the name of the service. **Exactly one of `-service-address` and `-alias` is
+required.**
 
 An external service is kept alive by a TTL check that the registrant renews with
 [`norca service ttl`](/docs/commands/service/ttl), or by `http` and `tcp` checks that the client agent the
@@ -39,7 +40,8 @@ including `-namespace` and `-region`.
 
 - `-id=<id>`: ID of the registration. Defaults to the service name.
 
-- `-address=<address>`: IP address or host name of the service.
+- `-service-address=<address>`: IP address or host name of the service. The general option `-address` is
+  the address of the Norca server.
 
 - `-alias=<dns name>`: Register a DNS alias of the given target name instead of an address.
 
@@ -81,14 +83,14 @@ Registered external service "billing-db" with ID "billing-db"
 Register a machine with a TTL check:
 
 ```shell
-$ norca service register -address 10.0.5.20 -port 5432 -ttl 30s -tag primary legacy-pg
+$ norca service register -service-address 10.0.5.20 -port 5432 -ttl 30s -tag primary legacy-pg
 Registered external service "legacy-pg" with ID "legacy-pg"
 ```
 
 Register a machine whose health the client agent checks over HTTP:
 
 ```shell
-$ norca service register -address 10.0.5.30 -port 8080 \
+$ norca service register -service-address 10.0.5.30 -port 8080 \
     -http http://10.0.5.30:8080/health -interval 10s legacy-api
 Registered external service "legacy-api" with ID "legacy-api"
 ```

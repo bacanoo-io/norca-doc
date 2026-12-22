@@ -75,7 +75,7 @@ A DNS alias for a managed database, and a machine outside the cluster kept alive
 norca service register -namespace prod -alias db.c9xk2.eu-central-1.rds.example.com billing-db
 dig @127.0.0.1 -p 8600 billing-db.service.prod.norca   # CNAME db.c9xk2.eu-central-1.rds.example.com
 
-norca service register -address 10.0.5.20 -port 5432 -ttl 30s -tag primary legacy-pg
+norca service register -service-address 10.0.5.20 -port 5432 -ttl 30s -tag primary legacy-pg
 norca service ttl legacy-pg                             # renew; repeat within 30 seconds
 norca service ttl -status warning -output "replication lag" legacy-pg
 
@@ -87,7 +87,7 @@ A service with an HTTP check run by the client agent the CLI talks to:
 
 ```shell
 NORCA_ADDR=http://127.0.0.1:4646 norca service register \
-  -address 10.0.5.30 -port 8080 -http http://10.0.5.30:8080/health -interval 10s legacy-api
+  -service-address 10.0.5.30 -port 8080 -http http://10.0.5.30:8080/health -interval 10s legacy-api
 ```
 
 The same through the native API, with two checks:

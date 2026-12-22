@@ -148,16 +148,26 @@ A lookup gives three values, named by the label of the block:
 
 **Where a reference may appear:** in the `env` of the task and in its driver `config`, which includes
 `args`. A reference may sit in the middle of a longer string (`"redis://${service.cache.address}/0"`).
+Two more places take one:
 
-**Where it may not:**
+- the `source` and `destination` paths of a `template` of the task;
+- the [`dns` block](/docs/job-specification/network#dns-parameters) of the group's network. Each task of the
+  group resolves it with its own lookups, so **every task that uses the DNS settings needs the lookup**: in a
+  task without it the text stays as it is. The job is refused only when no task of the group has the lookup.
 
-- **A template cannot use a reference**: a `${service.}` reference in a template's data is refused when
-  the job is registered. A template reads the environment of the task, which already holds the
+**Where it may not:** in these places the job is refused when it is registered, and the error names the
+field.
+
+- **The data of a template.** A template reads the environment of the task, which already holds the
   resolved value: write `env { SENTINELS = "${service.sentinels.addresses}" }` and read
   `{{ env "SENTINELS" }}` in the template. The lookup also finishes before the task's `template`
   blocks render.
-- **The job's meta, a group's meta and the fields of a `service` and its `check` blocks** cannot read
-  a lookup: it exists only inside the task that declares it.
+- **An `artifact`** (its source, destination, options and headers) **and the destination of a
+  `volume_mount`**: the client fetches the artifacts and mounts the volumes before it resolves the lookups.
+- **The `hostname` of the group's network**, which is set before the tasks start.
+- **The meta of the job, a group or a task, and the fields of a `service` and its `check` blocks**, the
+  parts of the `connect` block of a group service that take interpolation included (the port and tags of the
+  sidecar, the proxy, the upstreams, the gateway): services are registered without the lookups.
 - A reference needs a lookup of the **same task**. A reference to an unknown label, a malformed
   reference such as `${service.cache}`, or an unknown attribute is refused at validation.
 
@@ -325,8 +335,8 @@ block: `namespace`, `datacenters`, `tag`, `min`, `timeout`, `exclude_self`, `sch
 `separator`. `timeout` is a duration string (`"2m"`). Two calls with the same options in one task share one
 block. An unknown option, or a value of the wrong type, is an error that names the option.
 
-The functions work only in the places a reference can appear. In any other attribute of the job (for
-example `meta` or a service) the job is refused:
+The functions work only in the `env` of a task and in its `config`, `args` included. In any other attribute
+of the job (for example `meta`, a service or the paths of a template) the job is refused:
 
 ```text
 service_addresses() can be used only in a task's env, args and config: found in ...

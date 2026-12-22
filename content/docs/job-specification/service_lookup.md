@@ -73,10 +73,21 @@ file (`var.cluster`) or of a Rigger module is resolved before the job is sent, s
 | `${service.<label>.address}` | The first of them. |
 | `${service.<label>.count}` | The number of selected instances. |
 
-A reference is allowed in the `env` of the task and in its driver `config`, including `args`. **It is
-refused in a `template` block** (the template reads the task's environment, which holds the resolved
-value), in job and group `meta`, and in services and checks. A reference to a label the task does not
-have, a malformed reference and an unknown attribute are refused when the job is registered.
+A reference is allowed in the `env` of the task and in its driver `config`, including `args`, in the
+`source` and `destination` paths of its `template` blocks, and in the `dns` block of the group's `network`,
+which each task resolves with its own lookups.
+
+**It is refused when the job is registered** in:
+
+- the data of a `template` (the template reads the task's environment, which holds the resolved value);
+- the source, destination, options and headers of an `artifact`, and the destination of a `volume_mount`;
+- the `hostname` of the group's `network`;
+- the `meta` of the job, a group or a task;
+- services and checks, and the parts of the `connect` block of a group service that take interpolation.
+
+A reference to a label the task does not have (in `dns`, a label no task of the group has), a malformed
+reference and an unknown attribute are refused too. See
+[service lookups](/docs/features/service-discovery/lookups#the-references).
 
 ## `service_lookup` Examples
 
