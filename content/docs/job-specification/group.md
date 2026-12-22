@@ -345,6 +345,8 @@ rather than "down" until the last `max_client_disconnect` duration has expired.
 - An allocation that fails later, after its client has come back, is rescheduled as its
   [`reschedule`](/docs/job-specification/reschedule) block says, with the `delay` counted
   from that failure.
+- **When an allocation of a batch job finished its work while its client was disconnected,**
+  the work is done: its replacement is stopped after the client is back.
 
 In the example code below, if both of these task groups were placed on the same
 client and that client experienced a network outage, both of the group's

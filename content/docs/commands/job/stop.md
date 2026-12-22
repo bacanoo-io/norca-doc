@@ -9,7 +9,9 @@ upstream:
 **Alias: `norca stop`**
 
 The `job stop` command is used to stop a running job and signals the scheduler
-to cancel all the running allocations.
+to cancel all the running allocations. An allocation that failed and waits to be
+[rescheduled](/docs/job-specification/reschedule) is stopped too, and does not
+start again when the job is run again later.
 
 ## Usage
 

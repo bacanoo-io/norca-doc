@@ -49,6 +49,7 @@ job "docs" {
   when the first reschedule attempt starts and ensures that only `attempts`
   number of reschedule happen within it. If more than `attempts` number of
   failures happen with this interval, **Norca will not reschedule any more.**
+  The delay before an attempt may be as long as the interval, but not longer.
 
 - `delay` `(string: <varies>)` - Specifies the duration to wait before attempting
   to reschedule a failed task. This is specified using a label suffix like `"30s"` or `"1h"`.
@@ -66,6 +67,11 @@ job "docs" {
 
 - `max_delay` `(string: <varies>)` - is an upper bound on the delay beyond which it will not increase. This parameter
   is used when `delay_function` is `exponential` or `fibonacci`, and is ignored when `constant` delay is used.
+  - **After a run longer than `max_delay` the delays start at `delay` again.** The run is the
+    time from the placement of the allocation by a reschedule until it failed.
+  - An allocation whose tasks never started did not run: its next delay is not
+    set back.
+  - `attempts` and `interval` are counted as before.
 
 - `unlimited` `(boolean:<varies>)` - `unlimited` enables unlimited reschedule attempts. If this is set to true
   the `attempts` and `interval` fields are not used.

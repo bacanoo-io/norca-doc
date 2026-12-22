@@ -227,7 +227,7 @@ rejecting needs a token that holds them, as failing any of its deployments does.
 - **The previous version keeps its count and its groups,** also a count that was set by
   scaling, and also a group that the waiting version removes: what is lost, fails or
   migrates there is replaced up to that count. Nothing starts again that was stopped,
-  removed or scaled down before.
+  removed or scaled down before, unless the count was raised again since.
 - **A leader change loses nothing:** the gate is part of the deployment in the
   state of the region, and the new leader leaves the deployment waiting until an
   operator decides.
