@@ -306,7 +306,7 @@ $ curl -X PUT -H "Authorization: Bearer $NORCA_TOKEN" \
   example `not_opted_in` and
   `not a candidate: allocation <ID> of default/web group api does not allow rebalancing`,
   or `no_fit` and
-  `allocation <ID> fits no other node: 6 nodes checked, memory (4), max_target_utilization (2)`).
+  `allocation <ID> fits no other node: 6 nodes checked, network: reserved port collision http=8080 (4), distinct_hosts (2)`).
   `Plan` is `null` for a refusal before or by the simulation.
 - `RequestedBy` is the accessor ID of the caller's token, `alloc:<allocation ID>`
   for a workload identity, or `anonymous` without an identity (ACLs off). The

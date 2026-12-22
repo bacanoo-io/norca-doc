@@ -96,7 +96,7 @@ server {
   drain the rebalancer plans itself is refused when it costs one allocation
   more** (`score_loss`). A [manual move](/docs/commands/operator/rebalancer/move)
   shows the loss and is never refused for it. A number of at least `0`, not
-  limited to `1`: a large value such as `10` turns the refusal off. See
+  limited to `1`: `1000000` allows every loss in practice. See
   [what the value means](#what-max_score_loss-means).
 
 - `node_cooldown` `(string: "6h")` - How long a node is left alone after its
@@ -142,7 +142,7 @@ What an allocation gives up, and what that costs:
 
 | The allocation gives up | Loss | With the default `0.5` |
 | --- | --- | --- |
-| The only [`affinity`](/docs/job-specification/affinity) of its group, or all of them | 1.00 | refused |
+| The only [`affinity`](/docs/job-specification/affinity) of its group, whatever its weight, or all of them | 1.00 | refused |
 | One of two affinities of the same weight | 0.50 | allowed |
 | The partner of its only preferred [`colocate`](/docs/job-specification/colocate) rule | 1.00 | refused |
 | Its place in an even [`spread`](/docs/job-specification/spread) of one allocation per rack, for a rack that has one | 2.00 | refused |
@@ -150,15 +150,31 @@ What an allocation gives up, and what that costs:
 | The same with `count = 3` | 0.67 | refused |
 | The same with `count = 4` | 0.50 | allowed |
 
-So `0.5` keeps an affinity from being lost completely, and the two allocations of
-a `count` of 2 from ending on one node. `1` allows both, and `10` allows
-everything.
+So `0.5` keeps an allocation from losing all its affinities, unless a gain in
+another part makes up for it, and the two allocations of a `count` of 2 from ending
+on one node. `1` allows each of the two.
 
-**The rule behind the last three rows:** when `k` allocations of a group are on one
-node after the drain, 2 or more, the last one to come there loses `k` divided by
-the `count` of the group. With the default a drain is therefore refused when more
-than half of a group would end on one node, **also when they ran together on the
-drained node before**. This is the usual reason why a small group is not moved.
+**An uneven spread can lose far more than the 2.00 of the table.** The score of an
+even spread grows with the difference between the racks and has no limit: with 2
+allocations in one rack and 7 in another, a move from the first to the second
+loses 12.00. So no small number turns the refusal off; `1000000` does in practice.
+A spread with [`target`](/docs/job-specification/spread#target-parameters)
+percentages is scored against the targets instead. With one `spread` block, a move
+from a rack at its target to another one at its target of `n` allocations loses
+1/`n`, for example 0.25 for a target of 4, and a move to a rack without a target
+loses 1.00 when the percentages add up to 100.
+
+**The rule behind the last three rows** is about an allocation that leaves no other
+of its group behind on the drained node: the only one there, or the last of them
+to leave. When its target then runs `k` allocations of the group, itself included
+and at least 2, it loses `k` divided by the `count` of the group. With the default
+the drain is refused when that is more than half of the group. It holds **also when
+they all go to one target together**, although they shared a node before. This is
+the usual reason why a small group is not moved.
+
+An allocation that leaves others of its group behind shared its node already, so
+it loses only the difference. With `count = 5`, the first of two to leave joins two
+others: its score goes from -0.40 to -0.60, a loss of 0.20.
 
 The reason of the refusal names the part that lost most:
 

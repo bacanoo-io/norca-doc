@@ -123,8 +123,8 @@ The rebalancer drains only a node that is a candidate. A node is **not** a
 candidate when:
 
 - it is [protected](/docs/features/rebalancer#the-guards) with the node meta
-  `norca.rebalance.protect = "true"`, or is in its cooldown after a rebalance
-  drain;
+  `norca.rebalance.protect = "true"`, or is in its cooldown after a drain of the
+  rebalancer or of an operator;
 - an allocation on it belongs to a job of another type, a group that did not set
   `rebalance = true` (in the version it runs or in the current version of the
   job), or a job with an active deployment, with canaries that were not promoted
@@ -156,12 +156,13 @@ each node why it was left alone. These reasons come from the job:
 | `not_opted_in` | The group, or another one on the node, did not set `rebalance = true`, in the version it runs or in the current one | Set it, and let the new version replace the old allocations |
 | `pinned` | The group is tied to its node | Set `migrate = true` on a sticky [`ephemeral_disk`](/docs/job-specification/ephemeral_disk). A group with host volumes or a volume that only one allocation may hold stays |
 | `deployment` | The job is being deployed, has canaries to promote or waits for an approval | Finish the deployment: promote, approve, or submit a new version |
-| `no_fit` | No other node passes the checks of the scheduler; the reason names the most frequent ones | Compare the constraints with the nodes: a static port is free on few nodes, and `distinct_hosts` needs a node without the group. A pair with a required `colocate` rule that runs together on one node only is not moved |
+| `no_fit` | No other node has the room and passes the checks of the scheduler; the reason names the most frequent ones, or none when CPU and memory alone ruled the drain out | Compare the constraints with the nodes: a static port is free on few nodes, and `distinct_hosts` needs a node without the group. A pair with a required `colocate` rule that runs together on one node only is not moved |
 | `score_loss` | The group could move, but would lose what it asked for: an affinity, a spread, a node without others of its group | Decide whether the preference matters more than the move. The operator can allow more with [`max_score_loss`](/docs/configuration/rebalancer#what-max_score_loss-means) or move the node by hand |
 
 **A small group is moved less often.** With the default `max_score_loss` a group of
-2 or 3 stays when its target already runs another allocation of it, and more than
-half of a group never goes to one node together. A `spread` over
+2 or 3 stays when its only allocation on the node would join another one of it.
+When several allocations of a group run on the node, they stay when all of them
+would go to one other node and are more than half of the group. A `spread` over
 `${node.unique.name}` asks for an allocation on every node, so such a group stays
 too, unless a node without it has room.
 

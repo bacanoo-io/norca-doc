@@ -7,11 +7,12 @@ weight: 2
 
 The `operator rebalancer move` command moves the work off one node by hand. The
 leader's [rebalancer](/docs/features/rebalancer) checks the node, simulates
-where its allocations go [with the checks of the scheduler](/docs/features/rebalancer#the-planning-step)
-and starts a **rebalance drain**: the same drain a pass
-of the rebalancer starts, under the identity `rebalancer`, without a deadline,
-leaving the system jobs on the node. The command returns once the drain has
-started; it does not wait for the drain to complete.
+where its allocations go
+[with the checks of the scheduler](/docs/features/rebalancer#the-planning-step)
+and starts a **rebalance drain**: the same drain a pass of the rebalancer starts,
+under the identity `rebalancer`, without a deadline, leaving the system jobs on
+the node. The command returns once the drain has started; it does not wait for the
+drain to complete.
 
 From then on the rebalancer supervises the drain and restores the node as it
 does for a drain of its loop: it cancels the drain when the node gets protected,
@@ -73,10 +74,9 @@ for a pass:** the node's
 [cooldown](/docs/features/rebalancer#the-guards), the
 `fragmentation_threshold` of the pool, `max_candidate_utilization`, the
 acceptance of the plan (`min_improvement`, `max_score_loss`, and that the
-fragmentation of no
-dimension grows), and the skips of a whole unit (`node_pools`,
-`min_pool_nodes`, a pool on the `spread` algorithm, a pool and datacenter of a
-node group). The plan still carries the numbers.
+fragmentation of no dimension grows), and the skips of a whole unit
+(`node_pools`, `min_pool_nodes`, a pool on the `spread` algorithm, a pool and
+datacenter of a node group). The plan still carries the numbers.
 
 **A loss of score is shown and never refuses the move.** The `Score` of each
 allocation says what it gives up: its affinities, its spread, a node without

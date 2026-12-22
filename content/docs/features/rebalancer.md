@@ -17,7 +17,8 @@ The **rebalancer** is a subsystem of the leader server that does this carefully.
 At every interval it measures the fragmentation of each node pool in each
 datacenter. When a pool is over the threshold, it picks the least used node
 whose allocations the scheduler could all place on the other nodes, **by the
-scheduler's own checks and without giving up what a job asked for**, and drains
+scheduler's own checks and without giving up more than
+[`max_score_loss`](/docs/configuration/rebalancer#max_score_loss) allows**, and drains
 it with the ordinary node drain. The drain moves the allocations under their
 `migrate` strategy and the
 [disruption budget](/docs/features/disruption-budget); the scheduler packs the
@@ -157,9 +158,9 @@ new leader and misses what the old one published.
 **The rebalancer looks again before it writes.** The checks of a pass take time,
 so it reads the state once more right before each start. A node that is no
 candidate any more, or whose allocations, their resources or the versions of
-their jobs changed meanwhile, is a skip (`start_changed`); so is a plan when
-another node of its unit started to drain, or when `max_concurrent_drains` nodes
-drain by then.
+their jobs changed meanwhile, is a skip (`start_changed`). So is a plan when
+another node of its unit started to drain (`unit_draining`), or when as many nodes
+drain by then as `max_concurrent_drains` allows (`max_concurrent_drains`).
 
 The servers check every write of the rebalancer against the node as it is when
 the write applies. A node that started draining, became ineligible or was
@@ -249,9 +250,11 @@ most memory first:
 **When an allocation has no target, the node stays as it is** (`no_fit`). The
 reason counts the nodes that were checked and names the most frequent reasons
 against them, as the scheduler gives them, for example
-`allocation <ID> fits no other node: 6 nodes checked, memory (4), max_target_utilization (2)`.
+`allocation <ID> fits no other node: 6 nodes checked, network: reserved port collision http=8080 (4), distinct_hosts (2)`.
 After the first look at CPU and memory it says only that the allocation fits no
-other node.
+other node. When the job was stopped or the group scaled to 0, and the allocation
+has not stopped yet, it says
+`allocation <ID> fits no other node: job <namespace>/<job> places no replacement of it`.
 
 **A required `colocate` rule needs a partner that already runs elsewhere.** The
 drain does not move allocations in a fixed order, and of two that leave the node
@@ -485,15 +488,14 @@ returns it; both need `operator:read`. The
 
 The last pass holds what that pass saw: when it ran, how long it took and its
 error; the fragmentation of each node pool in each datacenter; the plans, with
-the expected moves and the change of their score; the
-running rebalance drains with `RequestedBy` for those of manual moves; the nodes
-in their cooldown, with the accessor of their last drain and whether the
-rebalancer backed off from its own drain; the
+the expected moves and the change of their score; the running rebalance drains
+with `RequestedBy` for those of manual moves; the nodes in their cooldown, with
+the accessor of their last drain and whether the rebalancer backed off from its
+own drain; the
 [replacements in another datacenter](#replacements-in-another-datacenter); and
-the skips, with their kind and
-reason (up to 1000). The configuration is the one in effect now, so after a
-reload it can differ from the settings of the last pass, whose `DryRun`,
-`Supervising` and `Scope` are kept with it.
+the skips, with their kind and reason (up to 1000). The configuration is the one
+in effect now, so after a reload it can differ from the settings of the last
+pass, whose `DryRun`, `Supervising` and `Scope` are kept with it.
 
 **The status does not block**: a request ignores the index of a blocking query,
 so a client polls it. The status lives in the memory of the leader, and after a
@@ -596,10 +598,15 @@ datacenter of the node, so there is normally nothing to report.
   evaluation, look at the allocations of the job.
 - **The datacenters are those the nodes have now**, not those at the time of the
   drain.
-- **A change is missed only when the loop restarted meanwhile:** after a reload
-  that shortens the `interval`, and so the time above, or with `enabled = false`,
-  when a drain completed just before a change of leader or a reload. The loop then
-  finds no drain left to supervise and ends without a report.
+- **A change can be missed:**
+  - when the last drain of the node is no longer the rebalancer's at the next pass:
+    an operator took it over, or another drain started, of an operator or of the
+    node itself at its shutdown;
+  - when the loop restarted meanwhile: after a reload that shortens the `interval`,
+    and so the time above, or with `enabled = false`, when a drain completed just
+    before a change of leader or a reload. The loop then finds no drain left to
+    supervise and ends without a report;
+  - when the replacement or its node was garbage collected.
 - **An event can come twice.** A new leader, a reload that changes the
   configuration, and with the rebalancer off a manual move that starts the loop
   again publish every change of the time above once more.
@@ -626,7 +633,7 @@ alerts and filters against it, not against the text.
 | `not_opted_in` | An allocation is of a group that did not opt in. |
 | `utilization` | The node is used above `max_candidate_utilization`. |
 | `no_allocation` | The node has no allocation to move. |
-| `no_fit` | The scheduler could place an allocation on no other node within `max_target_utilization`; the reason names what stood against it. |
+| `no_fit` | The scheduler could place an allocation on no other node within `max_target_utilization`; the reason names what stood against it, but not after the first look at CPU and memory only. Also for an allocation that gets no replacement, of a stopped job or a group scaled to 0. |
 | `low_improvement` | The drain would not lower the fragmentation by `min_improvement`. |
 | `would_grow` | The drain would make the fragmentation of a dimension grow. |
 | `score_loss` | An allocation would lose more of its score than [`max_score_loss`](/docs/configuration/rebalancer#what-max_score_loss-means); the reason names the allocation, the target and the part of the score that lost most. |
