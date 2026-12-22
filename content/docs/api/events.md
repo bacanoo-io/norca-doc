@@ -624,7 +624,10 @@ rebalance drain moved has its replacement in another datacenter
 key, `NodeID` and `Datacenter` are those of the drained node, `Scope` is that of its
 drain, `Allocs` holds the one allocation that was replaced, and `ReplacementAllocID`,
 `ReplacementNodeID` and `ReplacementDatacenter` name its replacement and where it was
-placed; the three are empty on the other events. The `Reason` is
+placed; the three are empty on the other events. `DryRun` is the mode of the
+rebalancer when it reports the change, not that of the drain: it is also set for a
+replacement of a real drain when `dry_run` was turned on after the drain started. The
+`Reason` is
 `the replacement of allocation <ID> runs in datacenter <new>, not <old>`, without a
 `ReasonKind`. It is published once, and again after a change of leader, a reload that
 changes the configuration, or a manual move that starts the loop of a disabled
