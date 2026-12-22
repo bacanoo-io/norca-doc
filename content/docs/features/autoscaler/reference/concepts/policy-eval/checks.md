@@ -69,6 +69,17 @@ the following logic is applied, where the count is the final desired value.
 - `ScaleOut(10) and ScaleOut(9) => ScaleOut(10)`
 - `ScaleIn(3) and ScaleIn(4) => ScaleIn(4)`
 
+**A check that failed or has no data could have asked for any count.** With
+`on_check_error = "ignore"` it is left out, and the others are resolved without it,
+but a lower count is not carried out:
+
+- `ScaleOut and (no value) => ScaleOut`
+- `ScaleIn and (no value) => ScaleNone`
+
+The policy is then held with the reason `no data`, see
+[no data](/docs/features/autoscaler#no-data-and-the-count-held). A check outside its
+schedule does not count here.
+
 ## Check Grouping
 
 The above logic for resolving conflicts only works when the checks are

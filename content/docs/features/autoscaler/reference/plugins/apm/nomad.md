@@ -33,7 +33,7 @@ and the checks of this source return an error.**
 > checks of this source return an "insufficient data" error until one full
 > `metrics_window` has been collected.
 > With the default `on_check_error = "ignore"` such a check is left out of the
-> evaluation, so the group is not scaled on partial data.
+> evaluation, and the group is not lowered until the window is complete.
 
 ## Built-in metrics
 

@@ -57,6 +57,8 @@ The query selects the series with parameters:
 
 A series that is not selected is the series with an empty label, so **name `dc` and
 `pool` for the gauge you mean.** The value is a single data point for the query
-window (`query_window`; an `instant` query reads the latest two minutes). A query
+window (`query_window`; an `instant` query reads the latest two minutes), so a
+[`threshold`](/docs/features/autoscaler/reference/plugins/strategy/threshold#data-points)
+check acts on one. A query
 for a series that has no samples in the window fails with an error that names the
 series, and `on_error` of the check decides what the autoscaler does then.

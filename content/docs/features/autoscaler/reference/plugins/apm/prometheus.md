@@ -74,7 +74,7 @@ check "sessions" {
 **The query must return a single time series;** one that returns several is an
 error, for an instant query as for a range query. The time range is the
 check's `query_window`; with `query_window = "instant"` an instant query is
-made. A range query has a step of 1 second; a window that would have more than
+made, which gives one data point. A range query has a step of 1 second; a window that would have more than
 11000 points, the most Prometheus answers for a series, gets a wider step in
 whole seconds.
 

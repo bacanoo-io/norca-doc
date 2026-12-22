@@ -129,7 +129,9 @@ next to the original document. The attributes of the `policy` block are:
   if it should differ from `cooldown`.
 
 - `on_check_error` `(string: "ignore")` - `fail` stops the evaluation when a
-  check returns an error; `ignore` leaves the failed check out.
+  check returns an error; `ignore` leaves the failed check out. **While a check is
+  left out, the others may raise the count but not lower it** (see
+  [no data](/docs/features/autoscaler#no-data-and-the-count-held)).
 
 - `scale_during_deployment` `(string: "up_only")` - `up_only` allows scaling up
   during a deployment of the job, but not scaling down and not while canaries
@@ -170,7 +172,7 @@ check "latency" {
   query  = "histogram_quantile(0.95, sum(rate(http_request_seconds_bucket{job=\"api\"}[1m])) by (le))"
 
   strategy "threshold" {
-    upper_bound = 0.3
+    lower_bound = 0.3
     delta       = 1
   }
 }
@@ -233,8 +235,9 @@ The validation at submission checks, among others: `min <= max`, a known
 strategy and source, the required parameters of the built-in strategies (for
 example `target` for `target-value`), at least one check when the policy has a
 `target` block, unique check names, the lower bounds of the intervals, valid
-schedules, and that a `threshold` check with `query_window = "instant"` sets
-`within_bounds_trigger = 1`.
+schedules, and that a `threshold` check does not ask for more than one data point
+(`within_bounds_trigger`) from
+[a source that gives one](/docs/features/autoscaler/reference/plugins/strategy/threshold#data-points).
 
 [autoscaling_policy]: /docs/features/autoscaler/reference/policy/
 [`count`]: /docs/job-specification/group#count 'Task Group specification'

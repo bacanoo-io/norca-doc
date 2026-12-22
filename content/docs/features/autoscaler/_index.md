@@ -155,7 +155,9 @@ flowchart TD
   TARGET --> CHECKS["Every check: value over its query window,<br/>laid on the count asked for; the strategy votes"]
   CHECKS -->|"no check has a value"| H_ND["Hold: no data"]
   CHECKS --> WIN["Winner: up beats none beats down,<br/>larger count wins; clamp to min and max"]
-  WIN --> RESULT(["Result: one count<br/>(second diagram)"])
+  WIN --> MISS{"Lower, and a check<br/>has no value?"}
+  MISS -->|"yes"| H_ND
+  MISS -->|"no"| RESULT(["Result: one count<br/>(second diagram)"])
 ```
 
 What is done with the result. The two directions are treated differently on
@@ -386,9 +388,10 @@ not answer in time, answers with an error or sends too much is left out of that
 window, and the value is the average of the allocations that did answer. When
 no allocation gave a value (a group at count 0, an application that is down),
 the check has no data: with `on_check_error = "ignore"` (the default) it is left
-out of the evaluation, and the policy is held with the reason `no data` when no
-check has a value; with `"fail"` the evaluation ends with an error. **A stopped
-endpoint therefore never scales a group down.** The client counts the failures in
+out of the evaluation, and while it is, the other checks may raise the count but
+not lower it; with `"fail"` the evaluation ends with an error. **A stopped
+endpoint therefore never scales a group down**, whatever another check reads
+(see [no data](#no-data-and-the-count-held)). The client counts the failures in
 `norca.client.app_metrics.read_failed`, and logs **the first read error of an
 allocation, and each new kind of error, at `WARN`**; the same error again is
 logged at `DEBUG`.
@@ -657,9 +660,28 @@ check on any source without a value, and `on_check_error` decides:
 - **`fail`:** the evaluation ends with an error. **No scaling happens and the
   count is held:** a reporter that stopped (or a network that lost its reports)
   never scales the group down by itself.
-- **`ignore` (the default):** the check is left out of the evaluation, the other
-  checks decide, and the policy is held with the reason `no data` when none of its
-  checks has a value.
+- **`ignore` (the default):** the check is left out of the evaluation. **The other
+  checks may raise the count or keep it, but not lower it,** since the check that
+  is missing could be the one that needs the instances. A lower result, and a
+  policy without any check that has a value, is held with the reason `no data`; the
+  message names the check and the error.
+
+The rule holds for a query that failed and for a strategy that failed as well as
+for a lack of data, and for all the checks of the policy, whatever their `group`.
+Its limits:
+
+- **A check outside its `schedule` is not missing,** and holds nothing back.
+- A `fixed-value` check is held back like any other: it does not lower the count
+  while another check has no value.
+- **`max` stands above it:** a lower result brings a count above `max` down to
+  `max`, and no further.
+- The checks of a [node group](/docs/features/node-scaling/nodegroup) never lower
+  it; its `scale_down` block does.
+
+> [!WARNING]
+> **A query that gives no result when there is nothing to measure keeps the count
+> up.** Let it give a value for that case, for example with `or vector(0)` at the
+> end of a PromQL query of a rate.
 
 A reported value has **no warm-up:** it is valid from its first report, and a
 check on it gives no "insufficient data" error while the leader collects a window.

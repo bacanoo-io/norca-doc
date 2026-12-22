@@ -136,7 +136,9 @@ cpu    25     down  2
   the checks are measured against the first.
 - `Result` is `scaled`, `none` (the checks ask for the count the group has),
   `held` with the reason, or `error`.
-- A check whose source gave no value votes `no data`.
+- A check whose source gave no value, or whose strategy failed, votes `no data`.
+  **While one does, the others do not lower the count:** the result is then `held
+  (no data)`, and `Detail` names the check and the error.
 
 Nothing is printed for a policy that has not been evaluated since the leader
 was elected, and for a policy of the external engine.

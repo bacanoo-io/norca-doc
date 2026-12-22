@@ -65,7 +65,7 @@ Durations are written as numbers with `s`, `m`, `h` or `d`: `30s`, `15m`, `1h30m
 | `query` | The query of the source, for example `cluster.cpu_allocated`. |
 | `query_window` | The range of the query. |
 | `strategy` | Exactly one strategy with its settings: `strategy "target-value" { target = 70 }`. |
-| `on_error` | `fail` or `ignore`. |
+| `on_error` | `fail` or `ignore`. With `ignore`, the default, a check without a value is left out, and the others still raise the group. |
 
 ### Scheduled windows
 

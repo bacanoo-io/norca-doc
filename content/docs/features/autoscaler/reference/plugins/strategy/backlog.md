@@ -91,7 +91,8 @@ instance is.
 **A backlog that is negative or not a finite number is an error,** not a
 backlog. The check fails like any check that cannot be evaluated, and
 [`on_check_error`](/docs/features/autoscaler/reference/policy) decides: with
-`fail` nothing is scaled and the count is held.
+`fail` nothing is scaled and the count is held, with `ignore` the other checks may
+raise the count but not lower it.
 
 ## Server Configuration Options
 

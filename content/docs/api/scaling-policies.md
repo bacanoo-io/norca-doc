@@ -192,7 +192,8 @@ $ curl \
 - `Checks` `(array)` - The checks that were run: `Name`, the latest `Value`
   read (`HasValue` is false for a check without a measured value), the vote
   `Direction` (`up`, `down`, `none`, or `no data` for a check that was left out
-  because its source gave no value) and the `Count` it asks for.
+  because its source gave no value or its strategy failed) and the `Count` it
+  asks for.
 - `Count`, `Direction` `(int, string)` - The result of the checks and where it
   lies from `Desired`.
 - `Outcome` `(string)` - `scaled`, `none` (the checks ask for the count the
@@ -208,7 +209,7 @@ $ curl \
 | `gate` | The deployment of the job waits for approval at its [approval gate](/docs/job-specification/gate): nothing is scaled until it is decided. |
 | `cooldown`, `suspended` | The cooldown after a change of the count; suspended for oscillating. |
 | `settling` | A scale down is held: the group does not run what was asked for (see [`settle_timeout`](/docs/configuration/autoscaler#autoscaler-parameters)). |
-| `no data` | No check has a value to decide on. |
+| `no data` | No check has a value to decide on, or one has none and the others ask for fewer: the count is not lowered then. `Message` names the check and the error. |
 | `quota` | The quota of the namespace has no room for one more. |
 | `capacity` | A scale up is held: allocations of the group have waited for capacity for `settle_timeout`, and node scaling says none is coming. |
 | `rate limit` | Dropped by the limit of scaling actions; tried again at the next interval. |

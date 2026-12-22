@@ -40,3 +40,8 @@ check "fixed-value-check" {
 The `fixed-value` strategy needs no metric, so the check needs neither `query`
 nor `metric`. It is often combined with a [`schedule`](/docs/features/autoscaler/reference/policy#schedule-options)
 to set a known count during a time window.
+
+**While another check of the policy has no value, a fixed value raises the count
+but does not lower it** (see
+[no data](/docs/features/autoscaler#no-data-and-the-count-held)). A check outside
+its schedule is not one of these.

@@ -538,7 +538,9 @@ count that was asked for. The event is published **once per check** when it goes
 no data, and again only after the check had a value in between. **A check that
 has no data at its first evaluation counts: the event comes then.** A new leader
 starts with no memory of it, so **it publishes the event once more** for a check
-that still has no data. A source that is still warming up is not "no data".
+that still has no data. A source that is still warming up is not "no data". A
+`threshold` check that asks for more data points than its source gives is, for good:
+`Reason` names the key and the source.
 
 A `VolumeRegistered` event comes when a volume is registered or created, or its
 registration is updated (`volume register`, `volume create`, a release, a volume

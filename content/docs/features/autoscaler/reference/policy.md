@@ -52,9 +52,12 @@ and **reject invalid policies, so errors show up in `norca job plan` and
 - `on_check_error` - Defines how to handle errors during check evaluation.
   Possible values are `"fail"` or `"ignore"`. If set to `"fail"` the policy
   evaluation will stop if any [`check`](#check-options) returns an error and no
-  scaling action will take place. If set to `"ignore"` any errors returned by a
-  `check` will be ignored when computing the scaling action. This value may be
-  overridden individually by setting `on_error`. Defaults to `"ignore"`.
+  scaling action will take place. If set to `"ignore"` a `check` that returns an
+  error, or has no data, is left out when computing the scaling action, and
+  **while one is left out the others may raise the count or keep it, but not
+  lower it** (see [no data](/docs/features/autoscaler#no-data-and-the-count-held)).
+  This value may be overridden individually by setting `on_error`. Defaults to
+  `"ignore"`.
 
 - `scale_during_deployment` - (Norca) `"up_only"` allows scaling up during
   an active deployment of the job, but not scaling down and not while canaries
@@ -114,12 +117,13 @@ parameters. **Both forms can be mixed in one policy, but not in one check.**
 - `on_error` - Defines how to handle errors during the `check` evaluation.
   Possible values are `"fail"` or `"ignore"`. If set to `"fail"` the policy
   evaluation will stop in case an error occurs and no scaling action will take
-  place. If set to `"ignore"` the result of this `check` will not be taken into
-  consideration when computing the scaling action. If not set the value of
-  `on_check_error` will be used.
+  place. If set to `"ignore"` this `check` is left out when computing the scaling
+  action, and the other checks do not lower the count until it has a result
+  again. If not set the value of `on_check_error` will be used.
 
 - `schedule` - Restricts the check to a recurring time window. Outside the
-  window the check is left out of the evaluation.
+  window the check is left out of the evaluation, and the other checks decide
+  without it, also for a lower count.
 
 - `strategy` - The strategy used to calculate the desired count from the current
   count and the metric. In the typed form it is the name of the strategy; in
@@ -196,8 +200,8 @@ For the `builtin` engine a policy is rejected at submission if, among others:
   below the server's lower bound;
 - `on_check_error`, `on_error` or `scale_during_deployment` has an unknown value;
 - a `schedule` is invalid;
-- a `threshold` check uses `query_window = "instant"` without
-  `within_bounds_trigger = 1`;
+- a `threshold` check has a `within_bounds_trigger` above 1 on a source that gives
+  one data point (see [`threshold`](/docs/features/autoscaler/reference/plugins/strategy/threshold#data-points));
 - the built-in autoscaler is not enabled on the servers and the policy is
   enabled.
 
