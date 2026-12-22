@@ -140,10 +140,10 @@ resource utilization and considering the following suggestions:
 ## Largest values
 
 A job can ask for at most these values. The amounts are sized by the largest
-machines, with a wide margin; the count of a group is enough for 10000 clients
-with 100 allocations each. A job with a larger or a negative value is refused by
-`norca job validate`, `norca job plan` and `norca job run`, with the field, the
-value and the limit in the message.
+machines, with a wide margin; the count of a group is enough for 10
+allocations of the group on each of 10000 clients. A job with a larger or a
+negative value is refused by `norca job validate`, `norca job plan` and
+`norca job run`, with the field, the value and the limit in the message.
 
 | Value | Largest value |
 | --- | --- |
@@ -154,7 +154,7 @@ value and the limit in the message.
 | [`size` of the `ephemeral_disk`](/docs/job-specification/ephemeral_disk#ephemeral_disk-parameters) of a group | 1073741824 MB (1 PiB) |
 | [`mbits` of a `network`](/docs/job-specification/network#network-parameters) | 67108864 |
 | [`max_files` and `max_file_size`](/docs/job-specification/logs#logs-parameters) of a `logs` block | 1073741824 |
-| [`count` of a group](/docs/job-specification/group#group-parameters), [`min` and `max` of its `scaling`](/docs/job-specification/scaling#scaling-parameters), [`canary` of its `update`](/docs/job-specification/update#update-parameters) | 1048576 |
+| [`count` of a group](/docs/job-specification/group#group-parameters), [`min` and `max` of its `scaling`](/docs/job-specification/scaling#scaling-parameters), [`canary` of its `update`](/docs/job-specification/update#update-parameters) | 100000 |
 
 The limits hold for the job as it is stored: also for resources the servers fill
 in from the [`task_defaults`](/docs/other-specifications/quota#task_defaults-and-task_max-parameters)
