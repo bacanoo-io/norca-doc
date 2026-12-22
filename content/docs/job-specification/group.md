@@ -47,6 +47,11 @@ job "docs" {
   value](/docs/job-specification/resources#largest-values). This defaults to the
   `min` value specified in the [`scaling`](/docs/job-specification/scaling/)
   block, if present; otherwise, this defaults to `1`.
+  - **When the count is lowered, the allocations that failed stop first,** then those with
+    the highest indexes ([`NORCA_ALLOC_INDEX`](/docs/runtime/environment)).
+  - So the indexes that stay are 0 to `count` - 1, also when an allocation migrates or is
+    lost at that time. Only when a failed allocation with a lower index has stopped can a
+    running one keep an index above that.
 
 - `consul` <code>([Consul][consul]: nil)</code> - Specifies Consul configuration
   options specific to the group.
@@ -123,13 +128,26 @@ job "docs" {
     exclusive access to an external resource. When specified, the Norca client
     will stop them after this duration.
   - The Norca client process must be running for this to occur.
+  - **The replacement is placed after this duration and the longest `kill_timeout` of the
+    group (at least 5 seconds),** counted from the time the allocation was marked "lost".
+    A new version of the job does not shorten the wait.
+  - Until then the lost allocation holds its place and its index in the group. The other
+    allocations are placed, updated and rescheduled as usual. An allocation with an index
+    at or above `count` holds no place, and is not replaced.
+  - The held place takes one of the places of
+    [`max_parallel`](/docs/job-specification/update#max_parallel), and a deployment waits
+    for its replacement. **When the wait is longer than the
+    [`progress_deadline`](/docs/job-specification/update#progress_deadline), the deployment
+    can fail meanwhile.**
+  - Garbage collection keeps the lost allocation for this time, also when it is forced.
   - **This setting cannot be used with [`max_client_disconnect`].**
 
 - `max_client_disconnect` `(string: "")` - Specifies a duration during which a
   Norca client will attempt to reconnect allocations after it fails to heartbeat
   in the [`heartbeat_grace`] window. See [the example code
   below][max-client-disconnect] for more details. **This setting cannot be used
-  with [`stop_after_client_disconnect`].**
+  with [`stop_after_client_disconnect`].** With `0` an allocation is lost as soon as its
+  client is disconnected.
 
 - `task` <code>([Task][]: &lt;required&gt;)</code> - Specifies one or more tasks to run
   within this group. This can be specified multiple times, to add a task as part
@@ -252,8 +270,9 @@ group "example" {
 
 This example shows how `stop_after_client_disconnect` interacts with
 other blocks. For the `first` group, after the default 10 second
-[`heartbeat_grace`] window expires and 90 more seconds passes, the
-server will reschedule the allocation. The client will wait 90 seconds
+[`heartbeat_grace`] window expires and 105 more seconds pass (the 90 seconds
+and the `kill_timeout` of 15 seconds), the server will reschedule the
+allocation. The client will wait 90 seconds
 before sending a stop signal (`SIGTERM`) to the `first-task`
 task. After 15 more seconds because of the task's `kill_timeout`, the
 client will send `SIGKILL`. The `second` group does not have
@@ -315,6 +334,17 @@ the one with the best node score. If the `max_client_disconnect` duration
 expires before the client reconnects, the allocations will be marked "lost".
 Clients that contain "unknown" allocations will transition to "disconnected"
 rather than "down" until the last `max_client_disconnect` duration has expired.
+
+- **An "unknown" allocation and its replacement have one place in the group.** When the
+  count is lowered, an "unknown" allocation that the group does not need any more is left
+  until its client is back, and is not replaced.
+- **When a client comes back with an allocation of an older version of the job,** the
+  allocation is stopped and one of the new version takes its place. While canaries wait for
+  their promotion, or the deployment is paused, has failed or waits for approval, it goes on
+  until the update reaches it, unless a newer version has its place already.
+- An allocation that fails later, after its client has come back, is rescheduled as its
+  [`reschedule`](/docs/job-specification/reschedule) block says, with the `delay` counted
+  from that failure.
 
 In the example code below, if both of these task groups were placed on the same
 client and that client experienced a network outage, both of the group's
