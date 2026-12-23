@@ -38,6 +38,21 @@ that are ranked.
 exit with an error are handled according to the job's [restart] and [reschedule]
 blocks.
 
+**Norca runs the work of each instance at least once.** Each index of a task group
+([`NORCA_ALLOC_INDEX`](/docs/runtime/environment)) is a piece of work of its own.
+
+- The work is done when the allocation is complete and its main tasks, or the leader task,
+  ended with exit code 0 by themselves.
+- An instance that is stopped before that, because its node is drained or down or because it
+  is preempted, runs again from the start. **So a batch task should be able to run twice.**
+- A task that ends with exit code 0 after its kill signal was stopped: its work is not done.
+- **Work that is done stays done.** When an allocation ended its work just before it was
+  stopped, preempted or lost, the servers learn it from the client afterwards. A replacement
+  that was placed already is stopped.
+- **A new version of the job does the work of all instances again,** also of those that are
+  done. [`norca job scale`](/docs/commands/job/scale) makes no new version and leaves the
+  work alone that is done.
+
 ## System
 
 **The `system` scheduler is used to register jobs that should be run on all

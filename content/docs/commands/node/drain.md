@@ -21,6 +21,11 @@ to their [`migrate`][migrate] block until the drain's deadline is reached.
 > regardless of the budget. The command has no new flags for this; use
 > `norca job status` to see the state of the budget of a job.
 
+**A drain does not stop the allocations of batch jobs before its deadline** (1 hour
+unless `-deadline` is given), so they have that time to finish. What still runs then is
+stopped, and runs [again from the start](/docs/concepts/schedulers#batch) on another node.
+With `-no-deadline` the drain waits for their end, with `-force` they are stopped at once.
+
 By default the `node drain` command blocks until a node is done draining and
 all allocations have terminated. **Canceling the `node drain` command _will not_
 cancel the drain.** Drains may be canceled by using the `-disable` parameter

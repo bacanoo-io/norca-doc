@@ -15,7 +15,8 @@ The `migrate` block specifies the group's strategy for migrating allocations fro
 [draining][drain] nodes. If omitted, a default migration strategy is applied.
 If specified at the job level, the configuration will apply to all groups
 within the job. **Only service jobs with a count greater than 1 support migrate
-blocks.**
+blocks.** A drain lets the allocations of [batch jobs](/docs/concepts/schedulers#batch)
+finish until its deadline.
 
 ```hcl
 job "docs" {

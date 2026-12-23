@@ -49,9 +49,14 @@ job "docs" {
   block, if present; otherwise, this defaults to `1`.
   - **When the count is lowered, the allocations that failed stop first,** then those with
     the highest indexes ([`NORCA_ALLOC_INDEX`](/docs/runtime/environment)).
-  - So the indexes that stay are 0 to `count` - 1, also when an allocation migrates or is
-    lost at that time. Only when a failed allocation with a lower index has stopped can a
-    running one keep an index above that.
+  - So the indexes that stay are 0 to `count` - 1, also when an allocation migrates, is
+    preempted or is lost at that time. In a service job a running allocation can keep an index
+    above that in two cases: a failed one with a lower index has stopped, or the client of one
+    with a lower index is disconnected. In the second case it goes on until the client is
+    back or the other one is lost.
+  - **In a batch job each index is [a piece of work of its own](/docs/concepts/schedulers#batch).**
+    An index below `count` whose allocation was preempted or lost gets its run, also when
+    an allocation with a higher index finished in the meantime.
 
 - `consul` <code>([Consul][consul]: nil)</code> - Specifies Consul configuration
   options specific to the group.
@@ -346,7 +351,8 @@ rather than "down" until the last `max_client_disconnect` duration has expired.
   [`reschedule`](/docs/job-specification/reschedule) block says, with the `delay` counted
   from that failure.
 - **When an allocation of a batch job finished its work while its client was disconnected,**
-  the work is done: its replacement is stopped after the client is back.
+  the work is done: its replacement is stopped after the client is back. The same holds for
+  one that was marked "lost" meanwhile.
 
 In the example code below, if both of these task groups were placed on the same
 client and that client experienced a network outage, both of the group's
