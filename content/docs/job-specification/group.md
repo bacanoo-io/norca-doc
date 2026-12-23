@@ -47,16 +47,19 @@ job "docs" {
   value](/docs/job-specification/resources#largest-values). This defaults to the
   `min` value specified in the [`scaling`](/docs/job-specification/scaling/)
   block, if present; otherwise, this defaults to `1`.
-  - **When the count is lowered, the allocations that failed stop first,** then those with
-    the highest indexes ([`NORCA_ALLOC_INDEX`](/docs/runtime/environment)).
-  - So the indexes that stay are 0 to `count` - 1, also when an allocation migrates, is
-    preempted or is lost at that time. In a service job a running allocation can keep an index
-    above that in two cases: a failed one with a lower index has stopped, or the client of one
-    with a lower index is disconnected. In the second case it goes on until the client is
-    back or the other one is lost.
+  - **When the count of a service job is lowered, the allocations that failed stop first,**
+    then those with the highest indexes ([`NORCA_ALLOC_INDEX`](/docs/runtime/environment)).
+    When all of them run, the indexes that stay are 0 to `count` - 1.
+  - **A running allocation is not stopped for an index that has no allocation at that time.**
+    When one with a lower index failed, was preempted or lost, had to migrate or is on a
+    disconnected client, and waits for a node or has stopped, one with an index of `count` or
+    above goes on in its place and keeps its index. So an index below `count` can be missing
+    until one of the running allocations stops or the count goes up. Do not use the index of a
+    service job as the number of a shard that must always run.
   - **In a batch job each index is [a piece of work of its own](/docs/concepts/schedulers#batch).**
-    An index below `count` whose allocation was preempted or lost gets its run, also when
-    an allocation with a higher index finished in the meantime.
+    When the count is lowered, the indexes from `count` on stop, and nothing else. An index
+    below it whose allocation was preempted or lost gets its run, and one that failed is
+    rescheduled as its [`reschedule`](/docs/job-specification/reschedule) block says.
 
 - `consul` <code>([Consul][consul]: nil)</code> - Specifies Consul configuration
   options specific to the group.
@@ -139,6 +142,8 @@ job "docs" {
   - Until then the lost allocation holds its place and its index in the group. The other
     allocations are placed, updated and rescheduled as usual. An allocation with an index
     at or above `count` holds no place, and is not replaced.
+  - An allocation that the client stopped is placed again also when the client is back before
+    the servers noticed that it was away. A batch job does its work again from the start.
   - The held place takes one of the places of
     [`max_parallel`](/docs/job-specification/update#max_parallel), and a deployment waits
     for its replacement. **When the wait is longer than the
