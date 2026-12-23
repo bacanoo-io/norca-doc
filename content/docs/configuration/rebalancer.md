@@ -183,17 +183,17 @@ Work is never moved for blocked work of a lower
 **The default `max_score_loss` can refuse every drain.** It does when the groups on the
 nodes spread over them. An example: a group with `count = 4` and
 `spread { attribute = "${node.unique.name}" }` runs in a pool of four nodes, one allocation
-on each. Whichever node is drained, its allocation joins another one of the group and loses 2.50 of
-its score: 2.00 for the spread and 0.50 for the shared node. That is above the default
+on each. Whichever node is drained, its allocation joins another one of the group and loses 1.50 of
+its score: 1.00 for the spread and 0.50 for the shared node. That is above the default
 `0.5`, so the blocked work waits although there is room in total. The
 [status](/docs/commands/operator/rebalancer/status) shows it: the work is `no_fit` with
 `its drain is refused: score_loss`, and the `score_loss` skip of each node names the
 allocation and what it would lose. Then
 
 - raise `max_score_loss` above the loss in these skips, when making room is worth an uneven
-  spread: `3` is enough for the example, and `10` leaves room for a spread that is uneven
+  spread: `1.5` is enough for the example, and `3` leaves room for a spread that is uneven
   already. **The limit is for all preferences of every group that opted in, not only for
-  the spread**: with `3` or `10` an allocation may also lose all its affinities or its
+  the spread**: with `1.5` or `3` an allocation may also lose all its affinities or its
   preferred `colocate` partner (1.00 each). Set it back when you change the trigger to
   `"fragmentation"`: its drains would then move such work although nothing waits; or
 - [move a node by hand](/docs/commands/operator/rebalancer/move) this once: a manual move
@@ -260,19 +260,22 @@ What an allocation gives up, and what that costs:
 | The only [`affinity`](/docs/job-specification/affinity) of its group, whatever its weight, or all of them | 1.00 | refused |
 | One of two affinities of the same weight | 0.50 | allowed |
 | The partner of its only preferred [`colocate`](/docs/job-specification/colocate) rule | 1.00 | refused |
-| Its place in an even [`spread`](/docs/job-specification/spread) of one allocation per rack, for a rack that has one | 2.00 | refused |
+| Its place in an even [`spread`](/docs/job-specification/spread) of one allocation per rack, for a rack that has one | 1.00 | refused |
 | A node without another allocation of its group, for one that runs another: `count = 2` | 1.00 | refused |
 | The same with `count = 3` | 0.67 | refused |
 | The same with `count = 4` | 0.50 | allowed |
 
 So `0.5` keeps an allocation from losing all its affinities, unless a gain in
 another part makes up for it, and the two allocations of a `count` of 2 from ending
-on one node. `1` allows each of the two.
+on one node. `1` allows each of the two, and an allocation to join another one in a
+rack.
 
-**An uneven spread can lose far more than the 2.00 of the table.** The score of an
-even spread grows with the difference between the racks and has no limit: with 2
+**An even spread loses at most 2.00**, however uneven the racks are. With 2
 allocations in one rack and 7 in another, a move from the first to the second
-loses 12.00. So no small number turns the refusal off; `1000000` does in practice.
+loses 1.00. Between racks that have the same number it loses less the more they
+have: 0.67 with 4 in each, which the default refuses, and 0.50 with 5 in each,
+which it allows. With more than one `spread` block each loss counts by its part of
+the weights.
 A spread with [`target`](/docs/job-specification/spread#target-parameters)
 percentages is scored against the targets instead. With one `spread` block, a move
 from a rack at its target to another one at its target of `n` allocations loses
@@ -330,7 +333,7 @@ simulation, and the loss is that of each at its turn:
 **A spread over the node name works against the rebalancer.**
 `spread { attribute = "${node.unique.name}" }` asks for an allocation on every
 node, and a drain wants one node without any. Such a group moves only to a node
-that runs none of it; when every node with room runs one, the loss is far above
+that runs none of it; when every node with room runs one, the loss is above
 the default and the group stays where it is.
 
 **When too little moves**, look at the `score_loss` skips in the

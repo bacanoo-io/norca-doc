@@ -74,14 +74,16 @@ affinity {
 - **It does not see other allocations.** An `affinity` cannot say "not next to
   another instance"; it can only say "not on nodes of this kind".
 - The score of a node is the sum of the weights that match, divided by the sum
-  of the absolute weights. It is averaged with the other scores of the node
-  (bin packing, job anti-affinity, spread).
+  of the absolute weights. It is averaged with the other preferences of the node
+  (bin packing, spread).
 
 ## The built-in job anti-affinity
 
 Nothing has to be written for it. For service and batch jobs, a node that
 already holds allocations of the same group gets a penalty that grows with
-their number (with `n` of them on the node: `-(n+1) / count`).
+their number (with `n` of them on the node: `-(n+1) / count`). The penalty always
+lowers the final score of the node
+([how](/docs/job-specification/affinity#example-placement-metadata)).
 
 - **Instances are spread over the nodes when there is room.**
 - **It is soft**: with fewer nodes than instances, they share nodes and the job

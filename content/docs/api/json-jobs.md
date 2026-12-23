@@ -938,7 +938,8 @@ The `Constraint` object supports the following keys:
     that should be distinct and `RTarget` should be omitted.
 
   - Comparison Operators - `=`, `==`, `is`, `!=`, `not`, `>`, `>=`, `<`, `<=`. The
-    ordering is compared lexically.
+    ordering is compared numerically if the operands are numbers, integers or floats,
+    and lexically otherwise.
 
 ### Affinity
 
@@ -966,7 +967,8 @@ The `Affinity` object supports the following keys:
     any of which should be contained in the LTarget's value.
 
   - Comparison Operators - `=`, `==`, `is`, `!=`, `not`, `>`, `>=`, `<`, `<=`. The
-    ordering is compared lexically.
+    ordering is compared numerically if the operands are numbers, integers or floats,
+    and lexically otherwise.
 
 - `Weight` - A non zero weight, valid values are from -100 to 100. Used to express
   relative preference when there is more than one affinity.
@@ -1226,10 +1228,10 @@ The `Spread` object supports the following keys:
 
   - `Value` - The value of a specific target attribute, like `"dc1"` for `${node.datacenter}`.
   - `Percent` - Desired percentage of allocations for this attribute value. **The sum of
-    all spread target percentages must add up to 100.**
+    all spread target percentages can be at most 100.**
 
-- `Weight` - A non zero weight, valid values are from -100 to 100. Used to express
-  relative preference when there is more than one spread or affinity.
+- `Weight` - Valid values are from 1 to 100, the default is 50. Used to express
+  relative preference when there is more than one spread.
 
 <a id="scaling_policy"></a>
 

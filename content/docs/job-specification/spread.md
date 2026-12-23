@@ -41,7 +41,17 @@ job "docs" {
 ```
 
 Nodes are scored according to how closely they match the desired target percentage defined in the
-spread block. Spread scores are combined with other scoring factors such as bin packing.
+spread block. **Without a `target`, a node whose value has fewer allocations than the others gets a
+higher score, from `1` down to `-1`, and all values get `0` while they are even.** A value without
+any allocation, for example a new datacenter, gets `1` when others have some.
+
+Spread scores are combined with other scoring factors such as bin packing and affinities
+([the final score](/docs/job-specification/affinity#example-placement-metadata)). A spread does not
+decide alone, so the values can stay a little uneven when the nodes of one are fuller.
+
+Values whose nodes are all down or not eligible do not count. **When several values can take nothing
+because their nodes are full or excluded by a constraint, and have different numbers of allocations,
+the others can become less even**, as all of them share the range of the score.
 
 A job or task group can have more than one spread criteria, with weights to express relative preference.
 
@@ -57,7 +67,7 @@ allocations: they are updated in place and stay on their nodes, and the
 new criteria apply to the allocations placed after it.
 
 Spread may be expressed on [attributes][interpolation] or [client metadata][client-meta].
-Additionally, spread may be specified at the [job][job] and [group][group] levels for ultimate flexibility. **Job level spread criteria are inherited by all task groups in the job.**
+Additionally, spread may be specified at the [job][job] and [group][group] levels for ultimate flexibility. **Job level spread criteria are inherited by all task groups in the job.** They count beside those of the group, each by its `weight`, also when both name the same attribute.
 
 ## `spread` Parameters
 
@@ -69,15 +79,20 @@ Additionally, spread may be specified at the [job][job] and [group][group] level
   percentages for each value of the `attribute` in the spread block. If this is omitted,
   Norca will spread allocations evenly across all values of the attribute.
 
-- `weight` `(integer:0)` - Specifies a weight for the spread block. The weight is used
-  during scoring and must be an integer between 0 to 100. Weights can be used
-  when there is more than one spread or affinity block to express relative preference across them.
+- `weight` `(integer:50)` - Specifies a weight for the spread block, an integer from 1 to 100.
+  When more than one spread block applies to a group, each counts by its part of the sum of their
+  weights, with and without `target`. The weights are not compared with those of `affinity`
+  blocks: all spread blocks together make one score, and all affinities another.
 
 ## `target` Parameters
 
 - `value` `(string:"")` - Specifies a target value of the attribute from a `spread` block.
 
-- `percent` `(integer:0)` - Specifies the percentage associated with the target value.
+- `percent` `(integer:0)` - Specifies the percentage associated with the target value, from 0 to
+  100. The sum of all targets can be at most 100. What is left is one common share for all other
+  values: Norca does not balance these among each other. `0` gives the value the lowest score of
+  the spread, whatever the `weight` of the block, so allocations go there only when the other
+  nodes have no room or other scores, such as an affinity, prefer it.
 
 ## `spread` Examples
 
@@ -101,7 +116,8 @@ spread {
 This example shows a spread block that specifies one target percentage. If we
 have three datacenters `us-east1`, `us-east2`, and `us-west1`, and a task group
 of `count = 10`, Norca will attempt to place 5 of the allocations in `"us-east1"`,
-and will spread the remaining among the other two datacenters.
+and the other 5 in the other two datacenters together, in any proportion. To balance
+those too, give each a `target`.
 
 ```hcl
 spread {
@@ -138,9 +154,10 @@ spread {
 
 This example shows spread blocks with multiple attributes. Consider a Norca cluster
 where there are two datacenters `us-east1` and `us-west1`, and each datacenter has nodes
-with `${meta.rack}` being `r1` or `r2`. With the following spread block used on a job with `count=12`, Norca
-will attempt to place 6 allocations in each datacenter. Within a datacenter, Norca will
-attempt to place 3 allocations in nodes on rack `r1`, and 3 allocations in nodes on rack `r2`.
+with `${meta.rack}` being `r1` or `r2`. With the following spread blocks used on a job with `count=12`, Norca
+will attempt to place 6 allocations in each datacenter, and 6 on nodes of each rack name.
+**Each attribute is balanced by itself**: Norca does not balance the racks inside each datacenter.
+When `r1` of `us-east1` and `r1` of `us-west1` are different racks, give them different names.
 
 ```hcl
 spread {

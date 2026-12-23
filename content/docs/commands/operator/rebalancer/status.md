@@ -131,7 +131,7 @@ the `trigger` was changed or failed early; `None` means that no work waits.
 The next five examples are of a cluster with four nodes in `dc1` and one in `dc2`, a job
 `web` with one allocation on each node of `dc1`, and a job `report` that needs more room
 than any of them has left. `web` spreads over the nodes, so
-[`max_score_loss`](/docs/configuration/rebalancer#the-trigger-blocked) is `10`. A drain was
+[`max_score_loss`](/docs/configuration/rebalancer#the-trigger-blocked) is `1.5`. A drain was
 started for the work:
 
 ```plaintext
@@ -150,7 +150,7 @@ default/report  build  6        50        2026-12-22T11:36:28Z  held   client-3 
 
 Rebalance Drains
 Node      Started               Requested By  Reason
-client-3  2026-12-22T11:36:41Z  rebalancer    room for blocked work default/report/build@6, pool default, datacenter dc1, fragmentation 0.750 -> 0.705, improvement 0.31, utilization 0.31, 1 allocations, score -2.50
+client-3  2026-12-22T11:36:41Z  rebalancer    room for blocked work default/report/build@6, pool default, datacenter dc1, fragmentation 0.750 -> 0.705, improvement 0.31, utilization 0.31, 1 allocations, score -1.50
 ```
 
 It fits without a drain, on a node of a datacenter that the rebalancer skips because it

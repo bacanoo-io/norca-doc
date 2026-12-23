@@ -74,8 +74,9 @@ place and stay on their nodes, and the new affinities apply to the allocations p
   to examine for the affinity. This can be any of the [Norca interpolated
   values](/docs/runtime/interpolation#interpreted_node_vars).
 
-- `operator` `(string: "=")` - Specifies the comparison operator. The ordering is
-  compared lexically. Possible values include:
+- `operator` `(string: "=")` - Specifies the comparison operator. If the operator
+  is one of `>, >=, <, <=`, the ordering is compared numerically if the operands
+  are numbers, integers or floats, and lexically otherwise. Possible values include:
 
   ```text
   =
@@ -262,8 +263,8 @@ Placement Metrics
 Node                                  binpack  job-anti-affinity  node-reschedule-penalty  node-affinity  final score
 30bd48cc-d760-1096-9bab-13caac424af5  0.225    -0.6               0                        1              0.208
 f2aa8b59-96b8-202f-2258-d98c93e360ab  0.225    -0.6               0                        1              0.208
-86df0f74-15cc-3a0e-23f0-ad7306131e0d  0.0806   0                  0                        0              0.0806
-7d6c2e9e-b080-5995-8b9d-ef1695458b52  0.0806   0                  0                        0              0.0806
+86df0f74-15cc-3a0e-23f0-ad7306131e0d  0.0806   0                  0                        0              0.0403
+7d6c2e9e-b080-5995-8b9d-ef1695458b52  0.0806   0                  0                        0              0.0403
 ```
 
 The placement score is affected by the following factors.
@@ -274,6 +275,20 @@ The placement score is affected by the following factors.
 - `node-reschedule-penalty` - Used when the job is being rescheduled. Norca adds a penalty to avoid placing the job on a node where
   it has failed to run before.
 - `node-affinity` - Used when the criteria specified in the `affinity` block matches the node.
+- `allocation-spread` - The score of the [`spread`](/docs/job-specification/spread) blocks.
+- `alloc-affinity` - The score of the preferred [`colocate`](/docs/job-specification/colocate) and
+  [`separate`](/docs/job-specification/separate) rules.
+- `devices` - The score of the affinities of a [`device`](/docs/job-specification/device).
+- `preemption` - Used when allocations have to be
+  [preempted](/docs/concepts/scheduling/preemption#between-nodes) on the node.
+
+The final score is made of two kinds of scores:
+
+- `job-anti-affinity` and `node-reschedule-penalty` are penalties.
+- All others are preferences. The final score is their mean, and one of `0` counts too.
+
+**A penalty always makes the final score lower.** With `m` the mean of the `n` preferences and `p`
+the sum of the penalties, it is `m - (|m| + |p|) / (n + 1)`.
 
 [job]: /docs/job-specification/job/ 'Norca job Job Specification'
 [group]: /docs/job-specification/group/ 'Norca group Job Specification'
