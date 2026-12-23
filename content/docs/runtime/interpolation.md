@@ -87,9 +87,9 @@ driver.
 | Variable              | Description                                 | Example Value                          |
 |-----------------------|---------------------------------------------|----------------------------------------|
 | `${node.unique.id}`   | 36 character unique client identifier       | `9afa5da1-8f39-25a2-48dc-ba31fd7c0023` |
-| `${node.region}`      | Client's region                             | `global`                               |
+| `${node.region}`      | Client's region, not in constraints         | `global`                               |
 | `${node.datacenter}`  | Client's datacenter                         | `dc1`                                  |
-| `${node.unique.name}` | Client's name                               | `nomad-client-10-1-2-4`                |
+| `${node.unique.name}` | Client's name                               | `client-10-1-2-4`                      |
 | `${node.class}`       | Client's class                              | `linux-64bit`                          |
 | `${node.pool}`        | Client's node pool                          | `prod`                                 |
 | `${attr.<property>}`  | Property given by `property` on the client  | `${attr.cpu.arch} => amd64`            |

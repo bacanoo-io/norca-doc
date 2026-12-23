@@ -94,6 +94,9 @@ The following fields are only valid for volumes with `type = "csi"`:
   `"single-node-multi-writer"`. **Most CSI plugins support only single-node
   modes.** Consult the documentation of the storage provider and CSI plugin.
 
+  A volume with `"single-node-reader-only"` or `"single-node-writer"` has one claim
+  at a time. Another job waits until it is released, also with `read_only`.
+
   The single-node modes of CSI 1.5 need a plugin with the
   `SINGLE_NODE_MULTI_WRITER` capability (Norca places such a volume only on
   nodes whose plugin has it, and refuses to register or create it for a plugin

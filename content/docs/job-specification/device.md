@@ -336,6 +336,22 @@ device "nvidia/gpu" {
 }
 ```
 
+### Constraint on the Device IDs
+
+A constraint on `${device.ids}` is checked for the list of the device IDs and then for each
+device. This example takes only the devices whose ID contains `a-1` to `a-9`. A pattern for a
+whole ID, such as `^a-1$`, does not match a list of several IDs.
+
+```hcl
+device "nvidia/gpu" {
+  constraint {
+    attribute = "${device.ids}"
+    operator  = "regexp"
+    value     = "a-[1-9]"
+  }
+}
+```
+
 ### Affinity Towards Specific GPU Devices
 
 This example uses affinity to indicate scheduling preference towards specific

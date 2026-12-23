@@ -63,7 +63,7 @@ all groups (and tasks) in the job.
 
 - `operator` `(string: "=")` - Specifies the comparison operator. If the operator
   is one of `>, >=, <, <=`, the ordering is compared numerically if the operands
-  are both integers or both floats, and lexically otherwise. Possible values include:
+  are numbers, integers or floats, and lexically otherwise. Possible values include:
 
   ```text
   =
@@ -85,6 +85,9 @@ all groups (and tasks) in the job.
 
   For a detailed explanation of these values and their behavior, please see
   the [operator values section](#operator-values).
+
+  Between [device](/docs/job-specification/device) attributes that cannot be compared,
+  such as a number and a text, every comparison is false, also `!=`.
 
 - `value` `(string: "")` - Specifies the value to compare the attribute against
   using the specified operation. This can be a literal value, another attribute,
