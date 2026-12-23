@@ -606,7 +606,9 @@ instances are then dealt with by `deletion.policy`:
   the drain is complete. Work without another place runs on and holds the instance:
   `status.deletion.waiting` names the allocations and the reason, and the node is drained when a place
   comes up or the job is stopped. An instance whose node has not joined, or is down, is deleted at once.
-  Until the group is gone, work that has to be placed again needs a node outside the group.
+  Until the group is gone, work that has to be placed again needs a node outside the group. The servers
+  are asked for one node after the other, and count the work of the nodes that go already, so two
+  nodes are not promised the same place.
 - `terminate`: every instance is deleted at once; the allocations of its node are placed again
   when the node goes down.
 - `orphan`: the instances stay, with the labels of the group, and only the object goes.
