@@ -393,13 +393,6 @@ group "second" {
 }
 ```
 
-> [!WARNING]
-> The `max_client_disconnect` feature is only supported on Nomad
-> version 1.3.0 and above. If you run a job with `max_client_disconnect` on servers
-> where some servers are not upgraded to 1.3.0, the `max_client_disconnect`
-> flag will be _ignored_. Deploying a job with `max_client_disconnect` to a
-> `datacenter` of Norca clients where all clients are not 1.3.0 or above is unsupported.
-
 [task]: /docs/job-specification/task/ 'Norca task Job Specification'
 [job]: /docs/job-specification/job/ 'Norca job Job Specification'
 [constraint]: /docs/job-specification/constraint/ 'Norca constraint Job Specification'
