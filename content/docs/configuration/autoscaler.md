@@ -239,15 +239,25 @@ group:
 
 1. The unplaced allocations are packed into virtual nodes of the size of a
    node of the group (`status.allocatable` of the object, or `spec.node.capacity`
-   less `spec.node.reserved`), the largest first. Four allocations of 6 GB on
-   nodes of 8 GB need four nodes. Tasks of an allocation that never run at the same
-   time, such as a `prestart` task and the main task, share their CPU and memory: the
-   larger need counts, not the sum. **An allocation under `distinct_hosts`, or one
-   that asks for a port by number, needs a node of its own.** An allocation that
-   reserves cores (`resources.cores`) is sized with the MHz of one core of the
-   group's nodes, read from a node of the group. A group without such a node
-   does not grow for it, and the event says that the MHz of a core of its nodes
-   is not known.
+   less `spec.node.reserved`). Four allocations of 6 GB on nodes of 8 GB need
+   four nodes.
+   - **The largest goes first:** the one that takes the largest share of a node
+     of its CPU (with its cores), memory or disk.
+   - **The `system` jobs that are sure to run on a new node of the group are taken
+     off its size**, with their cores, disk and devices.
+   - Tasks of an allocation that never run at the same time, such as a `prestart`
+     task and the main task, share their CPU and memory: the larger need counts,
+     not the sum.
+   - **Allocations of the same job (or task group) under `distinct_hosts` do not
+     share a node, nor do those that ask for the same port by number.** Those of
+     different jobs and with different ports do.
+   - An allocation that reserves cores (`resources.cores`) is sized with the MHz
+     of one core of the group's nodes, read from a node of the group. A group
+     without such a node does not grow for it, and the event says that the MHz of
+     a core of its nodes is not known.
+   - The disk of a node is optional. When a group does not say it, no work is
+     ruled out for its disk, and a `DiskUnknown` warning in the event log of the
+     group says so.
 2. Work that can go to several groups (the datacenters of the job) is split
    between them; **it is counted once, not once per datacenter.**
    - The datacenters of the job are taken as the job names them, patterns
@@ -259,6 +269,9 @@ group:
      furthest below their share, counting the allocations it already has
      there; a job with an `affinity` for a datacenter gets them there. Among the
      groups that are left, or when the job says nothing, the expander chooses.
+     The spreads of the job and of the task group both count, by their weights.
+     What the targets of a spread leave of 100 percent is the share of each
+     datacenter without a target.
    - **A group that is not healthy is left out.** No work goes to a group for
      which no machine can be made: its operator reports `JoinFailing`,
      `ProviderAvailable` false, or `Provisioned` false with the reason
@@ -266,11 +279,19 @@ group:
      two minutes (a datacenter that is cut off looks like this) gets work only
      when no healthy group can take it, so a node that died in the only group
      there is is still replaced.
+   - **Nodes that the provider does not make are not asked for again and again.**
+     When a group has waited 2 minutes for nodes without a machine, another group
+     that can take the work grows in its place. What the first group still asks for
+     and nothing needs is taken back, but not below the nodes it has, its minimum
+     and the scale that it had before the autoscaler raised it: the scale that a
+     person set stays. A `ScalingNodeBlocked` event names the group and how many
+     nodes it waits for.
 3. A `distinct_property` on `${node.datacenter}` or `${node.pool}` is checked
    against the group: the live allocations of the job (of the task group, when
    the constraint is on the group) are counted by the value of their node, a
    group whose value has no room left does not get the work, and the work is
-   capped at the room that is left. A constraint on `${node.class}` is checked
+   capped at the room that is left, which the groups with the same value share.
+   A constraint on `${node.class}` is checked
    against the `node_class` of the group. A constraint on anything else (a
    `meta` key, an attribute) cannot be checked against a node that does not
    exist yet: **no node is added for it**, and the allocations are counted by
@@ -285,19 +306,29 @@ group:
      unverifiable.
    - A group whose nodes are all of a class that the scheduler found ineligible
      for the work does not get it: a new node would be of the same class.
-   - **Work that a group was raised for, and that is still blocked 2 minutes
-     after the nodes joined, is stuck.** A check that the new nodes fail as well
-     is likely, so no node is added for it until its job changes, and a
-     `ScalingNodeBlocked` event says so. It does not hold the scale down of the
-     group meanwhile.
+   - **A group is given up for work that its new nodes do not take:** a node that
+     joined for the work has been without any for 2 minutes, or five times in a row
+     the nodes that joined took none of it. A check that the new nodes fail is
+     likely, and a `ScalingNodeBlocked` event says so. The work does not hold the
+     scale down of the group meanwhile.
+     - **Another group that can take the work is tried with one node first**, and
+       grows further when the node takes some of it.
+     - The group is used again for the work when the job changes, the maximum of
+       the group or of the pool is raised, an allocation of the task group is
+       placed on the group, or what decides its nodes changes: `provider`,
+       `group`, `node`, `node_class` or `rolling.generation`.
 4. A job of a node pool grows the groups of that pool; a job of any pool
    (`node_pool = "all"`) grows only the groups with `spill = true`.
 5. The nodes that were asked for and have not joined yet (`status.joining`)
    count as capacity, so the same work is not asked for twice.
 6. `spec.replicas` is raised by what is left, within `max` of the group and
-   `max_nodes` and `max_step` of the pool. **Without `spec.enforce` the decision is
-   a dry run:** it is recorded once in the event log of the object and
-   `spec.replicas` is not changed.
+   `max_nodes` and `max_step` of the pool. **The room that the pool leaves goes to
+   blocked work first**, whichever group of the pool it is for, then to the headroom
+   and the reserve.
+7. **Without `spec.enforce` the decision is a dry run:** it is recorded once in the
+   event log of the object and `spec.replicas` is not changed. Such a group takes
+   no work and no part of the limits of the pool from the groups with
+   `enforce = true`. It reports what it would do if it were enforced.
 
 ### Headroom
 
@@ -359,6 +390,7 @@ n datacenters of the same size the pool is 1/(n-1) larger than its work needs
   the operator of the group reports it.
 - Nothing is kept for a pool in one datacenter, or when the gauges of a group
   can't be read.
+- A group with `enforce = false` holds no part of the reserve of the others.
 
 ### Scale down
 
@@ -384,12 +416,34 @@ datacenter), and the pool comes back into balance a node at a time.
   pool is then switched off for 6 hours**, a `ScalingNodeBlocked` event says so,
   and the unneeded group itself is lowered meanwhile.
 - `balance = false` always lowers the unneeded group.
+- The balance leaves the headroom and the reserve of a group alone: a group that
+  needs the node for them does not give it.
+
+**A node goes only when the scheduler finds another place for its work.** Before the
+scale is lowered, the nodes of the group are checked in the order in which the
+operator takes them. An allocation that cannot move keeps its node, not the group:
+another node goes.
+
+- The nodes that may go, at most 3, are written to `status.scaleDownNodes`, and
+  the operator takes one of them.
+- A check ends after 5 nodes that cannot go. The next one is made after
+  `unneeded_for`, and looks at other nodes first.
+- **When no node may go the scale is not lowered.** The condition `ScaleDownHeld` of
+  the group names the node and the allocation, and one `ScalingNodeBlocked` event
+  with the direction `down` tells it. With `enforce = false` there is only the event.
+- With the selector `empty` nothing is checked, as only a node without work goes.
+- The same holds for a group above the maximum of a
+  [scheduled window](/docs/features/node-scaling/nodegroup#scheduled-windows).
+
+See [the removal of nodes](/docs/features/node-scaling/nodegroup#the-removal-of-nodes)
+for what the operator does with the node, and for a group that is held.
 
 ### Events
 
 When work is not helped by more nodes, a `ScalingNodeBlocked` event says why
 (every group is at its maximum, a limit of the pool, the size of a node is not
-known, no group fits it, a group is left out because it is not healthy); a
+known, no group fits it, a group is left out because it is not healthy, was given
+up for the work, or waits for nodes that the provider does not make); a
 constraint that cannot be checked against a node that does not exist yet gives
 `ScalingNodeUnverifiable`, and an allocation that does not fit an empty node
 `ScalingNodeAllocationTooLarge`. Each is raised when the reason appears or

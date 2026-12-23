@@ -76,7 +76,9 @@ flowchart TD
     DOWN{"A group unneeded? Its nodes below utilization_below<br/>without one node, headroom covered, no blocked<br/>work could use it, for unneeded_for"}
     DOWN -->|"no"| KEEP(["Nothing"])
     DOWN -->|"yes"| PICK["The group furthest above its share of the pool<br/>(balance), else the unneeded group itself"]
-    PICK --> VETO{"Operator vetoes?<br/>ScaleDownBlocked"}
+    PICK --> PLACE{"Another place for the work<br/>of one of its nodes?"}
+    PLACE -->|"no"| HELD(["Scale stays<br/>ScaleDownHeld"])
+    PLACE -->|"yes"| VETO{"Operator vetoes?<br/>ScaleDownBlocked"}
     VETO -->|"yes"| BACK["Scale set back,<br/>retry after the veto time"]
     VETO -->|"no"| LOWER(["spec.replicas lowered by one<br/>the operator picks and drains a node"])
     LOWER --> SETTLE["Allocations migrate: the scale downs of their<br/>task groups are held (settling)"]
@@ -94,18 +96,19 @@ Work that cannot be placed for want of capacity raises the scale of the groups t
 it, **without waiting for the cooldown of the group**:
 
 1. The unplaced allocations are packed, the largest first, into virtual nodes of the size of a node
-   of the group (`status.allocatable`, or `spec.node.capacity` less `spec.node.reserved`). Four
-   allocations of 6 GB on nodes of 8 GB need four nodes, not three.
-2. An allocation that cannot share a node with its own kind, because of `distinct_hosts` or a port
-   by number (a proxy on ports 80 and 443), needs a node of its own, however small it is. The room
-   that is left on that node is used by other work.
+   of the group (`status.allocatable`, or `spec.node.capacity` less `spec.node.reserved`), without
+   the `system` jobs that will run on it. Four allocations of 6 GB on nodes of 8 GB need four
+   nodes, not three.
+2. Allocations that cannot share a node with their own kind, because of `distinct_hosts` or a port
+   by number (a proxy on ports 80 and 443), get a node each, however small they are. The room
+   that is left on these nodes is used by other work, also by such work of other jobs.
 3. Work that can go to several groups (a job with several datacenters) is split between them by
    the **expander**: `spread` (the group with the fewest nodes, the default), `fill` (the fullest
    group below its maximum), `priority` (the lowest `priority`) or `weighted` (by `weight`). It is
    set for the region and can be overridden for a pool.
 4. A `distinct_property` on `${node.datacenter}` or `${node.pool}` is respected: the live
    allocations of the job are counted by the value of their node, a group whose value has no room
-   left gets no work, and the work is capped at the room each group has.
+   left gets no work, and the work is capped at the room that the groups of a value have together.
 5. **Nodes that were asked for and have not joined yet** (`status.joining`) are empty room for the
    work, filled first. The same work is therefore not asked for twice, however the expander
    splits it at the next look.
@@ -121,9 +124,11 @@ it, **without waiting for the cooldown of the group**:
 10. `spec.replicas` is raised by what is left, within the `max` of the group and the `max_nodes` and
     `max_step` of the pool. The checks of a group keep to the limits of the pool too.
 
-**Work that a group was raised for and that is still blocked 2 minutes after the nodes joined is
-stuck:** a check that the new nodes fail as well is likely. No node is added for it until its job
-changes, and a `ScalingNodeBlocked` event says so.
+**A group whose new nodes do not take the work they were added for is given up for this work:** a
+check that the new nodes fail is likely. Another group that can take it is tried, with one node first,
+and a `ScalingNodeBlocked` event says so. Nodes that the provider does not make within 2 minutes are
+not asked for again: another group takes the work when one can. See
+[blocked work](/docs/configuration/autoscaler#blocked-work) in the configuration for both rules.
 
 The scale of a group is written only when it is still the one the decision was made on; a
 decision made on an older scale is made again at the next look.
@@ -162,7 +167,10 @@ default) without a break:
   datacenter where the pool keeps one;
 - `delay_after_add` (10 minutes by default) has passed since the scale was last raised, and the
   group is not in its cooldown;
-- the operator does not hold it (the condition `ScaleDownBlocked`, until its `retryAfter`).
+- the operator does not hold it (the condition `ScaleDownBlocked`, until its `retryAfter`);
+- **the scheduler finds another place for the work of a node of the group.** One allocation that
+  cannot move keeps its node, not the group: another node goes. When no node may go, the condition
+  `ScaleDownHeld` names the node and the allocation.
 
 One group of a node pool is lowered at a time, and the pool waits while a node of it is being
 removed. **The group that gives the node is the one furthest above its share of the pool**, when it
@@ -190,7 +198,7 @@ Decisions and the reasons for not deciding are events of the `Scaling` topic of 
 | Event | Meaning |
 | --- | --- |
 | `ScalingDecision` | The scale of a group was changed (`Check` is `blocked-demand`, `headroom`, the name of a check, `scale-down`, or `scale-down-veto` when a vetoed scale down is set back). |
-| `ScalingNodeBlocked` | Work is not helped by more nodes: every group that could take it is at its maximum, a limit of the pool, the size of a node is unknown, no group fits, or the work is stuck (a group was raised for it, the nodes joined, and it is still blocked 2 minutes later). `Reason` says which. |
+| `ScalingNodeBlocked` | Work is not helped by more nodes: every group that could take it is at its maximum, a limit of the pool, the size of a node is unknown, no group fits, a group was given up for the work, or a group waits for nodes that the provider does not make. With the `Direction` `down`: a group is not lowered, because the work of its nodes has no other place. `Reason` says which. |
 | `ScalingNodeAllocationTooLarge` | An allocation does not fit an empty node of a group; the job and the group are named. |
 | `ScalingNodeUnverifiable` | The work is blocked by a check that cannot be shown to pass on a node that does not exist yet: a constraint on a `meta` key or an attribute, or a reason of the scheduler that a new node would have too (a driver, a device, a volume, a network, a `colocate` or `separate` rule). No node is added for it; the fix is in the job. |
 
