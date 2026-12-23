@@ -25,7 +25,7 @@ flowchart LR
   prom["Prometheus consul_sd_configs"] --> api
   ct["consul-template"] --> api
   fw["Self-registering framework"] -->|"PUT /v1/agent/service/register"| api
-  api["Consul-compatible API (client, :8500)"] -->|"Nomad ACL token"| servers["Servers: native catalog"]
+  api["Consul-compatible API (client, :8500)"] -->|"Norca ACL token"| servers["Servers: native catalog"]
   api -->|"/v1/kv"| kv["Variables or a NATS JetStream bucket"]
   api -->|"other paths"| e501["501 Not Implemented"]
 ```
@@ -97,7 +97,7 @@ shows up instead of failing silently. The full list with parameters is on the
 
 **Mapping.**
 
-- **Tokens:** a token in `X-Consul-Token`, `Authorization: Bearer` or `?token=` is used as a *Nomad*
+- **Tokens:** a token in `X-Consul-Token`, `Authorization: Bearer` or `?token=` is used as a *Norca*
   ACL token, so **Norca's ACL rules apply** (`read-job` on the namespace to read services,
   `register-external-service` to register). Requests without a token use `anonymous_token`.
 - **Datacenters:** with `datacenter_from = "region"` (default), a Consul datacenter is a Norca region and
@@ -172,7 +172,7 @@ All keys are in the `client { consul_compat { ... } }` block. Full reference:
 | `bind` | string | `"127.0.0.1:8500"` | Address to listen on. |
 | `datacenter_from` | string | `"region"` | `"region"` or `"datacenter"`: what a Consul datacenter is. Also applies to the datacenter label of `*.service.consul` DNS names. |
 | `namespaces` | list(string) | `["default"]` | Namespaces shown; the first without a prefix. |
-| `anonymous_token` | string | `""` | Nomad ACL token for requests without a token; use a read-only token. |
+| `anonymous_token` | string | `""` | Norca ACL token for requests without a token; use a read-only token. |
 | `kv` | block | | KV backend: `backend` (`"auto"` (default), `"bus"`, `"variables"`, `"nats"`, `"disabled"`), `namespace`, `path`, `nats { urls, bucket, ... }`. |
 
 ## CLI and API

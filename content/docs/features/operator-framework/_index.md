@@ -83,7 +83,7 @@ to it):
 ```hcl {filename="loadbalancer.kind.hcl"}
 kind "LoadBalancer" {
   group       = "norca.io"
-  description = "Load balancer forwarding to the healthy instances of a Nomad service"
+  description = "Load balancer forwarding to the healthy instances of a Norca service"
   namespaced  = true
   schema      = file("loadbalancer.schema.json")
 

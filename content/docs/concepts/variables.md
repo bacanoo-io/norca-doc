@@ -7,9 +7,9 @@ upstream:
 ---
 
 Most Norca workloads need access to config values or secrets. Norca has a
-`template` block to [provide such configuration to tasks](/docs/job-specification/template#norca-variables),
-but prior to Nomad 1.4 has left the role of storing that configuration to
-external services such as HashiCorp Consul and HashiCorp Vault.
+`template` block to [provide such configuration to tasks](/docs/job-specification/template#norca-variables).
+The configuration can be stored in external services such as HashiCorp Consul and
+HashiCorp Vault, or in Norca itself.
 
 Norca Variables provide the option to store configuration at file-like paths
 directly in Norca's state store. You can [access these variables](/docs/job-specification/template#norca-variables) directly from
@@ -81,7 +81,7 @@ that reads Variables needs a token with a policy like the one above. See
 
 ## Task Access to Variables
 
-In Nomad 1.4.0 tasks can only access Variables with the [`template`] block. The
+Tasks access Variables with the [`template`] block. The
 [workload identity] for each task grants it automatic read and list access to
 Variables found at Norca-owned paths with the prefix `nomad/jobs/`, followed by
 the job ID, task group name, and task name. This is equivalent to the following

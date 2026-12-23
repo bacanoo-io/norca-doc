@@ -8,9 +8,6 @@ upstream:
 
 The `scaling` command is used to interact with the scaling API.
 
-> [!WARNING]
-> Scaling commands are new in Nomad 1.0.
-
 ## Usage
 
 Usage: `norca scaling <subcommand> [options]`

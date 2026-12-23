@@ -12,8 +12,8 @@ The `lxc` driver provides an interface for using LXC for running application
 containers. The LXC driver is an external plugin: install it in the client's
 [`plugin_dir`](/docs/configuration#plugin_dir).
 
-> [!WARNING]
-> The LXC client set up has changed in Nomad 0.9. You must use the new [plugin syntax][plugin] and install the external LXC driver in the [plugin_dir][plugin_dir] prior to upgrading. See [plugin options][plugin-options] below for an example. Note the job specification remains the same.
+> [!NOTE]
+> The client configuration of the driver uses the [plugin syntax][plugin]. See [plugin options][plugin-options] below for an example.
 
 ## Task Configuration
 
@@ -167,17 +167,6 @@ plugin "nomad-driver-lxc" {
 > [!NOTE]
 > Please note the plugin name should match whatever name you have specified for the external driver in the [plugin_dir][plugin_dir] directory.
 
-## Client Configuration
-
-> [!NOTE]
-> Only use this section for pre-0.9 releases of Nomad. With Norca, see the
-> [plugin options][plugin-options].
-
-The `lxc` driver has the following [client-level options][client_options]:
-
-- `lxc.enable` - The `lxc` driver may be disabled on hosts by setting this
-  option to `false` (defaults to `true`).
-
 ## Client Attributes
 
 The `lxc` driver will set the following client attributes:
@@ -195,5 +184,4 @@ isolation is not supported as of now.**
 [plugin]: /docs/configuration/plugin/
 [plugin_dir]: /docs/configuration#plugin_dir
 [plugin-options]: #plugin-options
-[client_options]: /docs/configuration/client#options
 [allocation working directory]: /docs/runtime/environment#task-directories 'Task Directories'

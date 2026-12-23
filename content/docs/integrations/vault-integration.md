@@ -77,7 +77,7 @@ path "auth/token/roles/nomad-cluster" {
   capabilities = ["read"]
 }
 
-# Allow looking up the token passed to Nomad to validate # the token has the
+# Allow looking up the token passed to Norca to validate # the token has the
 # proper capabilities. This is provided by the "default" policy.
 path "auth/token/lookup-self" {
   capabilities = ["read"]
@@ -308,7 +308,7 @@ path "sys/leases/renew" {
 }
 ```
 
-This is included in Vault's "default" policy beginning with Vault 0.7.1 and is relied upon by the Vault integration since Nomad 0.6.1. If you're using an older Vault version, your default policy may not automatically include this and you will see "permission denied" errors in your Norca logs similar to the following:
+This is included in Vault's "default" policy beginning with Vault 0.7.1 and the Vault integration relies on it. If you're using an older Vault version, your default policy may not automatically include this and you will see "permission denied" errors in your Norca logs similar to the following:
 
 ```plaintext
 Code: 403. Errors:

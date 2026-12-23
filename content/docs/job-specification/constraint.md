@@ -213,7 +213,7 @@ constraint {
   [Semantic Versioning 2.0][semver2] compliant versions and comparison
   operators are supported, so there is no pessimistic operator. Unlike `version`,
   this operator considers prereleases (eg `1.6.0-beta`) sufficient to satisfy
-  non-prerelease constraints (eg `>= 1.0`). _Added in Nomad v0.10.2._
+  non-prerelease constraints (eg `>= 1.0`).
 
   ```hcl
   constraint {

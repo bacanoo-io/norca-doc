@@ -5,7 +5,7 @@ upstream:
   path: "website/content/docs/concepts/plugins/index.mdx"
 ---
 
-Nomad 0.9 introduced a plugin framework which allows users to extend the
+Norca has a plugin framework which allows users to extend the
 functionality of some components within Norca. The design of the plugin system
 is inspired by the lessons learned from the plugin systems of Terraform and
 Vault.

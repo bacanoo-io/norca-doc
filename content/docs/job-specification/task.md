@@ -78,7 +78,7 @@ job "docs" {
   of task lifecycle management.
 
 - `lifecycle` <code>([Lifecycle][]: nil)</code> - Specifies when a task is run
-  within the lifecycle of a task group. Added in Nomad v0.11.
+  within the lifecycle of a task group.
 
 - `logs` <code>([Logs][]: nil)</code> - Specifies logging configuration for the
   `stdout` and `stderr` of the task.

@@ -302,7 +302,7 @@ Likewise, when evaluating a password that may contain quotes or `#`, use the
 ```hcl
 # Passwords may contain any character including special characters like:
 #   \"'#
-# Use toJSON to ensure Nomad passes them to the environment unchanged.
+# Use toJSON to ensure Norca passes them to the environment unchanged.
 {{ with secret "secrets/data/application/backend" }}
 DB_PASSWD={{ .Data.data.DB_PASSWD | toJSON }}
 {{ end }}
@@ -343,9 +343,6 @@ task "task" {
 
 ### Norca Services
 
-> [!WARNING]
-> Norca Services are new in Nomad 1.3.
-
 Norca service registrations can be queried using the `nomadService` and
 `nomadServices` functions. The requests are tied to the same namespace as the
 job which contains the template block.
@@ -359,7 +356,7 @@ upstream my_app {
   server {{ .Address }}:{{ .Port }};{{- end }}
 }
 
-# Configuration for all services registered in Nomad as an NGINX upstream
+# Configuration for all services registered in Norca as an NGINX upstream
 # service.
 {{ range nomadServices }}
 # Configuration for service {{ .Name }}.
@@ -376,10 +373,7 @@ EOF
 
 ### Simple Load Balancing with Norca Services
 
-> [!WARNING]
-> Simple load balancing with Norca Services is new in Nomad 1.3.2.
-
-The `nomadService` function now supports simple load balancing by selecting
+The `nomadService` function supports simple load balancing by selecting
 instances of a service via [rendezvous hashing][rhash].
 To enable simple load balancing, the `nomadService` function requires 3 arguments.
 

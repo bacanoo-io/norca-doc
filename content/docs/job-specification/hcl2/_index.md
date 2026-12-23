@@ -8,7 +8,7 @@ upstream:
 
 Norca uses the Hashicorp Configuration Language - HCL - designed to allow
 concise descriptions of the required steps to get to a job file.
-Nomad 1.0 adopts
+Norca uses
 [HCL2](https://github.com/hashicorp/hcl/blob/hcl2/README.md), the second
 generation of HashiCorp Configuration Language. HCL2 extends the HCL language by
 adding expressions and input variables support to improve job spec
@@ -90,7 +90,7 @@ passing `-hcl1` to use Norca's HCL1 parser instead.
 
 ### Blocks
 
-Nomad 0.12 and earlier allowed a few variations for defining blocks. For example, the following variations of `meta` were accepted:
+The HCL1 parser allows a few variations for defining blocks. For example, the following variations of `meta` are accepted:
 
 ```hcl
 meta {
@@ -103,7 +103,7 @@ meta {
 meta = { "team" = "...", organization = "..." }
 ```
 
-Starting with Nomad 1.0 and the HCL2 parser, **only the block syntax with unquoted attributes is accepted:**
+With the HCL2 parser, **only the block syntax with unquoted attributes is accepted:**
 
 ```hcl
 meta {
@@ -130,10 +130,10 @@ sysctl = {
 ```
 
 Additionally, task driver config fields may not nest block syntax within an
-assignment syntax. The following [`mounts`](/docs/drivers/docker#mounts) syntax is no longer valid:
+assignment syntax. The following [`mounts`](/docs/drivers/docker#mounts) syntax is not valid:
 
 ```hcl
-# INVALID in Nomad 1.0
+# INVALID in HCL2
 mounts = [
   {
     type = "tmpfs"
@@ -147,7 +147,7 @@ mounts = [
 Here, the `tmpfs_options` block declaration is invalid HCL2 syntax, and must be an assignment instead:
 
 ```hcl
-# VALID in Nomad 1.0
+# VALID in HCL2
 mounts = [
   {
     type = "tmpfs"
@@ -158,7 +158,7 @@ mounts = [
 ]
 ```
 
-Or better yet, the new [`mount`](/docs/drivers/docker#mount) syntax, introduced in Nomad 1.0.1, is more appropriate here:
+Or better yet, the new [`mount`](/docs/drivers/docker#mount) syntax is more appropriate here:
 
 ```hcl
 mount {
@@ -187,6 +187,6 @@ above example, `data` is read as `"hello\n world\n "` in HCL1, but `"hello\n wor
 
 ### Decimals
 
-Nomad 0.12 and earlier accepted small decimal values without a leading zero
-(e.g. `.3`, `.59`, `.9`). In such case, Nomad 1.0 requires a leading zero (e.g.
+The HCL1 parser accepts small decimal values without a leading zero
+(e.g. `.3`, `.59`, `.9`). In such case, HCL2 requires a leading zero (e.g.
 `0.3`, `0.59`, `0.9`).

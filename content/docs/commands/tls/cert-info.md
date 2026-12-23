@@ -22,7 +22,7 @@ Display default certificate info:
 ```shell
 $ norca tls cert info global-cli-norca.pem
 Serial Number  307777061759235334129808343588809897525
-Issuer CN      Nomad Agent CA 314623649437549144006237783956683542664
+Issuer CN      Norca Agent CA 314623649437549144006237783956683542664
 Common Name    CN=cli.global.norca
 Expiry Date    2023-11-14 21:40:45 +0000 UTC
 DNS Names      [cli.global.norca localhost]

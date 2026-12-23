@@ -93,6 +93,6 @@ Display the scaling events for the job with ID "job1" using the `verbose` flag:
 ```shell
 $ norca job scaling-events -verbose job1
 Task Group  Count   PrevCount  Error  Message                        Eval ID                               Date
-group1      8       8          false  submitted using the Nomad CLI  b754d6b3-8960-5652-60d8-d47df6eaed13  2020-10-23T09:06:47+02:00
-group1      8       3          false  submitted using the Nomad CLI  529cc88e-8887-725e-2a79-4997f50df153  2020-10-23T09:02:42+02:00
+group1      8       8          false  submitted using the Norca CLI  b754d6b3-8960-5652-60d8-d47df6eaed13  2020-10-23T09:06:47+02:00
+group1      8       3          false  submitted using the Norca CLI  529cc88e-8887-725e-2a79-4997f50df153  2020-10-23T09:02:42+02:00
 ```

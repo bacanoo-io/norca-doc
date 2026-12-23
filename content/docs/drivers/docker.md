@@ -766,7 +766,7 @@ container, so it will just work.
 
 #### Deprecated `port_map` Syntax
 
-Up until Nomad 0.12, ports could be specified in a task's resource block and set using the docker
+Ports can also be specified in a task's resource block and set using the docker
 `port_map` field. As more features have been added to the group network resource allocation, task based
 network resources are deprecated. With it **the `port_map` field is also deprecated and can only be used
 with task network resources.**
@@ -775,8 +775,6 @@ Users should migrate their jobs to define ports in the group network block and s
 a task maps with the `ports` field.
 
 ### Advertising Container IPs
-
-_New in Nomad 0.6._
 
 When using network plugins like `weave` that assign containers a routable IP
 address, that address will automatically be used in any `service`
@@ -1213,7 +1211,7 @@ reasons, **it is recommended to use full virtualization** like
 
 ### Dangling Containers
 
-Nomad 0.10.2 introduces a detector and a reaper for dangling Docker containers,
+Norca has a detector and a reaper for dangling Docker containers,
 containers that Norca starts yet does not manage or track. Though rare, they
 lead to unexpectedly running services, potentially with stale versions.
 

@@ -55,7 +55,7 @@ $ curl \
   {
     "Group": "norca.io",
     "Kind": "LoadBalancer",
-    "Description": "Load balancer forwarding to the healthy instances of a Nomad service",
+    "Description": "Load balancer forwarding to the healthy instances of a Norca service",
     "Namespaced": true,
     "Schema": "{\"type\": \"object\", ...}",
     "Rules": [

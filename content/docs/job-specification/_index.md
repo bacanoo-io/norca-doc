@@ -132,7 +132,7 @@ job "docs" {
 ```
 
 > [!NOTE]
-> Note that starting with Nomad 0.10, the `service` block can also be specified at the group level. This
+> Note that the `service` block can also be specified at the group level. This
 > allows job specification authors to create and register services with Consul Connect support. A service
 > block specified at the group level must include a [connect][] block, like the following snippet.
 

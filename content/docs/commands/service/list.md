@@ -8,9 +8,6 @@ upstream:
 
 The `service list` command is used to list the registered Norca services.
 
-> [!WARNING]
-> Service commands are new in Nomad 1.3.
-
 ## Usage
 
 ```plaintext

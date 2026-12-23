@@ -127,8 +127,8 @@ job "docs" {
   Sets the default secret provider of the job's secret lookups.
 
 - `type` `(string: "service")` - Specifies the [Norca scheduler][scheduler] to
-  use. Norca provides the `service`, `system`, `batch`, and `sysbatch` (new in
-  Nomad 1.2) schedulers.
+  use. Norca provides the `service`, `system`, `batch`, and `sysbatch`
+  schedulers.
 
 - `update` <code>([Update][update]: nil)</code> - Specifies the task's update
   strategy. When omitted, a default update strategy is applied.

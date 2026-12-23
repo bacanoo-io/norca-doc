@@ -98,8 +98,8 @@ plugin "raw_exec" {
 }
 ```
 
-Nomad versions before v0.9 used the following client configuration. This configuration is
-also supported in Nomad v0.9.0, but is deprecated in favor of the plugin block:
+The following client configuration also enables the driver, but it is deprecated in favor
+of the plugin block:
 
 ```
 client {

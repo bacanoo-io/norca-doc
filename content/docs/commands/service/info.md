@@ -9,9 +9,6 @@ upstream:
 The `service info` command is used to read the specified Norca registered
 service by name.
 
-> [!WARNING]
-> Service commands are new in Nomad 1.3.
-
 ## Usage
 
 ```plaintext

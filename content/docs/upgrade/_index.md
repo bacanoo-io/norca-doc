@@ -10,10 +10,7 @@ Norca is designed to be flexible and resilient when upgrading from one Norca
 version to the next. Upgrades should cause neither a Norca nor a service
 outage. However, there are some restrictions to be aware of before upgrading:
 
-- Nomad, the code base of Norca, strives to be backward compatible for at
-  least 1 point release, so Nomad v1.6.x hosts work with v1.5.x hosts.
-  Upgrading 2 point releases (for example, from v1.4.0 to v1.6.0) may work but
-  is untested and unsupported. For upgrades between Norca versions, see [upgrades](/docs/operations/upgrades).
+- For what to know about upgrades between Norca versions, see [upgrades](/docs/operations/upgrades).
 
 - **Norca does _not_ support downgrading at this time.** Downgrading clients
   requires draining allocations and removing the [data directory][data_dir].

@@ -170,7 +170,7 @@ Along with the log line:
 
 If a client is marked as ineligible due to repeated plan rejections, try
 draining the node and shutting it down. Misconfigurations not caught by
-validation can cause nodes to enter this state (Nomad issue #11830).
+validation can cause nodes to enter this state.
 
 If the `plan for node rejected` log *does* appear repeatedly with the same
 `node_id` referenced but the client is not being set as ineligible you can try

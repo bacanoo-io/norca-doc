@@ -158,9 +158,8 @@ The job specification also allows you to specify a `meta` block to supply arbitr
 configuration to a task. This allows you to easily provide job-specific
 configuration even if you use the same executable unit in multiple jobs. These
 key-value pairs are passed through to the job as `NORCA_META_<key>=<value>`
-environment variables. Prior to Nomad 0.5.5 the key was uppercased and since
-then both the original case and an uppercased version are injected. The
-uppercased version will be deprecated in a future release.
+environment variables. Both the original case and an uppercased version of the key
+are injected. The uppercased version will be deprecated in a future release.
 
 > [!WARNING]
 > Currently there is no enforcement that the meta keys be lowercase, but **using

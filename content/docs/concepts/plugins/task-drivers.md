@@ -59,15 +59,15 @@ type Capabilities struct {
     //NetIsolationModes lists the set of isolation modes supported by the driver
     NetIsolationModes []NetIsolationMode
 
-    // MustInitiateNetwork tells Nomad that the driver must create the network
+    // MustInitiateNetwork tells Norca that the driver must create the network
     // namespace and that the CreateNetwork and DestroyNetwork RPCs are implemented.
     MustInitiateNetwork bool
 
-    // MountConfigs tells Nomad which mounting config options the driver supports.
+    // MountConfigs tells Norca which mounting config options the driver supports.
     MountConfigs MountConfigSupport
 
     // RemoteTasks indicates this driver runs tasks on remote systems
-    // instead of locally. The Nomad client can use this information to
+    // instead of locally. The Norca client can use this information to
     // adjust behavior such as propagating task handles between allocations
     // to avoid downtime when a client is lost.
     RemoteTasks bool

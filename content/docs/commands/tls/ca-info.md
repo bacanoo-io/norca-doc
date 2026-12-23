@@ -22,8 +22,8 @@ Display default CA:
 ```shell
 $ norca tls ca info norca-agent-ca.pem
 Serial Number          314623649437549144006237783956683542664
-Issuer CN              Nomad Agent CA 314623649437549144006237783956683542664
-Common Name            CN=Nomad Agent CA 314623649437549144006237783956683542664,O=HashiCorp Inc.,POSTALCODE=94105,STREET=101 Second Street,L=San Francisco,ST=CA,C=US
+Issuer CN              Norca Agent CA 314623649437549144006237783956683542664
+Common Name            CN=Norca Agent CA 314623649437549144006237783956683542664,OU=Norca,O=Norca
 Expiry Date            2027-11-13 21:37:38 +0000 UTC
 Permitted DNS Domains  []
 ```
@@ -33,8 +33,8 @@ Display CA with a custom domain "foo.com":
 ```shell
 $ norca tls ca info foo.com-agent-ca.pem
 Serial Number          189027561135335847320487296530900061259
-Issuer CN              Nomad Agent CA 189027561135335847320487296530900061259
-Common Name            CN=Nomad Agent CA 189027561135335847320487296530900061259,O=HashiCorp Inc.,POSTALCODE=94105,STREET=101 Second Street,L=San Francisco,ST=CA,C=US
+Issuer CN              Norca Agent CA 189027561135335847320487296530900061259
+Common Name            CN=Norca Agent CA 189027561135335847320487296530900061259,OU=Norca,O=Norca
 Expiry Date            2027-11-13 21:38:15 +0000 UTC
-Permitted DNS Domains  [foo.com localhost]
+Permitted DNS Domains  [foo.com localhost norca]
 ```

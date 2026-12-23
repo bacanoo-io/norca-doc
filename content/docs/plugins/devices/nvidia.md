@@ -10,12 +10,10 @@ Name: `nomad-device-nvidia`
 
 The Nvidia device plugin is used to expose Nvidia GPUs to Norca.
 
-> [!WARNING]
-> The Nvidia device plugin setup has changed in Nomad 1.2. You must
-> add a [`plugin`] block to your clients configuration and install the
-> external Nvidia device plugin into their
-> [`plugin_dir`] prior to upgrading. See plugin options below for an example.
-> Note the job specification remains the same.
+> [!NOTE]
+> The Nvidia device plugin is external. You must install it into the
+> [`plugin_dir`] of your clients and add a [`plugin`] block to their
+> configuration. See plugin options below for an example.
 
 ## Fingerprinted Attributes
 

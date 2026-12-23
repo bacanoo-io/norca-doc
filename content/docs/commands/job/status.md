@@ -20,8 +20,8 @@ the specific job is queried and displayed. Otherwise, a list of matching jobs
 and information will be displayed.
 
 If the ID is omitted, the command lists out all of the existing jobs and a few
-of the most useful status fields for each. As of Nomad 0.7.1, alloc status also
-shows allocation modification time in addition to create time. When the
+of the most useful status fields for each. The status of a job shows the create and
+modification times of its allocations. When the
 `-verbose` flag is not set, allocation creation and modify times are shown in a
 shortened relative time format like `5m ago`.
 

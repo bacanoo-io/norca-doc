@@ -214,8 +214,7 @@ client {
   relatively low to avoid high resource usage during garbage collections.
 
 - `no_host_uuid` `(bool: true)` - By default a random node UUID will be
-  generated, but setting this to `false` will use the system's UUID. Before
-  Nomad 0.6 the default was to use the system UUID.
+  generated, but setting this to `false` will use the system's UUID.
 
 - `cni_path` `(string: "/opt/cni/bin")` - Sets the search path that is used for
   CNI plugin discovery. Multiple paths can be searched using colon delimited
@@ -376,13 +375,13 @@ environment with the most commonly used parts of the operating system. Please
 see the [Norca `exec` driver documentation](/docs/drivers/exec#chroot) for
 the full list.
 
-As of Nomad 1.2, **Norca will never attempt to embed the `alloc_dir` in the
+**Norca will never attempt to embed the `alloc_dir` in the
 chroot** as doing so would cause infinite recursion.
 
 ### `options` Parameters
 
 > [!WARNING]
-> Note: In Nomad 0.9 client configuration options for drivers were deprecated.
+> The client configuration options for drivers are deprecated.
 > See the [plugin block][plugin-block] documentation for more information.
 
 The following is not an exhaustive list of options for only the Norca

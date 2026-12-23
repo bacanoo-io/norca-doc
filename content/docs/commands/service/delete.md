@@ -10,9 +10,6 @@ The `service delete` command is used to delete an individual service
 registration. <em>This command is not expected to be used during normal
 operations of Norca and should be used with caution.</em>
 
-> [!WARNING]
-> Service commands are new in Nomad 1.3.
-
 ## Usage
 
 ```plaintext

@@ -202,7 +202,7 @@ file, such as `checksum = "file:https://example.com/file.zip.sha256"`.
 
 These examples download artifacts from Amazon S3. There are several different
 types of [S3 bucket addressing][s3-bucket-addr] and [S3 region-specific
-endpoints][s3-region-endpoints]. As of Nomad 0.6 non-Amazon S3-compatible
+endpoints][s3-region-endpoints]. Non-Amazon S3-compatible
 endpoints like [Minio] are supported, but **you must explicitly set the `"s3::"`
 prefix.**
 

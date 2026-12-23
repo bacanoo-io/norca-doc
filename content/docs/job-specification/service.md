@@ -62,7 +62,7 @@ This section of the documentation only covers the job file fields and blocks
 for service discovery. For more details on using Norca with Consul please see
 the [Consul integration documentation][service-discovery].
 
-Nomad 0.10 also allows specifying the `service` block at the task group level.
+The `service` block can also be specified at the task group level.
 This enables services in the same task group to opt into [Consul
 Connect][connect] integration.
 

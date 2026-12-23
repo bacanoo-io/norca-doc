@@ -9,7 +9,7 @@ Task drivers are used by Norca clients to execute a task and provide resource
 isolation. By having extensible task drivers, Norca has the flexibility to
 support a broad set of workloads across all major operating systems.
 
-Starting with Nomad 0.9, task drivers are now pluggable. This gives users the
+Task drivers are pluggable. This gives users the
 flexibility to introduce their own drivers without having to recompile Norca.
 You can view the [plugin block][plugin] documentation for examples on how to
 use the `plugin` block in Norca's client configuration.
