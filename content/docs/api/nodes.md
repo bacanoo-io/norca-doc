@@ -984,6 +984,12 @@ be gone when the drain starts. Room that only [preemption](/docs/concepts/schedu
 would make does not count as a place. The allocations of `system` and `sysbatch` jobs
 are left out.
 
+**The work of other nodes that go already gets its places first**: nodes that are
+drained, and ineligible nodes with the meta `norca.lb.leaving = "true"`
+([edge nodes](/docs/features/node-scaling/nodegroup#edge-nodes)). The answer names
+only the allocations of the node in the request. To drain several nodes, start the
+drain of one before you ask for the next.
+
 | Method | Path                           | Produces           |
 | ------ | ------------------------------ | ------------------ |
 | `GET`  | `/v1/node/:node_id/drain/plan` | `application/json` |
