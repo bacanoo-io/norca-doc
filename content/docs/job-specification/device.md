@@ -81,7 +81,7 @@ to use GPUs that have at least 4 GiB. This example shows how expressive the
 
 - `count` `(int: 1)` - Specifies the number of instances ([largest
   value](/docs/job-specification/resources#largest-values)) of the given device
-  that are required.
+  that are required, at least 1.
 
 - `constraint` <code>([Constraint][]: nil)</code> - Constraints to restrict
   which devices are eligible. This can be provided multiple times to define
