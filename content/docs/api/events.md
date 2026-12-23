@@ -122,9 +122,15 @@ The topics added by Norca and their ACLs are listed under
 | NodeResyncCompleted           |
 | NodePoolUpserted              |
 | NodePoolDeleted               |
+| PeriodicLaunchSkipped         |
 | PlanResult                    |
 | ServiceRegistration           |
 | ServiceDeregistration         |
+
+(Norca) `PeriodicLaunchSkipped` is an event of the `Job` topic: a launch of a periodic job
+was skipped, as
+[`prohibit_overlap`](/docs/job-specification/periodic#prohibit_overlap) is set and an
+instance ran. The payload is the job, and `SkippedLaunch` has the time of the launch.
 
 (Norca) **The decisions of an [approval gate](/docs/job-specification/gate)** are
 `DeploymentStatusUpdate` events of the `Deployment` topic: the deployment in the

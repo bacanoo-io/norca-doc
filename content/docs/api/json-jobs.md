@@ -351,14 +351,15 @@ The `Job` object supports the following keys:
 
   - <a id="prohibit_overlap">`ProhibitOverlap`</a> - `ProhibitOverlap` can be set
     to `true` to enforce that the periodic job doesn't spawn a new instance of the
-    job if any of the previous jobs are still running. It is defaulted to `false`.
+    job if any of the previous jobs are still running. The launch is
+    [skipped](/docs/job-specification/periodic#prohibit_overlap). It is defaulted to `false`.
 
   An example `periodic` block:
 
   ```json
   {
     "Periodic": {
-      "Spec": "*/15 - *",
+      "Spec": "*/15 * * * *",
       "TimeZone": "Europe/Berlin",
       "SpecType": "cron",
       "Enabled": true,

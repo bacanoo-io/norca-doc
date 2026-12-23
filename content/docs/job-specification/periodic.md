@@ -35,17 +35,27 @@ consistent evaluation when Norca spans multiple time zones.
   interval to launch the job. In addition to [cron-specific formats][cron], this
   option also includes predefined expressions such as `@daily` or `@weekly`.
 
+  - **An expression that cannot be launched is refused**, such as `0 0 * 12-1 *`: write
+    the months December and January as `12,1`.
+  - One that has no launch in the future is accepted with a warning.
+
 - `crons` - A list of cron expressions configuring the intervals the job is
   launched at. The job runs at the next earliest time that matches any of the
   expressions. Supports predefined expressions such as `@daily` and
   `@weekly`. Refer to [the
   documentation](https://github.com/hashicorp/cronexpr#implementation) for full
   details about the supported cron specs and the predefined expressions.
+  An expression without a launch in the future does not affect the others.
   **Conflicts with `cron`.**
 
-- `prohibit_overlap` `(bool: false)` - Specifies if this job should wait until
-  previous instances of this job have completed. This only applies to this job;
-  it does not prevent other periodic jobs from running at the same time.
+- `prohibit_overlap` `(bool: false)` - Specifies that a launch is skipped while an
+  instance of this job runs. This only applies to this job; it does not prevent
+  other periodic jobs from running at the same time.
+
+  - An instance also counts while it waits for a place, and until its clients have
+    reported the end of its tasks, also when it was stopped.
+  - **A skipped launch is not made up for.** The event
+    [`PeriodicLaunchSkipped`](/docs/api/events#event-types) tells it.
 
 - `time_zone` `(string: "UTC")` - Specifies the time zone to evaluate the next
   launch interval against. [Daylight Saving Time][dst] affects scheduling, so
@@ -88,12 +98,21 @@ periodic {
 ```hcl
 periodic {
   crons = [
-    "*/5 * * *",
-    "*/7 * * *"
+    "*/5 * * * *",
+    "*/7 * * * *"
   ]
   time_zone = "America/New_York"
 }
 ```
+
+## Missed launches
+
+When the servers have no leader at the time of a launch, **the next leader launches the job
+once, however many launches it missed.** These are not missed launches:
+
+- those before the registration of the job, before its start after a stop, or before a
+  change of its schedule;
+- those that `prohibit_overlap` skipped.
 
 ## Daylight Saving Time
 

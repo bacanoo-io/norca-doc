@@ -2319,7 +2319,8 @@ $ curl \
   Field Diff structures embedded.
 
 - `NextPeriodicLaunch` - If the job being planned is periodic, this field will
-  include the next launch time for the job.
+  include the next launch time for the job. It is `0001-01-01T00:00:00Z` when the
+  job is not periodic or has no launch in the future.
 
 - `Gated` (Norca) - `true` when the job, registered as planned, would be a
   version whose deployment waits for approval (see the
