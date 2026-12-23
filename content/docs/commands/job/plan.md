@@ -36,7 +36,22 @@ the job was not modified between the plan and run command before invoking the
 scheduler. This ensures the job has not been modified since the plan.
 
 A structured diff between the local and remote job is displayed to
-give insight into what the scheduler will attempt to do and why.
+give insight into what the scheduler will attempt to do and why. The numbers
+behind a task group say what the evaluation does with its allocations:
+
+- `create`: A new allocation is placed.
+- `destroy`: An allocation is stopped, or was lost with its client.
+- `migrate`: An allocation moves to another node.
+- `canary`: A canary is placed.
+- `in-place update`: The allocation gets the new version, and its tasks run on.
+- `create/destroy update`: The allocation is replaced by one of the new version.
+- `ignore`: Nothing happens to the allocation now. **This includes updates that wait
+  for their turn** because of [`max_parallel`](/docs/job-specification/update#max_parallel).
+
+A changed task is marked with `forces in-place update` or `forces create/destroy
+update`. The tasks of a group restart together: when one change needs a new
+allocation, all changed tasks of the group have the second mark. See
+[changes without a restart](/docs/job-specification/update#changes-without-a-restart).
 
 If the job has specified the region, the `-region` flag and `NORCA_REGION`
 environment variable are overridden and the job's region is used. Every region
@@ -238,7 +253,7 @@ Update an existing job such that it would cause a rolling update:
 ```shell
 $ norca job plan example.norca.hcl
 +/- Job: "example"
-+/- Task Group: "cache" (3 create/destroy update)
++/- Task Group: "cache" (1 create/destroy update, 2 ignore)
   +/- Task: "redis" (forces create/destroy update)
     +/- Config {
       +/- image:           "redis:2.8" => "redis:7"
@@ -265,7 +280,7 @@ Add a task to the task group using verbose mode:
 ```shell
 $ norca job plan -verbose example.norca.hcl
 +/- Job: "example"
-+/- Task Group: "cache" (3 create/destroy update)
++/- Task Group: "cache" (1 create/destroy update, 2 ignore)
   + Task: "my-website" (forces create/destroy update)
     + Driver:      "docker"
     + KillTimeout: "5000000000"
