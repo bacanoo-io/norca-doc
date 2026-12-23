@@ -9,7 +9,9 @@ upstream:
 The `node eligibility` command is used to toggle scheduling eligibility for a
 given node. By default nodes are eligible for scheduling meaning they can
 receive placements and run new allocations. Nodes that have their scheduling
-eligibility disabled are ineligible for new placements.
+eligibility disabled are ineligible for new placements. What runs on the node
+stays there. An allocation that was placed in the same moment in which the node
+got ineligible is moved to another node.
 
 The [`node drain`][drain] command automatically disables eligibility. Disabling
 a drain restores eligibility by default.

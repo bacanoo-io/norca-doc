@@ -129,7 +129,9 @@ Once the controller is done (or if there's no controller required),
 the server will increment the count of claims on the volume and return
 to the client. This count passes through Norca's state store so that
 Norca has a consistent view of which volumes are available for
-scheduling.
+scheduling. From its placement on, an allocation counts for the access
+mode of its volumes, before its client has claimed them. So no second
+job is placed on a volume that takes one writer.
 
 The client then makes RPC calls to the node plugin running on that
 client, and the node plugin mounts the volume to a staging area in
