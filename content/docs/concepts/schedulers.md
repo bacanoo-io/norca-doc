@@ -113,20 +113,21 @@ task exits successfully it is not restarted on that client.
 
 This scheduler type is useful for issuing "one off" commands to be run on every
 node in the cluster. Sysbatch jobs can also be created as [periodic] and [parameterized]
-jobs. Since these tasks are managed by Norca, they can take advantage of job
-updating, service discovery, monitoring, and more.
+jobs. Since these tasks are managed by Norca, they can take advantage of service discovery,
+monitoring, and more. A new version of the job replaces its allocations on all nodes at once; an
+[`update`](/docs/job-specification/update) block is refused.
 
-When [preemption] is enabled for `sysbatch` jobs (it is off by default), the scheduler
-preempts lower priority tasks on a node without enough capacity to place the job.
+**Preemption is off by default for `sysbatch` jobs.** Only when the operator turns it on does the
+scheduler preempt lower priority tasks on a node without enough capacity to place the job. See
+[preemption].
 
 Sysbatch jobs are intended to run until successful completion, explicitly stopped
 by an operator, or evicted through [preemption]. Sysbatch tasks that exit with an
 error are handled according to the job's [restart] block.
 
-Like the `batch` scheduler, task groups in system batch jobs may have a `count`
-greater than 1 to control how many instances are run. Instances that cannot be
-immediately placed will be scheduled when resources become available,
-potentially on a node that has already run another instance of the same job.
+Task groups in system batch jobs may have a `count` greater than 1. **It is the number of
+instances on each node**, not in the cluster: with `count = 3` each suitable node runs three.
+Instances for which a node has no room yet are placed on that node when it has.
 
 **A sysbatch job is finished when it had at least one allocation, all its allocations have
 ended, and none waits for room on a node that can take it.** Its status is then `dead`.
