@@ -85,7 +85,9 @@ server {
 - `min_improvement` `(float: 0.1)` - The smallest gain that makes a drain worth
   starting: how much larger the largest free block of CPU or of memory on one node
   gets, as a share of the drained node. `0.1` is a tenth of that node, **in a pool of
-  any size**. Between `0` and `1`. Not used with `after_drain = "ineligible"`, where
+  any size**. Between `0` and `1`. With `0` any gain is enough, but there has to be one:
+  a drain that makes neither block larger is refused. Not used with
+  `after_drain = "ineligible"`, where
   the drained node leaves the pool, and with `trigger = "blocked"`. See
   [what the value means](#what-min_improvement-means).
 

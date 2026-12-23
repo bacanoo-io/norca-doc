@@ -2550,9 +2550,11 @@ $ curl \
 - `DesiredCount` - The group `count` the budget is relative to.
 - `RequiredHealthy` - The number of allocations that must stay healthy.
 - `Healthy` - The number of allocations that are running, healthy according to
-  the deployment or migration health check, and not marked for migration.
+  the deployment or migration health check, and not marked for migration, without
+  canaries that wait for their promotion.
 - `DeploymentReserved` - Disruptions held back for the next step of an active
-  deployment of the job.
+  deployment of the job, or for the first step of a version whose first evaluation is
+  not done ([how it is counted](/docs/features/disruption-budget#how-it-works)).
 - `DisruptionsAllowed` - How many healthy allocations voluntary disruptions may
   take down now: `Healthy - RequiredHealthy - DeploymentReserved`, at least 0.
 

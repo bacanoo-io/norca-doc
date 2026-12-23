@@ -45,6 +45,8 @@ Counts must not be negative, and percentages must be between `0%` and `100%`.
 
 An allocation counts as healthy when it is running, is healthy according to the
 deployment or migration health check, and is not already marked for migration.
+A canary counts only after its promotion, and an allocation whose client is
+disconnected does not count.
 
 ## What the budget applies to
 
@@ -60,12 +62,13 @@ deployment or migration health check, and is not already marked for migration.
 
 **The budget does not apply** to reducing `count` (manually or by an autoscaler),
 to deployments (governed by the [`update`](/docs/job-specification/update)
-block), to involuntary events such as node failures, or to a plain
-`norca alloc stop`.
+block) while no allocation of the group is moved, to involuntary events such as
+node failures, or to a plain `norca alloc stop`.
 
 While a deployment of the job is running, the budget holds back room for the
-deployment's next step, so that a drain and the deployment together do not go
-below the budget.
+deployment's next step. While an allocation of the group is moved, a step of the
+deployment keeps to the budget too
+([more](/docs/features/disruption-budget#deployments-and-moves)).
 
 ## `disruption` Examples
 

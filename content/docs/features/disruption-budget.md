@@ -33,7 +33,7 @@ The budget applies to **voluntary disruptions** only:
 | Applies to | Does not apply to |
 | --- | --- |
 | Node drains (`norca node drain`) before the deadline | Reducing the group `count` (manual or autoscaler) |
-| Evictions (`POST /v1/allocation/:alloc_id/evict`, `norca alloc stop -respect-disruption`) | Deployments (governed by the [`update`](/docs/job-specification/update) block) |
+| Evictions (`POST /v1/allocation/:alloc_id/evict`, `norca alloc stop -respect-disruption`) | Deployments (governed by the [`update`](/docs/job-specification/update) block), except while an allocation of the group is moved, see [below](#deployments-and-moves) |
 | Moves of one allocation ([`norca alloc move`](/docs/commands/alloc/move)), also with `-force` | Involuntary events: node failure, crashes, preemption |
 | | Plain `norca alloc stop`, `norca job stop` |
 | | Drains with `-force` or after the drain deadline |
@@ -46,18 +46,27 @@ current state:
   value. Percentages are taken of the group `count` and rounded up.
 - **Healthy:** allocations that are running, healthy according to the
   deployment or migration health check, and not already marked for migration
-  (a pending disruption counts as unavailable).
-- **Reserved:** while a deployment of the job is running and still has
-  allocations of the group to place, the budget keeps room for its next step
-  (`update.max_parallel` minus the allocations it has in flight). Deployments
-  are not limited by the budget, so this prevents a drain and the next
-  deployment step from going below the budget together.
+  (a pending disruption counts as unavailable). A canary does not count before its
+  promotion, as it stands beside the `count` of the group. Nor does an allocation
+  whose client is disconnected (`unknown`).
+- **Reserved:** while a deployment of the job is running and still has healthy
+  allocations of an older version to replace, the budget keeps room for its next step
+  (`update.max_parallel` minus the allocations of the deployment without a health yet),
+  so a drain does not hold up a deployment. The room for the first step is kept from the
+  registration of a version until its first evaluation is done. Nothing is reserved while
+  canaries wait for their promotion, and while the deployment is paused or waits for its
+  approval.
 - **Disruptions allowed:** `healthy - required - reserved`, at least 0.
 
 An allocation that is not healthy can always be disrupted while the group has
 at least the required number of healthy allocations; a healthy one only while
 disruptions are allowed. **When the group is already below the required count,
 nothing is disrupted.**
+
+While a version of the job waits at its [approval gate](/docs/job-specification/gate), the
+`count` and the `disruption` block of the version that runs are used. The same holds for a
+group with a higher `count` whose [canaries](/docs/job-specification/update#canary) wait for
+their promotion.
 
 ```mermaid
 flowchart TB
@@ -76,7 +85,8 @@ flowchart TB
 budget, jointly for all nodes being drained at the same time. A drain that the
 budget holds back waits until replacements become healthy; **at the drain
 deadline (or with `-force`) the remaining allocations are stopped regardless of
-the budget**, as before.
+the budget**. The budget is checked again when the drain marks the allocations, in
+the same transaction, as for an eviction.
 
 **Evictions.** The budget is checked by the leader when the eviction is applied
 to the state store, in the same transaction that marks the allocation for
@@ -94,6 +104,19 @@ budget does not allow is refused with the kind `disruption_budget`, the command 
 `2`, and the allocation keeps running; `-force` does not change that. A dry run does not
 check the budget. **`norca alloc stop` without `-respect-disruption` does not ask the
 budget at all.**
+
+### Deployments and moves
+
+A deployment is limited by `update.max_parallel`, not by the budget. **While an allocation
+of the group is moved** by a drain, an eviction, `norca alloc stop`, `norca alloc move` or
+the [rebalancer](/docs/features/rebalancer), the next step of a deployment stops only as
+many healthy allocations as the budget can spare.
+
+- A move lasts from the mark until the replacement is healthy, or unhealthy at its
+  `healthy_deadline`.
+- Allocations of the older version that are not healthy are replaced first and do not
+  count. So a group below the required count still gets its new version.
+- A replacement that finds no node does not hold the deployment.
 
 ## Example
 

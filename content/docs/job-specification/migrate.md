@@ -56,6 +56,21 @@ on node draining.
   [`count`][count] for the group as `count - max_parallel` will be left running
   during migrations.
 
+  - **A replacement that is not healthy at its `healthy_deadline` no longer holds the
+    drain.** So with replacements that never get healthy a drain goes on until none of
+    the old allocations is left. A [`disruption`](/docs/job-specification/disruption)
+    block prevents that until the deadline of the drain.
+
+  - Canaries that wait for their promotion and allocations whose client is disconnected
+    do not count as running, and move without taking one of the `max_parallel` places.
+
+  - While a version of the job waits at its [approval gate](/docs/job-specification/gate),
+    the `count` and the `migrate` block of the version that runs are used. The same holds
+    for a group with a higher `count` whose canaries wait for their promotion.
+
+  - It is also a preference when allocations are
+    [preempted](/docs/concepts/scheduling/preemption#several-allocations-of-one-group).
+
 - `health_check` `(string: "checks")` - Specifies the mechanism in which
   allocations health is determined. The potential values are:
 
