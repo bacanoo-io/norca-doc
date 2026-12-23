@@ -210,9 +210,9 @@ the reason `reserved port collision` and is placed when the port is free.
 
 ### A volume on every node
 
-A CSI volume of a job that runs on every node needs the
-[`access_mode`](/docs/job-specification/volume#access_mode) `multi-node-reader-only` or
-`multi-node-multi-writer`:
+A CSI volume of a job that runs on every node needs an
+[`access_mode`](/docs/job-specification/volume#access_mode) for several nodes:
+`multi-node-multi-writer`, or `multi-node-reader-only` with `read_only = true`.
 
 ```hcl
 group "agent" {
@@ -225,11 +225,25 @@ group "agent" {
 }
 ```
 
-- **With `single-node-multi-writer` the allocations of at most one node run**, and those of all
-  other nodes wait, also before an update.
-- When another job holds the only claim that the volume can have, all nodes wait.
+**With any `single-node-` mode, or to write with `multi-node-single-writer`, the job is accepted with
+a warning.** One allocation gets the volume, or those of one node with `single-node-multi-writer`.
+The others wait without it, also before an update. With `access_mode = "single-node-writer"` in the
+example, `norca job run`, `norca job plan` and `norca job validate` say:
+
+```text
+Job Warnings:
+1 warning:
+
+* volume "shared" (group "agent"): access mode single-node-writer lets one allocation have it, but a system job runs on every suitable node; use an access mode for several nodes, a host volume, or a constraint that leaves one node
+```
+
+What to do:
+
+- Use an access mode for several nodes, when the storage has one.
 - For data that belongs to the node use a [volume of the host](/docs/job-specification/volume)
   (`type = "host"`): each allocation gets the one of its node.
+- When the job is meant for one node, add a `constraint` that leaves only that node. The warning
+  stays, and the volume is right.
 
 ### An agent that must not stay down
 

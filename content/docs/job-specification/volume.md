@@ -97,6 +97,10 @@ The following fields are only valid for volumes with `type = "csi"`:
   A volume with `"single-node-reader-only"` or `"single-node-writer"` has one claim
   at a time. Another job waits until it is released, also with `read_only`.
 
+  **A `system` or `sysbatch` job needs an access mode for several nodes**: with one that only one
+  allocation or one node can have, the job is accepted with a warning and the other allocations
+  wait, see [a volume on every node](/docs/features/system-jobs#a-volume-on-every-node).
+
   The single-node modes of CSI 1.5 need a plugin with the
   `SINGLE_NODE_MULTI_WRITER` capability (Norca places such a volume only on
   nodes whose plugin has it, and refuses to register or create it for a plugin
