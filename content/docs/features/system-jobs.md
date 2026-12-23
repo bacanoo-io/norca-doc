@@ -10,6 +10,16 @@ running, for example an agent for logs or metrics. A `sysbatch` job does the sam
 ends. How the two are scheduled, what they wait for and when a `sysbatch` job is finished is in
 [Schedulers](/docs/concepts/schedulers#system).
 
+A node is **suitable** when all of this holds:
+
+- It is ready and eligible, and is not drained.
+- It is in the [`datacenters`](/docs/job-specification/job#datacenters) and in the
+  [`node_pool`](/docs/job-specification/job#node_pool) of the job.
+- It meets the [constraints](/docs/job-specification/constraint) of the job.
+- It has the driver, the volumes, the devices and the networks that the group asks for.
+
+**No other block chooses nodes.** A suitable node without room is waited for.
+
 ## What works
 
 - **Works**: as in a `service` or `batch` job, or as the last column says.
@@ -42,13 +52,13 @@ ends. How the two are scheduled, what they wait for and when a `sysbatch` job is
 | [`service`](/docs/job-specification/service) with checks | Works | Works | |
 | Static [ports](/docs/job-specification/network) | Works | Works | One allocation of a node can have the port, so a `sysbatch` group with `count = 2` has no room for its second instance while the first one runs. |
 | [Volumes](/docs/job-specification/volume) of the host | Works | Works | A node without the volume is left out. |
-| CSI volumes | Works | Works | Use an access mode for several nodes. A node waits while the claims of others are in the way. |
+| CSI volumes | Works | Works | Only with an access mode for several nodes, see [a volume on every node](#a-volume-on-every-node). |
 | `per_alloc` of a volume | Refused | Refused | |
 | [Quotas](/docs/features/quotas) | Works | Works | A node waits when the quota has no room for its allocation. `enforce = "submit"` does not check these jobs. |
 | [`norca alloc stop`](/docs/commands/alloc/stop) | Works | Works | A `system` allocation is replaced at once on its node, a `sysbatch` allocation is not replaced. |
 | [`norca job restart`](/docs/commands/job/restart) | Works | Works | `-reschedule` is refused for a `sysbatch` job. |
 | [Rebalancer](/docs/features/rebalancer) | Not moved | Not moved | It leaves the `system` allocations on a node that it drains. A running `sysbatch` allocation keeps the node out. [`norca alloc move`](/docs/commands/alloc/move) refuses both. |
-| [Node scaling](/docs/features/node-scaling) | Works | Not counted | A new node is sized with room for the `system` jobs that will run on it. It does not help a job that waits for room on another node. |
+| [Node scaling](/docs/features/node-scaling) | No growth | No growth | **A waiting job of these types makes no node group grow**, as a new node does not help the full one. A new node is sized with room for the `system` jobs that will run on it. |
 
 ## Examples
 
@@ -198,6 +208,29 @@ job "metrics-agent" {
 The agent has port 9100 on each node. Where another job has the port, the allocation is queued with
 the reason `reserved port collision` and is placed when the port is free.
 
+### A volume on every node
+
+A CSI volume of a job that runs on every node needs the
+[`access_mode`](/docs/job-specification/volume#access_mode) `multi-node-reader-only` or
+`multi-node-multi-writer`:
+
+```hcl
+group "agent" {
+  volume "shared" {
+    type            = "csi"
+    source          = "shared"
+    access_mode     = "multi-node-multi-writer"
+    attachment_mode = "file-system"
+  }
+}
+```
+
+- **With `single-node-multi-writer` the allocations of at most one node run**, and those of all
+  other nodes wait, also before an update.
+- When another job holds the only claim that the volume can have, all nodes wait.
+- For data that belongs to the node use a [volume of the host](/docs/job-specification/volume)
+  (`type = "host"`): each allocation gets the one of its node.
+
 ### An agent that must not stay down
 
 ```hcl
@@ -269,7 +302,7 @@ The job runs on every suitable node, so there is nothing to choose:
 - **A `system` job with one of these blocks is refused**, as a requirement and as a preference.
 - **A `sysbatch` job accepts them, and they have no effect:** also with a required rule the job
   runs on every suitable node all the same. `norca job run`, `norca job plan` and
-  `norca job validate` give a warning.
+  `norca job validate` give a warning, the exit code stays the same.
 
 ```hcl
 job "clear-cache" {
@@ -288,6 +321,15 @@ job "clear-cache" {
     }
   }
 }
+```
+
+The warning names each block and where it is:
+
+```text
+Job Warnings:
+1 warning:
+
+* spread (job): no effect in a sysbatch job, it runs on every suitable node; use a constraint, a node pool or the datacenters
 ```
 
 Use a constraint, a node pool or the datacenters to choose the nodes:

@@ -53,9 +53,7 @@ job "docs" {
 > job first, or raise the quota.
 >
 > The claims of the job's own old version on a CSI volume are not in the way. The update waits,
-> and the old version keeps running, when another job holds the claim. With the access mode
-> `single-node-multi-writer` only the allocation on the node of the volume is updated, the
-> others wait.
+> and the old version keeps running, when another job holds the claim.
 
 ## `update` Parameters
 
