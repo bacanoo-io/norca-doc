@@ -26,6 +26,8 @@ tasks or "sidecar" tasks that are expected to run for the duration of the main t
 **The absence of the sidecar flag indicates that the task is ephemeral
 and should not be restarted if it completes successfully.**
 
+A change of this block replaces the allocations of the group.
+
 ## `lifecycle` Parameters
 
 - `hook` `(string: <required>)` - Specifies when a task should be run within

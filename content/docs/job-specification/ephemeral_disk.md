@@ -28,6 +28,8 @@ job "docs" {
   be found in the [filesystem internals][].
 - Each job's logs will be written to ephemeral disk space. See the [logs
   documentation][] for more information.
+- A change of `sticky` or `migrate` does not restart the tasks. It counts for the allocation
+  that replaces the current one. A change of `size` replaces the allocations.
 
 ## `ephemeral_disk` Parameters
 

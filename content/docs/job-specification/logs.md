@@ -44,6 +44,9 @@ the [ephemeral disk documentation][] for more information.
 For information on how to interact with logs after they have been configured,
 please see the [`norca alloc logs`][logs-command] command.
 
+New values of `max_files` and `max_file_size` count for running tasks at once. A change of
+`disabled` replaces the allocation.
+
 ## `logs` Parameters
 
 - `max_files` `(int: 10)` - Specifies the maximum number of rotated files Norca

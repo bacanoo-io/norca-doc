@@ -62,6 +62,8 @@ job "docs" {
   > at the value set for [`max_kill_timeout`][max_kill]** on the agent running the
   > task, which has a default value of 30 seconds.
 
+  A new value counts for a running task too, and so does a new `kill_signal`.
+
 - `kill_signal` `(string)` - Specifies a configurable kill signal for a task,
   where the default is `SIGINT` (or `SIGTERM` for `docker`, or `CTRL_BREAK_EVENT`
   for `raw_exec` on Windows). Note that **this is only supported for drivers
@@ -75,7 +77,7 @@ job "docs" {
   the leader task first, followed by non-sidecar and non-poststop tasks,
   and finally sidecar tasks. Once this process completes, post-stop tasks
   are triggered. See the [lifecycle][] documentation for a complete description
-  of task lifecycle management.
+  of task lifecycle management. A change of `leader` replaces the allocations.
 
 - `lifecycle` <code>([Lifecycle][]: nil)</code> - Specifies when a task is run
   within the lifecycle of a task group.

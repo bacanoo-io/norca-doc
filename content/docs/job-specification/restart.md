@@ -66,6 +66,10 @@ Because sidecar tasks don't accept a `restart` block, it's recommended
 that you set the `restart` for jobs with sidecar tasks at the task
 level, so that the Connect sidecar can inherit the default `restart`.
 
+A change of this block [needs no restart of the
+tasks](/docs/job-specification/update#changes-without-a-restart), except of
+`render_templates`.
+
 ## `restart` Parameters
 
 - `attempts` `(int: <varies>)` - Specifies the number of restarts allowed in the

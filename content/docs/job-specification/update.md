@@ -159,6 +159,27 @@ job "docs" {
   setting doesn't apply to service jobs** which use
   deployments instead, with the equivalent parameter being [`min_healthy_time`](#min_healthy_time).
 
+## Changes Without a Restart
+
+Most changes of a task replace its allocation. These are taken over by the running tasks:
+
+- [`restart`](/docs/job-specification/restart), except `render_templates`: the next failure
+  is judged by the new policy. The restarts of the current interval still count.
+- `kill_timeout`, `kill_signal` and `shutdown_delay`: they count when the task is stopped
+  the next time, also when a later update stops it.
+- `max_files` and `max_file_size` of [`logs`](/docs/job-specification/logs): files above the
+  new number are removed at once.
+- `stop_after_client_disconnect`.
+- `service` blocks: they are registered again. A change of `connect` or `mtls` can need a new
+  allocation, such as a new name or `local_bind_port` of an upstream.
+
+These change only where the next allocation is placed: `affinity` and `spread`, the
+`affinity` of a `device`, and `sticky` and `migrate` of `ephemeral_disk`. A new
+`constraint` replaces only the allocations whose node does not meet it.
+
+`lifecycle` and `leader` replace the allocations, as they set the order in which the tasks
+of the group run. [`norca job plan`](/docs/commands/job/plan) shows what a change does.
+
 ## `update` Examples
 
 The following examples only show the `update` blocks. Remember that the
