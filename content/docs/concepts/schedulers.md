@@ -72,16 +72,19 @@ for details on how tasks that get preempted are chosen.
 
 **System jobs are intended to run until explicitly stopped either by an operator
 or [preemption].** If a system task exits it is considered a failure and handled
-according to the job's [restart] block; **system jobs do not have rescheduling.**
+according to the job's [restart] block; **system jobs do not have rescheduling.** An allocation
+that failed for good is replaced on its node only when the job is evaluated again, for example
+with [`norca job eval`](/docs/commands/job/eval).
+
+[System jobs](/docs/features/system-jobs) has examples, and shows which blocks work in a
+`system` or `sysbatch` job, which have no effect and which are refused.
 
 When used with node pools, system jobs run on all nodes of the pool used by the
 job. The built-in node pool `all` allows placing allocations on all clients in
 the cluster.
 
 **A `system` or `sysbatch` job waits for a node that cannot take it now:** a node without
-room, one that the quota of the namespace has no room for, one that a required
-[`separate`](/docs/job-specification/separate) or
-[`colocate`](/docs/job-specification/colocate) rule refuses, one where a CSI volume is not
+room, one that the quota of the namespace has no room for, one where a CSI volume is not
 registered or is in use, or that has its largest number of volumes, and one that a [network
 policy](/docs/api/network-policies) with required enforcement leaves out.
 
@@ -90,10 +93,12 @@ policy](/docs/api/network-policies) with required enforcement leaves out.
   other nodes.
 - When the reason may be gone, the whole job is evaluated again on all its nodes: for
   example when an allocation ends on a node it waits for, or the quota has room.
-- A node that a constraint refuses, or that has no value for the `scope` of the rule, is
-  left out. It is no failure when the group runs on another node.
+- A node that a constraint refuses is left out. It is no failure when the group runs on
+  another node.
 - **An allocation of an older version keeps running on a node that it waits for** until the new
-  one has its place. See [`update`](/docs/job-specification/update) for the rate of an update.
+  one has its place. That is also so when only other old allocations of the job are in the
+  way: stop the job first, or raise the quota. See
+  [`update`](/docs/job-specification/update) for the rate of an update.
 
 An allocation of a `system` job that is stopped with
 [`norca alloc stop`](/docs/commands/alloc/stop) is replaced at once when its node still takes
@@ -111,9 +116,8 @@ node in the cluster. Sysbatch jobs can also be created as [periodic] and [parame
 jobs. Since these tasks are managed by Norca, they can take advantage of job
 updating, service discovery, monitoring, and more.
 
-The `sysbatch` scheduler will preempt lower priority tasks running on a node if there
-is not enough capacity to place the job. See [preemption] details on how tasks that
-get preempted are chosen.
+When [preemption] is enabled for `sysbatch` jobs (it is off by default), the scheduler
+preempts lower priority tasks on a node without enough capacity to place the job.
 
 Sysbatch jobs are intended to run until successful completion, explicitly stopped
 by an operator, or evicted through [preemption]. Sysbatch tasks that exit with an
@@ -124,12 +128,16 @@ greater than 1 to control how many instances are run. Instances that cannot be
 immediately placed will be scheduled when resources become available,
 potentially on a node that has already run another instance of the same job.
 
-**A sysbatch job is finished when all its allocations have ended and nothing waits for a
-place.** Its status is then `dead`.
+**A sysbatch job is finished when it had at least one allocation, all its allocations have
+ended, and none waits for room on a node that can take it.** Its status is then `dead`.
+[System jobs](/docs/features/system-jobs) shows which blocks work in such a job.
 
 - Until then the job also runs on each node that joins the cluster, gets ready or
   eligible, or changes so that it fits.
-- A job for which no node fits yet is `pending` and waits for one.
+- A job is `pending` and waits as long as no node can take any of its groups. Once one group
+  ran, a group without a suitable node does not keep the job open: a
+  [periodic](/docs/job-specification/periodic) job with `prohibit_overlap` starts its next
+  launch.
 - **A finished job does not start again:** not for a new node, and not with
   `norca job eval` or with `norca job run` of an unchanged job. Register a changed job to run
   it again on all nodes.

@@ -128,7 +128,8 @@ job "docs" {
 
 - `type` `(string: "service")` - Specifies the [Norca scheduler][scheduler] to
   use. Norca provides the `service`, `system`, `batch`, and `sysbatch`
-  schedulers.
+  schedulers. [System jobs](/docs/features/system-jobs) shows which blocks work in a `system`
+  or `sysbatch` job.
 
 - `update` <code>([Update][update]: nil)</code> - Specifies the task's update
   strategy. When omitted, a default update strategy is applied.

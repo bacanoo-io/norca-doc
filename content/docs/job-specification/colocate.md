@@ -64,13 +64,19 @@ The block can be repeated. **A task group may have at most 8 `colocate` and
   whose domain contains at least one matching allocation are eligible.**
   - The first allocation of a group that its own required `colocate` rule selects may
     be placed anywhere when nothing matches yet.
-  - `system` and `sysbatch` jobs may only use required rules, and
-    [wait for the nodes](/docs/concepts/schedulers#system) that a rule refuses.
   - **A group blocked by its required rule is tried again when a plan places
     allocations that the rule selects**, in the namespace of the rule; it does
     not wait for a change of the nodes.
   - Required rules are checked again when the plan is applied: two jobs
     evaluated at the same time cannot break them, one of them is planned again.
+
+> [!WARNING]
+> **A `system` job may not have `colocate` rules, and in a `sysbatch` job they have no effect:**
+> also with a required rule the job runs on every suitable node all the same, and a warning says
+> so. Use a constraint, a node pool or the datacenters to
+> [choose the nodes](/docs/features/system-jobs#not-possible).
+>
+> The rule of a `service` or `batch` job may select the allocations of such a job.
 
 ## `colocate` Examples
 

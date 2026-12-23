@@ -32,6 +32,10 @@ of its own. They work differently. Two questions tell them apart:
 | job anti-affinity (built in) | allocations of the same group on the node | soft |
 | [`colocate`](/docs/job-specification/colocate), [`separate`](/docs/job-specification/separate) | allocations selected by their `meta`, of any job, per node, datacenter or other domain | hard with `required = true`, soft with a `weight` |
 
+**A `system` or `sysbatch` job runs on every suitable node**, so only `constraint` and
+`distinct_property` choose its nodes. The other rules are refused or have no effect, see
+[system jobs](/docs/features/system-jobs#not-possible).
+
 ## `distinct_hosts`: never two on one node
 
 ```hcl

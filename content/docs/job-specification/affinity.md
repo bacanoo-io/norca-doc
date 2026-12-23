@@ -12,6 +12,11 @@ upstream:
 - `job -> group -> affinity`
 - `job -> group -> task -> affinity`
 
+> [!WARNING]
+> **A `system` job may not have an `affinity` block, and in a `sysbatch` job it has no effect:** the
+> job runs on every suitable node all the same, and a warning says so. Use a constraint, a node
+> pool or the datacenters to [choose the nodes](/docs/features/system-jobs#not-possible).
+
 The `affinity` block allows operators to express placement preference for a set of nodes. Affinities may
 be expressed on [attributes][interpolation] or [client metadata][client-meta].
 Additionally affinities may be specified at the [job][job], [group][group], or

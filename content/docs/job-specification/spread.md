@@ -11,6 +11,11 @@ upstream:
 - `job -> spread`
 - `job -> group -> spread`
 
+> [!WARNING]
+> **A `system` job may not have a `spread` block, and in a `sysbatch` job it has no effect:** the
+> job runs on every suitable node all the same, and a warning says so. Use a constraint, a node
+> pool or the datacenters to [choose the nodes](/docs/features/system-jobs#not-possible).
+
 The `spread` block allows operators to increase the failure tolerance of their
 applications by specifying a node attribute that allocations should be spread
 over. This allows operators to spread allocations over attributes such as

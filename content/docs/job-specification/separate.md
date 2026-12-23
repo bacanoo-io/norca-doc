@@ -58,11 +58,17 @@ The parameters are the same as those of [`colocate`](/docs/job-specification/col
   subtracted from their score. Must not be set when `required` is `true`.
 
 - `required` `(bool: false)` - Makes the rule a feasibility filter: only nodes
-  whose domain contains no matching allocation are eligible. `system` and
-  `sysbatch` jobs may only use required rules, and
-  [wait for the nodes](/docs/concepts/schedulers#system) that a rule refuses. A
+  whose domain contains no matching allocation are eligible. A
   required rule is checked again when the plan is applied, so two jobs evaluated at the same time cannot both
   be placed in one domain; one of them is planned again.
+
+> [!WARNING]
+> **A `system` job may not have `separate` rules, and in a `sysbatch` job they have no effect:**
+> also with a required rule the job runs on every suitable node all the same, and a warning says
+> so. Use a constraint, a node pool or the datacenters to
+> [choose the nodes](/docs/features/system-jobs#not-possible).
+>
+> The rule of a `service` or `batch` job may select the allocations of such a job.
 
 ## `separate` Examples
 
