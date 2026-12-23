@@ -48,9 +48,14 @@ job "docs" {
 > counts.
 >
 > **When the new version has room only after other old allocations of the job are gone, the
-> update waits** and the old version keeps running: for example a larger version while the
-> quota of the namespace is used up, or a CSI volume that the old allocations claim. Stop the
+> update waits** and the old version keeps running: a larger version while the quota of the
+> namespace is used up, or one large allocation that needs the room of two old ones. Stop the
 > job first, or raise the quota.
+>
+> The claims of the job's own old version on a CSI volume are not in the way. The update waits,
+> and the old version keeps running, when another job holds the claim. With the access mode
+> `single-node-multi-writer` only the allocation on the node of the volume is updated, the
+> others wait.
 
 ## `update` Parameters
 
