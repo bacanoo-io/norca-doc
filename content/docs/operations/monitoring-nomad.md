@@ -141,7 +141,7 @@ While this class of bug is very rare, it can be detected by repeated log lines
 on the Norca servers containing `plan for node rejected`:
 
 ```
-nomad: plan for node rejected: node_id=0fa84370-c713-b914-d329-f6485951cddc reason="reserved port collision" eval_id=098a5
+[INFO]  norca: plan for node rejected because of a resource conflict on the node: eval_id=098a5 node_id=0fa84370-c713-b914-d329-f6485951cddc reason="reserved port collision"
 ```
 
 While it is possible for these log lines to occur infrequently due to normal
@@ -159,13 +159,13 @@ When a node is marked as ineligible due to excessive plan rejections, the
 following node event is registered:
 
 ```
-Node marked as ineligible for scheduling due to multiple plan rejections (see upstream Nomad issue #9506)
+Node marked as ineligible for scheduling due to multiple plan rejections
 ```
 
 Along with the log line:
 
 ```
-[WARN]  norca.state_store: marking node as ineligible due to multiple plan rejections (see upstream Nomad issue #9506): node_id=67af2541-5e96-6f54-9095-11089d627626
+[WARN]  norca.state_store: marking node as ineligible due to multiple plan rejections: node_id=67af2541-5e96-6f54-9095-11089d627626
 ```
 
 If a client is marked as ineligible due to repeated plan rejections, try

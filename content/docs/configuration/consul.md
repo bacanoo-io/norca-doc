@@ -86,7 +86,7 @@ configuration, Norca will automatically connect and configure with Consul.
 - `client_service_name` `(string: "nomad-client")` - Specifies the name of the
   service in Consul for the Norca clients.
 
-- `client_http_check_name` `(string: "Nomad Client HTTP Check")` - Specifies the
+- `client_http_check_name` `(string: "Norca Client HTTP Check")` - Specifies the
   HTTP health check name in Consul for the Norca clients.
 
 - `grpc_address` `(string: "127.0.0.1:8502")` - Specifies the address to the local
@@ -107,13 +107,13 @@ configuration, Norca will automatically connect and configure with Consul.
 - `server_service_name` `(string: "nomad")` - Specifies the name of the service
   in Consul for the Norca servers.
 
-- `server_http_check_name` `(string: "Nomad Server HTTP Check")` - Specifies the
+- `server_http_check_name` `(string: "Norca Server HTTP Check")` - Specifies the
   HTTP health check name in Consul for the Norca servers.
 
-- `server_serf_check_name` `(string: "Nomad Server Serf Check")` - Specifies
+- `server_serf_check_name` `(string: "Norca Server Serf Check")` - Specifies
   the Serf health check name in Consul for the Norca servers.
 
-- `server_rpc_check_name` `(string: "Nomad Server RPC Check")` - Specifies
+- `server_rpc_check_name` `(string: "Norca Server RPC Check")` - Specifies
   the RPC health check name in Consul for the Norca servers.
 
 - `server_auto_join` `(bool: true)` - Specifies if the Norca servers should

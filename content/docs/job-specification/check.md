@@ -417,7 +417,7 @@ $ norca alloc status <allocation-id>
 ```
 
 ```plaintext
-Nomad Service Checks:
+Norca Service Checks:
 Service   Task     Name          Mode         Status
 database  task     db_tcp_probe  readiness    success
 web       (group)  healthz       healthiness  failure
@@ -432,7 +432,7 @@ $ norca alloc checks <allocation-id>
 ```
 
 ```plaintext
-Status of 3 Nomad Service Checks
+Status of 3 Norca Service Checks
 
 ID         =  d8651d93a50b9e28375a7beb9418c418
 Name       =  db_tcp_probe

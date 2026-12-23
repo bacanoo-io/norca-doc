@@ -87,7 +87,7 @@ Show checks of an alloc health check using its short ID:
 ```shell
 $ norca alloc checks e0fdbd85
 
-Status of 1 Nomad Service Checks
+Status of 1 Norca Service Checks
 
 ID         =  9f4e18fd0867cebb19a8fac3d7a1cf27
 Name       =  alive
