@@ -100,6 +100,9 @@ job "docs" {
     deadline begins again.
   - When a healthy allocation of the deployment is lost, moved or stopped, the one in its
     place has the whole time from then on.
+  - An allocation that was healthy and fails while the deployment runs is rescheduled as its
+    [`reschedule`](/docs/job-specification/reschedule) block says. The deployment waits for
+    its replacement, and fails when no attempt is left.
   - A healthy allocation whose client is disconnected
     ([`max_client_disconnect`](/docs/job-specification/group#max_client_disconnect)) still
     counts as healthy, until it is lost or replaced.
@@ -141,6 +144,11 @@ job "docs" {
   the new version is registered are part of the update: the canaries are placed first,
   and until the promotion the allocations migrate with the version they run.
   **Canary deployments cannot be used with volumes when `per_alloc = true`.**
+
+  An allocation that fails while the canaries wait for their promotion is rescheduled as its
+  [`reschedule`](/docs/job-specification/reschedule) block says. With `unlimited = true` and
+  a constant `delay` that has no end, because each replacement that becomes healthy starts the
+  `progress_deadline` again. Use `delay_function = "exponential"` or a number of `attempts`.
 
 - `stagger` `(string: "30s")` - Specifies the delay between each set of
   [`max_parallel`](#max_parallel) updates when updating system jobs. **This
