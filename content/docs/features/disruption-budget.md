@@ -198,8 +198,8 @@ Available in Norca 0.1.0.
 
 - The budget belongs to one task group; there is no selector across jobs.
 - Only `service` jobs can have a `disruption` block.
-- The built-in autoscaler does not scale node pools down, so there is no
-  node pool scale-down path that uses the budget.
+- [Node scaling](/docs/features/node-scaling) drains the nodes that it removes or
+  replaces, so the budget holds there until the drain deadline.
 
 ## Design
 
