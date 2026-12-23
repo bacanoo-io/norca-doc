@@ -211,6 +211,9 @@ the specification with the usage of the region.
   `memory` above the `memory_max` of a task is not filled in.
 - System and sysbatch jobs have no fixed count, so `enforce = "submit"` does not
   check their demand; their placements are still limited by the scheduler.
+- An update of a `system` job needs room in the quota for each new allocation beside those of
+  the old version that still run on other nodes. **With a used-up quota a larger version
+  waits:** raise the quota, or stop the job first.
 - Quota writes need every server of the region on a Norca version that supports
   quotas.
 
