@@ -64,6 +64,34 @@ Between allocations that are equal in this, the newest is stopped. **An allocati
 a required [`colocate`](/docs/job-specification/colocate) rule of the job needs as a
 neighbor is not stopped:** Norca looks for other allocations, or for another node.
 
+An allocation that the servers have stopped already, and whose client has not reported its end yet,
+goes before any running one. Norca looks in this way for all that the job needs on the node: ports,
+bandwidth, devices, reserved `cores`, CPU, memory and disk. At the end it keeps each allocation
+without which the job still fits.
+
+### Several allocations of one group
+
+**When more allocations of a group would go than the [`max_parallel`](/docs/job-specification/migrate#max_parallel)
+of its `migrate` block, others of the same priority go first.** All allocations that one evaluation
+preempts count together, on all nodes. Without a `migrate` block a service job has the default of `1`.
+
+An example: 10 full nodes run a small allocation of the group `web` and a large one of the group
+`api` each. Both have the same priority and `max_parallel = 1`. A system job needs the room of a
+small one on every node. Norca stops 5 allocations of `web` and 5 of `api`, so half of each group
+goes on. It frees more room than the job needs.
+
+This is a preference and no limit: the job is placed also when a group loses more than
+`max_parallel` allocations. To let the allocations go that fit best, set a higher `max_parallel` in
+the jobs that may be preempted. With `10` for both groups of the example, the 10 small ones go.
+
+### Between nodes
+
+When several nodes would have room after a preemption, the priority counts between them too: the
+lower the priority of the allocations that would be stopped, and the fewer they are, the higher the
+score of the node. It is one score among the
+[others](/docs/job-specification/affinity#example-placement-metadata), so a node that fits much
+better can still be chosen.
+
 ## Preemption Visibility
 
 Operators can use the [allocation API](/docs/api/allocations#read-allocation) or the `alloc status` command to get visibility into
