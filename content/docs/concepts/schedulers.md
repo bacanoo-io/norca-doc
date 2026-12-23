@@ -79,9 +79,11 @@ job. The built-in node pool `all` allows placing allocations on all clients in
 the cluster.
 
 **A `system` or `sysbatch` job waits for a node that cannot take it now:** a node without
-room, one that the quota of the namespace has no room for, and one that a required
+room, one that the quota of the namespace has no room for, one that a required
 [`separate`](/docs/job-specification/separate) or
-[`colocate`](/docs/job-specification/colocate) rule refuses.
+[`colocate`](/docs/job-specification/colocate) rule refuses, one where a CSI volume is not
+registered or is in use, or that has its largest number of volumes, and one that a [network
+policy](/docs/api/network-policies) with required enforcement leaves out.
 
 - The node counts as a failed placement with its reason for as long as that lasts, so
   [`norca job run`](/docs/commands/job/run) ends with exit code 2. The job runs on the
@@ -90,6 +92,12 @@ room, one that the quota of the namespace has no room for, and one that a requir
   example when an allocation ends on a node it waits for, or the quota has room.
 - A node that a constraint refuses, or that has no value for the `scope` of the rule, is
   left out. It is no failure when the group runs on another node.
+- **An allocation of an older version keeps running on a node that it waits for** until the new
+  one has its place. See [`update`](/docs/job-specification/update) for the rate of an update.
+
+An allocation of a `system` job that is stopped with
+[`norca alloc stop`](/docs/commands/alloc/stop) is replaced at once when its node still takes
+new work.
 
 ## System Batch
 
@@ -115,6 +123,18 @@ Like the `batch` scheduler, task groups in system batch jobs may have a `count`
 greater than 1 to control how many instances are run. Instances that cannot be
 immediately placed will be scheduled when resources become available,
 potentially on a node that has already run another instance of the same job.
+
+**A sysbatch job is finished when all its allocations have ended and nothing waits for a
+place.** Its status is then `dead`.
+
+- Until then the job also runs on each node that joins the cluster, gets ready or
+  eligible, or changes so that it fits.
+- A job for which no node fits yet is `pending` and waits for one.
+- **A finished job does not start again:** not for a new node, and not with
+  `norca job eval` or with `norca job run` of an unchanged job. Register a changed job to run
+  it again on all nodes.
+- An allocation that failed, was stopped, or was lost with its node is not repeated on
+  that node by the same version.
 
 [borg]: https://research.google.com/pubs/pub43438.html
 [parameterized]: /docs/job-specification/parameterized/

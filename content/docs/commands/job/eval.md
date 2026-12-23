@@ -17,7 +17,8 @@ norca job eval [options] <job_id>
 
 The `job eval` command requires a single argument, specifying the job ID to
 evaluate. If there is an exact match based on the provided job ID, then the job
-will be evaluated, forcing a scheduler run.
+will be evaluated, forcing a scheduler run. A `sysbatch` job that is
+[finished](/docs/concepts/schedulers#system-batch) places nothing.
 
 When ACLs are enabled, this command requires a token with the `submit-job`
 capability for the job's namespace. The `list-jobs` capability is required to

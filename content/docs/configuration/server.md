@@ -135,6 +135,8 @@ server {
   > [!NOTE]
   > Note
   > that batch job evaluations are controlled via `batch_eval_gc_threshold`.
+  > The allocations of a `sysbatch` job are kept until the job is
+  > [finished](/docs/concepts/schedulers#system-batch).
 
 - `batch_eval_gc_threshold` `(string: "24h")` - Specifies the minimum time an
   evaluation stemming from a batch job must be in the terminal state before it is

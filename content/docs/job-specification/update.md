@@ -13,7 +13,8 @@ upstream:
 
 The `update` block specifies the group's update strategy. The update strategy
 is used to control things like rolling upgrades and canary
-deployments. If omitted, a default update strategy is applied. If
+deployments. If omitted, a default update strategy is applied to service jobs, and a
+`system` job is updated on all nodes at once. If
 specified at the job level, the configuration will apply to all groups within
 the job. If multiple `update` blocks are specified, they are merged with the
 group block taking the highest precedence and then the job.
@@ -35,11 +36,14 @@ job "docs" {
 ```
 
 > [!WARNING]
-> For `system` jobs, only [`max_parallel`](#max_parallel) and
-> [`stagger`](#stagger) are enforced. The job is updated at a rate of
-> `max_parallel`, waiting `stagger` duration before the next set of updates.
-> The `system` scheduler will be updated to support the new `update` block in
-> a future release.
+> For `system` and `sysbatch` jobs, only [`max_parallel`](#max_parallel) and
+> [`stagger`](#stagger) are enforced, for each group. **At most `max_parallel` allocations
+> of a group are replaced within `stagger`**, whatever evaluates the job in the meantime.
+>
+> An allocation for whose new version its node has no room keeps running in the old
+> version. It does not count against `max_parallel`, and it is updated when there is room.
+> An allocation on a node that the constraints of the new version leave out is stopped, and
+> counts.
 
 ## `update` Parameters
 
