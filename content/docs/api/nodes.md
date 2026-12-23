@@ -973,6 +973,87 @@ $ curl \
 ]
 ```
 
+## Read Drain Plan
+
+This endpoint answers which allocations of a node would have no other place if the
+node were [drained](#drain-node). A drain stops them at its deadline all the same.
+
+The servers look for the places with the checks of the scheduler, one allocation
+after the other, the largest first. **Nothing is changed or reserved**, so a place can
+be gone when the drain starts. Room that only [preemption](/docs/concepts/scheduling/preemption)
+would make does not count as a place. The allocations of `system` and `sysbatch` jobs
+are left out.
+
+| Method | Path                           | Produces           |
+| ------ | ------------------------------ | ------------------ |
+| `GET`  | `/v1/node/:node_id/drain/plan` | `application/json` |
+
+The table below shows this endpoint's support for
+[blocking queries](/docs/api#blocking-queries),
+[consistency modes](/docs/api#consistency-modes) and
+[required ACLs](/docs/api#acls).
+
+| Blocking Queries | Consistency Modes | ACL Required                   |
+| ---------------- | ----------------- | ------------------------------ |
+| `NO`             | `all`             | `node:read,namespace:read-job` |
+
+`node:read` is enough for the answer. An allocation is named only when the token has
+`read-job` in its namespace.
+
+A server makes two of these answers at a time. A few more requests wait for their turn
+for up to 5 seconds, and the others are refused with the status `429`: ask again later.
+
+### Parameters
+
+- `:node_id` `(string: <required>)`- Specifies the UUID of the node. **This must
+  be the full UUID, not the short 8-character one.** This is specified as part of
+  the path. The status is `404` when there is no such node.
+
+### Sample Request
+
+```shell
+$ curl \
+    http://localhost:4646/v1/node/e02b6169-83bd-9df6-69bd-832765f333eb/drain/plan
+```
+
+### Sample Response
+
+```json
+{
+  "NodeID": "e02b6169-83bd-9df6-69bd-832765f333eb",
+  "Unplaced": [
+    {
+      "ID": "8a2f6c1e-5d0b-4c7a-9e3f-1b6d2a7c4e90",
+      "Name": "db.g[0]",
+      "Namespace": "default",
+      "JobID": "db",
+      "TaskGroup": "g",
+      "Kind": "no_place",
+      "Reason": "${meta.disk} = here",
+      "Nodes": 4
+    }
+  ],
+  "Hidden": null,
+  "Unchecked": 0
+}
+```
+
+#### Field Reference
+
+- `Unplaced` - The allocations without another place, in the namespaces that the
+  token may read.
+
+  - `Kind` - `no_place`, or `version_held` when the job waits for a promotion or an
+    approval, and its allocations are not placed until then.
+  - `Reason` and `Nodes` - For what most of the nodes in the datacenters and the node
+    pool of the job refuse the allocation, and how many. Empty when there is no such
+    node.
+
+- `Hidden` - The number of the allocations without another place in the other
+  namespaces, by kind. `null` when there is none.
+- `Unchecked` - How many allocations the servers did not look at, because an answer
+  ends after 10 seconds. **Only an answer with 0 is complete.**
+
 ## Create Node Evaluation
 
 This endpoint creates a new evaluation for the given node. This can be used to
