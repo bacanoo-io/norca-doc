@@ -313,7 +313,8 @@ its minimum first, see
 4. A job of a node pool grows the groups of that pool; a job of any pool
    (`node_pool = "all"`) grows only the groups with `spill = true`.
 5. The nodes that were asked for and have not joined yet (`status.joining`)
-   count as capacity, so the same work is not asked for twice.
+   count as capacity, so the same work is not asked for twice. Nor is it while they are slow
+   to join ([`join.slow_after`](/docs/features/node-scaling/nodegroup#the-join-of-the-nodes)).
 6. `spec.replicas` is raised by what is left, within `max` of the group and
    `max_nodes` and `max_step` of the pool. **The room that the pool leaves goes to
    blocked work first**, whichever group of the pool it is for, then to the headroom
@@ -348,10 +349,12 @@ work, and a `ScalingNodeBlocked` event says so. There are two cases:
   it. Then one node is tried first. An allocation on an older node of the group does not
   count: it does not show that the machines made today can run the work.
 
-Where a machine of your own stands by for the group, a broken node, or one that does not
-join, stops the purchases [for all work](/docs/features/node-scaling#a-broken-first-node),
-for 24 hours or until the template changes. The entry in `status.noPlaceFor` has `all` in
-`asks` then, and `tried` is when it began.
+Where a machine of your own stands by for the group, a first node that is broken or does not
+join stops the purchases [for all work](/docs/features/node-scaling#a-broken-first-node), for
+24 hours or until the template changes. `status.noPlaceFor` of such a group has an entry with
+`all` in `asks`. It holds the purchases while it has `tried`, the time from which the 24 hours
+count; `hasWorked` says that a node of the template has run work, and `after` from which index
+of the state its nodes count.
 
 **What to do:** find out why the scheduler does not use the node (`norca job status` and
 `norca eval status` name the reason), and change that:

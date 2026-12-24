@@ -268,7 +268,7 @@ spec {
 
   join {                                   # a node that comes up; see "The life of a node"
     deadline     = "15m"                   # no node by then: the instance is deleted
-    slow_after   = "5m"                    # a node still joining after this no longer counts as capacity
+    slow_after   = "5m"                    # a node still joining after this no longer counts as capacity for new work
     max_failures = 3                       # in a row, then the group stops asking (condition JoinFailing)
   }
 
@@ -778,7 +778,7 @@ The badge and the filter are made from `status.nodes`; the meta only tells the U
 | Node too old and not empty | The soft limit stops new work on it; the hard limit drains it before its certificate expires. |
 | Drain stuck | No deletion; the node becomes eligible again, is backed off (10 minutes, doubling up to 6 hours) and `DrainStuck` is raised. |
 | Nodes that do not join, in a row | After `join.max_failures` the group stops asking (`JoinFailing`) until the template changes or `join.resume_generation` is raised. |
-| A slow node | After `join.slow_after` it no longer counts as capacity and another may be asked for; `JoinSlow`. |
+| A slow node | After `join.slow_after` it no longer counts as capacity for new work; the work that it was added for gets no other one; `JoinSlow`. |
 | Foreign node (a stolen bundle) | `ForeignNode`: made ineligible and reported. |
 | Scale down with no candidate | `ScaleDownBlocked`; the scale goes back to the count of nodes. |
 | Constraint that cannot be checked ahead of time | No scaling; an event `unverifiable constraint` names it. The work waits. |

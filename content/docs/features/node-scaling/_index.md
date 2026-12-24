@@ -113,7 +113,8 @@ work, see [work needs a ready node first](#work-needs-a-ready-node-first).
    left gets no work, and the work is capped at the room that the groups of a value have together.
 5. **Nodes that were asked for and have not joined yet** (`status.joining`) are empty room for the
    work, filled first. The same work is therefore not asked for twice, however the expander
-   splits it at the next look.
+   splits it at the next look, also when
+   [the nodes take long](/docs/features/node-scaling/nodegroup#the-join-of-the-nodes).
 6. A job of a node pool uses the groups of that pool. A job that may run in **any** pool (`node_pool = "all"`) grows no group by default; the groups with `spill = true` are the ones it may grow, in the datacenters it names. An event says so when no group allows it.
 7. A constraint on `${node.class}` leaves out the groups whose class fails it, and so does the
    scheduler: a group whose nodes are all of a class it found ineligible for the work gets none.
@@ -152,7 +153,7 @@ they join at all. So work buys nodes only beside one:
 | No ready node yet, as its first one is on its way | Nothing more than its minimum. The rest follows when the first node is ready. |
 | Only nodes that are down | Nothing beside them. The operator replaces one after the other, and work gets more nodes once one is ready. See [when all nodes are down](/docs/features/node-scaling/nodegroup#when-all-nodes-are-down). |
 | Only [machines of your own that stand by](#your-own-machines) | One node, in one group, and the rest when it is ready. |
-| Ready nodes that all have something broken (a driver, a device, a CSI plugin) | One node to try. None when a machine of your own stands by, see [a broken first node](#a-broken-first-node). |
+| Ready nodes that all have something broken (a driver, a device, a CSI plugin) | One node to try. It can be none when a machine of your own stands by, see [a broken first node](#a-broken-first-node). |
 
 Until then a `ScalingNodeBlocked` event at the group and the reason at the job say what the work
 waits for. **A burst of work on such a group therefore gets its nodes one join later.** Keep a
@@ -300,11 +301,17 @@ attribute, can stop at the first bought node. Your node refuses it for the devic
 
 #### A broken first node
 
-**It stops further ones.** While a machine of your own stands by, and the node that the group bought does
-not join, or none of its ready nodes is sound (a driver, a device or a CSI plugin is broken), the group
-gets no other node for any work **for 24 hours or until its template changes**. After a repaired image under the same name raise `rolling.generation`. A
-sound node of the group ends it at once. The minimum and the headroom are not held by it. The event at
-the group and the reason at the job name the time.
+**It stops further ones.** While a machine of your own stands by, the group gets no other node for any
+work **for 24 hours**, and then one to try, when the node that it bought
+
+- did not join, or
+- is ready, but a driver, a device or a CSI plugin of it is broken, and no node of this template has run
+  service or batch work yet. **A node that ran work is no broken image**: the group grows on, though
+  something else on that node is broken.
+
+A new template ends it at once, and so does a sound node of the group. After a repaired image under the
+same name raise `rolling.generation`. The minimum and the headroom are not held by it. The event at the
+group and the reason at the job name the time.
 
 #### One machine for several groups
 
@@ -595,7 +602,7 @@ in an hour. A new version of the job with another image is not such a change. Se
 **A replaced node can still run its work.** When the network between a datacenter and the servers is cut
 for longer than `repair.after`, a node there is replaced though its machine may be running. The servers do
 not see the work on it, and the same work can run elsewhere until the machine is deleted. When half or more
-of the group is cut off it is at most one node for each cut. For work that must not run twice, set
+of the group is cut off it is one node at most until a replacement is ready. For work that must not run twice, set
 [`stop_after_client_disconnect`](/docs/job-specification/group#stop_after_client_disconnect) in its group, so
 that the client stops it, or a `repair.after` longer than the cuts that you expect. See
 [when all nodes are down](/docs/features/node-scaling/nodegroup#when-all-nodes-are-down).
