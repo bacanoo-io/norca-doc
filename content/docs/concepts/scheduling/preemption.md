@@ -60,6 +60,49 @@ Allocations are selected starting from the lowest priority, and scored according
 to how closely they fit the job's required capacity. For example, if the `75` priority job needs 1GB disk and 2GB memory, **Norca will preempt
 allocations `a1`, `a2` and `a4`** to satisfy those requirements.
 
+### Allocations that stay
+
+A group with [`preemptible = false`](/docs/job-specification/group#preemptible) is never preempted,
+whatever the priority of the other job is. Use it for work that is expensive to start again:
+
+```hcl
+job "training" {
+  type     = "batch"
+  priority = 30
+
+  group "train" {
+    preemptible = false
+
+    task "train" {
+      driver = "docker"
+      config {
+        image = "example/train:2"
+      }
+    }
+  }
+}
+```
+
+When only such allocations are in the way, the other job waits, and its placement failure says so:
+`The room on 3 nodes is held by allocations that may not be preempted`.
+
+**Such a job can block jobs of a higher priority, also `system` jobs.** To decide who may use it,
+write an [admission policy](/docs/features/admission-control). This one, with a
+`match` block for the namespaces it is for, refuses it. The value is always set when the policy
+sees the job:
+
+```hcl
+name   = "preemptible-only"
+action = "deny"
+
+rule {
+  expression = "job.TaskGroups.all(g, g.Preemptible)"
+  message    = "Only the namespace training may use preemptible = false."
+}
+```
+
+### Between equal allocations
+
 Between allocations that are equal in this, the newest is stopped. **An allocation that
 a required [`colocate`](/docs/job-specification/colocate) rule of the job needs as a
 neighbor is not stopped:** Norca looks for other allocations, or for another node.

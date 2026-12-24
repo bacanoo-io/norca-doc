@@ -44,14 +44,39 @@ blocks.
 - The work is done when the allocation is complete and its main tasks, or the leader task,
   ended with exit code 0 by themselves.
 - An instance that is stopped before that, because its node is drained or down or because it
-  is preempted, runs again from the start. **So a batch task should be able to run twice.**
+  is preempted, runs again from the start. **So a batch task should be able to run twice.** For
+  work that must not, see
+  [`interrupted = "fail"`](/docs/job-specification/reschedule#work-that-must-not-run-twice).
 - A task that ends with exit code 0 after its kill signal was stopped: its work is not done.
+  With [`kill_exit_done`](/docs/job-specification/task#kill_exit_done) it is.
 - **Work that is done stays done.** When an allocation ended its work just before it was
   stopped, preempted or lost, the servers learn it from the client afterwards. A replacement
   that was placed already is stopped.
-- **A new version of the job does the work of all instances again,** also of those that are
-  done. [`norca job scale`](/docs/commands/job/scale) makes no new version and leaves the
-  work alone that is done.
+
+[`norca job status`](/docs/commands/job/status) says for each group how much of its work is done, and
+[`norca alloc status`](/docs/commands/alloc/status) why the work of an allocation runs again.
+
+### A new version of a batch job
+
+**Work that is done stays done when the new version does the same work:** when a running
+allocation of the group would [go on without a restart](/docs/job-specification/update#changes-without-a-restart).
+With another `count`, `priority`, `constraint` or `reschedule` block only the open work runs.
+
+- **When the tasks change, all instances of the group run again,** also those that are done. Another
+  image, command, environment or `meta` is such a change, also `meta` of the job. Each group
+  is judged for itself.
+- [`norca job run -rerun`](/docs/commands/job/run) does all work again without a change. Use it
+  for example when the input of the job is new.
+- [`norca job plan`](/docs/commands/job/plan) shows how many instances stay done and how many run again.
+- [`norca job revert`](/docs/commands/job/revert) to a version with other tasks runs them all again, also
+  when that version was done once.
+- After `norca job stop`, a `norca job run` of the same file goes on with the open work.
+- **The servers know what is done as long as they have the job.** After
+  [`norca job stop -purge`](/docs/commands/job/stop), or when a dead job was collected after
+  [`job_gc_threshold`](/docs/configuration/server#job_gc_threshold), all work runs.
+
+The allocations whose work is done are kept as long as the job lives, also those of older versions.
+A periodic or parameterized job starts a new job for each launch, so each launch does all of its work.
 
 ## System
 

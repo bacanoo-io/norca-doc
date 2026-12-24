@@ -45,6 +45,12 @@ behind a task group say what the evaluation does with its allocations:
 - `canary`: A canary is placed.
 - `in-place update`: The allocation gets the new version, and its tasks run on.
 - `create/destroy update`: The allocation is replaced by one of the new version.
+- `stay done`: The work of the instance is done, and it does not run in this version.
+  Only for batch jobs, like the next two.
+- `run again`: Work that was started before is done once more. The instance is also counted as
+  `create`, `migrate` or `create/destroy update`.
+- `interrupted`: The work was interrupted and is not done again
+  ([`interrupted = "fail"`](/docs/job-specification/reschedule#work-that-must-not-run-twice)).
 - `ignore`: Nothing happens to the allocation now. **This includes updates that wait
   for their turn** because of [`max_parallel`](/docs/job-specification/update#max_parallel).
 
@@ -138,6 +144,9 @@ capability for the job's namespace.
 
 - `-policy-override`: Has no effect: overriding admission policies is not
   supported. The flag is still accepted for compatibility and prints a warning.
+
+- `-rerun`: Plan the job as [`job run -rerun`](/docs/commands/job/run) would store it: a new
+  version of a batch job that does all of its work again.
 
 - `-reset-counts`: Plan the job as [`job run -reset-counts`](/docs/commands/job/run)
   would store it. **The plan shows what the registration will do:** the count

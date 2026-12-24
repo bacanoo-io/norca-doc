@@ -169,6 +169,21 @@ Recent Events:
 07/25/17 16:12:48 UTC  Received    Task received by client
 ```
 
+**The work of a batch job that runs again says why** in `Desired Description`:
+
+```shell
+$ norca alloc status -short 7c1e02d4
+...
+Desired Status      = run
+Desired Description = runs again, allocation 9ab1c1f0 was lost with its node
+...
+```
+
+An allocation whose work was interrupted and does not
+[run again](/docs/job-specification/reschedule#work-that-must-not-run-twice) has the description
+`alloc was interrupted and is not run again`. When it was preempted or lost, the description says
+that, and the line `Not Run Again` follows.
+
 Verbose status can also be accessed:
 
 ```shell

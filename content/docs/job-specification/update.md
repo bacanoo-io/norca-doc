@@ -179,7 +179,8 @@ Most changes of a task replace its allocation. These are taken over by the runni
   the next time, also when a later update stops it.
 - `max_files` and `max_file_size` of [`logs`](/docs/job-specification/logs): files above the
   new number are removed at once.
-- `stop_after_client_disconnect`.
+- `stop_after_client_disconnect`, [`preemptible`](/docs/job-specification/group#preemptible) and
+  [`kill_exit_done`](/docs/job-specification/task#kill_exit_done).
 - `service` blocks: they are registered again. A change of `connect` or `mtls` can need a new
   allocation. A change of the names or local ports of the
   [`upstreams`](/docs/job-specification/upstreams) of `connect` always does.

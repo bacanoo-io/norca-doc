@@ -77,6 +77,16 @@ job "docs" {
 - `unlimited` `(boolean:<varies>)` - `unlimited` enables unlimited reschedule attempts. If this is set to true
   the `attempts` and `interval` fields are not used.
 
+- `interrupted` `(string: "rerun")` - Only for batch jobs. Specifies what becomes of work that was
+  started and then stopped before its end: because its node was drained or lost, because it
+  was preempted, moved or stopped by an operator, or because its client stopped it.
+
+  - `rerun` - The work is done again from the start.
+  - `fail` - The work is not done again. See [Work that must not run twice](#work-that-must-not-run-twice).
+
+  A task that fails by itself is not interrupted: the other parameters decide about it.
+  In a `sysbatch` job `fail` has no effect and gives a warning.
+
 Information about reschedule attempts are displayed in the CLI and API for
 allocations. **Rescheduling is enabled by default for service and batch jobs**
 with the options shown below.
@@ -108,6 +118,63 @@ defaults by job type:
    unlimited      = true
   }
   ```
+
+### Work that must not run twice
+
+Norca runs the work of a batch job [at least once](/docs/concepts/schedulers#batch). For work that
+must not be started a second time, such as a payment or a mail to customers, use
+`interrupted = "fail"`:
+
+```hcl
+job "invoices" {
+  type = "batch"
+
+  group "send" {
+    count = 3
+
+    reschedule {
+      attempts    = 0
+      unlimited   = false
+      interrupted = "fail"
+    }
+
+    restart {
+      attempts = 0
+      mode     = "fail"
+    }
+
+    task "send" {
+      driver = "docker"
+      config {
+        image = "example/invoices:1.4"
+      }
+    }
+  }
+}
+```
+
+`attempts = 0` in both blocks keeps a task that fails by itself from running again.
+
+- **The place of an interrupted allocation stays held.** No later evaluation places it again, and
+  no node is bought for it.
+- An allocation that surely never started is placed again. While the client has not reported,
+  the allocation may have started, and its place is held.
+- [`norca job status`](/docs/commands/job/status) counts the interrupted work, and
+  [`norca alloc status`](/docs/commands/alloc/status) of the allocation says that it does not run
+  again.
+
+**The work runs again only when somebody asks for it:**
+
+- [`norca job eval -force-reschedule`](/docs/commands/job/eval) does the interrupted work of the job
+  again, also with `attempts = 0`.
+- [`norca job run -rerun`](/docs/commands/job/run) does all work of the job again.
+- A new version with other tasks is new work. So is one with `interrupted = "rerun"`: it does the
+  interrupted work again.
+
+A new version with the same tasks, for example with another `count`, does not end the hold. Neither
+does [`norca job stop`](/docs/commands/job/stop) followed by `norca job run` of the same file.
+A new version whose `constraint` the node of a running allocation does not meet replaces that
+allocation, and its work starts again.
 
 ### Disabling rescheduling
 

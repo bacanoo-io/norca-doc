@@ -184,6 +184,37 @@ ID        Node ID   Task Group  Version  Desired  Status   Created   Modified
 478ce836  5ed166e8  cache       0        run      running  5m ago    5m ago
 ```
 
+Full status information of a batch job. **`Work` says how much of the work of each group is done,**
+in this version or in an older one with the same tasks. The summary counts allocations, so it can have
+more. The last column is there only when work was interrupted that does not
+[run again](/docs/job-specification/reschedule#work-that-must-not-run-twice):
+
+```shell
+$ norca job status resize
+ID            = resize
+Name          = resize
+Submit Date   = 12/02/26 10:12:31 UTC
+Type          = batch
+Priority      = 50
+Datacenters   = dc1
+Status        = running
+Periodic      = false
+Parameterized = false
+
+Summary
+Task Group  Queued  Starting  Running  Failed  Complete  Lost
+images      0       0         1        0       4         1
+
+Work
+Task Group  Done    Interrupted, not run again
+images      4 of 6  1
+
+Allocations
+ID        Node ID   Task Group  Version  Desired  Status    Created  Modified
+9ab1c1f0  5ed166e8  images      1        run      running   5m ago   5m ago
+...
+```
+
 Full status information of a periodic job:
 
 ```shell

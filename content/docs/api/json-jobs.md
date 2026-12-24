@@ -429,6 +429,10 @@ attributes:
 
 - `Name` - The name of the task group. **Must be specified.**
 
+- `Preemptible` - A boolean, `true` by default. With `false` a job of a higher priority does not
+  preempt the allocations of the group. See
+  [`preemptible`](/docs/job-specification/group#preemptible).
+
 - `RestartPolicy` - Specifies the restart policy to be applied to tasks in this group.
   If omitted, a default policy for batch and non-batch jobs is used based on the
   job type. See the [restart policy reference](#restart_policy) for more details.
@@ -502,6 +506,10 @@ The `Task` object supports the following keys:
   - `Env` - If `true` the `NORCA_TOKEN` environment variable will be set.
 
   - `File` - If `true` the `secrets/norca_token` file will be created.
+
+- `KillExitDone` - A boolean, `false` by default. Says that exit code 0 after the kill signal means
+  that the work of a batch or sysbatch job is done. See
+  [`kill_exit_done`](/docs/job-specification/task#kill_exit_done).
 
 - `KillSignal` - Specifies a configurable kill signal for a task, where the
   default is `SIGINT`.
@@ -793,6 +801,10 @@ The `ReschedulePolicy` object supports the following keys:
 
 - `Unlimited` - `Unlimited` enables unlimited reschedule attempts. If this is set to `true`
   the `Attempts` and `Interval` fields are not used.
+
+- `Interrupted` - Only for batch jobs: `"rerun"`, the default, does work again that was stopped before
+  its end, and `"fail"` does not. See
+  [`interrupted`](/docs/job-specification/reschedule#work-that-must-not-run-twice).
 
 <a id="restart_policy"></a>
 

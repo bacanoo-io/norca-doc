@@ -161,6 +161,13 @@ policies](/docs/concepts/workload-identity#changing-a-job-with-associated-polici
 - `-preserve-counts`: If set, the existing task group counts will be preserved
   when updating a job.
 
+- `-rerun`: Do all the work of a batch job again. Without it the work that is done
+  [stays done](/docs/concepts/schedulers#a-new-version-of-a-batch-job), also in a new
+  version of the job, unless the version changes the tasks. **The flag makes a new version
+  also when nothing changed.** An allocation that still runs goes on. The flag is refused
+  for jobs of another type, and for periodic and parameterized jobs, whose launches do all of
+  their work anyway.
+
 - `-reset-counts`: When a job is updated, **the count of a task group that an
   enabled scaling policy scales is kept**: it is what the policy made of it,
   not what the job file says, and a deploy must not undo the scaling. If set,

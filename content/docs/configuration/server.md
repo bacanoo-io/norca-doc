@@ -146,7 +146,8 @@ server {
   > [!NOTE]
   > Note that the threshold is a necessary but insufficient condition
   > for collection, and **the most recent evaluation won't be garbage collected even if
-  > it breaches the threshold.**
+  > it breaches the threshold.** The allocations whose work is done are kept as long as the
+  > [batch job](/docs/concepts/schedulers#a-new-version-of-a-batch-job) lives.
 
 - `deployment_gc_threshold` `(string: "1h")` - Specifies the minimum time a
   deployment must be in the terminal state before it is eligible for garbage

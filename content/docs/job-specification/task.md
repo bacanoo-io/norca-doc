@@ -64,6 +64,19 @@ job "docs" {
 
   A new value counts for a running task too, and so does a new `kill_signal`.
 
+- `kill_exit_done` `(bool: false)` - Says that exit code 0 after the kill signal means that the
+  work is done. **Set it for a task that finishes its work, or saves it, when it gets the
+  signal.** Without it, a task of a batch job that is stopped has not done its work, whatever its
+  exit code is, and the work [runs again](/docs/concepts/schedulers#batch).
+
+  - Only for `batch` and `sysbatch` jobs.
+  - A task that was killed by force, because `kill_timeout` was over or it ran out of memory,
+    has never done its work.
+  - In a group with several main tasks each of them needs the setting, or has to end by itself.
+    With a [`leader`](#leader) task only that task counts.
+  - The value of the job version that the allocation ran counts. A new value changes nothing for
+    allocations that ended before, and restarts none.
+
 - `kill_signal` `(string)` - Specifies a configurable kill signal for a task,
   where the default is `SIGINT` (or `SIGTERM` for `docker`, or `CTRL_BREAK_EVENT`
   for `raw_exec` on Windows). Note that **this is only supported for drivers

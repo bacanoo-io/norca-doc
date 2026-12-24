@@ -180,6 +180,11 @@ releases; a kept mark holds for the job as it was read, as for the owner mark (`
 - `PolicyOverride` `(bool: false)` - Accepted for compatibility and ignored:
   [admission policies](/docs/features/admission-control) cannot be overridden.
 
+- `Rerun` `(bool: false)` - Makes a new version of a batch job, also when nothing changed, that does
+  all of its work again. Without it the work that is done
+  [stays done](/docs/concepts/schedulers#a-new-version-of-a-batch-job) unless the tasks change.
+  The request fails with `400` for a job of another type and for a periodic or parameterized job.
+
 - `PreserveCounts` `(bool: false)` - If set, existing task group counts are
   preserved, over those specified in the new job spec.
 
@@ -1721,6 +1726,29 @@ $ curl \
 }
 ```
 
+For a batch job the answer also has `Work`, with an entry for each task group:
+
+```json
+{
+  "Work": {
+    "images": {
+      "Desired": 6,
+      "Done": 4,
+      "Interrupted": 1
+    }
+  }
+}
+```
+
+- `Desired` - The number of pieces of work, the `Count` of the group.
+- `Done` - Those that are done and do not run again in this version of the job. The counts of
+  `Summary` are of allocations and can be higher.
+- `Interrupted` - Those that were interrupted and are
+  [not done again](/docs/job-specification/reschedule#work-that-must-not-run-twice).
+
+The numbers are right as long as the job exists: the allocations whose work is done are kept with it.
+The [list of jobs](#list-jobs) has no `Work`.
+
 ## Update Existing Job
 
 This endpoint registers a new job or updates an existing job.
@@ -1776,6 +1804,11 @@ policies](/docs/concepts/workload-identity#changing-a-job-with-associated-polici
 
 - `JobModifyIndex` `(int: 0)` - Specifies the `JobModifyIndex` to enforce the
   current job is at.
+
+- `Rerun` `(bool: false)` - Makes a new version of a batch job, also when nothing changed, that does
+  all of its work again. Without it the work that is done
+  [stays done](/docs/concepts/schedulers#a-new-version-of-a-batch-job) unless the tasks change.
+  The request fails with `400` for a job of another type and for a periodic or parameterized job.
 
 - `PolicyOverride` `(bool: false)` - Accepted for compatibility and ignored:
   [admission policies](/docs/features/admission-control) cannot be overridden.
@@ -2086,6 +2119,8 @@ The table below shows this endpoint's support for
   - `ForceReschedule` `(bool: false)` - If set, failed allocations of the job are rescheduled
     immediately. This is useful for operators to force immediate placement even if the failed allocations are past
     their rescheduling limit, or are delayed by several hours because the allocation's reschedule policy has exponential delay.
+    It also does work of a batch job again that was interrupted and is held by
+    [`interrupted = "fail"`](/docs/job-specification/reschedule#work-that-must-not-run-twice).
 
 - `namespace` `(string: "default")` - Specifies the target namespace. If ACL is
 enabled, this value must match a namespace that the token is allowed to
@@ -2155,6 +2190,9 @@ The table below shows this endpoint's support for
 
 - `PolicyOverride` `(bool: false)` - Accepted for compatibility and ignored:
   [admission policies](/docs/features/admission-control) cannot be overridden.
+
+- `Rerun` `(bool: false)` - Plans a batch job as a registration with `Rerun` would store it:
+  all of its work runs again.
 
 - `namespace` `(string: "default")` - Specifies the target namespace. If ACL is
 enabled, this value must match a namespace that the token is allowed to
@@ -2334,10 +2372,15 @@ $ curl \
 - `JobModifyIndex` - The `JobModifyIndex` of the server side version of this job.
 
 - `FailedTGAllocs` - A set of metrics to understand any allocation failures that
-  occurred for the Task Group.
+  occurred for the Task Group. `NodesHeld` is the number of the exhausted nodes on which
+  preemption would make the room if the allocations there could be
+  [preempted](/docs/job-specification/group#preemptible).
 
 - `Annotations` - Annotations include the `DesiredTGUpdates`, which tracks what
-  the scheduler would do given enough resources for each Task Group.
+  the scheduler would do given enough resources for each Task Group. For a batch job
+  `Done` is the number of instances whose work is done and stays so, `Rerun` that of
+  the instances whose work was started before and is done once more, and `Interrupted` that of
+  the instances whose work was interrupted and is not done again.
 
 ## Force New Periodic Instance
 

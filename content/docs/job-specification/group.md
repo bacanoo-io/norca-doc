@@ -90,6 +90,17 @@ job "docs" {
   requirements and configuration, including static and dynamic port allocations,
   for the group.
 
+- `preemptible` `(bool: true)` - Specifies whether a job of a higher priority may
+  [preempt](/docs/concepts/scheduling/preemption) the allocations of the group. With `false`
+  they keep their node, whatever the other job needs there: CPU, memory, disk, cores, ports or
+  devices. It is valid in jobs of every type.
+
+  - It only counts for preemption. A drain, the [rebalancer](/docs/features/rebalancer) and
+    an update of the job stop the allocations as before.
+  - A changed value counts for the running allocations at once and restarts none.
+  - An [admission policy](/docs/features/admission-control) can decide who may set `false`,
+    see [Allocations that stay](/docs/concepts/scheduling/preemption#allocations-that-stay).
+
 - `reschedule` <code>([Reschedule][]: nil)</code> - Allows to specify a
   rescheduling strategy. Norca will then attempt to schedule the task on another
   node if any of the group allocation statuses become "failed".
