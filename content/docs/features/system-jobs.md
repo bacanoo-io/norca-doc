@@ -181,6 +181,10 @@ job "log-agent" {
 A new version replaces the allocations on two nodes, and on two more after each minute. The time
 decides, not the health of the new allocations.
 
+The first step takes the nodes with the lowest IDs, so mostly the same ones for each version, and
+the next steps take the others in a random order. An update that comes less than `stagger` after
+the last step of another one waits for its turn, and then its first nodes are random too.
+
 ### A static port
 
 ```hcl

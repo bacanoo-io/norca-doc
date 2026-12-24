@@ -6,7 +6,12 @@ upstream:
   path: "website/content/docs/commands/system/reconcile-summaries.mdx"
 ---
 
-Reconciles the summaries of all registered jobs.
+Reconciles the summaries of all registered jobs: the numbers of allocations by state that
+[`norca job status`](/docs/commands/job/status) shows for each group.
+
+**`Queued` is the number of allocations that still have to be placed.** An allocation whose client
+is disconnected is not counted. This number stays as it is for a job that changes while the command
+runs; run the command again for it.
 
 ## Usage
 

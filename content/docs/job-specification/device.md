@@ -107,6 +107,8 @@ together.** A request that several models can serve, such as `"gpu"`, leaves a m
 another request that can use no other, such as `"nvidia/gpu/t4"`, even when it would
 prefer that model.
 
+A change of only the order of the `device` blocks of a task does not replace its allocations.
+
 ## `device` Constraint and Affinity Attributes
 
 The set of attributes available for use in a `constraint` or `affinity` are as
