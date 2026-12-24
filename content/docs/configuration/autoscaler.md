@@ -276,8 +276,8 @@ its minimum first, see
      `ProviderAvailable` false, or `Provisioned` false with the reason
      `NoBootstrap`. A group of whose nodes fewer than half have been ready for
      two minutes (a datacenter that is cut off looks like this) gets work only
-     when no healthy group can take it. When all nodes of a group are down, that
-     is one node beside them, and the rest when it is ready.
+     when no healthy group can take it. When all its nodes are down, that is
+     [one node beside them](/docs/features/node-scaling/nodegroup#when-all-nodes-are-down).
    - **Nodes that the provider does not make are not asked for again and again.**
      When a group has waited 2 minutes for nodes without a machine, another group
      that can take the work grows in its place. What the first group still asks for
@@ -302,7 +302,9 @@ its minimum first, see
      `distinct_property`, a constraint on `${node.class}`. Any other reason (an
      attribute or `meta`, a driver, a device, a volume, a network, a `colocate`
      or `separate` rule) stops a new node the same way, and the work counts as
-     unverifiable.
+     unverifiable. **A group that has only
+     [machines of your own](/docs/features/node-scaling#your-own-machines) still gets
+     its first node**, as that can be another kind of machine.
    - A group whose nodes are all of a class that the scheduler found ineligible
      for the work does not get it: a new node would be of the same class.
    - **A group is given up for work that its new nodes do not take**, see
@@ -327,7 +329,9 @@ was there. So that no more nodes are bought for nothing, the group is given up f
 work, and a `ScalingNodeBlocked` event says so. There are two cases:
 
 - **A sound node joined for the work and has been empty for 2 minutes** (`system` jobs
-  aside). No node of the group is added for this work, nor for other work that asks for
+  aside), or the first node beside
+  [machines of your own](/docs/features/node-scaling#your-own-machines) refused it for
+  2 minutes. No node of the group is added for this work, nor for other work that asks for
   the same and for no less CPU, memory and disk, **whatever its job is called**. This is
   kept in `status.noPlaceFor` of the group. It holds as long as these stay the same:
   - the template of the group: `provider`, `group`, `node`, `node_class` and

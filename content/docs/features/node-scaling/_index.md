@@ -121,6 +121,7 @@ work, see [work needs a ready node first](#work-needs-a-ready-node-first).
    passed every check and only its free resources were short. When every node was filtered out
    for a reason that a new node would have too (an attribute or `meta`, a driver, a device, a
    volume, a network, a `colocate` or `separate` rule), no node is added: the work is unverifiable.
+   A group with only [machines of your own](#your-own-machines) still gets its first node.
 9. An allocation that reserves cores (`resources.cores`) is sized with the MHz of one core of the
    group's nodes.
 10. `spec.replicas` is raised by what is left, within the `max` of the group and the `max_nodes` and
@@ -149,7 +150,7 @@ they join at all. So work buys nodes only beside one:
 | --- | --- |
 | A ready node of its own | All the nodes that the work needs, up to `max`. |
 | No ready node yet, as its first one is on its way | Nothing more than its minimum. The rest follows when the first node is ready. |
-| Only nodes that are down | One node beside them, and the rest when it is ready. |
+| Only nodes that are down, for 2 minutes | One node beside them when no other group can take the work, and the rest when it is ready. See [when all nodes are down](/docs/features/node-scaling/nodegroup#when-all-nodes-are-down). |
 | Only [machines of your own that stand by](#your-own-machines) | One node, in one group, and the rest when it is ready. |
 | Ready nodes that all have something broken (a driver, a device, a CSI plugin) | One node to try. |
 
@@ -285,10 +286,17 @@ nodes go again.
 - The mark can be set at run time too, with
   [`norca node meta apply`](/docs/commands/node/meta/apply), which needs `node:write`.
 
-**Take a machine of the same kind as those of the provider.** Work that needs what your node does not
-have, such as a GPU, buys no node in a group that has only this one: the scheduler refuses the node for a
-reason that a new node would have too (`ScalingNodeUnverifiable`). Set `min` to one more than the number
-of your nodes then, so that the group has a machine of the provider.
+**Your node can be another kind of machine than those of the provider.** Work that needs what it does not
+have, such as a GPU, buys the first node of the group, and the rest when that one is ready. When the
+bought node refuses the work too, for 2 minutes, the group is
+[given up for it](/docs/configuration/autoscaler#work-that-a-new-node-does-not-take). No node is bought
+for work that no new node can help: it names a certain node, its CSI volume is missing or in use, or it
+has a required `colocate` rule.
+
+**Limit:** work with `distinct_hosts` that also needs a device, or has a `distinct_property` on an
+attribute, can stop at the first bought node. Your node refuses it for the device and the bought one for
+`distinct_hosts`, so nothing shows that a third would help: of three allocations one runs. Set a higher
+`min` for such a group.
 
 #### One machine for several groups
 
@@ -425,7 +433,7 @@ Decisions and the reasons for not deciding are events of the `Scaling` topic of 
 | `ScalingDecision` | The scale of a group was changed (`Check` is `blocked-demand`, `headroom`, the name of a check, `scale-down`, or `scale-down-veto` when a vetoed scale down is set back). |
 | `ScalingNodeBlocked` | Work is not helped by more nodes: every group that could take it is at its maximum, a limit of the pool, the size of a node is unknown, no group fits, a group has no ready node, a group was given up for the work, or a group waits for nodes that the provider does not make. Also when the nodes for the headroom are all broken, and when a node names a group in `norca.scale_standby` for which it does not count. With the `Direction` `down`: a group is not lowered, because the work of its nodes has no other place. `Reason` says which. |
 | `ScalingNodeAllocationTooLarge` | An allocation does not fit an empty node of a group; the job and the group are named. |
-| `ScalingNodeUnverifiable` | The work is blocked by a check that cannot be shown to pass on a node that does not exist yet: a constraint on a `meta` key or an attribute, or a reason of the scheduler that a new node would have too (a driver, a device, a volume, a network, a `colocate` or `separate` rule). No node is added for it; the fix is in the job. |
+| `ScalingNodeUnverifiable` | The work is blocked by a check that cannot be shown to pass on a node that does not exist yet: a constraint on a `meta` key or an attribute, or a reason of the scheduler that a new node would have too (a driver, a device, a volume, a network, a `colocate` or `separate` rule). No node is added for it; the fix is in the job, or a higher `min` where [your own machine](#your-own-machines) differs from those of the group. |
 
 The last three are raised when the reason appears or changes, not at every look. The demand that
 cannot be placed is in the [cluster gauges](/docs/configuration/metrics_store) of the metrics store:

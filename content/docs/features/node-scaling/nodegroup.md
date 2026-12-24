@@ -57,11 +57,17 @@ Durations are written as numbers with `s`, `m`, `h` or `d`: `30s`, `15m`, `1h30m
 ### The minimum and `replicas`
 
 **A node group has at least one node**, which shows what its machines are. `min` and `max` below 1 are
-refused, also in a window.
+refused, also in a window. A 0 that is stored already is read as 1, and the group can still be written.
 
 **The autoscaler raises `replicas` to the minimum at its next look**, without work and without waiting for
 the cooldown. So `replicas = 0` written by hand becomes 1 again. With `enforce = false` it only reports
 this, as every decision. To have no node at all, delete the group.
+
+**A group without `replicas`** gets no instance until the autoscaler writes the number, and none is
+removed; the message of the condition `Provisioned` says so. **With `enforce = true` and the autoscaler
+of the servers switched off (`autoscaler { enabled = false }`) nobody writes it, so the group stays
+empty** until you set it with `norca object scale`. With `enforce = false` or `engine = "external"` a
+missing `replicas` is `min`.
 
 `replicas` counts the nodes of the provider only. When machines of your own stand by for the group,
 they are taken off the minimum: with `min = 1` and one such node, `replicas` is 0.
@@ -155,6 +161,7 @@ example and for choosing the hours.
 | `status.decision` | autoscaler | What the last raise of the scale was made for, kept until the group has that many ready nodes (or its scale is set below it): `time`, `replicas`, `previous`, `base` (after several raises in a row, the scale before the first one), `check` (`blocked-demand` or `headroom`), `reason`, `evaluations` (the IDs of the blocked evaluations, at most 50) and `work` (`namespace`, `job`, `group` and `count` of the blocked work, at most 20). Not written for a dry run. |
 | `status.raisedFor` | autoscaler | The task groups that the group was raised for and that are still blocked, at most 100: `namespace`, `job`, `group`, and `stuck` when the group is [given up for this task group](/docs/configuration/autoscaler#work-that-a-new-node-does-not-take). The other fields are for the autoscaler. |
 | `status.noPlaceFor` | autoscaler | The work that [found no place on a new node](/docs/configuration/autoscaler#work-that-a-new-node-does-not-take), the latest 100: the size of an allocation (`cpu`, `memory`, `disk`) and `tried`, when a node was last added for it again (in seconds since 1970). `asks` and `nodes` are short sums of what the work asks for and of what makes a node of the group. It names no job, as it holds for all work that asks for the same. |
+| `status.addedBeside` | autoscaler | Kept while the group has got its one node [beside nodes that are all down](#when-all-nodes-are-down): `replicas`, the scale with that node, and `template`, a short sum of the template then. |
 | `status.scaleDownNodes` | autoscaler | The nodes that may go for the scale `replicas`: `nodes` (`id` and `name`), at most 3, and the `time` of the check. The operator takes one of them. It counts for 10 minutes; after that, any node may go for which the servers find another place. |
 | `status.nodes` | operator | One entry per instance of the provider: `instance`, `state` (`creating`, `running`, `deleting`, `failed`), `request`, `created`, a `reason` when it failed, `node` and `ready` once its node joined, `slow` while it joins after `join.slow_after`, and `removing` (the phase) for the instance a scale down removes. |
 | `status.lastRequest` | operator | The number of the last request to the provider. A request ID is `<region>/<group>/<number>`; the provider creates nothing more for an ID it has seen. |
@@ -570,12 +577,22 @@ repair {
   network to the servers), and new machines would fare no better. The condition
   `RepairHeld` (`True` with `TooManyDown`) says so, and one `RepairHeld` event.
   One node down is never too many: the only node of a group is repaired.
-- **Work that waits does not wait for the repair.** When all nodes of a group are down, one node is bought
-  beside them, and the rest when it is ready, see
-  [work needs a ready node first](/docs/features/node-scaling#work-needs-a-ready-node-first). This holds
-  while `max` leaves room for it.
+  Nodes that are all down are repaired only when less than half of the group is down again, as others
+  came back or were added beside them.
 - A node with the meta `norca.scale.protect = "true"` is never replaced.
 - `enabled = false` leaves nodes that are down alone.
+
+### When all nodes are down
+
+Work that waits does not wait for the repair. When no node of a group has been ready for 2 minutes and no
+other group can take the work, **one node is bought beside those that are down**, within `max`, and the
+rest of what the work needs when it is ready.
+
+- **There is no second one when this node fails too.** The next is bought after a change of the template,
+  after the scale was set lower, or when all nodes of the group have been ready for an hour.
+- **The extra node stays when the others are back**, unless the group has a `policy.scale_down` block that
+  lowers it.
+- With `max` reached, nothing is bought: raise `max`, or bring a node back.
 
 ## The rolling replacement of nodes
 
@@ -662,7 +679,8 @@ keeps a headroom of a node or more (`headroom_nodes`, or `headroom_percent` of t
 down): the spare capacity takes its work while it empties. At most as many nodes are removed first
 at a time as the headroom holds, those removed first already counted, whatever `max_unavailable`:
 while the provider refuses, their new instances may not come, and the group stays that many nodes
-short until it accepts again. When a node of a backed off rollout is a
+short until it accepts again. Where a window of `schedule` sets a smaller headroom, the smaller one
+counts here at all times. When a node of a backed off rollout is a
 week (or an eighth of its life) from its hard limit, the condition `RollBlocked` says why.
 
 A node not being replaced a week (or an eighth of its life) before its hard limit raises a
