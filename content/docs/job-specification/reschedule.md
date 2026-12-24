@@ -174,7 +174,8 @@ job "invoices" {
 A new version with the same tasks, for example with another `count`, does not end the hold. Neither
 does [`norca job stop`](/docs/commands/job/stop) followed by `norca job run` of the same file.
 A new version whose `constraint` the node of a running allocation does not meet replaces that
-allocation, and its work starts again.
+allocation, and its work starts again. While the client of the allocation is disconnected, its place
+is held instead.
 
 ### Disabling rescheduling
 
