@@ -272,7 +272,9 @@ its minimum first, see
      What the targets of a spread leave of 100 percent is the share of each
      datacenter without a target.
    - **A group that is not healthy is left out.** No work goes to a group for
-     which no machine can be made: its operator reports `JoinFailing`,
+     which no machine can be made: its operator reports `JoinFailing` (until
+     [the next try](/docs/features/node-scaling/nodegroup#when-the-nodes-do-not-join)
+     waits only for work, with the reason `RetryDue`),
      `ProviderAvailable` false, or `Provisioned` false with the reason
      `NoBootstrap`. A group of whose nodes fewer than half have been ready for
      two minutes (a datacenter that is cut off looks like this) gets work only

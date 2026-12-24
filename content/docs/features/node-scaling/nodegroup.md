@@ -47,7 +47,7 @@ Fields marked *operator* are used by the operator that creates the machines
 | `repair` | object | | Replacement of nodes that are down: `enabled` (`true`), `after` (`15m`) and `retry_after` (`1h`, from `10m` to `24h`), see [the repair of nodes](#the-repair-of-nodes). *operator* |
 | `deletion` | object | | `policy` (`drain`, `orphan` or `terminate`) and `drain_timeout`. *operator* |
 | `edge` | object | | `min_shutdown_delay` (30 seconds by default): an instance behind a load balancer with a shorter `shutdown_delay` raises `ShortShutdownDelay` when its node leaves. *operator* |
-| `join` | object | | `deadline`, `slow_after`, `max_failures`, `resume_generation`, and `key_store` (`file`, `tpm` or `auto`: where the nodes keep their keys, [in the TPM](#keys-in-the-tpm) or in a file; unset, the operator's `join_key_store`). *operator* |
+| `join` | object | | `deadline` (`15m`), `slow_after` (`5m`), `max_failures` (3), `retry_after` (`1h`, from `10m` to `24h`) and `resume_generation`, see [the join of the nodes](#the-join-of-the-nodes), and `key_store` (`file`, `tpm` or `auto`: where the nodes keep their keys, [in the TPM](#keys-in-the-tpm) or in a file; unset, the operator's `join_key_store`). *operator* |
 | `policy.evaluation_interval` | duration | server default | How often the checks run. |
 | `policy.cooldown` | duration | server default | The wait after a change, for the checks. |
 | `policy.check` | map of checks | | Checks on the group, see below. They only raise the scale. |
@@ -167,14 +167,14 @@ example and for choosing the hours.
 | `status.nodes` | operator | One entry per instance of the provider: `instance`, `state` (`creating`, `running`, `deleting`, `failed`), `request`, `created`, a `reason` when it failed, `node` and `ready` once its node joined, `slow` while it joins after `join.slow_after`, and `removing` (the phase) for the instance a scale down removes. |
 | `status.lastRequest` | operator | The number of the last request to the provider. A request ID is `<region>/<group>/<number>`; the provider creates nothing more for an ID it has seen. |
 | `status.pendingRequests` | operator | The requests the provider answered whose instances its listing has not all shown: `number`, `count` (the instances the request made), `at` (when it was made, the last time), `asks` (how many times it was made), `asked` (the largest number of instances it was made for or answered with: its instances have the [names](#the-names-of-the-instances) `<base>-<number>-1` to `<base>-<number>-<asked>`), `listed` (the IDs of its instances a listing has shown) and `listedNames` (the names of those instances: a request made again does not name them). Gone when there is none. See [instances the provider does not list yet](#instances-the-provider-does-not-list-yet). |
-| `status.join` | operator | The join failures in a row: `failures`, `lastFailure`, and the template (`revision`) and resume generation (`resumed`) they count for. |
+| `status.join` | operator | The join failures in a row: `failures`, `lastFailure`, the template (`revision`) and resume generation (`resumed`) they count for, `since`, the time of the last failure or of the last instance that was tried after the group had stopped, and `try`, the number of that request. |
 | `status.strayNodes` | operator | Nodes of the group without an instance: `node`, `name`, `instance` and `kind`: `gone` (down, what is left of a deleted instance) or `foreign` (ready, without a machine the operator asked for; made ineligible). |
 | `status.madeIneligible` | operator | The nodes the operator made ineligible because their instance was not known: `node`, `name` and `at` (when). Only these are [made eligible again](#the-join-of-the-nodes), once the listing shows their instance. Gone when there is none. |
 | `status.removal` | operator | The instance a scale down removes: `instance`, `name`, `node`, `selector`, `phase` (`leaving`, `draining`, `settling`, `deleting`, `deleted`), `started`, `settleUntil` for an empty node, and `held` for a node that was out of service by hand when it was taken ([a node drained by hand](#a-node-drained-by-hand)). `before` names the task groups with work on the node that ran less than their `count` when the drain began, with the numbers of the instances that were `free` and of those that `waited` for a place; the operator compares it after the drain. Another operator instance goes on with it. |
 | `status.scaleDown` | operator | The vetoes of the scale down in a row: `vetoes`, `retryAfter`, `reason` (`NoCandidate` or `DrainStuck`), `message`. Gone after a scale down that worked. |
 | `status.deletion` | operator | While a deleted group is kept by the finalizer of the operator: the `policy` being applied, `deleted` (when each instance was deleted, by its name) and `waiting` (what the deletion waits for, also the instances of a request the provider does not list yet), `notDrained` (by the ID of the node, the nodes that take no new work and are not drained yet, and `why`), `workLeft` (by the ID of the node, the allocations that a drain stopped and that have no other place) and `before` (by the ID of the node, as in `status.removal`). See [the deletion of a group](#the-deletion-of-a-group). |
 | `status.rollout` | operator | The rolling replacement: `replacing` (per node being replaced: `instance`, `name`, `node`, `nodeName`, `reason` (`marked`, `revision`, `generation`, `age`, `expiry`), `surge`, `drain`, `phase` (`surging`, `leaving`, `emptying`, `draining`, `deleted`), `since`, `started`, `expires`, its hard limit, and `held` and `before` as in `status.removal`), `outdated` (the names of the outdated nodes not replaced yet), `backoff` (`vetoes`, `retryAfter`, `reason`, `message`), `warned` (the nodes that raised the warning of their hard limit), `took` (how long the last replacement took) and `workLeft` (the nodes that are not replaced because their work has no other place, with their `allocs`). |
-| `status.conditions` | operator, `ScaleDownHeld` by the autoscaler | `ProviderAvailable` (`False` with `UnknownProvider`, `ProviderUnavailable`, `UnknownGroup` or `InvalidProvider`), `Provisioned` (`False` with `Quota`, `NoCapacity`, `Invalid` or `ProviderError` when the provider can't create the instances, `JoinFailing`, or `NotListed` while the provider does not list the instances of a request that was made again), `JoinFailing` (`True` with `TooManyFailures`), `ForeignNode` (`True` while a ready node of the group runs without an instance), `ScaleDownBlocked` (`True` when no node of the group may go; `retryAfter` is the time, RFC 3339, before which the autoscaler does not lower the scale again), `ScaleDownHeld` (`True` with `NoOtherPlace` while the group is not lowered because the work of its nodes has no other place; the message says why, without the name of a node or a job), `DeletionBlocked` (`True` with `DrainTimeout` when the deletion of the group has waited longer than `deletion.drain_timeout`), `Rolling` (`True` with `Replacing` while nodes are replaced; `False` with `UpToDate`, or with `Waiting`, `BackedOff`, `Paused` or `DryRun` when outdated nodes are not replaced), `RollBlocked` (`True` while a backed off replacement has a node close to its hard age limit, with the reason of the backoff and `retryAfter`, and as long as the work of a node to replace has no other place: with `NoOtherPlace` when the node was not drained for it, with `DrainStuck` when a drain stopped the work or left it running; the message names the node, the allocations and the reason), `RollBehind` (`True` with `Behind` when the replacements, `max_unavailable` at a time, would not reach every node before its hard age limit; `False` with `OnTime`, or `NotRolling` with `enforce = false` or `rolling.mode = "paused"`), `RepairHeld` (`True` while half or more of the group are [down](#when-all-nodes-are-down): with `TooManyDown` while they are replaced one at a time, with `ReplacementFailed` when the last replacement did not join or is down too, the message names the time of the next one, with `NotReplaced` when none can be replaced), and `NetworkCovered` (`True` when `network` is inside the cluster ranges the deployer publishes, `False` when the firewall of the servers would not let the nodes in, `Unknown` with `NetworkUnchecked` when the ranges are not published or `NoNetwork` when the group names none). |
+| `status.conditions` | operator, `ScaleDownHeld` by the autoscaler | `ProviderAvailable` (`False` with `UnknownProvider`, `ProviderUnavailable`, `UnknownGroup` or `InvalidProvider`), `Provisioned` (`False` with `Quota`, `NoCapacity`, `Invalid` or `ProviderError` when the provider can't create the instances, `JoinFailing`, or `NotListed` while the provider does not list the instances of a request that was made again), `JoinFailing` (`True` [while the group has stopped](#when-the-nodes-do-not-join): with `TooManyFailures`, the message names the time of the next try, with `WaitingForJoin` while an instance still joins, with `RetryDue` when the next one is tried as soon as the group needs it), `ForeignNode` (`True` while a ready node of the group runs without an instance), `ScaleDownBlocked` (`True` when no node of the group may go; `retryAfter` is the time, RFC 3339, before which the autoscaler does not lower the scale again), `ScaleDownHeld` (`True` with `NoOtherPlace` while the group is not lowered because the work of its nodes has no other place; the message says why, without the name of a node or a job), `DeletionBlocked` (`True` with `DrainTimeout` when the deletion of the group has waited longer than `deletion.drain_timeout`), `Rolling` (`True` with `Replacing` while nodes are replaced; `False` with `UpToDate`, or with `Waiting`, `BackedOff`, `Paused` or `DryRun` when outdated nodes are not replaced), `RollBlocked` (`True` while a backed off replacement has a node close to its hard age limit, with the reason of the backoff and `retryAfter`, and as long as the work of a node to replace has no other place: with `NoOtherPlace` when the node was not drained for it, with `DrainStuck` when a drain stopped the work or left it running; the message names the node, the allocations and the reason), `RollBehind` (`True` with `Behind` when the replacements, `max_unavailable` at a time, would not reach every node before its hard age limit; `False` with `OnTime`, or `NotRolling` with `enforce = false` or `rolling.mode = "paused"`), `RepairHeld` (`True` while half or more of the group are [down](#when-all-nodes-are-down): with `TooManyDown` while they are replaced one at a time, with `ReplacementFailed` when the last replacement did not join or is down too, the message names the time of the next one, with `NotReplaced` when none can be replaced), and `NetworkCovered` (`True` when `network` is inside the cluster ranges the deployer publishes, `False` when the firewall of the servers would not let the nodes in, `Unknown` with `NetworkUnchecked` when the ranges are not published or `NoNetwork` when the group names none). |
 
 ## The join of the nodes
 
@@ -182,9 +182,8 @@ An instance whose node has not joined by `join.deadline` (15 minutes by default)
 provider reports as failed, is deleted, and counts as a join failure. (A replacement
 [while most nodes are down](#when-all-nodes-are-down) is kept longer.) **After `join.max_failures`
 (3) failures in a row the group stops asking for instances (`JoinFailing`)**, so a template that
-does not work does not create and delete machines for ever. It asks again when the template
-changes (`spec.node`, `provider` or `group`) or `join.resume_generation` is raised; a node that
-joins ends the row.
+does not work does not create and delete many machines. From then on it
+[tries one at a time](#when-the-nodes-do-not-join). A node that joins ends the row.
 
 **A node still joining after `join.slow_after`** (5 minutes) is marked `slow` in `status.nodes`, and
 `JoinSlow` tells it. It no longer counts in `status.joining`:
@@ -195,8 +194,46 @@ joins ends the row.
 - While the [repair is held](#when-all-nodes-are-down), where a replacement can stay slow for hours, the
   first point ends as soon as a node that was added for the work has joined.
 
+### When the nodes do not join
+
+A group with `JoinFailing` **tries one instance again `join.retry_after` after the last failure**: 1 hour
+by default, from `10m` to `24h`. Another value is refused. So a group comes back by itself when what its
+nodes share is mended without a change of the group: an image under the same name, a network, the
+servers that were away.
+
+```hcl
+join {
+  deadline     = "15m"   # the default
+  max_failures = 3       # the default
+  retry_after  = "10m"   # from the last failure to the next try
+}
+```
+
+A group needs three nodes more at 12:00, and none of them has joined at 12:15 (`join.deadline`): it stops.
+One instance is tried at 12:25. When it has not joined at 12:40, it is deleted, and the next one is tried
+at 12:50, and so on. When one joins, `JoinFailing` ends, and the group asks for the rest at once.
+
+- **To start it at once**, change the template (`spec.node`, `provider` or `group`) or raise
+  `join.resume_generation`. The row of failures begins anew then: the group asks for all it needs.
+- **There is one machine at most that may not join.** None is tried while another instance still joins.
+- **A short time finds the end of a fault sooner, and makes more machines in vain.** A try comes each
+  `retry_after` plus `join.deadline`. While no machine can join, the default of `1h` makes about 20 a day,
+  `10m` some 58 a day, and `24h` one a day. A machine that the provider reports as failed at once shortens
+  this to `retry_after`.
+- **It goes on for as long as the group is short of `replicas`,** also when no work needs the nodes any
+  more. Lower `replicas`, or set `enabled = false`, for a group that should not try.
+- **The autoscaler gives the group no work meanwhile,** and another group that can take it grows. A group
+  that has all its nodes, as `replicas` was lowered or only its [rolling
+  replacement](#the-rolling-replacement-of-nodes) failed, gets the reason `RetryDue` when the time is
+  over. Then work can raise it again, and one instance is tried for it.
+- **Nodes that are down have their own time.** While the [repair is held](#when-all-nodes-are-down) and has made a
+  replacement, that is the one machine on trial, and `repair.retry_after` counts.
+- The rolling replacement of nodes does not start while `JoinFailing` is `True`.
+
+The event `JoinRetried` tells of each try, and `JoinFailing` of each failure with the time of the next one.
+
 The events of the operator in the log of the group: `InstancesRequested`, `InstancesNotListed`, `CreateFailed`,
-`NodeJoined`, `JoinSlow`, `JoinTimeout`, `InstanceFailed`, `JoinFailing`, `NodeWithoutInstance`,
+`NodeJoined`, `JoinSlow`, `JoinTimeout`, `InstanceFailed`, `JoinFailing`, `JoinRetried`, `NodeWithoutInstance`,
 `ForeignNode`, `NodeIneligible`, `NodeEligible`, `NetworkNotCovered`, of the
 [repair](#the-repair-of-nodes) `NodeRepaired`, `RepairHeld` and `ReplacementDeleted`, of the scale down `ScaleDown`,
 `InstanceDeleted`, `ScaleDownBlocked`, `DrainStuck`, `NodeNotEmpty` and `ScaleDownCanceled`, of the
@@ -616,7 +653,7 @@ The condition `RepairHeld` is `True` meanwhile, and its reason says how it goes:
 | --- | --- | --- |
 | `TooManyDown` | The nodes are replaced one at a time. | Nothing. |
 | `ReplacementFailed` | The last replacement did not join by `join.deadline`, failed, or is down too. The message names the time of the next one. | Look for what the nodes share. When the machines are wrong, mend the image, then change the template or raise `rolling.generation`: that starts the next one at once. |
-| `NotReplaced` | None can be replaced: the nodes are protected, the group asks for no instance (`JoinFailing`, or `replicas` is not set), or the provider does not delete them. | Take the mark `norca.scale.protect` off, or see the other conditions. |
+| `NotReplaced` | None can be replaced: the nodes are protected, the group asks for no instance (`JoinFailing` until its next try, or `replicas` is not set), or the provider does not delete them. | Take the mark `norca.scale.protect` off, or see the other conditions. |
 
 A `RepairHeld` event tells when it begins, and when a replacement failed.
 
@@ -641,10 +678,9 @@ All nodes are down from 12:00. The first replacement is made at 12:20. When it h
   `retry_after` plus `join.deadline`. While no machine can join, `10m` makes one about each 25 minutes,
   some 58 a day, and the default of `1h` about 20 a day. A long time suits a provider that bills each
   machine for a full hour.
-- **`retry_after` is only for the replacement of nodes that are down.** A group that only grows stops after
-  `join.max_failures` with `JoinFailing`, and time does not start it again: change the template or raise
-  `join.resume_generation`, see [the join of the nodes](#the-join-of-the-nodes).
-- **`JoinFailing` does not stop the next try**, only the first replacement and all other instances. A
+- **`repair.retry_after` is only for the replacement of nodes that are down.** A group that grows and whose
+  nodes do not join has `join.retry_after`, see [when the nodes do not join](#when-the-nodes-do-not-join).
+- **`JoinFailing` does not stop the next try.** The first replacement waits for `join.retry_after` then. A
   replacement that joins ends `JoinFailing`. One that only did not join in time does not count as a join
   failure; one that the provider reports as failed does.
 - A replacement that joined, went down and has the meta `norca.scale.protect = "true"` is kept: there is

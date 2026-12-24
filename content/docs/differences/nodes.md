@@ -38,7 +38,7 @@ name-constrained intermediate that the deployer issues.
 | Shutting out a node CA | No distrust list; replace the CA | [`distrusted_ca_file`](/docs/configuration/tls) on the servers; the deployer writes it from `distrusted_ca_files` | New |
 | Foreign or cloned nodes | Not detected | A ready node with the marks of a group but no instance is `foreign`: condition `ForeignNode`, made ineligible | New |
 | Network of a scaled node | — | The `network` of a group is checked against the published ranges: condition `NetworkCovered` | New |
-| A template that does not work | — | After `join.max_failures` failures in a row the group stops asking (`JoinFailing`) | New |
+| A template that does not work | — | After `join.max_failures` failures in a row the group stops asking (`JoinFailing`), and [tries one node](/docs/features/node-scaling/nodegroup#when-the-nodes-do-not-join) each `join.retry_after` | New |
 | Scale down | The autoscaler drains a node chosen by its node selector, then terminates it | One node at a time, `least_busy` or `empty`, drained with the disruption budgets; `norca.scale.protect` keeps a node | Changed |
 | Rolling replacement | Not in Nomad | By template revision, `rolling.generation`, age or a mark; the new node comes first (`max_surge`) | New |
 | Deleting a group | — | `deletion.policy`: `drain`, `terminate` or `orphan`; orphans are reported | New |
