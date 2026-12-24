@@ -633,8 +633,13 @@ All nodes are down from 12:00. The first replacement is made at 12:20. When it h
 - **There is one failed machine at most.** It is kept until the next try, as it can join when the network
   is back, and is deleted then (`ReplacementDeleted`). When enough of the others are back before that, it
   has `join.deadline` once more.
-- **A short time finds the end of an outage sooner, and makes more machines in vain**, one for each try. A
-  long one suits a provider that bills each machine for a full hour.
+- **A short time finds the end of an outage sooner, and makes more machines in vain.** A try comes each
+  `retry_after` plus `join.deadline`. While no machine can join, `10m` makes one about each 25 minutes,
+  some 58 a day, and the default of `1h` about 20 a day. A long time suits a provider that bills each
+  machine for a full hour.
+- **`retry_after` is only for the replacement of nodes that are down.** A group that only grows stops after
+  `join.max_failures` with `JoinFailing`, and time does not start it again: change the template or raise
+  `join.resume_generation`, see [the join of the nodes](#the-join-of-the-nodes).
 - **`JoinFailing` does not stop the next try**, only the first replacement and all other instances. A
   replacement that joins ends `JoinFailing`. One that only did not join in time does not count as a join
   failure; one that the provider reports as failed does.
