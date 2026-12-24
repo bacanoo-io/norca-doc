@@ -21,6 +21,12 @@ to their [`migrate`][migrate] block until the drain's deadline is reached.
 > regardless of the budget. The command has no new flags for this; use
 > `norca job status` to see the state of the budget of a job.
 
+**A drain does not look for another place before it stops an allocation.** When no node has room
+for the replacement, the allocation is stopped all the same, and the replacement waits. The other
+allocations of the group on the node go on until it is healthy, as `max_parallel` says, or until
+the deadline. [Read Drain Plan](/docs/api/nodes#read-drain-plan) shows before the drain which
+allocations have no other place.
+
 **A drain does not stop the allocations of batch jobs before its deadline** (1 hour
 unless `-deadline` is given), so they have that time to finish. What still runs then is
 stopped, and runs [again from the start](/docs/concepts/schedulers#batch) on another node.

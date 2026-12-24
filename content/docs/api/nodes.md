@@ -976,7 +976,7 @@ $ curl \
 ## Read Drain Plan
 
 This endpoint answers which allocations of a node would have no other place if the
-node were [drained](#drain-node). A drain stops them at its deadline all the same.
+node were [drained](#drain-node). A drain stops them all the same, at the latest at its deadline.
 
 The servers look for the places with the checks of the scheduler, one allocation
 after the other, the largest first. **Nothing is changed or reserved**, so a place can
