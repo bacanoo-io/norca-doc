@@ -216,16 +216,22 @@ at 12:50, and so on. When one joins, `JoinFailing` ends, and the group asks for 
 - **To start it at once**, change the template (`spec.node`, `provider` or `group`) or raise
   `join.resume_generation`. The row of failures begins anew then: the group asks for all it needs.
 - **There is one machine at most that may not join.** None is tried while another instance still joins.
+  Only while the [repair is held](#when-all-nodes-are-down) there can be more: those that were asked for
+  before the group stopped are kept, as they may join when the other nodes come back.
 - **A short time finds the end of a fault sooner, and makes more machines in vain.** A try comes each
   `retry_after` plus `join.deadline`. While no machine can join, the default of `1h` makes about 20 a day,
   `10m` some 58 a day, and `24h` one a day. A machine that the provider reports as failed at once shortens
   this to `retry_after`.
-- **It goes on for as long as the group is short of `replicas`,** also when no work needs the nodes any
-  more. Lower `replicas`, or set `enabled = false`, for a group that should not try.
-- **The autoscaler gives the group no work meanwhile,** and another group that can take it grows. A group
-  that has all its nodes, as `replicas` was lowered or only its [rolling
-  replacement](#the-rolling-replacement-of-nodes) failed, gets the reason `RetryDue` when the time is
-  over. Then work can raise it again, and one instance is tried for it.
+- **It goes on for as long as the group is short of `replicas`.** The autoscaler lowers `replicas` again
+  when nothing needs the nodes any more: the job is gone, or another group took the work. It does not go
+  below the scale that a person set. So lower `replicas` yourself, or set `enabled = false`, for a
+  group with a scale of yours that should not try.
+- **The group is the last choice for work meanwhile,** also when the time to the next try is over. Another
+  group that can take the work gets all of it. Work that no other group can take, the minimum and the
+  headroom raise `replicas` by the nodes that they need, once and not at each try.
+- **A group that has all its nodes tries none.** When the time is over it has the reason `RetryDue`, and one
+  instance is tried as soon as something raises `replicas`. This is so too when only its [rolling
+  replacement](#the-rolling-replacement-of-nodes) failed.
 - **Nodes that are down have their own time.** While the [repair is held](#when-all-nodes-are-down) and has made a
   replacement, that is the one machine on trial, and `repair.retry_after` counts.
 - The rolling replacement of nodes does not start while `JoinFailing` is `True`.

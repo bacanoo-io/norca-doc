@@ -272,9 +272,7 @@ its minimum first, see
      What the targets of a spread leave of 100 percent is the share of each
      datacenter without a target.
    - **A group that is not healthy is left out.** No work goes to a group for
-     which no machine can be made: its operator reports `JoinFailing` (until
-     [the next try](/docs/features/node-scaling/nodegroup#when-the-nodes-do-not-join)
-     waits only for work, with the reason `RetryDue`),
+     which no machine can be made: its operator reports
      `ProviderAvailable` false, or `Provisioned` false with the reason
      `NoBootstrap`. A group of whose nodes fewer than half have been ready for
      two minutes (a datacenter that is cut off looks like this) gets work only
@@ -288,6 +286,12 @@ its minimum first, see
      and the scale that it had before the autoscaler raised it: the scale that a
      person set stays. A `ScalingNodeBlocked` event names the group and how many
      nodes it waits for.
+   - **A group whose nodes do not join is the last choice, at once** (`JoinFailing`, see
+     [when the nodes do not join](/docs/features/node-scaling/nodegroup#when-the-nodes-do-not-join)).
+     Work goes there only when no other group can take it, also when the time to its
+     next try is over. Its scale asks for what this work, its minimum and its headroom
+     need, and is taken back in the same way. A task group that waits for such a group
+     is not scaled up meanwhile.
 3. A `distinct_property` on `${node.datacenter}` or `${node.pool}` is checked
    against the group: the live allocations of the job (of the task group, when
    the constraint is on the group) are counted by the value of their node, a
