@@ -181,7 +181,8 @@ Most changes of a task replace its allocation. These are taken over by the runni
   new number are removed at once.
 - `stop_after_client_disconnect`.
 - `service` blocks: they are registered again. A change of `connect` or `mtls` can need a new
-  allocation, such as a new name or `local_bind_port` of an upstream.
+  allocation. A change of the names or local ports of the
+  [`upstreams`](/docs/job-specification/upstreams) of `connect` always does.
 
 These change only where the next allocation is placed: `affinity` and `spread`, the
 `affinity` of a `device`, and `sticky` and `migrate` of `ephemeral_disk`. A new

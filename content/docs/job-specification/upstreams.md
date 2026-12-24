@@ -103,7 +103,9 @@ job "countdash" {
     outbound connections directly to the destination services.
 
 The `NORCA_UPSTREAM_ADDR_<destination_name>` environment variables may be used
-to interpolate the upstream's `host:port` address.
+to interpolate the upstream's `host:port` address. **The variables are set when a task starts,**
+so a new, renamed or removed upstream and a new `local_bind_port` replace the allocations of
+the group. The running proxy takes over the other parameters.
 
 Applications are encouraged to connect to `127.0.0.1` and a well defined port
 (eg `6379` for Redis) by default. Then when using Consul Connect the application

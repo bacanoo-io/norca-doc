@@ -48,6 +48,9 @@ behind a task group say what the evaluation does with its allocations:
 - `ignore`: Nothing happens to the allocation now. **This includes updates that wait
   for their turn** because of [`max_parallel`](/docs/job-specification/update#max_parallel).
 
+For a `system` job with updates that wait, the dry-run also says when the next ones follow:
+`Rolling update, next evaluation will be in 10s`. A service job goes on with its deployment.
+
 A changed task is marked with `forces in-place update` or `forces create/destroy
 update`. The tasks of a group restart together: when one change needs a new
 allocation, all changed tasks of the group have the second mark. See
@@ -179,7 +182,7 @@ approved, and the plan says that its deployment waits for approval first:
 ```shell
 $ norca job plan web.norca.hcl
 +/- Job: "web"
-+/- Task Group: "web" (3 create/destroy update)
++/- Task Group: "web" (1 create/destroy update, 2 ignore)
   +/- Task: "server" (forces create/destroy update)
     +/- Config {
       +/- image: "registry.example/acme/web:1.4.2" => "registry.example/acme/web:1.4.3"
@@ -248,7 +251,8 @@ changed, another user has modified the job and the plan's results are
 potentially invalid.
 ```
 
-Update an existing job such that it would cause a rolling update:
+Change the image of a service job with three allocations. The first one is replaced, and two wait
+for their turn:
 
 ```shell
 $ norca job plan example.norca.hcl
@@ -262,7 +266,6 @@ $ norca job plan example.norca.hcl
 
 Scheduler dry-run:
 - All tasks successfully allocated.
-- Rolling update, next evaluation will be in 10s.
 
 Job Modify Index: 7
 To submit the job with version verification run:
@@ -320,7 +323,6 @@ $ norca job plan -verbose example.norca.hcl
 
 Scheduler dry-run:
 - All tasks successfully allocated.
-- Rolling update, next evaluation will be in 10s.
 
 Job Modify Index: 7
 To submit the job with version verification run:
