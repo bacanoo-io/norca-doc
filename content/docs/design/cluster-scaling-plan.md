@@ -78,7 +78,7 @@ The built-in autoscaler scales the task groups of jobs. This plan lets it scale 
 - Scaling across regions. A region is one Raft cluster; each region has its own decisions, operator and providers.
 - Vertical sizing of tasks (a separate topic).
 - Provider-specific features beyond "n nodes of this kind in this zone" (volumes, load balancers, spot pricing) in the first phases.
-- Hot standby or stopped (warm) instances: free capacity is kept with `min` and the headroom for now.
+- Stopped (warm) instances: nodes stand ready with `min` and the headroom.
 - Replacing the deployer: it installs and configures nodes by hand; the scaler asks for nodes that come up by themselves (see [the life of a node](#the-life-of-a-node)).
 
 ## Starting point
@@ -247,8 +247,8 @@ spec {
   max      = 20
   priority = 0                             # only for expander = "priority": lower is tried first
   weight   = 1                             # only for expander = "weighted"
-  headroom_nodes = 0                       # keep free capacity worth this many nodes of the group ahead of demand
-  # headroom_percent = 10                  # alternative: a share of the group; the larger of the two applies
+  headroom_nodes = 0                       # keep this many whole nodes ready without work
+  # headroom_percent = 10                  # free capacity worth a share of the group, wherever it is
 
   spill = false                            # true: work that cannot be placed here may grow groups of other pools
 
@@ -366,7 +366,7 @@ flowchart TB
 1. *Trigger.* Blocked demand: the failed placements and blocked evaluations name the exhausted dimension and the datacenters, classes and pool that were possible. Ahead of time: the `allocated` check of one group against its target, and the **headroom** (`headroom_nodes` / `headroom_percent`): when the free capacity of the group falls below the headroom, nodes are added to restore it, before any work is blocked. A node takes minutes to start, so the headroom is what lets new work be placed at once.
 2. *Size, by the reason the work was blocked.*
    - *Resources* (`cpu`, `memory`, `disk`): not a division of the sum, which would ask for too little: the unplaced allocations are **packed** into virtual nodes of the group's allocatable size (`status.allocatable`, see below), largest first, each into the first node where it fits on every dimension, and the number of nodes used is the size. Four allocations of 6 GB on nodes of 8 GB need four nodes, not three. An allocation that does not fit an empty node of the group makes that group unusable for the work (`AllocationTooLarge` as an event and a condition naming the job); another group of the work may take it.
-   - *The size of a node comes from the status.* The operator writes `status.capacity` (CPU in MHz, memory and disk in MB, as the provider reports them for the machine kind) and `status.allocatable` (the capacity less the reserved resources of the agent, `spec.node.reserved`) on the object, **also when the group has no node** (`min = 0`), because the core cannot read a size from nodes that do not exist and does not talk to the provider. Until the status has them, the group does not scale on resources (`CapacityUnknown`), and `spec.node.capacity` may give them by hand.
+   - *The size of a node comes from the status.* The operator writes `status.capacity` (CPU in MHz, memory and disk in MB, as the provider reports them for the machine kind) and `status.allocatable` (the capacity less the reserved resources of the agent, `spec.node.reserved`) on the object, **also when the group has no node yet**, because the core cannot read a size from nodes that do not exist and does not talk to the provider. Until the status has them, the group does not scale on resources (`CapacityUnknown`), and `spec.node.capacity` may give them by hand.
    - *Constraints that need a node of their own* (`distinct_hosts`, a static port already taken on every node): **one node per unplaced allocation**, however small the allocation is. A proxy like Traefik with static ports 80 and 443 is blocked this way, and dividing resources would ask for too little.
    - *Ahead of time*, the **strategy** of the check decides the size: `target-value` is proportional (4 nodes at 85% with a target of 70 gives 5 nodes), `threshold` is a **fixed step** (above `upper_bound`, add `delta` nodes). Use `threshold` when load arrives in waves and a fixed number of nodes is known to be needed next (see the [game server example](#example-game-servers-a-fixed-base-and-steps)); `target-value` when load grows smoothly.
    - Then limit by `max_step`, the maximum of the group and of the pool, and the rate limit of the autoscaler.
@@ -422,7 +422,7 @@ flowchart TB
 | `norca.cluster.blocked_cpu_mhz`, `blocked_memory_mb`, `blocked_evals`, `blocked_allocs_exclusive`, `blocked_unverifiable` (`dc`, `pool`) | **New** (core) | The demand that cannot be placed, from the blocked evaluations of the leader; the scale-up trigger. `blocked_allocs_exclusive` counts allocations blocked by constraints that need a node of their own, `blocked_unverifiable` those whose constraint cannot be checked ahead of time (the work waits; see the placement rules). |
 | `norca.nodescaler.requested`, `joining`, `failed`, `drain_stuck` (`dc`, `pool`) | **New** (operator) | The nodes asked for and not joined yet, and the failures, exported by the operator with the metrics of the controller SDK; the same numbers are in the `status` of the object, which is what the double counting rule reads. |
 
-The **headroom** is computed from the allocated shares: the free capacity of a group is the unallocated part of its nodes, and `headroom_nodes = n` means free capacity worth `n` nodes of the group's machine kind (the capacity reported by the provider). Ineligible nodes are not part of the allocatable capacity: the sampler (`metrics_store_sample.go`) skips every node that is not ready and eligible, for the capacity and for the allocations on it, so a node being drained or replaced does not hide a lack of room. The same holds for `nodes_ready`. The label **`class`** (the `node_class` of the node) was added to these gauges for this plan, because two groups of one pool and datacenter with different classes would otherwise read the same series: the series with `class` empty covers all the nodes of the datacenter and pool, and every node class that is set has a series of its own. A group without a class reads the series with `class` empty, a group with a class reads that class (the groups of one pool and datacenter do not overlap, so this is each group's own share).
+The **headroom** in nodes (`headroom_nodes = n`) is `n` ready nodes without service and batch work, counted in the state. The headroom in percent is computed from the allocated shares: the free capacity of a group is the unallocated part of its nodes. Ineligible nodes are not part of the allocatable capacity: the sampler (`metrics_store_sample.go`) skips every node that is not ready and eligible, for the capacity and for the allocations on it, so a node being drained or replaced does not hide a lack of room. The same holds for `nodes_ready`. The label **`class`** (the `node_class` of the node) was added to these gauges for this plan, because two groups of one pool and datacenter with different classes would otherwise read the same series: the series with `class` empty covers all the nodes of the datacenter and pool, and every node class that is set has a series of its own. A group without a class reads the series with `class` empty, a group with a class reads that class (the groups of one pool and datacenter do not overlap, so this is each group's own share).
 
 The new metrics of the core are sampled by the leader from its state, into the same store and with the same retention, so the decisions can be inspected after the fact. **An *allocated* share, not the usage, drives the scaler** (the way the Kubernetes cluster autoscaler looks at requests): it is what the scheduler cannot place against.
 
@@ -702,7 +702,7 @@ spec {
 
   min            = 10                    # the base that is always kept
   max            = 60
-  headroom_nodes = 3                     # at least 3 nodes' worth of free capacity at any time
+  headroom_nodes = 3                     # 3 empty nodes at any time
 
   policy {
     cooldown = "5m"
@@ -726,7 +726,7 @@ spec {
 
 | What the operator of the game knows | Setting |
 | --- | --- |
-| "I always keep x servers" | `min` (the base) and `headroom_nodes` (free capacity ahead of demand) |
+| "I always keep x servers" | `min` (the base) and `headroom_nodes` (empty nodes ahead of demand) |
 | "At this level I will need y more" | the `threshold` strategy: `upper_bound` and `delta` |
 | "If they run out" | work that cannot be placed is blocked; the scaler adds nodes by the missing demand without waiting for the threshold |
 | "A match must not be cut" | `selector = "empty"`: a node is removed only after its matches have ended |

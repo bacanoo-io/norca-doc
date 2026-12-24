@@ -54,6 +54,7 @@ name-constrained intermediate that the deployer issues.
 | Scaling the servers | Not done; only clients are scaled | A server is a Raft member, installed by the deployer |
 | Consul on a scaled node | Not set up | Not part of the bootstrap template |
 | The gossip key on a scaled node | Not delivered | Scaled nodes are clients, and clients take no part in the gossip |
-| Hot standby or stopped (warm) instances | Not kept | Free capacity is kept with `min` and the headroom |
+| Nodes that stand ready (hot standby) | [Whole empty nodes](/docs/features/node-scaling#a-base-that-is-always-there): bought (`min`, `headroom_nodes`, also by time) or machines of your own (`norca.scale_standby`) | New work starts at once while the next node joins |
+| Stopped (warm) instances | Not kept | Nodes that stand ready take their place |
 | Revocation of node certificates | No revocation list | A node CA is short-lived (180 days) and can be shut out with `distrusted_ca_file` |
 | Scaling across regions | Not done | Each region has its own decisions, operator and providers |

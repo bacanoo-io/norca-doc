@@ -99,6 +99,14 @@ client {
 - `meta` `(map[string]string: nil)` - Specifies a key-value map that annotates
   with user-defined metadata.
 
+  The key `norca.scale_standby` has a meaning of its own: it names the
+  [node groups](/docs/features/node-scaling) for which this node stands by,
+  separated by commas (`"workers-dc-a, batch-dc-a"`). While the node is ready it
+  counts for the minimum and the headroom of each of these groups, so they buy
+  no node for them. It is for nodes that you install yourself, in the node pool
+  and datacenter of the group. See
+  [your own machines](/docs/features/node-scaling#your-own-machines).
+
 - `network_interface` `(string: varied)` - Specifies the name of the interface
   to force network fingerprinting on. When run in dev mode, this defaults to the
   loopback interface. When not in dev mode, the interface attached to the

@@ -16,7 +16,8 @@ Node scaling is built from three parts:
 
 - a **node group** is an object of the kind [`norca.io/NodeGroup`](/docs/features/node-scaling/nodegroup):
   the nodes of one node pool in one datacenter (and, if you want, one node class), with a
-  minimum, a maximum and a **scale** (`spec.replicas`, the number of nodes it should have);
+  minimum of at least one node, a maximum and a **scale** (`spec.replicas`, the number of nodes it
+  should have);
 - the **built-in autoscaler** of the leader decides the scale: from the work that cannot be
   placed, from the **headroom** you ask for, and from **checks** on the group, and writes it to
   `spec.replicas`;
@@ -57,14 +58,14 @@ flowchart TD
 
   subgraph UP["Raising a node group"]
     WORK --> CAND["Candidate groups: datacenter matches the job's<br/>datacenters (names and patterns), pool or spill,<br/>class, node size, distinct constraints"]
-    CAND --> HEALTH{"Group healthy?<br/>operator conditions,<br/>ready nodes"}
-    HEALTH -->|"no machine can be made,<br/>or few ready and another group can take it"| LEFT["Left out"]
+    CAND --> HEALTH{"Group healthy?<br/>operator conditions,<br/>a ready node"}
+    HEALTH -->|"no machine can be made, its first node is not ready,<br/>or few are ready and another group can take it"| LEFT["Left out"]
     HEALTH -->|"yes"| ONWAY{"Fits a node that is<br/>already on its way?"}
     ONWAY -->|"yes"| PLACED["Counted on that node,<br/>no new node"]
     ONWAY -->|"no"| SPREAD["Where the job wants it first: datacenters<br/>below its spread share, its affinity"]
     SPREAD --> EXP["Expander of the pool:<br/>spread, fill, priority, weighted"]
     EXP --> LIMITS
-    AHEAD["Ahead of the work: headroom, window minimum,<br/>reserve for a datacenter loss"] --> LIMITS
+    AHEAD["Ahead of the work: minimum, headroom,<br/>reserve for a datacenter loss"] --> LIMITS
     LIMITS{"Within the group maximum,<br/>pool max_nodes and max_step?"}
     LIMITS -->|"yes"| RAISE(["spec.replicas raised, status.decision written<br/>the operator creates the machines"])
     LIMITS -->|"no"| NOHELP["Cannot be helped"]
@@ -73,7 +74,7 @@ flowchart TD
   end
 
   subgraph DOWNSG["Lowering a node group"]
-    DOWN{"A group unneeded? Its nodes below utilization_below<br/>without one node, or only system jobs on them,<br/>headroom covered, no blocked<br/>work could use it, for unneeded_for"}
+    DOWN{"A group unneeded? Its nodes below utilization_below<br/>without one node, or only system jobs on them, or more<br/>empty nodes than the headroom; no blocked<br/>work could use it, for unneeded_for"}
     DOWN -->|"no"| KEEP(["Nothing"])
     DOWN -->|"yes"| PICK["The group furthest above its share of the pool<br/>(balance), else the unneeded group itself"]
     PICK --> PLACE{"Another place for the work<br/>of one of its nodes?"}
@@ -93,7 +94,8 @@ again (see [how a policy decides](/docs/features/autoscaler#how-a-policy-decides
 ### Blocked work
 
 Work that cannot be placed for want of capacity raises the scale of the groups that could take
-it, **without waiting for the cooldown of the group**:
+it, **without waiting for the cooldown of the group**. Only a group with a ready node gets nodes for
+work, see [work needs a ready node first](#work-needs-a-ready-node-first).
 
 1. The unplaced allocations are packed, the largest first, into virtual nodes of the size of a node
    of the group (`status.allocatable`, or `spec.node.capacity` less `spec.node.reserved`), without
@@ -120,7 +122,7 @@ it, **without waiting for the cooldown of the group**:
    for a reason that a new node would have too (an attribute or `meta`, a driver, a device, a
    volume, a network, a `colocate` or `separate` rule), no node is added: the work is unverifiable.
 9. An allocation that reserves cores (`resources.cores`) is sized with the MHz of one core of the
-   group's nodes; a group with no node to read it from does not grow for it.
+   group's nodes.
 10. `spec.replicas` is raised by what is left, within the `max` of the group and the `max_nodes` and
     `max_step` of the pool. The checks of a group keep to the limits of the pool too.
 
@@ -136,17 +138,32 @@ decision made on an older scale is made again at the next look.
 
 When the nodes the group has are not known (an operator does not report them and the cluster gauges
 cannot be read), **the group is left alone**: without that number the nodes on their way cannot be told
-from the ready ones, and the work would be asked for again at every look. A group whose datacenter, pool and class have no node at all (a new class, or every node down) is known to have none: it grows from nothing.
+from the ready ones, and the work would be asked for again at every look.
+
+### Work needs a ready node first
+
+**A ready node shows what the machines of a group are**: their size, drivers and devices, and that
+they join at all. So work buys nodes only beside one:
+
+| What the group has | What it gets for work that waits |
+| --- | --- |
+| A ready node of its own | All the nodes that the work needs, up to `max`. |
+| No ready node yet, as its first one is on its way | Nothing more than its minimum. The rest follows when the first node is ready. |
+| Only nodes that are down | One node beside them, and the rest when it is ready. |
+| Only [machines of your own that stand by](#your-own-machines) | One node, in one group, and the rest when it is ready. |
+| Ready nodes that all have something broken (a driver, a device, a CSI plugin) | One node to try. |
+
+Until then a `ScalingNodeBlocked` event at the group and the reason at the job say what the work
+waits for. **A burst of work on such a group therefore gets its nodes one join later.** Keep a
+[base](#a-base-that-is-always-there) where that is too long.
 
 ### Headroom
 
-`headroom_nodes` (or `headroom_percent`, a share of the nodes the group has; the larger of the two
-applies) keeps free capacity worth that many nodes ahead of the work, so that new work can be placed
-at once while the next node starts. The free capacity is read from the cluster gauges of the group:
-the ready, eligible nodes and the allocated share of CPU and memory (the scarcer of the two). Nodes
-on their way count as free; the nodes that blocked work needs do not. **The headroom is an
-ahead-of-time trigger, so it waits for the cooldown of the group.** When the gauges cannot be read,
-nothing is added.
+**`headroom_nodes` is the number of whole, empty nodes that stand ready** beside the work, so that new
+work starts at once. When work takes one, the next is bought. `headroom_percent` keeps a share of
+free capacity, wherever that is on the nodes. A group that sets both keeps both. See
+[a base that is always there](#a-base-that-is-always-there) for examples, and
+[Headroom](/docs/configuration/autoscaler#headroom) for what counts.
 
 **The headroom of a group looks at its own datacenter.** A pool can also keep a reserve for the loss
 of a whole datacenter ([`reserve_datacenter_loss`](/docs/configuration/autoscaler#reserve-for-the-loss-of-a-datacenter),
@@ -164,27 +181,232 @@ default) without a break:
 - the group has all its nodes (none joining, none being removed) and is above its `min`;
 - its allocated share **without one node of the group** is below `utilization_below` (40% by
   default): three nodes at 20% are 30% on two nodes, so one may go; three nodes at 30% are 45%.
-  A group on whose nodes only `system` jobs run may lose a node whatever they take, and the last node
-  of a group goes only then. A group with `utilization_below = 0` is never lowered for its own use;
-- the free capacity without that node still covers the headroom, and the reserve for the loss of a
+  A group on whose nodes only `system` jobs run may lose a node whatever they take, and so may a
+  group with more empty nodes than its headroom. A group with `utilization_below = 0` is never
+  lowered for its own use;
+- what is left without that node still covers the headroom, and the reserve for the loss of a
   datacenter where the pool keeps one;
 - `delay_after_add` (10 minutes by default) has passed since the scale was last raised, and the
   group is not in its cooldown;
 - the operator does not hold it (the condition `ScaleDownBlocked`, until its `retryAfter`);
 - **the scheduler finds another place for the work of a node of the group.** One allocation that
   cannot move keeps its node, not the group: another node goes. When no node may go, the condition
-  `ScaleDownHeld` names the node and the allocation.
+  `ScaleDownHeld` says why.
 
 One group of a node pool is lowered at a time, and the pool waits while a node of it is being
 removed. **The group that gives the node is the one furthest above its share of the pool**, when it
 is at least a node above it and may be lowered; otherwise the unneeded group itself (among several,
 the one with the most nodes). After a datacenter was lost and came back, the unneeded group is the
 returned, empty one: lowering a group that grew instead moves the work back, a node at a time (see
-[`balance`](/docs/configuration/autoscaler#scale-down)). **The decision
+[`balance`](/docs/configuration/autoscaler#scale-down)). With the expanders `fill` and `priority` it is
+always the unneeded group. **The decision
 is only the number: the operator chooses the node, drains it and deletes its instance.** When no node
 of the group may go, the operator sets `ScaleDownBlocked` with a `retryAfter` time, and the
 autoscaler sets the scale back to the nodes the group has, so the two do not pull the number up and
 down. A new leader starts the wait of `unneeded_for` again.
+
+## A base that is always there
+
+**A node group always has at least one node.** How many nodes are there before any work comes is set
+with two fields of the [node group](/docs/features/node-scaling/nodegroup#spec):
+
+| Field | Meaning |
+| --- | --- |
+| `min` (1 by default) | The nodes that are there at least, with or without work on them. |
+| `headroom_nodes` (0 by default) | The nodes that stand ready **and empty**, beside those with work. |
+
+An empty node counts for both. With `min = 1` and `headroom_nodes = 2` a group without work has 2
+nodes, and a group whose work fills 5 nodes has 7.
+
+**The price of a headroom is the nodes that stand empty**, all day long. Two ways to pay less: set it
+for the [hours that need it](#more-nodes-at-certain-times), or let
+[machines that you have anyway](#your-own-machines) be the base.
+
+There are two ways to have a base, alone or together:
+
+| | Your own machines | Machines at the provider |
+| --- | --- | --- |
+| Who makes them | You install the node and name the groups in its `meta`. | The group makes them as soon as it exists, without waiting for work. |
+| Set with | `norca.scale_standby` in the configuration of the client | `min` and `headroom_nodes` of the group |
+| Bought nodes while no work waits | None, when your machines cover both numbers | `min`, or the headroom when it is more |
+| Removed by the scaling | Never | By `policy.scale_down`, never below `min` |
+
+### Your own machines
+
+A node that no provider made can stand by for node groups. It names them in the
+[`meta`](/docs/configuration/client#client-parameters) of its client:
+
+```hcl
+client {
+  enabled   = true
+  node_pool = "workers"
+
+  meta {
+    "norca.scale_standby" = "workers-dc-a"
+  }
+}
+```
+
+The group needs no further setting:
+
+```hcl
+kind = "norca.io/NodeGroup"
+name = "workers-dc-a"
+
+spec {
+  pool       = "workers"
+  datacenter = "dc-a"
+  min        = 1
+  max        = 10
+  provider   = "hetzner-eu"
+  enforce    = true
+
+  policy {
+    scale_down {
+      unneeded_for = "15m"
+    }
+  }
+}
+```
+
+While your node is ready, this group buys nothing. When work comes that has no room there, it buys one
+node, and the rest of what the work needs when that node is ready. When the work is gone, the bought
+nodes go again.
+
+- **The node must be ready and eligible, and in the node pool and datacenter of the group.** Its class
+  and its size are not compared.
+- **It counts for `min`, and for the headroom while no work is on it.** It does not count for `max`, nor
+  for `max_nodes` of the pool, and `replicas` of the group does not include it.
+- **The scaling never drains, replaces or removes it.**
+- **The scheduler treats it like any other node of the pool.** Work is not kept off it.
+- **When it is down, drained or ineligible, the group buys its minimum** at the next look. When the node
+  is back, the bought one goes again, but only after your node was ready for an hour without a break,
+  and then by the rules of `scale_down`. Without that block the bought node stays.
+- The mark can be set at run time too, with
+  [`norca node meta apply`](/docs/commands/node/meta/apply), which needs `node:write`.
+
+**Take a machine of the same kind as those of the provider.** Work that needs what your node does not
+have, such as a GPU, buys no node in a group that has only this one: the scheduler refuses the node for a
+reason that a new node would have too (`ScalingNodeUnverifiable`). Set `min` to one more than the number
+of your nodes then, so that the group has a machine of the provider.
+
+#### One machine for several groups
+
+Separate the names with commas:
+
+```hcl
+meta {
+  "norca.scale_standby" = "workers-dc-a, batch-dc-a, reports-dc-a"
+}
+```
+
+**The node counts in full for each group that it names.** With `min = 1` and `headroom_nodes = 1` in each of
+the three groups, one machine is the base of all of them, and nothing is bought.
+
+**When work takes the node, it is taken for all of them:** it still counts for the `min` of each group,
+but no longer for the headroom, so each of the three groups buys one node to stand by. When the node
+goes down, each group buys its minimum. Give the shared node to groups that are rarely busy at the same
+time, and use a second one when that is too much.
+
+A name that does not count (there is no such group, the group is in another pool or datacenter, or a
+provider made the node) gives one `ScalingNodeBlocked` event that names the group. The other names of the
+list count all the same.
+
+### Machines at the provider
+
+Without machines of your own the group makes its base itself:
+
+```hcl
+kind = "norca.io/NodeGroup"
+name = "workers-dc-a"
+
+spec {
+  pool       = "workers"
+  datacenter = "dc-a"
+  min        = 2
+  max        = 10
+  provider   = "hetzner-eu"
+  enforce    = true
+
+  headroom_nodes = 2
+
+  policy {
+    scale_down {
+      unneeded_for = "15m"
+    }
+  }
+}
+```
+
+The group buys `min` as soon as it exists, and what the headroom needs beyond that when the first node is
+ready:
+
+| Work | Nodes |
+| --- | --- |
+| None | 2, both empty |
+| 3 nodes full | 5: 3 with the work, 2 empty |
+| None again | back to 2, one node after the other |
+
+### Both together
+
+Your own nodes count first, and the provider fills what is missing. With the group above and one node of
+your own that names it:
+
+| Work | Your node | Nodes of the group |
+| --- | --- | --- |
+| None | 1, empty | 1, empty |
+| 3 nodes full | 1, with work | 4: 2 with work, 2 empty |
+
+### More nodes at certain times
+
+A [window](/docs/features/node-scaling/nodegroup#scheduled-windows) of `schedule` sets `min`, `max`,
+`headroom_nodes` and `headroom_percent` for a time. **Times are UTC.** This group has one node at night
+and at the weekend. During business hours it has at least three nodes, and two empty ones beside the work:
+
+```hcl
+spec {
+  pool       = "workers"
+  datacenter = "dc-a"
+  min        = 1
+  max        = 10
+  provider   = "hetzner-eu"
+  enforce    = true
+
+  # Monday to Friday, 05:30 to 17:00 UTC.
+  schedule "business-hours" {
+    start          = "30 5 * * 1-5"
+    end            = "0 17 * * 1-5"
+    min            = 3
+    headroom_nodes = 2
+  }
+
+  policy {
+    scale_down {
+      unneeded_for = "15m"
+    }
+  }
+}
+```
+
+- **Start the window earlier than the work**, as a node takes minutes to join.
+- **UTC knows no summer time.** An office that opens at 08:00 in Central Europe opens at 07:00 UTC in
+  winter and at 06:00 UTC in summer; the window above starts early enough for both.
+- **The end needs `policy.scale_down`.** With it, the nodes that stand empty beyond the headroom go
+  one after the other, also when the others are busy. Without it they stay.
+
+The number can also be smaller than that of the group: `headroom_nodes = 0` in a window for the night
+turns the standby off.
+
+### What to expect
+
+- **A headroom can lead to a few more purchases.** When a node of another group is removed, the scheduler
+  can put its work on a node that stands ready, though a busy node had room too. The group then buys the
+  next one. It buys at most as many nodes in this way as left the other groups.
+- **A group with only lightly used nodes is not packed onto fewer** when that would take a node from the
+  headroom.
+- **A broken node is not standby.** It is replaced once. When the newest nodes, twice as many as wanted,
+  are all broken, the group buys no more for the headroom until one is ready, and a
+  `ScalingNodeBlocked` event says so.
 
 ## Dry run
 
@@ -201,7 +423,7 @@ Decisions and the reasons for not deciding are events of the `Scaling` topic of 
 | Event | Meaning |
 | --- | --- |
 | `ScalingDecision` | The scale of a group was changed (`Check` is `blocked-demand`, `headroom`, the name of a check, `scale-down`, or `scale-down-veto` when a vetoed scale down is set back). |
-| `ScalingNodeBlocked` | Work is not helped by more nodes: every group that could take it is at its maximum, a limit of the pool, the size of a node is unknown, no group fits, a group was given up for the work, or a group waits for nodes that the provider does not make. With the `Direction` `down`: a group is not lowered, because the work of its nodes has no other place. `Reason` says which. |
+| `ScalingNodeBlocked` | Work is not helped by more nodes: every group that could take it is at its maximum, a limit of the pool, the size of a node is unknown, no group fits, a group has no ready node, a group was given up for the work, or a group waits for nodes that the provider does not make. Also when the nodes for the headroom are all broken, and when a node names a group in `norca.scale_standby` for which it does not count. With the `Direction` `down`: a group is not lowered, because the work of its nodes has no other place. `Reason` says which. |
 | `ScalingNodeAllocationTooLarge` | An allocation does not fit an empty node of a group; the job and the group are named. |
 | `ScalingNodeUnverifiable` | The work is blocked by a check that cannot be shown to pass on a node that does not exist yet: a constraint on a `meta` key or an attribute, or a reason of the scheduler that a new node would have too (a driver, a device, a volume, a network, a `colocate` or `separate` rule). No node is added for it; the fix is in the job. |
 
@@ -344,29 +566,15 @@ framework, run as a job (the `nodescaler-operator` module), and it follows the
 
 ## Limits
 
-**A group without a node.** Until its first node is there, only the datacenter, the node pool, the
-class and the size of its nodes are known, not their devices, drivers, attributes or volumes. What
-follows from it, and what to do:
-
-- **Work that needs something special does not start such a group while the pool has other nodes in its
-  datacenters.** Example: the GPU nodes are scaled to 0, and the job is in the same pool as ordinary
-  nodes. Each of these is refused for `missing devices`, so the work counts as unverifiable
-  (`ScalingNodeUnverifiable`) and no node is added. Give the group a `node_class` and the job a
-  constraint on `${node.class}`, or give both a node pool of their own, or keep one node with
-  `min = 1`.
-- **Work that reserves cores (`resources.cores`) gets no node**, as the MHz of a core are not known
-  (`ScalingNodeBlocked` says so). Set `min = 1`.
-- **The nodes for the waiting work are asked for all at once**, before the first one shows that the
-  machines are right. Try a new template with a small `max` first. Only work that has no room beside
-  the `system` jobs of the nodes gets a single node to try.
+**Each group costs at least one node.** With several groups in a pool, a `max_nodes` below the sum of
+their minimums leaves some groups without a node: they are served in the order of their names, and an
+event names the limit for the others. Where one machine is enough for several groups, let
+[one of your own](#one-machine-for-several-groups) stand by for them.
 
 **Work that found no place on a new node** gets the next one only after a change, and then at most one
 in an hour. A new version of the job with another image is not such a change. See
 [work that a new node does not take](/docs/configuration/autoscaler#work-that-a-new-node-does-not-take).
 
-**The expanders `fill` and `priority` need `balance = false`** in the settings of the pool, when their
-order should hold for the scale down too. See
-[scale down](/docs/configuration/autoscaler#scale-down).
 
 **The machines of a group are taken to be alike.** The size is one for the whole group, the newest node
 stands for the `system` jobs that run on a new one, and the node with the most devices for its devices.

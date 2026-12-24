@@ -123,7 +123,7 @@ not shown yet. These rules are what make that safe.
 - **Pass the bootstrap on unchanged** as the user data of the machine. It holds the configuration of
   the agent and either its certificate or a one-time join token; do not log it.
 - **Report the capacity of a machine also when the group has no instance.** The scaler sizes its
-  decisions with it, `min = 0` included.
+  decisions with it, also before the first node of a group has joined.
 - **Say why a create fails, and do not retry for ever.** `quota` for a limit of the platform or of
   the group, `no_capacity` when the zone has no machine of the kind now, `invalid` for a wrong
   request or parameter. The operator backs off, reports the reason in the conditions of the group,

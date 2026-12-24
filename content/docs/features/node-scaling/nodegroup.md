@@ -27,14 +27,14 @@ Fields marked *operator* are used by the operator that creates the machines
 | `enabled` | bool | `true` | A disabled group is left alone. |
 | `enforce` | bool | `false` | `false`: decisions are dry runs (events only). `true`: they are written to `replicas`. |
 | `engine` | `builtin` or `external` | `builtin` | `external`: an external autoscaler owns the group; the built-in one leaves it alone. |
-| `replicas` | integer | | The scale: the number of nodes the group should have. Written by the autoscaler, by a person or tool (`norca object scale`). |
-| `min` | integer | `0` | The fewest nodes. |
-| `max` | integer, required | | The most nodes. |
-| `schedule` | map of windows | | Recurring windows that change `min` and `max` for a time, see [scheduled windows](#scheduled-windows). |
+| `replicas` | integer | | The scale: the number of nodes of the provider the group should have, at most `max`. Written by the autoscaler, by a person or tool (`norca object scale`). Below the minimum it is [raised](#the-minimum-and-replicas). |
+| `min` | integer, at least 1 | `1` | The fewest nodes, [machines of your own](/docs/features/node-scaling#your-own-machines) that stand by for the group included. |
+| `max` | integer, at least 1, required | | The most nodes of the provider. |
+| `schedule` | map of windows | | Recurring windows that change `min`, `max` and the headroom for a time, see [scheduled windows](#scheduled-windows). |
 | `priority` | integer | `0` | For the `priority` expander: lower is tried first. |
 | `weight` | integer, at least 1 | `1` | The share of the group in its pool: for the `weighted` expander, the [balance](/docs/configuration/autoscaler#scale-down) of the scale down and the [reserve](/docs/configuration/autoscaler#reserve-for-the-loss-of-a-datacenter) for the loss of a datacenter. |
-| `headroom_nodes` | integer | `0` | Keep free capacity worth this many nodes ahead of the work. |
-| `headroom_percent` | number, 0 to 100 | | Keep free capacity worth this share of the nodes of the group. The larger of the two applies. |
+| `headroom_nodes` | integer | `0` | Keep this many whole nodes ready without work on them, see [the headroom](/docs/configuration/autoscaler#headroom). |
+| `headroom_percent` | number, 0 to 100 | | Keep free capacity worth this share of the nodes of the group, wherever it is on them. With `headroom_nodes` set too, both are kept. |
 | `spill` | bool | `false` | Let work of a job that may run in any node pool (`node_pool = "all"`) grow this group, whatever its pool is. |
 | `provider` | string | | The `NodeProvider` that creates the nodes. Required unless `engine` is `external`. *operator* |
 | `group` | string | | The provider's name of the zone or group. *operator* |
@@ -54,6 +54,19 @@ Fields marked *operator* are used by the operator that creates the machines
 
 Durations are written as numbers with `s`, `m`, `h` or `d`: `30s`, `15m`, `1h30m`, `45d`.
 
+### The minimum and `replicas`
+
+**A node group has at least one node**, which shows what its machines are. `min` and `max` below 1 are
+refused, also in a window.
+
+**The autoscaler raises `replicas` to the minimum at its next look**, without work and without waiting for
+the cooldown. So `replicas = 0` written by hand becomes 1 again. With `enforce = false` it only reports
+this, as every decision. To have no node at all, delete the group.
+
+`replicas` counts the nodes of the provider only. When machines of your own stand by for the group,
+they are taken off the minimum: with `min = 1` and one such node, `replicas` is 0.
+`policy.scale_down` lowers a group to the same number, never further.
+
 ### Checks
 
 `policy.check` is a map from the name of a check to its settings. It has the same meaning as a
@@ -72,26 +85,30 @@ Durations are written as numbers with `s`, `m`, `h` or `d`: `30s`, `15m`, `1h30m
 ### Scheduled windows
 
 `schedule` is a map from the name of a window to its settings. While a window is active, its `min`
-raises the minimum of the group and its `max` lowers the maximum:
+raises the minimum of the group, its `max` lowers the maximum, and its headroom **takes the place** of
+that of the group, also when it is smaller. A window needs at least one of the four:
 
 | Field | Meaning |
 | --- | --- |
 | `start` | When the window opens: a cron expression of five fields (minute, hour, day of month, month, day of week), in UTC. Required. |
 | `end` | When it closes, a cron expression. Exactly one of `end` and `duration`. |
 | `duration` | How long it stays open after each `start`, for example `12h` or `2d`. |
-| `min` | The minimum of the group while the window is open: at most `max` of the group. |
-| `max` | The maximum of the group while the window is open: at least `min` of the group. |
+| `min` | The minimum of the group while the window is open: at least 1, at most `max` of the group. |
+| `max` | The maximum of the group while the window is open: at least 1, and at least `min` of the group. |
+| `headroom_nodes` | The nodes that stand ready while the window is open, 0 for none. |
+| `headroom_percent` | The share of free capacity while the window is open, 0 for none. |
 
 ```hcl
 spec {
   min = 1
   max = 8
 
-  # On weekdays, 07:00 to 19:00 UTC: at least 4 nodes.
+  # On weekdays, 07:00 to 19:00 UTC: at least 4 nodes, and 2 empty ones beside the work.
   schedule "business-hours" {
-    start    = "0 7 * * 1-5"
-    duration = "12h"
-    min      = 4
+    start          = "0 7 * * 1-5"
+    duration       = "12h"
+    min            = 4
+    headroom_nodes = 2
   }
 
   # Every night, 22:00 to 06:00 UTC: at most 2 nodes.
@@ -112,14 +129,20 @@ The bounds of the moment hold for every decision of the autoscaler:
   node goes the way of a [scale down](/docs/features/node-scaling#scale-down) (the operator drains
   it), the next one when the group has all its nodes again. Not while nodes join or go, and not
   while the operator holds the scale down (`ScaleDownBlocked`). The group stays above the maximum
-  while no node may go; `ScaleDownHeld` or `ScaleDownBlocked` names the work.
+  while no node may go; `ScaleDownHeld` or `ScaleDownBlocked` says why.
+- **More headroom in a window** is bought at its start, after the cooldown of the group. At its end the
+  empty nodes beyond the headroom go one after the other, whatever the use of the other nodes is. That
+  needs a `policy.scale_down` block: without it they stay.
 - **Blocked work, the headroom and the checks** do not raise the group above the maximum of a
   window, and the scale down by use does not lower it below the minimum.
 
-**When windows overlap, the largest `min` and the smallest `max` hold; when that `min` is above that
-`max`, the `max` holds.** A window whose `start` or `end` cannot be read is left out (the leader logs
+**When windows overlap, the largest `min`, the smallest `max` and the largest headroom hold; when that
+`min` is above that `max`, the `max` holds.** A window whose `start` or `end` cannot be read is left out (the leader logs
 it once) and the others still hold. The reason of a `Scaled` event names the windows, for example
-`maximum 2 (schedule "night": max 2)`. Outside every window, `min` and `max` of the group hold.
+`maximum 2 (schedule "night": max 2)`. Outside every window, the values of the group hold.
+
+See [more nodes at certain times](/docs/features/node-scaling#more-nodes-at-certain-times) for an
+example and for choosing the hours.
 
 ## Status
 
@@ -143,7 +166,7 @@ it once) and the others still hold. The reason of a `Scaled` event names the win
 | `status.scaleDown` | operator | The vetoes of the scale down in a row: `vetoes`, `retryAfter`, `reason` (`NoCandidate` or `DrainStuck`), `message`. Gone after a scale down that worked. |
 | `status.deletion` | operator | While a deleted group is kept by the finalizer of the operator: the `policy` being applied, `deleted` (when each instance was deleted, by its name) and `waiting` (what the deletion waits for, also the instances of a request the provider does not list yet), `notDrained` (by the ID of the node, the nodes that take no new work and are not drained yet, and `why`), `workLeft` (by the ID of the node, the allocations that a drain stopped and that have no other place) and `before` (by the ID of the node, as in `status.removal`). See [the deletion of a group](#the-deletion-of-a-group). |
 | `status.rollout` | operator | The rolling replacement: `replacing` (per node being replaced: `instance`, `name`, `node`, `nodeName`, `reason` (`marked`, `revision`, `generation`, `age`, `expiry`), `surge`, `drain`, `phase` (`surging`, `leaving`, `emptying`, `draining`, `deleted`), `since`, `started`, `expires`, its hard limit, and `held` and `before` as in `status.removal`), `outdated` (the names of the outdated nodes not replaced yet), `backoff` (`vetoes`, `retryAfter`, `reason`, `message`), `warned` (the nodes that raised the warning of their hard limit), `took` (how long the last replacement took) and `workLeft` (the nodes that are not replaced because their work has no other place, with their `allocs`). |
-| `status.conditions` | operator, `ScaleDownHeld` by the autoscaler | `ProviderAvailable` (`False` with `UnknownProvider`, `ProviderUnavailable`, `UnknownGroup` or `InvalidProvider`), `Provisioned` (`False` with `Quota`, `NoCapacity`, `Invalid` or `ProviderError` when the provider can't create the instances, `JoinFailing`, or `NotListed` while the provider does not list the instances of a request that was made again), `JoinFailing` (`True` with `TooManyFailures`), `ForeignNode` (`True` while a ready node of the group runs without an instance), `ScaleDownBlocked` (`True` when no node of the group may go; `retryAfter` is the time, RFC 3339, before which the autoscaler does not lower the scale again), `ScaleDownHeld` (`True` with `NoOtherPlace` while the group is not lowered because the work of its nodes has no other place; the message, `node` and `allocation` say which), `DeletionBlocked` (`True` with `DrainTimeout` when the deletion of the group has waited longer than `deletion.drain_timeout`), `Rolling` (`True` with `Replacing` while nodes are replaced; `False` with `UpToDate`, or with `Waiting`, `BackedOff`, `Paused` or `DryRun` when outdated nodes are not replaced), `RollBlocked` (`True` while a backed off replacement has a node close to its hard age limit, with the reason of the backoff and `retryAfter`, and as long as the work of a node to replace has no other place: with `NoOtherPlace` when the node was not drained for it, with `DrainStuck` when a drain stopped the work or left it running; the message names the node, the allocations and the reason), `RollBehind` (`True` with `Behind` when the replacements, `max_unavailable` at a time, would not reach every node before its hard age limit; `False` with `OnTime`, or `NotRolling` with `enforce = false` or `rolling.mode = "paused"`), `RepairHeld` (`True` with `TooManyDown` while nodes that are due for [repair](#the-repair-of-nodes) are left alone because half or more of the group are down), and `NetworkCovered` (`True` when `network` is inside the cluster ranges the deployer publishes, `False` when the firewall of the servers would not let the nodes in, `Unknown` with `NetworkUnchecked` when the ranges are not published or `NoNetwork` when the group names none). |
+| `status.conditions` | operator, `ScaleDownHeld` by the autoscaler | `ProviderAvailable` (`False` with `UnknownProvider`, `ProviderUnavailable`, `UnknownGroup` or `InvalidProvider`), `Provisioned` (`False` with `Quota`, `NoCapacity`, `Invalid` or `ProviderError` when the provider can't create the instances, `JoinFailing`, or `NotListed` while the provider does not list the instances of a request that was made again), `JoinFailing` (`True` with `TooManyFailures`), `ForeignNode` (`True` while a ready node of the group runs without an instance), `ScaleDownBlocked` (`True` when no node of the group may go; `retryAfter` is the time, RFC 3339, before which the autoscaler does not lower the scale again), `ScaleDownHeld` (`True` with `NoOtherPlace` while the group is not lowered because the work of its nodes has no other place; the message says why, without the name of a node or a job), `DeletionBlocked` (`True` with `DrainTimeout` when the deletion of the group has waited longer than `deletion.drain_timeout`), `Rolling` (`True` with `Replacing` while nodes are replaced; `False` with `UpToDate`, or with `Waiting`, `BackedOff`, `Paused` or `DryRun` when outdated nodes are not replaced), `RollBlocked` (`True` while a backed off replacement has a node close to its hard age limit, with the reason of the backoff and `retryAfter`, and as long as the work of a node to replace has no other place: with `NoOtherPlace` when the node was not drained for it, with `DrainStuck` when a drain stopped the work or left it running; the message names the node, the allocations and the reason), `RollBehind` (`True` with `Behind` when the replacements, `max_unavailable` at a time, would not reach every node before its hard age limit; `False` with `OnTime`, or `NotRolling` with `enforce = false` or `rolling.mode = "paused"`), `RepairHeld` (`True` with `TooManyDown` while nodes that are due for [repair](#the-repair-of-nodes) are left alone because half or more of the group are down), and `NetworkCovered` (`True` when `network` is inside the cluster ranges the deployer publishes, `False` when the firewall of the servers would not let the nodes in, `Unknown` with `NetworkUnchecked` when the ranges are not published or `NoNetwork` when the group names none). |
 
 ## The join of the nodes
 
@@ -430,7 +453,9 @@ unless it was [drained by hand](#a-node-drained-by-hand) before (`DrainStuck`), 
 scale before the instance is deleted keeps the node (`ScaleDownCanceled`).
 
 **A group that is held** (`ScaleDownHeld` or `ScaleDownBlocked`) has work that fits no other node. Give
-the work another place (room, or a wider constraint), or move the job. To remove a certain node all
+the work another place (room, or a wider constraint), or move the job. `ScaleDownHeld` names no node,
+allocation or job, as who may read node groups may have no right to read those: the log of the leader
+names them (`a node group is not lowered`). To remove a certain node all
 the same, stop its work and [drain it by hand](#a-node-drained-by-hand). Lowering `replicas` by hand
 does not go past the check.
 
@@ -450,8 +475,8 @@ gets its places first. A drain without a deadline does not end while its work ha
 this work is looked at again with every node. A lot of it takes the servers longer than the 10 seconds
 that an answer may take, and then this holds for **all node groups of the region**:
 
-- The autoscaler lowers no group whose nodes all have work. The condition `ScaleDownHeld` names a node and says that the places
-  for its work were not found in 10 seconds.
+- The autoscaler lowers no group whose nodes all have work. The condition `ScaleDownHeld` says that the
+  places for the work of a node were not found in 10 seconds.
 - The operator drains no node with work: a scale down and a deletion wait, and a replacement is given up after
   5 minutes (`DrainNotChecked`). The events `ScaleDownFailed`, `ReplacementFailed` and `DeletionFailed`
   name the node.
@@ -545,6 +570,10 @@ repair {
   network to the servers), and new machines would fare no better. The condition
   `RepairHeld` (`True` with `TooManyDown`) says so, and one `RepairHeld` event.
   One node down is never too many: the only node of a group is repaired.
+- **Work that waits does not wait for the repair.** When all nodes of a group are down, one node is bought
+  beside them, and the rest when it is ready, see
+  [work needs a ready node first](/docs/features/node-scaling#work-needs-a-ready-node-first). This holds
+  while `max` leaves room for it.
 - A node with the meta `norca.scale.protect = "true"` is never replaced.
 - `enabled = false` leaves nodes that are down alone.
 
@@ -799,13 +828,14 @@ The badges and the filter come from the status of the groups; a token that can't
 
 The kind refuses an object when:
 
+- `min` or `max`, of the group or of a window, is below 1;
 - `min` is greater than `max`;
-- `replicas` is not between `min` and `max`;
+- `replicas` is greater than `max`;
 - `provider` is not set and `engine` is not `external`;
 - `pool`, `datacenter` or `node_class` is changed;
-- a window of `schedule` has no `start`, both or neither of `end` and `duration`, neither `min`
-  nor `max`, a `min` above its `max` or above the `max` of the group, or a `max` below the `min`
-  of the group;
+- a window of `schedule` has no `start`, both or neither of `end` and `duration`, none of `min`, `max`,
+  `headroom_nodes` and `headroom_percent`, a `min` above its `max` or above the `max` of the group, or
+  a `max` below the `min` of the group;
 - a duration, a CIDR, a share or an enum value is not in the form above, a nested block has an
   unknown field, or a check has no strategy or more than one.
 
