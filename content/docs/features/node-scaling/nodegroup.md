@@ -32,7 +32,7 @@ Fields marked *operator* are used by the operator that creates the machines
 | `max` | integer, required | | The most nodes. |
 | `schedule` | map of windows | | Recurring windows that change `min` and `max` for a time, see [scheduled windows](#scheduled-windows). |
 | `priority` | integer | `0` | For the `priority` expander: lower is tried first. |
-| `weight` | integer, at least 1 | `1` | For the `weighted` expander. |
+| `weight` | integer, at least 1 | `1` | The share of the group in its pool: for the `weighted` expander, the [balance](/docs/configuration/autoscaler#scale-down) of the scale down and the [reserve](/docs/configuration/autoscaler#reserve-for-the-loss-of-a-datacenter) for the loss of a datacenter. |
 | `headroom_nodes` | integer | `0` | Keep free capacity worth this many nodes ahead of the work. |
 | `headroom_percent` | number, 0 to 100 | | Keep free capacity worth this share of the nodes of the group. The larger of the two applies. |
 | `spill` | bool | `false` | Let work of a job that may run in any node pool (`node_pool = "all"`) grow this group, whatever its pool is. |
@@ -130,7 +130,8 @@ it once) and the others still hold. The reason of a `Scaled` event names the win
 | `status.allocatable`, `status.capacity` | operator | The size of one node (`cpu`, `memory`, `disk`). Without `allocatable` the size comes from `spec.node`. `disk` is optional: when neither says it, the disk rules out no work, and a `DiskUnknown` event says so. |
 | `status.supports` | operator | The fields of the autoscaler that the operator follows. Without `scaleDownNodes` in it the autoscaler checks only the node that the operator would take first, and lowers the scale only when that one may go. |
 | `status.decision` | autoscaler | What the last raise of the scale was made for, kept until the group has that many ready nodes (or its scale is set below it): `time`, `replicas`, `previous`, `base` (after several raises in a row, the scale before the first one), `check` (`blocked-demand` or `headroom`), `reason`, `evaluations` (the IDs of the blocked evaluations, at most 50) and `work` (`namespace`, `job`, `group` and `count` of the blocked work, at most 20). Not written for a dry run. |
-| `status.raisedFor` | autoscaler | The task groups that the group was raised for and that are still blocked, at most 100: `namespace`, `job`, `group`, and `stuck` when the group is [given up for this work](/docs/configuration/autoscaler#blocked-work). The other fields are for the autoscaler. |
+| `status.raisedFor` | autoscaler | The task groups that the group was raised for and that are still blocked, at most 100: `namespace`, `job`, `group`, and `stuck` when the group is [given up for this task group](/docs/configuration/autoscaler#work-that-a-new-node-does-not-take). The other fields are for the autoscaler. |
+| `status.noPlaceFor` | autoscaler | The work that [found no place on a new node](/docs/configuration/autoscaler#work-that-a-new-node-does-not-take), the latest 100: the size of an allocation (`cpu`, `memory`, `disk`) and `tried`, when a node was last added for it again (in seconds since 1970). `asks` and `nodes` are short sums of what the work asks for and of what makes a node of the group. It names no job, as it holds for all work that asks for the same. |
 | `status.scaleDownNodes` | autoscaler | The nodes that may go for the scale `replicas`: `nodes` (`id` and `name`), at most 3, and the `time` of the check. The operator takes one of them. It counts for 10 minutes; after that, any node may go for which the servers find another place. |
 | `status.nodes` | operator | One entry per instance of the provider: `instance`, `state` (`creating`, `running`, `deleting`, `failed`), `request`, `created`, a `reason` when it failed, `node` and `ready` once its node joined, `slow` while it joins after `join.slow_after`, and `removing` (the phase) for the instance a scale down removes. |
 | `status.lastRequest` | operator | The number of the last request to the provider. A request ID is `<region>/<group>/<number>`; the provider creates nothing more for an ID it has seen. |
@@ -138,10 +139,10 @@ it once) and the others still hold. The reason of a `Scaled` event names the win
 | `status.join` | operator | The join failures in a row: `failures`, `lastFailure`, and the template (`revision`) and resume generation (`resumed`) they count for. |
 | `status.strayNodes` | operator | Nodes of the group without an instance: `node`, `name`, `instance` and `kind`: `gone` (down, what is left of a deleted instance) or `foreign` (ready, without a machine the operator asked for; made ineligible). |
 | `status.madeIneligible` | operator | The nodes the operator made ineligible because their instance was not known: `node`, `name` and `at` (when). Only these are [made eligible again](#the-join-of-the-nodes), once the listing shows their instance. Gone when there is none. |
-| `status.removal` | operator | The instance a scale down removes: `instance`, `name`, `node`, `selector`, `phase` (`leaving`, `draining`, `settling`, `deleting`, `deleted`), `started`, `settleUntil` for an empty node, and `held` for a node that was out of service by hand when it was taken ([a node drained by hand](#a-node-drained-by-hand)). Another operator instance goes on with it. |
+| `status.removal` | operator | The instance a scale down removes: `instance`, `name`, `node`, `selector`, `phase` (`leaving`, `draining`, `settling`, `deleting`, `deleted`), `started`, `settleUntil` for an empty node, and `held` for a node that was out of service by hand when it was taken ([a node drained by hand](#a-node-drained-by-hand)). `before` names the task groups with work on the node that ran less than their `count` when the drain began, with the numbers of the instances that were `free` and of those that `waited` for a place; the operator compares it after the drain. Another operator instance goes on with it. |
 | `status.scaleDown` | operator | The vetoes of the scale down in a row: `vetoes`, `retryAfter`, `reason` (`NoCandidate` or `DrainStuck`), `message`. Gone after a scale down that worked. |
-| `status.deletion` | operator | While a deleted group is kept by the finalizer of the operator: the `policy` being applied, `deleted` (when each instance was deleted, by its name) and `waiting` (what the deletion waits for, also the instances of a request the provider does not list yet), `notDrained` (by the ID of the node, the nodes that take no new work and are not drained yet, and `why`) and `workLeft` (by the ID of the node, the allocations that a drain stopped and that have no other place). See [the deletion of a group](#the-deletion-of-a-group). |
-| `status.rollout` | operator | The rolling replacement: `replacing` (per node being replaced: `instance`, `name`, `node`, `nodeName`, `reason` (`marked`, `revision`, `generation`, `age`, `expiry`), `surge`, `drain`, `phase` (`surging`, `leaving`, `emptying`, `draining`, `deleted`), `since`, `started`, `expires`, its hard limit, and `held` as in `status.removal`), `outdated` (the names of the outdated nodes not replaced yet), `backoff` (`vetoes`, `retryAfter`, `reason`, `message`), `warned` (the nodes that raised the warning of their hard limit), `took` (how long the last replacement took) and `workLeft` (the nodes that are not replaced because their work has no other place, with their `allocs`). |
+| `status.deletion` | operator | While a deleted group is kept by the finalizer of the operator: the `policy` being applied, `deleted` (when each instance was deleted, by its name) and `waiting` (what the deletion waits for, also the instances of a request the provider does not list yet), `notDrained` (by the ID of the node, the nodes that take no new work and are not drained yet, and `why`), `workLeft` (by the ID of the node, the allocations that a drain stopped and that have no other place) and `before` (by the ID of the node, as in `status.removal`). See [the deletion of a group](#the-deletion-of-a-group). |
+| `status.rollout` | operator | The rolling replacement: `replacing` (per node being replaced: `instance`, `name`, `node`, `nodeName`, `reason` (`marked`, `revision`, `generation`, `age`, `expiry`), `surge`, `drain`, `phase` (`surging`, `leaving`, `emptying`, `draining`, `deleted`), `since`, `started`, `expires`, its hard limit, and `held` and `before` as in `status.removal`), `outdated` (the names of the outdated nodes not replaced yet), `backoff` (`vetoes`, `retryAfter`, `reason`, `message`), `warned` (the nodes that raised the warning of their hard limit), `took` (how long the last replacement took) and `workLeft` (the nodes that are not replaced because their work has no other place, with their `allocs`). |
 | `status.conditions` | operator, `ScaleDownHeld` by the autoscaler | `ProviderAvailable` (`False` with `UnknownProvider`, `ProviderUnavailable`, `UnknownGroup` or `InvalidProvider`), `Provisioned` (`False` with `Quota`, `NoCapacity`, `Invalid` or `ProviderError` when the provider can't create the instances, `JoinFailing`, or `NotListed` while the provider does not list the instances of a request that was made again), `JoinFailing` (`True` with `TooManyFailures`), `ForeignNode` (`True` while a ready node of the group runs without an instance), `ScaleDownBlocked` (`True` when no node of the group may go; `retryAfter` is the time, RFC 3339, before which the autoscaler does not lower the scale again), `ScaleDownHeld` (`True` with `NoOtherPlace` while the group is not lowered because the work of its nodes has no other place; the message, `node` and `allocation` say which), `DeletionBlocked` (`True` with `DrainTimeout` when the deletion of the group has waited longer than `deletion.drain_timeout`), `Rolling` (`True` with `Replacing` while nodes are replaced; `False` with `UpToDate`, or with `Waiting`, `BackedOff`, `Paused` or `DryRun` when outdated nodes are not replaced), `RollBlocked` (`True` while a backed off replacement has a node close to its hard age limit, with the reason of the backoff and `retryAfter`, and as long as the work of a node to replace has no other place: with `NoOtherPlace` when the node was not drained for it, with `DrainStuck` when a drain stopped the work or left it running; the message names the node, the allocations and the reason), `RollBehind` (`True` with `Behind` when the replacements, `max_unavailable` at a time, would not reach every node before its hard age limit; `False` with `OnTime`, or `NotRolling` with `enforce = false` or `rolling.mode = "paused"`), `RepairHeld` (`True` with `TooManyDown` while nodes that are due for [repair](#the-repair-of-nodes) are left alone because half or more of the group are down), and `NetworkCovered` (`True` when `network` is inside the cluster ranges the deployer publishes, `False` when the firewall of the servers would not let the nodes in, `Unknown` with `NetworkUnchecked` when the ranges are not published or `NoNetwork` when the group names none). |
 
 ## The join of the nodes
@@ -402,13 +403,17 @@ When the group has more instances than `spec.replicas`, the operator removes one
      servers find another place for its work.** The operator asks them for the nodes in its order
      ([drain plan](/docs/api/nodes#read-drain-plan)), up to five for each try, whoever lowered the
      scale. When the autoscaler did, the node is one of `status.scaleDownNodes`.
-   - `empty`: only a node without allocations (system jobs aside). It is made ineligible, looked at
+   - `empty`: only a node without allocations. Those of `system` jobs do not count, and end with the
+     node; a running allocation of a `sysbatch` job keeps it. The node is made ineligible, looked at
      again after 10 seconds, and removed only if it is still empty; work that arrived meanwhile
      keeps it (`NodeNotEmpty`). Nothing is ever drained, for work that must not be interrupted.
 3. A node with the meta `norca.scale.protect = "true"` is never chosen.
-4. When the drain is complete, or the node still empty, the instance is deleted; its node, once
-   down, is purged. A drain is complete when the allocations of the node have stopped, which can
-   be before a replacement has read the data of [`ephemeral_disk { migrate = true }`](/docs/job-specification/ephemeral_disk#migrate)
+4. When the drain is complete and nothing that was told to stop still runs, or when the node is still
+   empty, the instance is deleted; its node, once down, is purged. The allocations of `system` jobs
+   are stopped last and waited for, so that they can write their last logs and release their volumes.
+   **A node that does not answer is waited for until 5 minutes after `drain_deadline`**, counted from
+   the start of the drain. The instance can be gone before a replacement has read the data of
+   [`ephemeral_disk { migrate = true }`](/docs/job-specification/ephemeral_disk#migrate)
    from the node: data not read by then is lost. Protect the nodes of such jobs.
 
 **A place can be lost after the answer of the servers.** A drain stops an allocation at its deadline
@@ -433,6 +438,27 @@ The operator reads the jobs of the allocations on a node, so its ACL policy need
 every namespace (the `nodescaler-operator` module has it). Work in a namespace without it holds a
 node too, but is only counted, not named. A node behind a load balancer leaves it
 before its drain: see [edge nodes](#edge-nodes).
+
+### Give a drain a deadline
+
+> [!WARNING]
+> **Give every drain a deadline, also one by hand** (`norca node drain -enable -deadline 1h`, not
+> `-no-deadline`).
+
+When the servers look for a place for the work of a node, the work that is still on nodes that drain
+gets its places first. A drain without a deadline does not end while its work has no other place, so
+this work is looked at again with every node. A lot of it takes the servers longer than the 10 seconds
+that an answer may take, and then this holds for **all node groups of the region**:
+
+- The autoscaler lowers no group whose nodes all have work. The condition `ScaleDownHeld` names a node and says that the places
+  for its work were not found in 10 seconds.
+- The operator drains no node with work: a scale down and a deletion wait, and a replacement is given up after
+  5 minutes (`DrainNotChecked`). The events `ScaleDownFailed`, `ReplacementFailed` and `DeletionFailed`
+  name the node.
+
+**What to do:** find the nodes that have drained for long (the column `Drain` of
+[`norca node status`](/docs/commands/node/status)). Give their work a place, stop it, or end the drain
+with `norca node drain -disable <id>`.
 
 ### A node drained by hand
 
@@ -478,6 +504,15 @@ scale down, a rolling replacement and the deletion of a group:
    task covers what the platform of the load balancer still needs (its health checks). A load
    balancer that has not dropped the node by the drain deadline does not hold it up
    (`LeaveTimeout`).
+
+**A node whose client does not answer holds the others up.** The mark is written on the node itself, and
+the servers see it some seconds later. Until then the operator looks at no other node of the same
+deletion or replacement, as its work would be promised the same place. A node that counts as ready but
+does not answer never gets the mark, so the others wait until `policy.scale_down.drain_deadline` is
+over and that node is drained without it. The deletion of a group can therefore take one
+`drain_deadline` for each such node. To go on sooner, switch the machine off: a deletion removes the
+instance of a node that is down at once. Or set `deletion.policy` to `terminate`, which waits for no node
+to leave.
 
 A node that stays after all (a scale down cancelled by a raise of the scale, a stuck drain, a
 cancelled replacement) loses the mark and gets the traffic back. An instance behind a load balancer
@@ -529,6 +564,28 @@ A node the operator created is replaced when it is **outdated**:
 (1) are replaced at a time, those at their hard limit first, then the oldest, and none while the
 group grows, shrinks or its nodes fail to join.
 
+### Machines that change without the template
+
+The operator and the autoscaler know the machines of a group by its spec only. **A change that is not
+in `provider`, `group` or `spec.node` is not noticed:** an image that was built again under the same
+name, or a client configuration that the machine reads from elsewhere. The nodes that run stay as they
+are, and the autoscaler goes by what they showed: a group that was
+[given up for work](/docs/configuration/autoscaler#work-that-a-new-node-does-not-take) stays so, and work
+that all these nodes refuse gets no node.
+
+**Raise `rolling.generation` after such a change:**
+
+```hcl
+rolling {
+  generation = 2
+}
+```
+
+The operator replaces every node of the group, and the autoscaler tries the group again for the work
+that it was given up for.
+
+### How a node is replaced
+
 > [!NOTE]
 > The meta of a node is written on the node itself: `norca node meta apply` goes to the server that
 > holds the connection of the node, and that server writes it. When that server cannot be reached for
@@ -545,7 +602,9 @@ most `max_surge` replacements go ahead this way at a time, so the group has at m
 capacity dips meanwhile. The maximum of the pool (`max_nodes` in the server's `node_scaling`) is not
 checked for the new nodes of a replacement: the operator does not know it. Emptied means drained with `policy.scale_down.drain_deadline`, except for a
 node outdated only by its age, or of a group with the selector `empty`: it gets no new work and goes
-when its work has ended. A node at its hard limit is always drained.
+when its work has ended. That has no limit in time; the message of the condition `Rolling` names the
+allocations that it waits for. One that was told to stop and does not is waited for until 5 minutes
+after `drain_deadline`. A node at its hard limit is always drained.
 
 **The old node is drained only when its work has another place.** The operator asks the servers once
 the new node is ready, since that one may be the place.
@@ -608,7 +667,10 @@ instances are then dealt with by `deletion.policy`:
   comes up or the job is stopped. An instance whose node has not joined, or is down, is deleted at once.
   Until the group is gone, work that has to be placed again needs a node outside the group. The servers
   are asked for one node after the other, and count the work of the nodes that go already, so two
-  nodes are not promised the same place.
+  nodes are not promised the same place. [Edge nodes](#edge-nodes) that do not answer hold this up.
+  **Work that waits for a full quota has no place on any node.** When a drain stopped such work,
+  `status.deletion.waiting` names it and the quota: raise the quota, lower the count of work that it
+  covers, or set the policy to `terminate`.
 - `terminate`: every instance is deleted at once; the allocations of its node are placed again
   when the node goes down.
 - `orphan`: the instances stay, with the labels of the group, and only the object goes.
