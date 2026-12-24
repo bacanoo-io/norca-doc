@@ -306,17 +306,8 @@ group:
      unverifiable.
    - A group whose nodes are all of a class that the scheduler found ineligible
      for the work does not get it: a new node would be of the same class.
-   - **A group is given up for work that its new nodes do not take:** a node that
-     joined for the work has been without any for 2 minutes, or five times in a row
-     the nodes that joined took none of it. A check that the new nodes fail is
-     likely, and a `ScalingNodeBlocked` event says so. The work does not hold the
-     scale down of the group meanwhile.
-     - **Another group that can take the work is tried with one node first**, and
-       grows further when the node takes some of it.
-     - The group is used again for the work when the job changes, the maximum of
-       the group or of the pool is raised, an allocation of the task group is
-       placed on the group, or what decides its nodes changes: `provider`,
-       `group`, `node`, `node_class` or `rolling.generation`.
+   - **A group is given up for work that its new nodes do not take**, see
+     [Work that a new node does not take](#work-that-a-new-node-does-not-take).
 4. A job of a node pool grows the groups of that pool; a job of any pool
    (`node_pool = "all"`) grows only the groups with `spill = true`.
 5. The nodes that were asked for and have not joined yet (`status.joining`)
@@ -329,6 +320,43 @@ group:
    event log of the object and `spec.replicas` is not changed. Such a group takes
    no work and no part of the limits of the pool from the groups with
    `enforce = true`. It reports what it would do if it were enforced.
+
+### Work that a new node does not take
+
+The scheduler can have a reason against a new node that nobody knew before the node
+was there. So that no more nodes are bought for nothing, the group is given up for the
+work, and a `ScalingNodeBlocked` event says so. There are two cases:
+
+- **A sound node joined for the work and has been empty for 2 minutes** (`system` jobs
+  aside). No node of the group is added for this work, nor for other work that asks for
+  the same and for no less CPU, memory and disk, **whatever its job is called**. This is
+  kept in `status.noPlaceFor` of the group. It holds as long as these stay the same:
+  - the template of the group: `provider`, `group`, `node`, `node_class` and
+    `rolling.generation`;
+  - the `system` jobs of its datacenter and node pool, in their versions.
+
+  After a change **one node is tried: the first time at once, then at most one in an hour**.
+  When it takes an allocation of the work, the group grows as before.
+- **The new node is broken** (a driver, a device or a CSI plugin is unhealthy), **or five
+  times in a row other work took the nodes that joined.** The group is given up for this
+  task group until its job changes, the template changes, the maximum of the group or of
+  the pool is raised, or an allocation of the task group is placed on the group. Then one
+  node is tried first.
+
+**What to do:** find out why the scheduler does not use the node (`norca job status` and
+`norca eval status` name the reason), and change that:
+
+- The work asks for too much: lower its CPU, memory or disk, or take out the constraint,
+  the volume, the network or the device that the node does not have. **A new image, other
+  environment variables or another `count` do not change what the work asks for**, so they
+  bring no new node in the first case.
+- The machine is wrong: change the template, or raise `rolling.generation` when the
+  template stays the same (see
+  [machines that change without the template](/docs/features/node-scaling/nodegroup#machines-that-change-without-the-template)).
+
+Another group that can take the work is tried with one node first, and grows further when
+the node takes some of it. Work that a group is given up for does not hold the scale down
+of that group.
 
 ### Headroom
 
@@ -399,6 +427,12 @@ little used for `unneeded_for` (see
 [NodeGroup](/docs/features/node-scaling/nodegroup)). The pool then has a node
 too many, and one group of the pool is lowered by one node.
 
+- **A group on whose nodes only `system` jobs run is unneeded too**, however much
+  of the nodes these jobs take. A running `sysbatch` allocation does not count as
+  work either, unless the selector is `empty`.
+- **A group with `utilization_below = 0` is never unneeded**, also with empty nodes. The
+  balance can still take a node of it.
+
 **With `balance` (the default) the node that goes is one of the group that is
 furthest above its share of the pool's ready nodes** (the shares are the
 `weight` of the groups), if that group may be lowered and is at least a node
@@ -416,6 +450,10 @@ datacenter), and the pool comes back into balance a node at a time.
   pool is then switched off for 6 hours**, a `ScalingNodeBlocked` event says so,
   and the unneeded group itself is lowered meanwhile.
 - `balance = false` always lowers the unneeded group.
+- **The balance goes by `weight` alone, whatever the expander is.** With `fill` or
+  `priority` the work is kept in one group on purpose, so that group is above its
+  share. As soon as another group of the pool is unneeded, a node of the preferred
+  group goes and the empty one stays. Set `balance = false` for such a pool.
 - The balance leaves the headroom and the reserve of a group alone: a group that
   needs the node for them does not give it.
 
@@ -428,6 +466,11 @@ another node goes.
   the operator takes one of them.
 - A check ends after 5 nodes that cannot go. The next one is made after
   `unneeded_for`, and looks at other nodes first.
+- The check of a node takes at most 10 seconds. After one that took longer, no other
+  group is checked in this look, and this group is checked again after `unneeded_for`,
+  at least 10 minutes, behind the others. `ScaleDownHeld` says then that the places were
+  not found in 10 seconds: look for
+  [drains without a deadline](/docs/features/node-scaling/nodegroup#give-a-drain-a-deadline).
 - **When no node may go the scale is not lowered.** The condition `ScaleDownHeld` of
   the group names the node and the allocation, and one `ScalingNodeBlocked` event
   with the direction `down` tells it. With `enforce = false` there is only the event.

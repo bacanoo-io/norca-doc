@@ -73,7 +73,7 @@ flowchart TD
   end
 
   subgraph DOWNSG["Lowering a node group"]
-    DOWN{"A group unneeded? Its nodes below utilization_below<br/>without one node, headroom covered, no blocked<br/>work could use it, for unneeded_for"}
+    DOWN{"A group unneeded? Its nodes below utilization_below<br/>without one node, or only system jobs on them,<br/>headroom covered, no blocked<br/>work could use it, for unneeded_for"}
     DOWN -->|"no"| KEEP(["Nothing"])
     DOWN -->|"yes"| PICK["The group furthest above its share of the pool<br/>(balance), else the unneeded group itself"]
     PICK --> PLACE{"Another place for the work<br/>of one of its nodes?"}
@@ -124,11 +124,12 @@ it, **without waiting for the cooldown of the group**:
 10. `spec.replicas` is raised by what is left, within the `max` of the group and the `max_nodes` and
     `max_step` of the pool. The checks of a group keep to the limits of the pool too.
 
-**A group whose new nodes do not take the work they were added for is given up for this work:** a
-check that the new nodes fail is likely. Another group that can take it is tried, with one node first,
-and a `ScalingNodeBlocked` event says so. Nodes that the provider does not make within 2 minutes are
-not asked for again: another group takes the work when one can. See
-[blocked work](/docs/configuration/autoscaler#blocked-work) in the configuration for both rules.
+**A group whose new nodes do not take the work they were added for is given up for this work**, and
+a `ScalingNodeBlocked` event says so. Another group that can take it is tried, with one node first. See
+[work that a new node does not take](/docs/configuration/autoscaler#work-that-a-new-node-does-not-take)
+for how long this holds and what to do. Nodes that the provider does not make within 2 minutes are
+not asked for again: another group takes the work when one can (see
+[blocked work](/docs/configuration/autoscaler#blocked-work)).
 
 The scale of a group is written only when it is still the one the decision was made on; a
 decision made on an older scale is made again at the next look.
@@ -162,7 +163,9 @@ default) without a break:
 - no blocked work could use the group;
 - the group has all its nodes (none joining, none being removed) and is above its `min`;
 - its allocated share **without one node of the group** is below `utilization_below` (40% by
-  default): three nodes at 20% are 30% on two nodes, so one may go; three nodes at 30% are 45%;
+  default): three nodes at 20% are 30% on two nodes, so one may go; three nodes at 30% are 45%.
+  A group on whose nodes only `system` jobs run may lose a node whatever they take, and the last node
+  of a group goes only then. A group with `utilization_below = 0` is never lowered for its own use;
 - the free capacity without that node still covers the headroom, and the reserve for the loss of a
   datacenter where the pool keeps one;
 - `delay_after_add` (10 minutes by default) has passed since the scale was last raised, and the
@@ -340,6 +343,42 @@ framework, run as a job (the `nodescaler-operator` module), and it follows the
   from there.
 
 ## Limits
+
+**A group without a node.** Until its first node is there, only the datacenter, the node pool, the
+class and the size of its nodes are known, not their devices, drivers, attributes or volumes. What
+follows from it, and what to do:
+
+- **Work that needs something special does not start such a group while the pool has other nodes in its
+  datacenters.** Example: the GPU nodes are scaled to 0, and the job is in the same pool as ordinary
+  nodes. Each of these is refused for `missing devices`, so the work counts as unverifiable
+  (`ScalingNodeUnverifiable`) and no node is added. Give the group a `node_class` and the job a
+  constraint on `${node.class}`, or give both a node pool of their own, or keep one node with
+  `min = 1`.
+- **Work that reserves cores (`resources.cores`) gets no node**, as the MHz of a core are not known
+  (`ScalingNodeBlocked` says so). Set `min = 1`.
+- **The nodes for the waiting work are asked for all at once**, before the first one shows that the
+  machines are right. Try a new template with a small `max` first. Only work that has no room beside
+  the `system` jobs of the nodes gets a single node to try.
+
+**Work that found no place on a new node** gets the next one only after a change, and then at most one
+in an hour. A new version of the job with another image is not such a change. See
+[work that a new node does not take](/docs/configuration/autoscaler#work-that-a-new-node-does-not-take).
+
+**The expanders `fill` and `priority` need `balance = false`** in the settings of the pool, when their
+order should hold for the scale down too. See
+[scale down](/docs/configuration/autoscaler#scale-down).
+
+**The machines of a group are taken to be alike.** The size is one for the whole group, the newest node
+stands for the `system` jobs that run on a new one, and the node with the most devices for its devices.
+Make one group for each type of machine.
+
+**A machine that changes without the template** is not noticed: raise `rolling.generation`. See
+[machines that change without the template](/docs/features/node-scaling/nodegroup#machines-that-change-without-the-template).
+
+**A drain without a deadline can hold the scale down of the region.** See
+[give a drain a deadline](/docs/features/node-scaling/nodegroup#give-a-drain-a-deadline).
+
+Further limits:
 
 - The groups of one node pool and datacenter must not overlap: use one group without `node_class`,
   or groups with different classes.

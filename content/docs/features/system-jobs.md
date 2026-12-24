@@ -58,7 +58,7 @@ A node is **suitable** when all of this holds:
 | [`norca alloc stop`](/docs/commands/alloc/stop) | Works | Works | A `system` allocation is replaced at once on its node, a `sysbatch` allocation is not replaced. |
 | [`norca job restart`](/docs/commands/job/restart) | Works | Works | `-reschedule` is refused for a `sysbatch` job. |
 | [Rebalancer](/docs/features/rebalancer) | Not moved | Not moved | It leaves the `system` allocations on a node that it drains. A running `sysbatch` allocation keeps the node out. [`norca alloc move`](/docs/commands/alloc/move) refuses both. |
-| [Node scaling](/docs/features/node-scaling) | No growth | No growth | **A waiting job of these types makes no node group grow**, as a new node does not help the full one. A new node is sized with room for the `system` jobs that will run on it. |
+| [Node scaling](/docs/features/node-scaling) | No growth | No growth | **A waiting job of these types makes no node group grow**, as a new node does not help the full one. A new node is sized with room for the `system` jobs that will run on it. Nodes on which only `system` jobs run [count as unused](/docs/configuration/autoscaler#scale-down). |
 
 ## Examples
 
