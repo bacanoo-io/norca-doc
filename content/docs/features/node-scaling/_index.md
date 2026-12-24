@@ -150,9 +150,9 @@ they join at all. So work buys nodes only beside one:
 | --- | --- |
 | A ready node of its own | All the nodes that the work needs, up to `max`. |
 | No ready node yet, as its first one is on its way | Nothing more than its minimum. The rest follows when the first node is ready. |
-| Only nodes that are down, for 2 minutes | One node beside them when no other group can take the work, and the rest when it is ready. See [when all nodes are down](/docs/features/node-scaling/nodegroup#when-all-nodes-are-down). |
+| Only nodes that are down | Nothing beside them. The operator replaces one after the other, and work gets more nodes once one is ready. See [when all nodes are down](/docs/features/node-scaling/nodegroup#when-all-nodes-are-down). |
 | Only [machines of your own that stand by](#your-own-machines) | One node, in one group, and the rest when it is ready. |
-| Ready nodes that all have something broken (a driver, a device, a CSI plugin) | One node to try. |
+| Ready nodes that all have something broken (a driver, a device, a CSI plugin) | One node to try. None when a machine of your own stands by, see [a broken first node](#a-broken-first-node). |
 
 Until then a `ScalingNodeBlocked` event at the group and the reason at the job say what the work
 waits for. **A burst of work on such a group therefore gets its nodes one join later.** Keep a
@@ -297,6 +297,14 @@ has a required `colocate` rule.
 attribute, can stop at the first bought node. Your node refuses it for the device and the bought one for
 `distinct_hosts`, so nothing shows that a third would help: of three allocations one runs. Set a higher
 `min` for such a group.
+
+#### A broken first node
+
+**It stops further ones.** While a machine of your own stands by, and the node that the group bought does
+not join, or none of its ready nodes is sound (a driver, a device or a CSI plugin is broken), the group
+gets no other node for any work **for 24 hours or until its template changes**. After a repaired image under the same name raise `rolling.generation`. A
+sound node of the group ends it at once. The minimum and the headroom are not held by it. The event at
+the group and the reason at the job name the time.
 
 #### One machine for several groups
 
@@ -583,6 +591,14 @@ event names the limit for the others. Where one machine is enough for several gr
 in an hour. A new version of the job with another image is not such a change. See
 [work that a new node does not take](/docs/configuration/autoscaler#work-that-a-new-node-does-not-take).
 
+
+**A replaced node can still run its work.** When the network between a datacenter and the servers is cut
+for longer than `repair.after`, a node there is replaced though its machine may be running. The servers do
+not see the work on it, and the same work can run elsewhere until the machine is deleted. When half or more
+of the group is cut off it is at most one node for each cut. For work that must not run twice, set
+[`stop_after_client_disconnect`](/docs/job-specification/group#stop_after_client_disconnect) in its group, so
+that the client stops it, or a `repair.after` longer than the cuts that you expect. See
+[when all nodes are down](/docs/features/node-scaling/nodegroup#when-all-nodes-are-down).
 
 **The machines of a group are taken to be alike.** The size is one for the whole group, the newest node
 stands for the `system` jobs that run on a new one, and the node with the most devices for its devices.

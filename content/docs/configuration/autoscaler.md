@@ -276,8 +276,9 @@ its minimum first, see
      `ProviderAvailable` false, or `Provisioned` false with the reason
      `NoBootstrap`. A group of whose nodes fewer than half have been ready for
      two minutes (a datacenter that is cut off looks like this) gets work only
-     when no healthy group can take it. When all its nodes are down, that is
-     [one node beside them](/docs/features/node-scaling/nodegroup#when-all-nodes-are-down).
+     when no healthy group can take it, and none while all its nodes are down:
+     [the operator replaces them](/docs/features/node-scaling/nodegroup#when-all-nodes-are-down)
+     one after the other.
    - **Nodes that the provider does not make are not asked for again and again.**
      When a group has waited 2 minutes for nodes without a machine, another group
      that can take the work grows in its place. What the first group still asks for
@@ -346,6 +347,11 @@ work, and a `ScalingNodeBlocked` event says so. There are two cases:
   the pool is raised, or **a node that was added for the task group** takes an allocation of
   it. Then one node is tried first. An allocation on an older node of the group does not
   count: it does not show that the machines made today can run the work.
+
+Where a machine of your own stands by for the group, a broken node, or one that does not
+join, stops the purchases [for all work](/docs/features/node-scaling#a-broken-first-node),
+for 24 hours or until the template changes. The entry in `status.noPlaceFor` has `all` in
+`asks` then, and `tried` is when it began.
 
 **What to do:** find out why the scheduler does not use the node (`norca job status` and
 `norca eval status` name the reason), and change that:
