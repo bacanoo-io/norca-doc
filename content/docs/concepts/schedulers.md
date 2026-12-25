@@ -84,10 +84,11 @@ For this the servers keep one allocation for each instance whose work is done or
 versions.
 
 **A periodic or parameterized job starts a new job for each launch,** so each launch does all of its
-work. A launch cannot run again with `-rerun`. Start another one instead:
+work. To do the work once more, start another one:
 [`norca job periodic force`](/docs/commands/job/periodic-force) for a periodic job, and
 [`norca job dispatch`](/docs/commands/job/dispatch) with the same payload and `meta` for a parameterized
-one.
+one. `-rerun` is refused for the parent job and for a dispatched job. A launch of a periodic job can be
+registered with it, and then does its own work again.
 
 ## System
 

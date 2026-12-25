@@ -2123,6 +2123,7 @@ The table below shows this endpoint's support for
   - `ForceReschedule` `(bool: false)` - If set, failed allocations of the job are rescheduled
     immediately. This is useful for operators to force immediate placement even if the failed allocations are past
     their rescheduling limit, or are delayed by several hours because the allocation's reschedule policy has exponential delay.
+    Groups without rescheduling (`Attempts` 0 and not `Unlimited`) are left out.
     It also does work of a batch job again that was interrupted or failed and is held by
     [`interrupted = "fail"`](/docs/job-specification/reschedule#work-that-must-not-run-twice).
 

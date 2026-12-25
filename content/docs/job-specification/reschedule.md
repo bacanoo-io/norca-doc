@@ -159,6 +159,9 @@ Both blocks need `attempts = 0`: the `restart` block starts a failed task again 
 
 - **The place of interrupted work stays held, and so does that of work that failed for good.** No
   later evaluation places it again, and no node is bought for it.
+- **How the main tasks ended decides,** or the [`leader`](/docs/job-specification/task#leader) alone. When
+  they were stopped, a `poststop` task that fails afterwards does not make it failed work. When a main
+  task failed by itself, the work failed, also when the client killed the others for that.
 - An allocation that surely never started is placed again. While the client has not reported,
   the allocation may have started, and its place is held.
 - **A new version that leaves the tasks alone does not stop what runs,** also when the node does
@@ -200,8 +203,9 @@ For a payment: `attempts = 0` in both blocks, `interrupted = "fail"` and `preemp
 in its log or in the system that it writes to.
 
 - [`norca job eval -force-reschedule`](/docs/commands/job/eval) runs the held work of the job again, also
-  with `attempts = 0`. **It starts all failed and all interrupted work of the job,** in every group: you
-  cannot choose one instance.
+  with `attempts = 0`. **It starts all held work, and the failed work of the groups with attempts,** in
+  every group of the job: you cannot choose one instance. Failed work of a group with `attempts = 0`
+  and `interrupted = "rerun"` is not held, and is left out.
 - [`norca job run -rerun`](/docs/commands/job/run) does **all** work of the job again, also what is done.
 - A new version with other tasks is new work: the whole group runs again, also what is done.
 - A new version with `interrupted = "rerun"` runs all held work of the group again.

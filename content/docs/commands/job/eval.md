@@ -85,8 +85,10 @@ not used.
   rescheduling enabled.** It also does work of a batch job again that was interrupted or
   failed and is held by
   [`interrupted = "fail"`](/docs/job-specification/reschedule#work-that-must-not-run-twice), also when
-  rescheduling is not enabled. **All failed and interrupted work of the job starts,** in every
-  group: one instance cannot be chosen.
+  rescheduling is not enabled. **It starts all of this work of the job,** in every group: one instance
+  cannot be chosen. Failed work of a group with `attempts = 0` and `interrupted = "rerun"` is left out:
+  a new version of the job runs it again, and so does
+  [`norca job run -rerun`](/docs/commands/job/run).
 
 - `-detach`: Return immediately instead of monitoring. A new evaluation ID
   will be output, which can be used to examine the evaluation using the
