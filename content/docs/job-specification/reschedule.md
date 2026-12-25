@@ -160,8 +160,10 @@ Both blocks need `attempts = 0`: the `restart` block starts a failed task again 
 - **The place of interrupted work stays held, and so does that of work that failed for good.** No
   later evaluation places it again, and no node is bought for it.
 - **How the main tasks ended decides,** or the [`leader`](/docs/job-specification/task#leader) alone. When
-  they were stopped, a `poststop` task that fails afterwards does not make it failed work. When a main
-  task failed by itself, the work failed, also when the client killed the others for that.
+  they were stopped, another task that fails afterwards, for example a `poststop` task, does not make
+  it failed work. When they ended by themselves, a task that fails afterwards makes it failed work, which
+  uses an attempt. When a main task failed by itself, the work failed, also when the client killed the
+  others for that.
 - An allocation that surely never started is placed again. While the client has not reported,
   the allocation may have started, and its place is held.
 - **A new version that leaves the tasks alone does not stop what runs,** also when the node does
