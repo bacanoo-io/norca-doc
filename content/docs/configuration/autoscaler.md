@@ -514,7 +514,8 @@ another node goes.
   the group says why, and one `ScalingNodeBlocked` event with the direction `down`
   tells it. With `enforce = false` there is only the event. Both name no node,
   allocation or job; the log of the leader does.
-- With the selector `empty` nothing is checked, as only a node without work goes.
+- With the selector `empty` nothing is checked here. The operator takes only a node on which
+  nothing runs, and asks the servers for it before it goes.
 - The same holds for a group above the maximum of a
   [scheduled window](/docs/features/node-scaling/nodegroup#scheduled-windows).
 

@@ -448,6 +448,10 @@ When the group has more instances than `spec.replicas`, the operator removes one
      node; a running allocation of a `sysbatch` job keeps it. The node is made ineligible, looked at
      again after 10 seconds, and removed only if it is still empty; work that arrived meanwhile
      keeps it (`NodeNotEmpty`). Nothing is ever drained, for work that must not be interrupted.
+   - **With both, an allocation that failed and waits for its
+     [reschedule delay](/docs/job-specification/reschedule#reschedule-parameters) counts as work that needs a
+     place.** Without another one the node stays until the allocation is placed again or its job is
+     stopped, and `ScaleDownBlocked` names it when no other node may go.
 3. A node with the meta `norca.scale.protect = "true"` is never chosen.
 4. When the drain is complete and nothing that was told to stop still runs, or when the node is still
    empty, the instance is deleted; its node, once down, is purged. The allocations of `system` jobs

@@ -984,6 +984,11 @@ be gone when the drain starts. Room that only [preemption](/docs/concepts/schedu
 would make does not count as a place. The allocations of `system` and `sysbatch` jobs
 are left out.
 
+**An allocation that failed and waits for its
+[reschedule delay](/docs/job-specification/reschedule#reschedule-parameters) needs a place too**, although it
+does not run: it can come back to this node. The answer names it when no other node takes it,
+also when this node would not take it any more.
+
 **The work of other nodes that go already gets its places first**: nodes that are
 drained, and ineligible nodes with the meta `norca.lb.leaving = "true"`
 ([edge nodes](/docs/features/node-scaling/nodegroup#edge-nodes)). The answer names
