@@ -46,7 +46,8 @@ job "docs" {
   for this group. This value must be non-negative and has a [largest
   value](/docs/job-specification/resources#largest-values). This defaults to the
   `min` value specified in the [`scaling`](/docs/job-specification/scaling/)
-  block, if present; otherwise, this defaults to `1`.
+  block, if present; otherwise, this defaults to `1`. In a
+  [`system` job](/docs/features/system-jobs) `0` counts as `1`, with a warning.
   - **When the count of a service job is lowered, the allocations that failed stop first,**
     then those with the highest indexes ([`NORCA_ALLOC_INDEX`](/docs/runtime/environment)).
     When all of them run, the indexes that stay are 0 to `count` - 1.

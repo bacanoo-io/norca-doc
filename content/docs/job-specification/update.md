@@ -39,8 +39,8 @@ job "docs" {
 > For `system` jobs, only [`max_parallel`](#max_parallel) and
 > [`stagger`](#stagger) are enforced, for each group. **At most `max_parallel` allocations
 > of a group are replaced within `stagger`**, whatever evaluates the job in the meantime.
-> The other parameters are accepted and have no effect. A `sysbatch` job may not have an
-> `update` block.
+> The other parameters are accepted with a warning and have no effect. A `sysbatch` job may
+> not have an `update` block.
 >
 > An allocation for whose new version its node has no room keeps running in the old
 > version. It does not count against `max_parallel`, and it is updated when there is room.

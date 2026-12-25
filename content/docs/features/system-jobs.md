@@ -23,13 +23,14 @@ A node is **suitable** when all of this holds:
 ## What works
 
 - **Works**: as in a `service` or `batch` job, or as the last column says.
-- **No effect**: the block is accepted and does nothing. **Only `affinity`, `spread`, `colocate`
-  and `separate` give a warning.**
+- **No effect**: the block is accepted and does nothing. **`norca job run`, `norca job plan` and
+  `norca job validate` give a warning** that names it, and the exit code stays the same. A field with
+  its default value gives none.
 - **Refused**: the job is not registered.
 
 | Function | `system` | `sysbatch` | What happens, or what to use instead |
 | --- | --- | --- | --- |
-| [`count`](/docs/job-specification/group#count) | Only `1` | Works | In a `sysbatch` job it is the number of instances **on each node**. **`count = 0` counts as `1` in a `system` job:** stop the job instead. |
+| [`count`](/docs/job-specification/group#count) | Only `1` | Works | In a `sysbatch` job it is the number of instances **on each node**. **`count = 0` counts as `1` in a `system` job, with a warning:** stop the job instead. In a `sysbatch` job it runs nothing. |
 | [`datacenters`](/docs/job-specification/job#datacenters), [`node_pool`](/docs/job-specification/job#node_pool) | Works | Works | The job runs on the nodes of the pool in these datacenters. `node_pool = "all"` takes every pool. |
 | [`constraint`](/docs/job-specification/constraint) | Works | Works | The nodes that fail it are left out. An allocation on a node that a new version leaves out is stopped. |
 | [`distinct_property`](/docs/job-specification/constraint#operator-values) | Works | Works | It limits the nodes: with `${node.datacenter}` and `value = "2"` a group has two allocations in each datacenter. |
@@ -46,7 +47,7 @@ A node is **suitable** when all of this holds:
 | [`disruption`](/docs/job-specification/disruption) | Refused | Refused | A drain needs no budget here, as nothing moves to another node. |
 | [`max_client_disconnect`](/docs/job-specification/group#max_client_disconnect) | Works | Works | The allocation is `unknown` until its client is back. No other node takes its place. |
 | [`stop_after_client_disconnect`](/docs/job-specification/group#stop_after_client_disconnect) | Refused | Refused | |
-| [`scaling`](/docs/job-specification/scaling) | Refused | Only `min` and `max` | The number of nodes decides. **For a `system` job only `norca job run` refuses the block**; `norca job validate` and `norca job plan` accept it. |
+| [`scaling`](/docs/job-specification/scaling) | Refused | Only `min` and `max` | The number of nodes decides. |
 | [`norca job scale`](/docs/commands/job/scale) | Refused | Works | It changes the number of instances on each node. |
 | [`periodic`](/docs/job-specification/periodic), [`parameterized`](/docs/job-specification/parameterized) | Refused | Works | |
 | [`service`](/docs/job-specification/service) with checks | Works | Works | |

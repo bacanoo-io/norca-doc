@@ -38,7 +38,7 @@ job "docs" {
 > [!WARNING]
 > The reschedule block does not apply to `system` or `sysbatch` jobs because
 > they run on every node. A `system` job with the block is refused, a `sysbatch` job accepts it
-> without any effect.
+> with a warning and without any effect.
 
 ## `reschedule` Parameters
 
