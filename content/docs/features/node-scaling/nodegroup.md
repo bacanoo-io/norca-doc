@@ -228,7 +228,8 @@ at 12:50, and so on. When one joins, `JoinFailing` ends, and the group asks for 
   group with a scale of yours that should not try.
 - **The group is the last choice for work meanwhile,** also when the time to the next try is over. Another
   group that can take the work gets all of it. Work that no other group can take, the minimum and the
-  headroom raise `replicas` by the nodes that they need, once and not at each try.
+  headroom raise `replicas` by the nodes that they need, once and not at each try. When several groups
+  are stopped, [they take turns](/docs/configuration/autoscaler#blocked-work) for that work.
 - **A group that has all its nodes tries none.** When the time is over it has the reason `RetryDue`, and one
   instance is tried as soon as something raises `replicas`. This is so too when only its [rolling
   replacement](#the-rolling-replacement-of-nodes) failed.
