@@ -293,10 +293,12 @@ its minimum first, see
      need, and is taken back in the same way. A task group that waits for such a group
      is not scaled up meanwhile.
    - **Several such groups take turns for the work that no other group can take.** The
-     group that tries a node keeps the work until that one has joined or failed. Then
+     group that tries a node keeps the work until that one has joined or failed, but for
+     `join.deadline` and 5 minutes at most, also when its operator does not answer. Then
      it goes to the group whose next try comes first (the last failure and
      `join.retry_after`). So a group whose nodes join again gets the work after its own
-     time and one try of each of the others at most. `replicas` of a group goes up
+     time and one try of each of the others at most. The replacement of a node that is
+     down is no such try. `replicas` of a group goes up
      when its turn begins and down when it ends: about once for each of its tries, 19
      times a day with the default. A new leader goes on with the same order.
 3. A `distinct_property` on `${node.datacenter}` or `${node.pool}` is checked
