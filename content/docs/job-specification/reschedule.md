@@ -162,7 +162,8 @@ Both blocks need `attempts = 0`: the `restart` block starts a failed task again 
 - An allocation that surely never started is placed again. While the client has not reported,
   the allocation may have started, and its place is held.
 - **A new version that leaves the tasks alone does not stop what runs,** also when the node does
-  not meet a `constraint` of the group any more. A drain, a preemption or
+  not meet a `constraint` of the group any more. In that case the allocation keeps its older version,
+  with the `kill_exit_done` and `preemptible` of that version. A drain, a preemption or
   [`norca alloc stop`](/docs/commands/alloc/stop) still ends the work.
 - [`norca job status`](/docs/commands/job/status) counts the held work, and the description in
   [`norca alloc status`](/docs/commands/alloc/status) says that it is not done again.
