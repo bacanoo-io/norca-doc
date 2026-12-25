@@ -144,7 +144,7 @@ A refusal names its kind and its reason, and nothing was changed. The exit code 
 | `no_fit` | The replacement does not fit on the node, or on no (other) node of the datacenter. The reason is that of the scheduler: resources, constraints, ports, volumes, rules between jobs, quota, or a node that takes no work. | Read the reason, and choose another target. |
 | `version_change` | The replacement would run another version of the job than the allocation does. This shows also for a moment after a new version was registered. | `-force`, or let the job be deployed. |
 | `data_loss` | Data of the allocation stays on its node: the group has host volumes, or a sticky [`ephemeral_disk`](/docs/job-specification/ephemeral_disk) that does not migrate. | `-force`, when the data may stay behind. |
-| `batch_restart` | The replacement of a batch job starts over. | `-force`, when it may. |
+| `batch_restart` | The replacement of a batch job starts over. With [`interrupted = "fail"`](/docs/job-specification/reschedule#work-that-must-not-run-twice) there is none: the move ends the work. | `-force`, when it may. |
 | `disruption_budget` | The disruption budget of the group does not allow it now. | Try again when more allocations of the group are healthy. `-force` does not help. |
 | `changed` | Between the check and the write the job was stopped or got a new version, or the target node drains, is ineligible or is gone. | Run the command again. |
 

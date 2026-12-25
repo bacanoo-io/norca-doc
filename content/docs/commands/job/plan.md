@@ -51,6 +51,7 @@ behind a task group say what the evaluation does with its allocations:
   `create`, `migrate` or `create/destroy update`.
 - `interrupted`: The work was interrupted and is not done again
   ([`interrupted = "fail"`](/docs/job-specification/reschedule#work-that-must-not-run-twice)).
+- `stay failed`: The work failed, has no attempt left, and is not done again for the same reason.
 - `ignore`: Nothing happens to the allocation now. **This includes updates that wait
   for their turn** because of [`max_parallel`](/docs/job-specification/update#max_parallel).
 

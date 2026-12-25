@@ -179,10 +179,20 @@ Desired Description = runs again, allocation 9ab1c1f0 was lost with its node
 ...
 ```
 
-An allocation whose work was interrupted and does not
-[run again](/docs/job-specification/reschedule#work-that-must-not-run-twice) has the description
-`alloc was interrupted and is not run again`. When it was preempted or lost, the description says
-that, and the line `Not Run Again` follows.
+When the work of an allocation does not
+[run again](/docs/job-specification/reschedule#work-that-must-not-run-twice), the description ends with
+`its work was interrupted and is not done again`, or with `its work failed and is not done again`:
+
+```shell
+$ norca alloc status -short 9ab1c1f0
+...
+Desired Status      = evict
+Desired Description = Preempted by alloc ID 51d2b8ce; its work was interrupted and is not done again
+...
+```
+
+The end of the text is there only as long as it is so, and only for a single allocation: lists of
+allocations show the description without it.
 
 Verbose status can also be accessed:
 

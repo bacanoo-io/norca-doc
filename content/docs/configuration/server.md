@@ -126,7 +126,9 @@ server {
 
 - `job_gc_threshold` `(string: "4h")` - Specifies the minimum time a job must be
   in the terminal state before it is eligible for garbage collection. This is
-  specified using a label suffix like "30s" or "1h".
+  specified using a label suffix like "30s" or "1h". **With a batch job the servers forget
+  which of its [work is done](/docs/concepts/schedulers#a-new-version-of-a-batch-job):** when it is
+  registered again after that, all of it runs.
 
 - `eval_gc_threshold` `(string: "1h")` - Specifies the minimum time an
   evaluation must be in the terminal state before it is eligible for garbage
@@ -146,8 +148,9 @@ server {
   > [!NOTE]
   > Note that the threshold is a necessary but insufficient condition
   > for collection, and **the most recent evaluation won't be garbage collected even if
-  > it breaches the threshold.** The allocations whose work is done are kept as long as the
-  > [batch job](/docs/concepts/schedulers#a-new-version-of-a-batch-job) lives.
+  > it breaches the threshold.** The allocations whose work is done, or held, are kept
+  > as long as the servers have the
+  > [batch job](/docs/concepts/schedulers#a-new-version-of-a-batch-job), also when it is stopped.
 
 - `deployment_gc_threshold` `(string: "1h")` - Specifies the minimum time a
   deployment must be in the terminal state before it is eligible for garbage

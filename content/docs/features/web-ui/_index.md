@@ -61,6 +61,11 @@ HCL/JSON editor. Highlights per feature:
   the job returns to the version that ran before. The buttons appear only with `submit-job` in the
   namespace. After the decision the panel shows it, who decided (the accessor ID of the token, or
   `alloc:<allocation ID>` for a workload identity) and when.
+- **Batch jobs:** the page of the job says for each task group how much of its
+  [work is done](/docs/concepts/schedulers#a-new-version-of-a-batch-job), such as "4 of 6 done", and how much
+  was interrupted, or failed, and does not run again. **Run again** asks first and then does all work again,
+  with the counts that the job has now. It is not there for a launch of a periodic or parameterized
+  job. The page of an allocation says why its work runs again, or that it does not.
 - **Rebalancer:** the Servers page has a **Rebalancer** card with the status of the
   [rebalancer](/docs/features/rebalancer), from the leader of the region. It needs
   `operator:read`; without it the card is hidden. It shows the mode (Off,

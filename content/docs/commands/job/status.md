@@ -187,7 +187,8 @@ ID        Node ID   Task Group  Version  Desired  Status   Created   Modified
 Full status information of a batch job. **`Work` says how much of the work of each group is done,**
 in this version or in an older one with the same tasks. The summary counts allocations, so it can have
 more. The last column is there only when work was interrupted that does not
-[run again](/docs/job-specification/reschedule#work-that-must-not-run-twice):
+[run again](/docs/job-specification/reschedule#work-that-must-not-run-twice). Another one,
+`Failed, not run again`, follows when work failed that does not run again for the same reason:
 
 ```shell
 $ norca job status resize

@@ -63,20 +63,31 @@ allocation of the group would [go on without a restart](/docs/job-specification/
 With another `count`, `priority`, `constraint` or `reschedule` block only the open work runs.
 
 - **When the tasks change, all instances of the group run again,** also those that are done. Another
-  image, command, environment or `meta` is such a change, also `meta` of the job. Each group
-  is judged for itself.
+  image, command, environment or `meta` is such a change, also `meta` of the job. So are the
+  `resources` of a task, and the `network` and the disk size of the group. Each group is judged for
+  itself.
+- **Work that failed and has no attempt left runs again in a new version,** also when only the
+  `count` changed. With [`interrupted = "fail"`](/docs/job-specification/reschedule#work-that-must-not-run-twice)
+  it does not.
 - [`norca job run -rerun`](/docs/commands/job/run) does all work again without a change. Use it
   for example when the input of the job is new.
 - [`norca job plan`](/docs/commands/job/plan) shows how many instances stay done and how many run again.
 - [`norca job revert`](/docs/commands/job/revert) to a version with other tasks runs them all again, also
   when that version was done once.
 - After `norca job stop`, a `norca job run` of the same file goes on with the open work.
-- **The servers know what is done as long as they have the job.** After
-  [`norca job stop -purge`](/docs/commands/job/stop), or when a dead job was collected after
-  [`job_gc_threshold`](/docs/configuration/server#job_gc_threshold), all work runs.
+- **The servers know what is done as long as they have the job,** also when it is stopped. After
+  [`norca job stop -purge`](/docs/commands/job/stop), or when the job was garbage collected, all work
+  runs. A job that is stopped or finished is collected when its last evaluation is older than
+  [`job_gc_threshold`](/docs/configuration/server#job_gc_threshold), 4 hours by default.
 
-The allocations whose work is done are kept as long as the job lives, also those of older versions.
-A periodic or parameterized job starts a new job for each launch, so each launch does all of its work.
+For this the servers keep one allocation for each instance whose work is done or held, also of older
+versions.
+
+**A periodic or parameterized job starts a new job for each launch,** so each launch does all of its
+work. A launch cannot run again with `-rerun`. Start another one instead:
+[`norca job periodic force`](/docs/commands/job/periodic-force) for a periodic job, and
+[`norca job dispatch`](/docs/commands/job/dispatch) with the same payload and `meta` for a parameterized
+one.
 
 ## System
 

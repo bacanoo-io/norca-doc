@@ -1734,7 +1734,8 @@ For a batch job the answer also has `Work`, with an entry for each task group:
     "images": {
       "Desired": 6,
       "Done": 4,
-      "Interrupted": 1
+      "Interrupted": 1,
+      "Failed": 0
     }
   }
 }
@@ -1745,9 +1746,12 @@ For a batch job the answer also has `Work`, with an entry for each task group:
   `Summary` are of allocations and can be higher.
 - `Interrupted` - Those that were interrupted and are
   [not done again](/docs/job-specification/reschedule#work-that-must-not-run-twice).
+- `Failed` - Those that failed, have no attempt left, and are not done again for the same reason. It
+  is 0 in a group with `interrupted = "rerun"`, whatever failed there.
 
-The numbers are right as long as the job exists: the allocations whose work is done are kept with it.
-The [list of jobs](#list-jobs) has no `Work`.
+The numbers are right as long as the job exists, also when it is stopped: the allocations whose work is
+done or held are kept with it. A blocking query returns when a number changes, not at every change of
+an allocation. The [list of jobs](#list-jobs) has no `Work`.
 
 ## Update Existing Job
 
@@ -2119,7 +2123,7 @@ The table below shows this endpoint's support for
   - `ForceReschedule` `(bool: false)` - If set, failed allocations of the job are rescheduled
     immediately. This is useful for operators to force immediate placement even if the failed allocations are past
     their rescheduling limit, or are delayed by several hours because the allocation's reschedule policy has exponential delay.
-    It also does work of a batch job again that was interrupted and is held by
+    It also does work of a batch job again that was interrupted or failed and is held by
     [`interrupted = "fail"`](/docs/job-specification/reschedule#work-that-must-not-run-twice).
 
 - `namespace` `(string: "default")` - Specifies the target namespace. If ACL is
@@ -2373,14 +2377,14 @@ $ curl \
 
 - `FailedTGAllocs` - A set of metrics to understand any allocation failures that
   occurred for the Task Group. `NodesHeld` is the number of the exhausted nodes on which
-  preemption would make the room if the allocations there could be
-  [preempted](/docs/job-specification/group#preemptible).
+  allocations that may not be [preempted](/docs/job-specification/group#preemptible) hold some of
+  what is missing. Such a node can lack something else too.
 
 - `Annotations` - Annotations include the `DesiredTGUpdates`, which tracks what
   the scheduler would do given enough resources for each Task Group. For a batch job
   `Done` is the number of instances whose work is done and stays so, `Rerun` that of
-  the instances whose work was started before and is done once more, and `Interrupted` that of
-  the instances whose work was interrupted and is not done again.
+  the instances whose work was started before and is done once more. `Interrupted` and `Failed` are
+  the instances whose work was interrupted, or failed, and is not done again.
 
 ## Force New Periodic Instance
 

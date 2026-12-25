@@ -87,19 +87,27 @@ When only such allocations are in the way, the other job waits, and its placemen
 `The room on 3 nodes is held by allocations that may not be preempted`.
 
 **Such a job can block jobs of a higher priority, also `system` jobs.** To decide who may use it,
-write an [admission policy](/docs/features/admission-control). This one, with a
-`match` block for the namespaces it is for, refuses it. The value is always set when the policy
-sees the job:
+write an [admission policy](/docs/features/admission-control). This one allows it in one namespace
+only. The value is always set when the policy sees the job:
 
 ```hcl
 name   = "preemptible-only"
 action = "deny"
 
 rule {
-  expression = "job.TaskGroups.all(g, g.Preemptible)"
+  expression = "request.namespace == 'training' || job.TaskGroups.all(g, g.Preemptible)"
   message    = "Only the namespace training may use preemptible = false."
 }
 ```
+
+A policy judges registrations, not jobs that are there already. To make room where such a job runs:
+
+- Register it with `preemptible = true`. **That counts at once and restarts nothing,** and the waiting job
+  can preempt it then.
+- Stop it with [`norca job stop`](/docs/commands/job/stop), or one allocation of it with
+  [`norca alloc stop`](/docs/commands/alloc/stop).
+- [Drain](/docs/commands/node/drain) the node, when only this node is needed. A drain does not look at
+  `preemptible`.
 
 ### Between equal allocations
 

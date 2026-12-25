@@ -84,8 +84,9 @@ job "docs" {
   - `rerun` - The work is done again from the start.
   - `fail` - The work is not done again. See [Work that must not run twice](#work-that-must-not-run-twice).
 
-  A task that fails by itself is not interrupted: the other parameters decide about it.
-  In a `sysbatch` job `fail` has no effect and gives a warning.
+  A task that fails by itself is not interrupted: the other parameters say how often it is tried
+  again. With `fail`, **work that has no attempt left does not start again in a new version of the
+  job either.** In a `sysbatch` job the parameter has no effect, and any value of it gives a warning.
 
 Information about reschedule attempts are displayed in the CLI and API for
 allocations. **Rescheduling is enabled by default for service and batch jobs**
@@ -153,29 +154,66 @@ job "invoices" {
 }
 ```
 
-`attempts = 0` in both blocks keeps a task that fails by itself from running again.
+Both blocks need `attempts = 0`: the `restart` block starts a failed task again on its node, and the
+`reschedule` block starts its work on another one.
 
-- **The place of an interrupted allocation stays held.** No later evaluation places it again, and
-  no node is bought for it.
+- **The place of interrupted work stays held, and so does that of work that failed for good.** No
+  later evaluation places it again, and no node is bought for it.
 - An allocation that surely never started is placed again. While the client has not reported,
   the allocation may have started, and its place is held.
-- [`norca job status`](/docs/commands/job/status) counts the interrupted work, and
-  [`norca alloc status`](/docs/commands/alloc/status) of the allocation says that it does not run
-  again.
+- **A new version that leaves the tasks alone does not stop what runs,** also when the node does
+  not meet a `constraint` of the group any more. A drain, a preemption or
+  [`norca alloc stop`](/docs/commands/alloc/stop) still ends the work.
+- [`norca job status`](/docs/commands/job/status) counts the held work, and the description in
+  [`norca alloc status`](/docs/commands/alloc/status) says that it is not done again.
 
-**The work runs again only when somebody asks for it:**
+#### What becomes of the work
 
-- [`norca job eval -force-reschedule`](/docs/commands/job/eval) does the interrupted work of the job
-  again, also with `attempts = 0`.
-- [`norca job run -rerun`](/docs/commands/job/run) does all work of the job again.
-- A new version with other tasks is new work. So is one with `interrupted = "rerun"`: it does the
-  interrupted work again.
+Work that is done stays done with every combination. The rest depends on the settings of the group:
 
-A new version with the same tasks, for example with another `count`, does not end the hold. Neither
-does [`norca job stop`](/docs/commands/job/stop) followed by `norca job run` of the same file.
-A new version whose `constraint` the node of a running allocation does not meet replaces that
-allocation, and its work starts again. While the client of the allocation is disconnected, its place
-is held instead.
+| Settings | Work that was interrupted | Work that failed |
+| --- | --- | --- |
+| The defaults: `attempts = 1`, `interrupted = "rerun"` | Runs again. | Runs again once in 24 hours, then waits. A new version of the job runs it again. |
+| `attempts = 0` | Runs again. | Waits. A new version of the job runs it again. |
+| `unlimited = true` | Runs again. | Runs again after each failure. |
+| `interrupted = "fail"`, `attempts = 1` | **Held.** | Runs again once in 24 hours, then **held**, also in a new version. |
+| `interrupted = "fail"`, `attempts = 0` | **Held.** | **Held,** also in a new version. |
+| `interrupted = "fail"`, `unlimited = true` | **Held.** | Runs again after each failure. |
+
+Two settings next to the block make interrupted work rarer:
+
+- With [`kill_exit_done = true`](/docs/job-specification/task#kill_exit_done) in the task, a task that
+  ends with exit code 0 after the kill signal has done its work. **Set it only for a task that
+  finishes its work, or saves it, when it gets the signal.** Any other end of a stopped task is
+  interrupted work, also when nobody knows the exit code.
+- With [`preemptible = false`](/docs/job-specification/group#preemptible) in the group, no other job
+  preempts the work. A drain or a lost node still interrupts it.
+
+For a payment: `attempts = 0` in both blocks, `interrupted = "fail"` and `preemptible = false`. Add
+`kill_exit_done = true` when the program ends cleanly on the signal.
+
+#### Run held work again
+
+**The work runs again only when somebody asks for it.** Look first what the task has done, for example
+in its log or in the system that it writes to.
+
+- [`norca job eval -force-reschedule`](/docs/commands/job/eval) runs the held work of the job again, also
+  with `attempts = 0`. **It starts all failed and all interrupted work of the job,** in every group: you
+  cannot choose one instance.
+- [`norca job run -rerun`](/docs/commands/job/run) does **all** work of the job again, also what is done.
+- A new version with other tasks is new work: the whole group runs again, also what is done.
+- A new version with `interrupted = "rerun"` runs all held work of the group again.
+- A new version with more `attempts` runs the failed work again that has an attempt left by the new
+  number. Interrupted work stays held. A new version with fewer `attempts` never starts work.
+
+Nothing else ends the hold: not a new version with another `count` or `priority`, and not
+[`norca job stop`](/docs/commands/job/stop) followed by `norca job run` of the same file.
+
+> [!WARNING]
+> The servers know of the work only as long as they have the job. A stopped or finished job is
+> garbage collected 4 hours after its last evaluation by default
+> ([`job_gc_threshold`](/docs/configuration/server#job_gc_threshold)), and
+> `norca job stop -purge` removes it at once. **After that `norca job run` does all work again.**
 
 ### Disabling rescheduling
 

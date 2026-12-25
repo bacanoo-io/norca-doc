@@ -71,7 +71,7 @@ job "docs" {
 
   - Only for `batch` and `sysbatch` jobs.
   - A task that was killed by force, because `kill_timeout` was over or it ran out of memory,
-    has never done its work.
+    has never done its work. Neither has one whose exit code the driver could not learn.
   - In a group with several main tasks each of them needs the setting, or has to end by itself.
     With a [`leader`](#leader) task only that task counts.
   - The value of the job version that the allocation ran counts. A new value changes nothing for

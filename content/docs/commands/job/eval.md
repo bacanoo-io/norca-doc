@@ -82,9 +82,11 @@ not used.
   allocations. If this is set, failed allocations that are past their reschedule
   limit, and those that are scheduled to be replaced at a future time are placed
   immediately. **This option only places failed allocations if the task group has
-  rescheduling enabled.** It also does work of a batch job again that was interrupted and is held
-  by [`interrupted = "fail"`](/docs/job-specification/reschedule#work-that-must-not-run-twice),
-  also when rescheduling is not enabled.
+  rescheduling enabled.** It also does work of a batch job again that was interrupted or
+  failed and is held by
+  [`interrupted = "fail"`](/docs/job-specification/reschedule#work-that-must-not-run-twice), also when
+  rescheduling is not enabled. **All failed and interrupted work of the job starts,** in every
+  group: one instance cannot be chosen.
 
 - `-detach`: Return immediately instead of monitoring. A new evaluation ID
   will be output, which can be used to examine the evaluation using the

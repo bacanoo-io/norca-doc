@@ -166,7 +166,8 @@ policies](/docs/concepts/workload-identity#changing-a-job-with-associated-polici
   version of the job, unless the version changes the tasks. **The flag makes a new version
   also when nothing changed.** An allocation that still runs goes on. The flag is refused
   for jobs of another type, and for periodic and parameterized jobs, whose launches do all of
-  their work anyway.
+  their work anyway. The counts are those of the job file, as without the flag: add
+  `-preserve-counts` to keep what [`norca job scale`](/docs/commands/job/scale) has set.
 
 - `-reset-counts`: When a job is updated, **the count of a task group that an
   enabled scaling policy scales is kept**: it is what the policy made of it,
