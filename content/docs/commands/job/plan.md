@@ -51,6 +51,9 @@ behind a task group say what the evaluation does with its allocations:
 For a `system` job with updates that wait, the dry-run also says when the next ones follow:
 `Rolling update, next evaluation will be in 10s`. A service job goes on with its deployment.
 
+**No more updates are named than one step makes, also when no node has room for the new version.**
+A `system` job with `max_parallel = 1` on 5 full nodes shows `1 create/destroy update, 4 ignore`.
+
 A changed task is marked with `forces in-place update` or `forces create/destroy
 update`. The tasks of a group restart together: when one change needs a new
 allocation, all changed tasks of the group have the second mark. See
