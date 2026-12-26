@@ -147,10 +147,25 @@ job "docs" {
     you may want them to stop instead — for example, allocations requiring
     exclusive access to an external resource. When specified, the Norca client
     will stop them after this duration.
-  - The Norca client process must be running for this to occur.
-  - **The replacement is placed after this duration and the longest `kill_timeout` of the
-    group (at least 5 seconds),** counted from the time the allocation was marked "lost".
+  - **The time counts from the moment at which a heartbeat was due and did not reach a
+    server.** The servers tell each client when to send the next one: after 10 to 20 seconds,
+    and after minutes in a large region. A client that sends its heartbeats in time stops
+    nothing, however short this duration is.
+  - When the client comes back after the servers can have given the allocation up, it asks them
+    first, and counts anew only for an allocation that is still to run.
+  - The stop does not wait for the servers. Services are taken out in the background.
+  - The Norca client process must be running for this to occur. A client that restarts goes on
+    with the count, and stops the allocation when it starts if the time is over by then.
+  - **The replacement is placed after this duration and the time to stop the tasks (at least
+    5 seconds),** counted from the time the allocation was marked "lost". The time to stop is
+    the `shutdown_delay` of the group, and the longest `shutdown_delay` and `kill_timeout` of
+    a task. The leader task stops before the others and sidecars after them: their times add up.
     A new version of the job does not shorten the wait.
+  - **The wait holds for an allocation that is lost because heartbeats did not come.** When the
+    allocation is replaced for another reason while its client is cut off, the replacement does
+    not wait, and can start before the client has stopped the old one: when the node is drained,
+    purged or set to `down` by hand, or when the job is updated. The same holds when an update
+    shortens this duration then. Stop the machine first.
   - Until then the lost allocation holds its place and its index in the group. The other
     allocations are placed, updated and rescheduled as usual. An allocation with an index
     at or above `count` holds no place, and is not replaced.
@@ -291,13 +306,12 @@ group "example" {
 ### Stop After Client Disconnect
 
 This example shows how `stop_after_client_disconnect` interacts with
-other blocks. For the `first` group, after the default 10 second
-[`heartbeat_grace`] window expires and 105 more seconds pass (the 90 seconds
-and the `kill_timeout` of 15 seconds), the server will reschedule the
-allocation. The client will wait 90 seconds
-before sending a stop signal (`SIGTERM`) to the `first-task`
-task. After 15 more seconds because of the task's `kill_timeout`, the
-client will send `SIGKILL`. The `second` group does not have
+other blocks. For the `first` group, the client counts 90 seconds from the time at which its next heartbeat
+was due, and then sends a stop signal (`SIGTERM`) to the `first-task` task. After 15 more
+seconds because of the task's `kill_timeout`, it sends `SIGKILL`. The servers mark the
+allocation "lost" when the default 10 second [`heartbeat_grace`] has passed after that same
+heartbeat was due. They place the replacement 105 seconds later (the 90 seconds and the
+`kill_timeout` of 15 seconds), so about 10 seconds after the task was stopped. The `second` group does not have
 `stop_after_client_disconnect`, so the server will reschedule the
 allocation after the 10 second [`heartbeat_grace`] expires. It will
 not be stopped on the client, regardless of how long the client is out
@@ -308,6 +322,10 @@ of touch.
 > each other, the server may reschedule the group before the client has
 > stopped the allocation. **Operators should ensure that clock drift
 > between servers is as small as possible.**
+
+> [!NOTE]
+> `heartbeat_grace` is the room between the stop on the client and the replacement. Do not set
+> it below a few seconds when a group uses `stop_after_client_disconnect`.
 
 > [!WARNING]
 > Note also that **a group using this feature will be stopped on the
