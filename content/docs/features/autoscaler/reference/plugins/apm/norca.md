@@ -55,6 +55,11 @@ The query selects the series with parameters:
 | `class` | the node class; empty (the default) covers all the nodes of the datacenter and pool |
 | `op` | `avg` (the default) is the mean of the sample intervals in the query window, `max` their largest maximum |
 
+In a check of a [node group](/docs/features/node-scaling/nodegroup) a share is laid
+on the nodes that are ready now: nodes that joined within the query window count as
+if they had been there all the time. The group does not ask again for nodes that it
+has just got.
+
 A series that is not selected is the series with an empty label, so **name `dc` and
 `pool` for the gauge you mean.** The value is a single data point for the query
 window (`query_window`; an `instant` query reads the latest two minutes), so a
