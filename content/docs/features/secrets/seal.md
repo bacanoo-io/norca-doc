@@ -57,13 +57,15 @@ stateDiagram-v2
 In a region with the `shares` seal, key material never travels between servers in usable form. Keyring
 replication, the key fan-out of a keyring restore and a rewrap carry keys wrapped by the region's seal, and
 every server unwraps them with its own unsealed seal. A sealed server, or a stolen server certificate,
-yields nothing usable. With the `aead` seal the keys travel as in Nomad.
+yields nothing usable. With the `aead` seal the servers send
+each other the keys themselves, protected only by the [TLS](/docs/configuration/tls) of the connection.
 
 ### Rewrap: moving to another seal
 
 `norca operator keyring rewrap -to <seal>` moves the root keys and the secret store key to another seal
-**online**. For a rewrap to `shares` the leader stores the rewrap first and hands out the shares only when that has
-succeeded. The servers begin after that:
+**online**. A rewrap to `shares` begins once its shares have arrived: the command confirms that when it has printed
+them, and who calls the API makes a second request. Until then the old seal stays in force, and another rewrap
+replaces it. After that:
 
 1. Every server adds wraps of the new seal to its keys. Until the rewrap is complete, both the old and the
    new seal unwrap them.
@@ -109,8 +111,6 @@ server {
 ```shell
 # Once per region: generate the unseal key and print the five shares.
 $ norca operator keyring rewrap -to shares
-Rewrap 6f1c... to "shares" started
-
 Unseal share 1: ...
 ...
 Unseal share 5: ...
@@ -118,6 +118,7 @@ Unseal share 5: ...
 The unseal shares are shown only this once and are stored nowhere. A restarted
 server stays sealed until 3 of them are entered with 'norca operator unseal'.
 Losing more than 2 of the 5 shares makes the keys unrecoverable.
+Rewrap 6f1c... to "shares" started
 Follow the progress with 'norca operator seal-status'.
 
 # After every restart of a server: three share holders each enter one share.
@@ -145,7 +146,7 @@ Full reference: [`keyring` block](/docs/configuration/keyring).
 | [`norca operator seal-status`](/docs/commands/operator/seal-status) | [`GET /v1/operator/seal`](/docs/api/operator/seal#read-seal-status) | `operator:read` |
 | [`norca operator unseal`](/docs/commands/operator/unseal) | [`POST /v1/operator/unseal`](/docs/api/operator/seal#enter-an-unseal-share) | `operator:write` |
 | [`norca operator unseal -recover`](/docs/commands/operator/unseal) | [`POST /v1/operator/seal/recover`](/docs/api/operator/seal#recover-a-restored-secret-store) | `operator:write` |
-| [`norca operator keyring rewrap`](/docs/commands/operator/keyring-rewrap) | [`POST /v1/operator/keyring/rewrap`](/docs/api/operator/seal#rewrap-the-keyring) | `operator:write` |
+| [`norca operator keyring rewrap`](/docs/commands/operator/keyring-rewrap) | [`POST /v1/operator/keyring/rewrap`](/docs/api/operator/seal#rewrap-the-keyring), [`POST /v1/operator/keyring/rewrap/confirm`](/docs/api/operator/seal#confirm-a-rewrap) | `operator:write` |
 
 The web UI shows the seal type and the state of every server on the Secrets page and in the health card
 of the dashboard. Unsealing is done with the CLI only.

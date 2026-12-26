@@ -109,6 +109,7 @@ The same record in the text layout:
 | `Keyring.Delete` | `key_id` |
 | `Keyring.Restore` | `key_ids` |
 | `Keyring.Rewrap` | `to` (the seal type), `shares`, `threshold` |
+| `Keyring.ConfirmRewrap` | `rewrap_id` |
 | **Backups** | |
 | `Backup.Save` | `pin`, `detach`, `labels` (the number of labels) |
 | `Backup.Update` | `backup_id`, `labels` and `remove_labels` (numbers), `pinned` when it is set |

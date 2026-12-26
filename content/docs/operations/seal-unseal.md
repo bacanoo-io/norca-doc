@@ -103,7 +103,8 @@ The rewrap runs online. It completes when every other server is done, sealed or 
 stop working. A server that was sealed or down during the rewrap must be unsealed with the **new**
 shares.
 
-**If you did not get the output with the shares, run the command again before any server restarts.** See
+**When the command ends with an error or its output is lost, run it again.** The new shares are in force only once
+the command has printed them and confirmed that; until then the old ones open the servers. See
 [`norca operator keyring rewrap`](/docs/commands/operator/keyring-rewrap).
 
 ## Move an existing cluster from `aead` to `shares`

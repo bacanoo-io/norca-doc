@@ -14,6 +14,10 @@ that are done and the servers that are sealed and must be unsealed with the new 
 store restored from a backup wrapped by other shares is shown as "needs recovery" with the seals that wrap
 its key; see [`operator unseal -recover`](/docs/commands/operator/unseal).
 
+`Rewrap waits` shows a rewrap to `shares` that is not confirmed yet: its shares are not in force, and no server
+uses the new seal. When the command that printed them has ended, run
+[`norca operator keyring rewrap`](/docs/commands/operator/keyring-rewrap) again.
+
 If ACLs are enabled, this command requires a token with the `operator:read` capability.
 
 ## Usage

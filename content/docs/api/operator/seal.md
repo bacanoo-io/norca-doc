@@ -1,7 +1,7 @@
 ---
 title: "Seal Operator HTTP API"
 linkTitle: "Seal"
-description: "The /operator/seal, /operator/unseal and /operator/keyring/rewrap endpoints show and manage the keyring seal (Norca)."
+description: "The /operator/seal, /operator/unseal, /operator/keyring/rewrap and /operator/keyring/rewrap/confirm endpoints show and manage the keyring seal (Norca)."
 ---
 
 These endpoints (Norca) show and manage the [keyring seal](/docs/features/secrets/seal): the seal status of
@@ -73,7 +73,8 @@ Returns the seal configuration of the region and the seal status of every server
 - `Config` is `null` in a region that uses the implicit `aead` seal.
 - During a rewrap, `Config.Rewrap` holds
   the rewrap ID, the target seals (`To`), the servers that are done (`Done`) and sealed (`Sealed`), and the
-  start time.
+  start time. `Config.Rewrap.Unconfirmed` is `true` while a rewrap to `shares` waits for its
+  [confirmation](#confirm-a-rewrap). It has no effect until then.
 - A server that could not be reached has only its name, ID, address and `Error`.
 - The response
   also carries the usual query metadata fields.
@@ -170,11 +171,42 @@ Starts moving the root keys and the secret store key of the region to another se
 {
   "RewrapID": "6f1c2a90-...",
   "Shares": ["<share 1>", "<share 2>", "<share 3>", "<share 4>", "<share 5>"],
-  "Config": { "Seals": [], "Rewrap": { "ID": "6f1c2a90-...", "To": [], "Done": [], "Sealed": [] } }
+  "Config": { "Seals": [], "Rewrap": { "ID": "6f1c2a90-...", "To": [], "Done": [], "Sealed": [], "Unconfirmed": true } }
 }
 ```
 
 > [!IMPORTANT]
 > `Shares` is returned only for a rewrap to `shares`, and **only in this response: the shares are stored
-> nowhere.** When the request ends with an error because the leader was lost, nothing has changed, and you can
-> make it again. When the response is lost on its way, make the request again before any server restarts.
+> nowhere.** A rewrap to `shares` begins when you [confirm](#confirm-a-rewrap) that you have the shares. When the
+> response is lost, make the request again; it replaces the rewrap before.
+
+## Confirm a Rewrap
+
+Confirms that the shares of a rewrap to `shares` arrived, which begins the rewrap. **Store the shares first.**
+`norca operator keyring rewrap` makes this request by itself. A rewrap to `aead` needs none.
+
+| Method          | Path                                  | Produces |
+|-----------------|---------------------------------------|----------|
+| `POST` or `PUT` | `/v1/operator/keyring/rewrap/confirm` | none     |
+
+| Blocking Queries | ACL Required     |
+|------------------|------------------|
+| `NO`             | `operator:write` |
+
+### Parameters
+
+- `RewrapID` `(string: <required>)` - The `RewrapID` of the response with the shares.
+
+### Sample Payload
+
+```json
+{ "RewrapID": "6f1c2a90-..." }
+```
+
+The request can be repeated: for a rewrap that has begun, or was the last to be completed, it changes nothing and
+succeeds.
+
+- `409 Conflict`: another rewrap has taken its place, or the leader can't use the new seal any more (in a new region
+  after a change of the leader). The shares are not in force; make the rewrap again.
+- `503 Service Unavailable` with `server is sealed`: unseal the leader and confirm again.
+- Any other server error, or no answer, leaves the result open: confirm again.

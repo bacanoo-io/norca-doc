@@ -120,7 +120,7 @@ features under the same prefix. The most useful for alerting:
 | Native mTLS | `norca.server.mtls.certificates_issued`, `norca.server.mtls.sign_certificate`, `norca.server.mtls.rotate_ca` | certificate issuing errors |
 | Service catalog | `norca.server.service_registration.health_updates`, `.health_updates_deferred`, external service metrics | deferred health updates |
 | Disruption budget | `norca.server.alloc.evict`, `norca.server.job.disruption` | refused evictions during drains |
-| Seal and secrets | `norca.server.seal.unseal`, `norca.server.seal.recover`, `norca.server.keyring.rewrap`, `norca.server.secret.*`, the leader's gauges `norca.server.secrets.expiring`, `norca.server.secrets.expired`, `norca.server.secrets.rotation_due` and the counters `norca.server.secrets.rotation.dispatched`, `norca.server.secrets.rotation.failed` | expired secrets, rotations that stay due, failed rotation dispatches |
+| Seal and secrets | `norca.server.seal.unseal`, `norca.server.seal.recover`, `norca.server.keyring.rewrap`, `norca.server.keyring.confirm_rewrap`, `norca.server.secret.*`, the leader's gauges `norca.server.secrets.expiring`, `norca.server.secrets.expired`, `norca.server.secrets.rotation_due` and the counters `norca.server.secrets.rotation.dispatched`, `norca.server.secrets.rotation.failed` | expired secrets, rotations that stay due, failed rotation dispatches |
 | Network rules | `norca.client.allocs.network_policy.dropped` (clients) | dropped connections |
 
 The RPC endpoints of the Norca features (quotas, releases, custom objects,

@@ -20,14 +20,16 @@ The command is also available as `norca operator root keyring rewrap`.
 - In a new region whose servers are configured with `seal "shares"`, the first rewrap to `shares`
   initializes the keyring; unseal every other server with the new shares.
 
-A rewrap to `shares` begins once the leader answers with the shares:
+A rewrap to `shares` begins once the command has printed the shares and has confirmed that to the leader. It
+does this by itself. **Until then the seal of before stays in force:**
 
-- When the command ends with an error because the leader was lost, nothing has changed. The seal of before opens
-  the region, and you can run the command again.
-- **When the output is lost on its way to you, run the command again before any server restarts**, if need be
-  after the rewrap in progress is complete. The servers can only be unsealed with shares that you have.
-- A rewrap that shows no finished server in [`norca operator seal-status`](/docs/commands/operator/seal-status) for
-  more than a minute has not begun. Run it again. Shares that it printed are void then.
+- When the command ends with an error, is stopped, or its output is lost before the confirmation, run it
+  again. It prints other shares, and the earlier ones are void.
+- When the confirmation fails, the command tries it again for about 15 seconds. Then it says that the shares are
+  not in force yet. Keep them until you have run the command again: when that answers that the same rewrap is in
+  progress, it has started after all, and the shares are the right ones.
+- [`norca operator seal-status`](/docs/commands/operator/seal-status) shows a rewrap that waits for its
+  confirmation.
 
 A rewrap does not rotate the keys. After leaving the `aead` seal, rotate the root keys with
 [`norca operator root keyring rotate -full`](/docs/commands/operator/root/keyring-rotate), since copies of
@@ -62,8 +64,6 @@ Initialize a new region, or move an existing region from `aead` to `shares`:
 
 ```shell
 $ norca operator keyring rewrap -to shares
-Rewrap 6f1c2a90-... to "shares" started
-
 Unseal share 1: ...
 Unseal share 2: ...
 Unseal share 3: ...
@@ -73,6 +73,7 @@ Unseal share 5: ...
 The unseal shares are shown only this once and are stored nowhere. A restarted
 server stays sealed until 3 of them are entered with 'norca operator unseal'.
 Losing more than 2 of the 5 shares makes the keys unrecoverable.
+Rewrap 6f1c2a90-... to "shares" started
 Follow the progress with 'norca operator seal-status'.
 ```
 
