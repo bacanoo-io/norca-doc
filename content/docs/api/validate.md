@@ -12,8 +12,7 @@ types.
 ## Validate Job
 
 This endpoint validates a Norca job file. The local Norca agent forwards the
-request to the leader. In the event the leader cannot be reached the agent verifies
-the job file locally but **skips validating driver configurations**.
+request to the leader.
 
 > [!WARNING]
 > This endpoint accepts a **JSON job file**, not an HCL job file.
@@ -29,6 +28,9 @@ The table below shows this endpoint's support for
 | Blocking Queries | ACL Required         |
 | ---------------- | -------------------- |
 | `NO`             | `namespace:read-job` |
+
+The servers check the token before they look at the job: without `read-job` the
+request fails with `403`, whatever is wrong with the job.
 
 ### Parameters
 

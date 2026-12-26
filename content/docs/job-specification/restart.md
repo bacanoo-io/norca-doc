@@ -73,12 +73,12 @@ tasks](/docs/job-specification/update#changes-without-a-restart), except of
 ## `restart` Parameters
 
 - `attempts` `(int: <varies>)` - Specifies the number of restarts allowed in the
-  configured interval. Defaults vary by job type, see below for more
-  information.
+  configured interval. It cannot be negative. Defaults vary by job type, see
+  below for more information.
 
 - `delay` `(string: "15s")` - Specifies the duration to wait before restarting a
   task. This is specified using a label suffix like `"30s"` or `"1h"`. **A random
-  jitter of up to 25% is added to the delay.**
+  jitter of up to 25% is added to the delay.** It cannot be negative.
 
 - `interval` `(string: <varies>)` - Specifies the duration which begins when the
   first task starts and ensures that only `attempts` number of restarts happens
