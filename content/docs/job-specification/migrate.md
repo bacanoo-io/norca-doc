@@ -67,7 +67,9 @@ on node draining.
 
   - While a version of the job waits at its [approval gate](/docs/job-specification/gate),
     the `count` and the `migrate` block of the version that runs are used. The same holds
-    for a group with a higher `count` whose canaries wait for their promotion.
+    for a group with a higher `count` whose canaries wait for their promotion, or whose
+    [rollout failed](/docs/job-specification/update): then all allocations that run count, when
+    they are more than the version before has.
 
   - It is also a preference when allocations are
     [preempted](/docs/concepts/scheduling/preemption#several-allocations-of-one-group).

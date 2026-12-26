@@ -68,6 +68,11 @@ While a version of the job waits at its [approval gate](/docs/job-specification/
 group with a higher `count` whose [canaries](/docs/job-specification/update#canary) wait for
 their promotion.
 
+After the rollout of a version with a higher `count` failed, the `count` is that of the version
+before, as no more places are filled. When more allocations than that run, they count too,
+except those of the failed version that are not healthy. So a budget does not hold up a drain
+because of places that nobody fills.
+
 ```mermaid
 flowchart TB
   A["Voluntary disruption<br/>(drain or eviction)"] --> B{"Group has a<br/>disruption block?"}
