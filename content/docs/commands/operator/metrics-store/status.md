@@ -20,6 +20,10 @@ are those in effect: a [reload](/docs/configuration/metrics_store#reload) of
 the server configuration changes them without a restart. A retention of
 whole days is shown in days (`7d`).
 
+When the store is enabled but could not be opened, the command shows the reason
+instead. See
+[crashes and full disks](/docs/configuration/metrics_store#crashes-and-full-disks).
+
 Without `-server`, the server that answers the request reports. On a client
 agent, that is a server the client is connected to.
 

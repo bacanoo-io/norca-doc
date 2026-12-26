@@ -76,9 +76,11 @@ server {
 
 - `partition_duration` `(string: "6h")` - The time range of a partition, in
   both stores.
-  - The points of the two newest partitions are kept in memory and
-    in a write-ahead log, the older ones in compressed files mapped into memory.
-  - **A report older than one partition before the newest one is dropped.**
+  - The points of the two newest partitions are kept in memory, about 18 bytes
+    for each, and in a write-ahead log, the older ones in one compressed file
+    for each partition.
+  - A partition starts at a multiple of `partition_duration`.
+  - **A report older than the partition before the newest one is dropped.**
   - It must
     not be longer than `retention` nor `host_retention`; without it, a retention
     shorter than six hours sets the partition to the shorter retention
@@ -110,7 +112,42 @@ server {
 
 - `wal_buffered_size` `(int: 4096)` - The bytes the write-ahead log buffers
   before it writes them: `0` writes every point, `-1` disables the log, so
-  **the newest points are lost when the server stops abruptly.**
+  **the points in memory, up to two partitions, are lost when the server stops
+  abruptly.** See [crashes and full disks](#crashes-and-full-disks) for what
+  the log keeps.
+
+## Crashes and full disks
+
+- **A server that is killed** loses at most the last `wal_buffered_size` bytes of
+  the write-ahead log of each store.
+- **A power loss** can cost the points since the last stop of the server that are
+  not in the file of a partition yet, up to two partitions: the log is synced to
+  the disk when the server stops.
+- **When the disk is full**, the store goes on. The points stay in memory and are
+  written once there is room again. At most two partitions wait in memory beside
+  the two newest.
+- **A damaged file** does not stop the server from starting. It is renamed to
+  `*.damaged`, with a warning in the log, and the points in the other files are
+  there. It counts toward the disk cap, is the first to go when the cap is
+  reached, and is removed after the retention.
+
+The counters `norca.server.metrics_store.*` count these errors, see
+[metrics](/docs/operations/metrics-reference).
+
+**When the store cannot be opened**, for example because its directory cannot be
+written, the server starts without it and writes an error to its log. Its other
+work goes on. Until you repair the cause and start the server again:
+
+- the [history, the series and the summary](/docs/api/metrics-store) answer with
+  `503` on this server; ask another one with `server_id`.
+- [`norca operator metrics-store status`](/docs/commands/operator/metrics-store/status)
+  shows the reason.
+- while this server leads, a scaling check that needs the store fails and follows
+  its `on_error`: a check with `source = "norca"`, and one of the built-in metrics
+  with a `query_window` above `metrics_window`. Node groups are not scaled by
+  their use.
+
+A wrong `metrics_store` block still stops the start.
 
 ## Reload
 

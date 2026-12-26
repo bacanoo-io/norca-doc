@@ -101,7 +101,9 @@ $ curl -H "X-Nomad-Token: $NORCA_TOKEN" \
 
 ### Sample Response
 
-`Enabled` is `false`, with no points, when the server keeps no history.
+`Enabled` is `false`, with no points, when the server keeps no history. The
+request fails with `503` when the server could not open its
+[metrics store](/docs/configuration/metrics_store#crashes-and-full-disks).
 `Step` is in nanoseconds. `Retention` (nanoseconds) is the retention of the
 server that answers for the store that keeps the metric: `host_retention`
 for the node and server metrics (`norca.node.*`, `norca.server.*`,
@@ -240,8 +242,9 @@ answers the request, or of the server named by `server_id`.
 
 Durations are in nanoseconds. The fields at the top are those of the main
 store; `Hosts` is the state of the hosts store, which keeps the node and
-server metrics (`null` when the store is disabled). `Series` counts the
-series of both stores, which `MaxSeries` limits; `Hosts.Series` the part in
+server metrics (`null` when the store is disabled). `Error` tells why the
+server could not open its store, which is enabled; `Enabled` is `false` then.
+`Series` counts the series of both stores, which `MaxSeries` limits; `Hosts.Series` the part in
 the hosts store. `Retention`, `MaxDiskSize`, `Hosts.Retention`,
 `Hosts.MaxDiskSize` and `MaxSeries` are the effective values, which a
 [reload](/docs/configuration/metrics_store#reload) of the server changes. **An
@@ -264,6 +267,7 @@ what the store left out are:
 {
   "Enabled": true,
   "Server": "nomad-1.global",
+  "Error": "",
   "Partitions": 14,
   "DiskPartitions": 12,
   "DiskBytes": 48211968,
