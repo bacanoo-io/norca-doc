@@ -455,7 +455,7 @@ replication, its RPC requests and its own
 
 | Metric | Value |
 | --- | --- |
-| `norca.server.raft_db_bytes` | bytes the Raft log store takes on disk, with either [`raft_store`](/docs/configuration/server): all the files of the Badger database (`badger`), or the file `raft.db` with its free pages (`boltdb`). Where the file system reports the blocks in use (Linux and the other Unix systems), it counts those, so the space both stores reserve ahead of the data does not count until it is written; on Windows it counts the length of the files. No series for a server in dev mode, whose Raft log is in memory |
+| `norca.server.raft_db_bytes` | bytes the Raft log store takes on disk, with either [`raft_store`](/docs/configuration/server): all the files of the Badger database (`badger`), or the file `raft.db` with its free pages (`boltdb`). Where the file system reports the blocks in use (Linux and the other Unix systems), it counts those, so the length of the files ahead of the data does not count (Badger reserves space in steps of 4 MB); on Windows it counts the length of the files. No series for a server in dev mode, whose Raft log is in memory |
 | `norca.server.raft_last_contact_seconds` | seconds since the server last heard from the leader; 0 on the leader, no point on a server that never heard from one |
 | `norca.server.raft_commit_lag` | committed Raft entries the server has not applied yet (commit index minus applied index); 0 when the applied index is ahead, as right after a restart |
 | `norca.server.raft_fsm_pending` | batches of entries waiting for the state machine |

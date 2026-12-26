@@ -154,6 +154,17 @@ consul {
   directory to store cluster state, including the replicated log and snapshot
   data. **This must be specified as an absolute path.**
 
+  <a id="free-disk-space"></a>**The disk needs free space.** An agent does not
+  start when fewer than 256 MiB are free on the disk of its server or client
+  state, and says so in the error. While it runs, it logs a warning when fewer
+  than 1 GiB are free, once and then every hour, and a message when there is
+  space again. The gauge `norca.agent.state_disk.free_bytes` has the free
+  bytes, with the label `part` (`server` or `client`). A dev agent does not
+  check it. On a full disk a server can't store new Raft entries: the writes
+  fail or wait, and the server may stop, since it can't vote without a
+  write either. **Nothing that was confirmed is lost;** the server goes on, or
+  starts again, when there is space.
+
 - `disable_anonymous_signature` `(bool: false)` - Accepted and has no
   effect: Norca does not contact
   any update or security bulletin service.

@@ -97,7 +97,7 @@ the agent that emits it:
 | `norca.autoscaler.*` | the built-in autoscaler on the leader | see [Autoscaler telemetry](/docs/features/autoscaler/reference/telemetry) |
 | `norca.rebalancer.*` | the rebalancer on the leader | see [Rebalancer metrics](#rebalancer-metrics) |
 | `norca.badger.<db>.*` | the Badger databases of the Raft log and of the client state | `norca.badger.raft.lsm_bytes` |
-| `norca.agent.*` | every agent | `norca.agent.http.exceeded`, `norca.agent.otlp.export_errors`, `norca.agent.otlp.dropped` |
+| `norca.agent.*` | every agent | `norca.agent.http.exceeded`, `norca.agent.otlp.export_errors`, `norca.agent.otlp.dropped`, `norca.agent.state_disk.free_bytes` |
 | `norca.http.*` | the rate limit of the HTTP API of every agent | `norca.http.rate_limited` |
 | `norca.runtime.*` | the Go runtime of every agent | `norca.runtime.num_goroutines` |
 | `norca.memberlist.*`, `norca.serf.*` | the gossip of the servers | `norca.memberlist.gossip`, `norca.serf.member.join` |
@@ -597,6 +597,7 @@ log of a server as `norca.badger.raft.*`, the client state as
 | `norca.badger.<db>.vlog_gc`             | Time of a value log garbage collection run                         | Milliseconds | Summary |
 | `norca.badger.raft.store_logs`          | Time to store a batch of raft log entries (one sync)               | Milliseconds | Summary |
 | `norca.badger.raft.delete_range`        | Time to delete a range of raft log entries after a snapshot        | Milliseconds | Summary |
+| `norca.badger.raft.reclaim_blocked`     | Time for which writes waited while the space of deleted entries was made free | Milliseconds | Summary |
 
 A server with `raft_store = "boltdb"` and a client with the BoltDB state store
 report no metrics of these databases.
@@ -610,6 +611,7 @@ Agent metrics are emitted by all Norca agents running in either client or server
 | `norca.agent.http.exceeded`               | Count of HTTP connections exceeding concurrency limit | Integer     | Counter |
 | `norca.agent.otlp.export_errors`          | Count of failed OTLP exports; label `signal`: `metrics`, `traces`, `logs` or `events` ([Logging](/docs/operations/logging#export-failures), [Event export](/docs/operations/event-export#failures)) | Integer | Counter |
 | `norca.agent.otlp.dropped`                | Count of spans and log records dropped before or during the export; labels `signal`: `traces` or `logs`, `reason`: `queue_full`, `export_failed` or (logs only) `setup_queue_full` (see [Tracing](/docs/operations/tracing#export), [Logging](/docs/operations/logging#export-over-otlp)) | Integer | Counter |
+| `norca.agent.state_disk.free_bytes`       | Free bytes on the disk of the state directory; label `part`: `server` or `client` (see [`data_dir`](/docs/configuration#free-disk-space)) | Bytes | Gauge |
 | `norca.http.rate_limited`                 | Count of HTTP API requests refused by the rate limit; label `kind`: `read` or `write` | Integer | Counter |
 
 [tagged-metrics]: /docs/operations/metrics-reference#tagged-metrics

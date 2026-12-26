@@ -272,7 +272,7 @@ server {
 
 - `badger` - A nested object that tunes the [Badger](https://github.com/dgraph-io/badger)
   database of the raft log (`<data_dir>/server/raft/badger`). **Writes are always
-  durable;** the options trade memory against compaction work and disk space.
+  durable, on Linux and on Windows;** the options trade memory against compaction work and disk space.
   `profile` sets all of them for the size of the machine, and every other key
   overrides the profile's value.
     - `profile` `(string: "default")` - `small` for servers with 2-4 GB of
@@ -293,16 +293,19 @@ server {
       index caches.
     - `value_threshold_kb` `(int: 4)` - Values larger than this go to the
       value log instead of the LSM tree. Large raft entries in large batches
-      would otherwise fill the memtables and be rewritten by every compaction;
-      the raft log is deleted by ranges, so the value log garbage collection
-      reclaims whole files. The client state keeps its values in the tree
+      would otherwise fill the memtables and be rewritten by every compaction.
+      At most an eighth of `mem_table_size_mb` is used. The client state keeps its values in the tree
       (1024 in the `client` block): it rewrites the same keys all the time.
-    - `value_log_file_size_mb` - Size of a value log file; most of the disk
-      space the database preallocates.
+    - `value_log_file_size_mb` - Size of a value log file, at least 64 for a
+      server and 16 for a client. A file is created with twice this length. On
+      Linux it takes the space on the disk in steps of 4 MB, ahead of the data;
+      on Windows all of it at once.
     - `compression` `(string: "snappy")` - Compression of the LSM tables:
       `snappy`, `zstd` (smaller, more CPU) or `none`.
     - `value_log_gc_interval` `(string: "10m")` - How often the value log garbage
-      collection runs, in the background.
+      collection runs, in the background. The raft log also collects after a
+      snapshot deleted old entries, when its finished value log files take more
+      than twice the space of the entries that are left.
 
   The metrics `norca.badger.raft.*` report the size of the LSM tree and the
   value log, the tables per level and the time of log writes, deletions and
@@ -354,7 +357,7 @@ server {
   | Agent memory, maximum | 426–518 MB | 481–792 MB | 433–521 MB |
   | Agent disk writes per minute | 200–220 MB | 11–19 MB | 12–24 MB |
   | Raft write latency, p50 under a steady load | 9.4–18.5 ms (growing over time) | about 4.1 ms | about 4.6 ms |
-  | Data directory | about 150 MB | about 820 MB (preallocated files) | about 250 MB |
+  | Data directory | about 150 MB | about 820 MB (length of the files) | about 250 MB |
 
   The [storage update](/docs/technology-updates/storage-update/#results)
   has the full measurements.
