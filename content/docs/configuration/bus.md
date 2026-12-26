@@ -299,7 +299,9 @@ at most once an hour
 ([reader accounts](/docs/features/change-data-capture#guarantees)). NATS
 clients and leaf nodes reconnect on their own; a
 [CDC reader](/docs/features/change-data-capture) gets an account again when it
-reconnects and continues from its durable consumer.
+reconnects and continues from its durable consumer. In the first second after
+the bus of a region starts, a reader can get the NATS error `no responders`; it
+has to ask again.
 
 [`norca operator bus status`](/docs/commands/operator/bus/status) shows the
 routes, the JetStream meta leader, the usage and the connections of a server.

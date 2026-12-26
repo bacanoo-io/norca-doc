@@ -32,6 +32,11 @@ stores it when it bootstraps, and later changes are made with
 
 - `cleanup_dead_servers` `(bool: true)` - Specifies automatic removal of dead
   server nodes periodically and whenever a new server is added to the cluster.
+  A server that comes back with its data under a new [`name`](/docs/configuration/#name)
+  stays in the cluster, and its old name leaves the list of members. **With `false` the old
+  name stays there as failed.** Run
+  [`norca server force-leave`](/docs/commands/server/force-leave/) for it: until then the
+  server is not removed from Raft when it leaves under its new name.
 
 - `last_contact_threshold` `(string: "200ms")` - Specifies the maximum amount of
   time a server can go without contact from the leader before being considered
