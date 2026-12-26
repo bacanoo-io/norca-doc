@@ -49,7 +49,7 @@ Fields marked *operator* are used by the operator that creates the machines
 | `edge` | object | | `min_shutdown_delay` (30 seconds by default): an instance behind a load balancer with a shorter `shutdown_delay` raises `ShortShutdownDelay` when its node leaves. *operator* |
 | `join` | object | | `deadline` (`15m`), `slow_after` (`5m`), `max_failures` (3), `retry_after` (`1h`, from `10m` to `24h`) and `resume_generation`, see [the join of the nodes](#the-join-of-the-nodes), and `key_store` (`file`, `tpm` or `auto`: where the nodes keep their keys, [in the TPM](#keys-in-the-tpm) or in a file; unset, the operator's `join_key_store`). *operator* |
 | `policy.evaluation_interval` | duration | server default | How often the checks run. |
-| `policy.cooldown` | duration | server default | The wait after a change, for the checks. |
+| `policy.cooldown` | duration | server default | The wait after a change, for the checks, the headroom and the scale down. A raise takes the whole time too, as a node takes minutes to join. |
 | `policy.check` | map of checks | | Checks on the group, see below. They only raise the scale. |
 | `policy.scale_down` | object | | Lowers the scale; without it the autoscaler never does. `unneeded_for` (`10m`), `delay_after_add` (`10m`), `utilization_below` (percent, `40`), see [scale down](/docs/features/node-scaling#scale-down); `selector` (`least_busy` or `empty`) and `drain_deadline` *operator*. |
 
@@ -195,7 +195,9 @@ most. When the operator of the group is gone and they have not joined by then, o
 work.
 
 **A node still joining after `join.slow_after`** (5 minutes) is marked `slow` in `status.nodes`, and
-`JoinSlow` tells it. It no longer counts in `status.joining`:
+`JoinSlow` tells it. (How the times go with the others:
+[how the times fit together](/docs/features/node-scaling#how-the-times-fit-together).) It no longer
+counts in `status.joining`:
 
 - **Work that got nodes in the group gets no others** while nodes of the group are slow, and the slow
   ones count for the headroom. So machines that take long do not make the group grow again and again.

@@ -34,7 +34,8 @@ flowchart TB
 
 If a scaling action is performed, the task group enters the
 [`cooldown`][policy_cooldown] of the policy (or `cooldown_on_scale_up` after a
-scale up) and is not evaluated again until it ends. Cooldowns and oscillation
+scale up) and is not evaluated again until it ends. After a scale up it is not
+scaled down before the whole `cooldown` has passed. Cooldowns and oscillation
 suspensions are derived from the scaling events of the job as well, so they
 survive a leader change.
 

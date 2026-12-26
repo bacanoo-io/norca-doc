@@ -77,7 +77,7 @@ server {
 
 - `rate_limit_burst` `(int: 50)` - The burst size of the token bucket.
 
-- `settle_timeout` `(string: "10m")` - The longest time a task group that does
+- `settle_timeout` `(string: "20m")` - The longest time a task group that does
   not run what was asked for is kept from being scaled down. A group is not
   settled while allocations of it start, wait for capacity, migrate from a
   draining node or are being replaced after a node was lost. **Until it
@@ -87,7 +87,9 @@ server {
   the job was stopped in between. After the timeout a count that never came to run no longer
   holds the group, and a scale up is no longer made for a group whose waiting
   allocations [node scaling cannot help](#events).
-  Must be greater than zero.
+  Must be greater than zero. With node scaling, **keep it at least 5 minutes longer than the
+  longest `join.deadline` of the node groups** (15 minutes by default): with less, a group is
+  scaled down while the node that it waits for is still to join.
 
 - `hold_warn` `(string: "10m")` - How long a policy is held for the same reason
   (a deployment, canaries waiting for promotion, a group that does not settle,

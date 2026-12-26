@@ -114,6 +114,11 @@ job "docs" {
     deadline begins again.
   - When a healthy allocation of the deployment is lost, moved or stopped, the one in its
     place has the whole time from then on.
+  - **The deadline does not end while allocations of the task group wait for a node that
+    [node scaling](/docs/features/node-scaling) has on its way**, for one hour at most. An
+    allocation that is placed later than the others has the whole time from its placement on.
+    The replacement of a failed allocation has not. Neither holds once an allocation of the
+    group has failed or become unhealthy in the deployment: then the deadline runs as usual.
   - An allocation that was healthy and fails while the deployment runs is rescheduled as its
     [`reschedule`](/docs/job-specification/reschedule) block says. The deployment waits for
     its replacement, and fails when no attempt is left.

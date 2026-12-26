@@ -205,7 +205,28 @@ always the unneeded group. **The decision
 is only the number: the operator chooses the node, drains it and deletes its instance.** When no node
 of the group may go, the operator sets `ScaleDownBlocked` with a `retryAfter` time, and the
 autoscaler sets the scale back to the nodes the group has, so the two do not pull the number up and
-down. A new leader starts the wait of `unneeded_for` again.
+down. A new leader goes on with the wait of `unneeded_for`.
+
+**A group with several nodes too many waits for `unneeded_for` once.** The wait goes on while a node
+of the group is removed and through the cooldown after it, as long as the group still has one too
+many. So the next node goes when the cooldown (5 minutes by default) is over. When the nodes are used
+again in between, blocked work needs the group, or the scale is raised, the wait begins again.
+
+### How the times fit together
+
+The defaults fit each other. When you change one, keep these rules:
+
+| Rule | Defaults | Otherwise |
+| --- | --- | --- |
+| `join.slow_after` is shorter than `join.deadline` | 5 and 15 minutes | A node is given up before it is taken for a slow one. |
+| `join.deadline` is not longer than `repair.after` | 15 and 15 minutes | A node that only restarts is replaced, by one that may take longer to join than it was away. |
+| [`settle_timeout`](/docs/configuration/autoscaler#autoscaler-parameters) is at least `join.deadline` and 5 minutes | 20 minutes | A task group is scaled down while the node that it waits for is still to join. |
+| `cooldown_on_scale_up` of a task group is not longer than its `cooldown`, and that not longer than `unneeded_for` of the node groups | 2, 5 and 10 minutes | Nodes are given back before the count of the task groups has come to rest. |
+
+`join.slow_after` belongs above the time that your machines usually take to join: with less, more
+machines are bought for new work than it needs. The
+[`progress_deadline`](/docs/job-specification/update#progress_deadline) of a job need not be longer
+because of node scaling: it does not end while the job waits for a node that is on its way.
 
 ## A base that is always there
 

@@ -41,8 +41,9 @@ and **reject invalid policies, so errors show up in `norca job plan` and
   [`default_cooldown`][server_block] (default `5m`) is used. Must not be lower
   than the server's `min_cooldown`, so it cannot be `0`.
 
-- `cooldown_on_scale_up` - The cooldown after a scale up action. Defaults to the
-  value of `cooldown`; the same lower bound applies.
+- `cooldown_on_scale_up` - The cooldown after a scale up action. Defaults to 2
+  minutes, or to `cooldown` when that is shorter; the same lower bound applies. A
+  scale down after a scale up waits for the whole `cooldown` all the same.
 
 - `evaluation_interval` - Defines how often the policy is evaluated. It should
   be provided as a duration (e.g.: `"5s"`, `"1m"`). If omitted the server's

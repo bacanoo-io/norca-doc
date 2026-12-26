@@ -127,8 +127,11 @@ next to the original document. The attributes of the `policy` block are:
   after a scaling action. Must not be lower than the server's `min_cooldown`
   (default `10s`), so it cannot be `0`; leave it out for the default.
 
-- `cooldown_on_scale_up` `(string: <cooldown>)` - The cooldown after a scale up,
-  if it should differ from `cooldown`. The same lower bound applies.
+- `cooldown_on_scale_up` `(string: "2m")` - How long no further action is taken
+  after a scale up. The default is `cooldown` when that is shorter than 2 minutes.
+  The same lower bound applies. **A scale down after a scale up always waits for the
+  whole `cooldown`**, whatever is set here: the group follows a growing load fast,
+  and does not give the instances back in each short break of it.
 
 - `on_check_error` `(string: "ignore")` - `fail` stops the evaluation when a
   check returns an error; `ignore` leaves the failed check out. **While a check is

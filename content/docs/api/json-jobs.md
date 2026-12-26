@@ -872,7 +872,9 @@ attributes:
   deployment transitions to a healthy state. If no allocation transitions to the
   healthy state before the progress deadline, the deployment is marked as
   failed. If the `progress_deadline` is set to `0`, the first allocation to be
-  marked as unhealthy causes the deployment to fail.
+  marked as unhealthy causes the deployment to fail. While allocations wait for a
+  node that is on its way it does not end, see
+  [`progress_deadline`](/docs/job-specification/update#progress_deadline).
 
 - `AutoRevert` - Specifies if the job should auto-revert to the last stable job
   on deployment failure. A job is marked as stable if all the allocations as

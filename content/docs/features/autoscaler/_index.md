@@ -129,7 +129,7 @@ that was asked for:
 - **A group that is not settled is not scaled down.** What it shows is its load
   on fewer instances than it will have, and the capacity is coming (back). The
   hold lasts at most [`settle_timeout`](/docs/configuration/autoscaler#autoscaler-parameters)
-  (10 minutes by default). Scale ups are not held: the result already counts
+  (20 minutes by default). Scale ups are not held: the result already counts
   on the allocations that are on their way.
 - **A scale up is not made into a wall.** When allocations of the group have
   waited for capacity for `settle_timeout` and [node scaling](/docs/features/node-scaling)
@@ -238,9 +238,9 @@ Which one to write depends on the value and on the strategy:
 > **With `"group"` a check does not see the instances that are on their way.** While
 > they start, or when they never start, the value stays where it is, and the check
 > raises the count again after every cooldown. **Only `max` and the cooldown bound
-> it.** Example: a latency that needs 4 instances, `delta = 1`, a cooldown of 5
-> minutes, and new instances that never start: 2 become 14 within an hour, and then
-> `max`. The default scope stays at 4. So set a `max` the group may really reach,
+> it.** Example: a latency that needs 4 instances, `delta = 1`, the default cooldown of
+> 2 minutes after a scale up, and new instances that never start: 2 become 32 within an
+> hour, and then `max`. The default scope stays at 4. So set a `max` the group may really reach,
 > and a cooldown (`cooldown_on_scale_up`) longer than an instance takes to start.
 
 The built-in metrics refuse the key, because their scope is known: `norca.*`,
@@ -1100,7 +1100,8 @@ Job specification, `group -> scaling` (full reference:
 | --- | --- | --- | --- |
 | `engine` | string | server `default_engine` | `builtin` or `external`. |
 | `min`, `max`, `enabled` | int, int, bool | count, required, `true` | Bounds of the group count and the switch of the policy. |
-| `policy.evaluation_interval`, `policy.cooldown`, `policy.cooldown_on_scale_up` | duration | server defaults | Timing of the evaluation. |
+| `policy.evaluation_interval`, `policy.cooldown` | duration | server defaults | Timing of the evaluation. |
+| `policy.cooldown_on_scale_up` | duration | `"2m"`, at most `cooldown` | The wait after a scale up for the next one. A scale down waits for the whole `cooldown`. |
 | `policy.on_check_error` | string | `"ignore"` | `fail` or `ignore` errors of checks. |
 | `policy.scale_during_deployment` | string | `"up_only"` for the built-in engine | `never` or `up_only`. |
 | `policy.check "<name>"` | block | none | Metric (`metric`, or `source` and `query`) and strategy of a check. Without a check the policy only bounds the count. |

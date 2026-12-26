@@ -242,7 +242,8 @@ returned by the read endpoint:
 - `Engine` `(string)` - `builtin`, `external`, or empty for the default engine
   of the servers.
 - `EvaluationInterval`, `Cooldown`, `CooldownOnScaleUp` `(int)` - Durations in
-  nanoseconds; zero means the server default.
+  nanoseconds; zero means the server default, and for `CooldownOnScaleUp` 2
+  minutes, or the cooldown when that is shorter.
 - `OnCheckError` `(string)` - `fail`, `ignore`, or empty.
 - `ScaleDuringDeployment` `(string)` - `never`, `up_only`, or empty (`up_only`
   for the built-in engine, `never` for the external one).
