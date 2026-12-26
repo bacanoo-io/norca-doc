@@ -327,10 +327,11 @@ not be stopped on the client, regardless of how long the client is out
 of touch.
 
 > [!NOTE]
-> Note that if the server's clocks are not closely synchronized with
-> each other, the server may reschedule the group before the client has
-> stopped the allocation. **Operators should ensure that clock drift
-> between servers is as small as possible.**
+> **Synchronize the clocks of all servers and clients**, with chrony for example. When the
+> clocks of the servers differ, or the clock of a client is set back while its Norca agent
+> does not run, the replacement can start before the client has stopped the allocation. The
+> time in which a machine is suspended does not count on the client either: do not suspend
+> machines that run such a group.
 
 > [!NOTE]
 > `heartbeat_grace` is the room between the stop on the client and the replacement. Do not set
