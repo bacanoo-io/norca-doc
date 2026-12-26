@@ -82,9 +82,9 @@ server {
   settled while allocations of it start, wait for capacity, migrate from a
   draining node or are being replaced after a node was lost. **Until it
   settles, its policy may scale it up but not down:** what such a group shows is
-  its load on fewer instances than it will have. The time starts again after a
-  leader change, and when the policy was outside its `schedule` or the job was
-  stopped in between. After the timeout a count that never came to run no longer
+  its load on fewer instances than it will have. The time goes on after a
+  leader change. It starts again when the policy was outside its `schedule` or
+  the job was stopped in between. After the timeout a count that never came to run no longer
   holds the group, and a scale up is no longer made for a group whose waiting
   allocations [node scaling cannot help](#events).
   Must be greater than zero.

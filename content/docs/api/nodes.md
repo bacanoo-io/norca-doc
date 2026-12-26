@@ -986,8 +986,9 @@ are left out.
 
 **An allocation that failed and waits for its
 [reschedule delay](/docs/job-specification/reschedule#reschedule-parameters) needs a place too**, although it
-does not run: it can come back to this node. The answer names it when no other node takes it,
-also when this node would not take it any more.
+does not run: it can come back to this node. The answer names it when no other node takes it, unless
+this node could not take it any more either: it does not meet a constraint of the job, is not in its
+pool or datacenters, or is too small.
 
 **The work of other nodes that go already gets its places first**: nodes that are
 drained, and ineligible nodes with the meta `norca.lb.leaving = "true"`
@@ -1045,7 +1046,8 @@ $ curl \
     }
   ],
   "Hidden": null,
-  "Unchecked": 0
+  "Unchecked": 0,
+  "Unheard": 0
 }
 ```
 
@@ -1063,7 +1065,11 @@ $ curl \
 - `Hidden` - The number of the allocations without another place in the other
   namespaces, by kind. `null` when there is none.
 - `Unchecked` - How many allocations the servers did not look at, because an answer
-  ends after 10 seconds. **Only an answer with 0 is complete.**
+  ends after 10 seconds, or because only nodes would take them of which a new leader has not heard
+  yet. **Only an answer with 0 is complete.**
+- `Unheard` - How many of the `Unchecked` wait for such nodes alone. Ask again: it is 0 once the new
+  leader has waited for the first heartbeats, which takes `failover_heartbeat_ttl`, or longer with more
+  than about 7,250 clients (see [Client Heartbeats](/docs/configuration/server#client-heartbeats)).
 
 ## Create Node Evaluation
 

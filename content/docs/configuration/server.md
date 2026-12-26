@@ -196,10 +196,12 @@ server {
   is specified using a label suffix like "30s" or "1h". See [Client
   Heartbeats](#client-heartbeats) below for details.
 
-- `failover_heartbeat_ttl` `(string: "5m")` - The time by which all Clients
-  must heartbeat after a Server leader election. This is specified using a label
-  suffix like "30s" or "1h". See [Client Heartbeats](#client-heartbeats) below
-  for details.
+- `failover_heartbeat_ttl` `(string: "5m")` - The shortest time that a new
+  leader waits for the heartbeat of a Client after a Server leader election,
+  before it marks the Client as `down`. In a large region the leader waits
+  longer by itself, for as long as a Client can have been told to wait. This is
+  specified using a label suffix like "30s" or "1h". See [Client
+  Heartbeats](#client-heartbeats) below for details.
 
 - `max_heartbeats_per_second` `(float: 50.0)` - Specifies the maximum target
   rate of heartbeats being processed per second. This allows the TTL to be
@@ -650,8 +652,10 @@ Other factors modify this base TTL:
   prevent small clusters from sending excessive heartbeats.
 - [`heartbeat_grace`](#heartbeat_grace) is the amount of _extra_ time the
   leader will wait for a heartbeat beyond the base heartbeat.
-- After a leader election all Clients are given up to `failover_heartbeat_ttl`
-  to successfully heartbeat. This gives Clients time to discover a functioning
+- After a leader election the new leader does not know when each Client was told
+  to send its next heartbeat. It gives all Clients the longest time that this
+  can have been, plus `heartbeat_grace`, and never less than
+  `failover_heartbeat_ttl`. This gives Clients time to discover a functioning
   Server in case they were directly connected to a leader that crashed.
 
 For example, given the default values for heartbeat parameters, different sized
@@ -661,39 +665,48 @@ clusters will use the following TTLs for the heartbeats.
 > Note that the `Server TTL`
 > simply adds the `heartbeat_grace` parameter to the TTL Clients are given.
 
-| Clients | Client TTL  | Server TTL  | Safe after elections |
-| ------- | ----------- | ----------- | -------------------- |
-| 10      | 10s - 20s   | 20s - 30s   | yes                  |
-| 100     | 10s - 20s   | 20s - 30s   | yes                  |
-| 1000    | 20s - 40s   | 30s - 50s   | yes                  |
-| 5000    | 100s - 200s | 110s - 210s | yes                  |
-| 10000   | 200s - 400s | 210s - 410s | NO (see below)       |
+| Clients | Client TTL  | Server TTL  | Server TTL after an election |
+| ------- | ----------- | ----------- | ---------------------------- |
+| 10      | 10s - 20s   | 20s - 30s   | 5m                           |
+| 100     | 10s - 20s   | 20s - 30s   | 5m                           |
+| 1000    | 20s - 40s   | 30s - 50s   | 5m                           |
+| 5000    | 100s - 200s | 110s - 210s | 5m                           |
+| 10000   | 200s - 400s | 210s - 410s | 6m50s                        |
 
-Regardless of size, all clients will have a Server TTL of
-`failover_heartbeat_ttl` after a leader election. **It should always be larger
-than the maximum Client TTL for your cluster size** in order to prevent marking
-live Clients as `down`.
-
-**For clusters over 5000 Clients you should increase `failover_heartbeat_ttl`**
-using the following formula:
+The Server TTL after an election is the larger of `failover_heartbeat_ttl` and:
 
 ```
-(2 * (<number of Clients> / <max_heartbeats_per_second>)) + (10 * <min_heartbeat_ttl>)
+(2 * max(<number of Clients> / <max_heartbeats_per_second>, <min_heartbeat_ttl>)) + <heartbeat_grace>
 
-# For example with 6000 Clients:
-(2 * (6000 / 50)) + (10 * 10) = 340s (5m40s)
+# For example with 10000 Clients:
+(2 * (10000 / 50)) + 10 = 410s (6m50s)
 ```
 
-This ensures Clients have some additional time to failover even if they were
-told to heartbeat after the maximum interval.
+You do not have to increase `failover_heartbeat_ttl` for a large region. Clients
+that went down shortly before the election still count, because the others were
+told to wait as for all of them. A `failover_heartbeat_ttl` below the result of
+the formula has no effect.
 
-The actual value used should take into consideration how much tolerance your
-system has for a delay in noticing crashed Clients. For example a
-`failover_heartbeat_ttl` of 30 minutes may give even the slowest clients in the
-largest clusters ample time to heartbeat after an election. However if the
-election was due to a datacenter-wide failure affecting Clients, it will be 30
-minutes before Norca recognizes that they are `down` and reschedules their
-work.
+A new leader calculates with the Clients that it knows and with its own
+parameters, not with those of the leader before:
+
+- All Servers should have the same values for the heartbeat parameters. Before
+  you change `max_heartbeats_per_second`, `min_heartbeat_ttl` or
+  `heartbeat_grace`, set `failover_heartbeat_ttl` on all Servers to the result
+  of the formula with the old values, if that is more than it is now. Then
+  change the other parameters, and set `failover_heartbeat_ttl` back at the end.
+- Clients that are not in the state any more do not count: those that were
+  purged or removed by a garbage collection, and those that are missing from a
+  smaller backup that was restored. When many Clients were removed and an
+  election follows within minutes, some of the others can be marked as `down`
+  until their next heartbeat. Raise `failover_heartbeat_ttl` first in the same
+  way before you remove a large part of the Clients of a large region.
+
+Increase `failover_heartbeat_ttl` when Clients need more time to find a Server
+after an election. Take into account how much delay your system tolerates in
+noticing crashed Clients: with a `failover_heartbeat_ttl` of 30 minutes, and an
+election due to a datacenter-wide failure that affects Clients too, it takes 30
+minutes before Norca recognizes that they are `down` and reschedules their work.
 
 [server-join]: /docs/configuration/server_join/ 'Server Join'
 [update-scheduler-config]: /docs/api/operator/scheduler#update-scheduler-configuration 'Scheduler Config'

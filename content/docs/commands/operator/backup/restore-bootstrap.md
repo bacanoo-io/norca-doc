@@ -49,8 +49,10 @@ and no jobs, unless `-force` is given.** A backup taken by a newer Norca version
 than the one of the server is refused.
 
 The nodes of the backup go down after `failover_heartbeat_ttl` (default 5
-minutes) unless their clients join the new cluster, and the allocations on
-them are replaced then.
+minutes), or later in a region with more than about 7,250 Clients (see [Client
+Heartbeats](/docs/configuration/server#client-heartbeats)),
+unless their clients join the new cluster, and the allocations on them are
+replaced then.
 
 ## Clients that survived the old servers
 

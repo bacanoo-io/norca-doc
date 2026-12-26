@@ -160,11 +160,13 @@ example and for choosing the hours.
 | `status.allocatable`, `status.capacity` | operator | The size of one node (`cpu`, `memory`, `disk`). Without `allocatable` the size comes from `spec.node`. `disk` is optional: when neither says it, the disk rules out no work, and a `DiskUnknown` event says so. |
 | `status.supports` | operator | The fields of the autoscaler that the operator follows. Without `scaleDownNodes` in it the autoscaler checks only the node that the operator would take first, and lowers the scale only when that one may go. |
 | `status.decision` | autoscaler | What the last raise of the scale was made for, kept until the group has that many ready nodes (or its scale is set below it): `time`, `replicas`, `previous`, `base` (after several raises in a row, the scale before the first one), `check` (`blocked-demand` or `headroom`), `reason`, `evaluations` (the IDs of the blocked evaluations, at most 50) and `work` (`namespace`, `job`, `group` and `count` of the blocked work, at most 20). Not written for a dry run. |
-| `status.raisedFor` | autoscaler | The task groups that the group was raised for and that are still blocked, at most 100: `namespace`, `job`, `group`, and `stuck` when the group is [given up for this task group](/docs/configuration/autoscaler#work-that-a-new-node-does-not-take). The other fields are for the autoscaler. |
+| `status.raisedFor` | autoscaler | The task groups that the group was raised for and that are still blocked, at most 100: `namespace`, `job`, `group`, and `stuck` when the group is [given up for this task group](/docs/configuration/autoscaler#work-that-a-new-node-does-not-take). `unblocked` is since when the work is not blocked any more; the entry goes 10 minutes later. The other fields are for the autoscaler. |
+| `status.refusal` | autoscaler | Written once nodes that the group asked for have not been made for 2 minutes: `since` (when that began: its provider refuses them, its operator does not answer, or they have not joined in their time), `ended` (when that was over), `reason`, `ready` (how many nodes were ready) and `template` (a short sum of the provider and the node block). For 10 minutes after `ended` other groups get blocked work first. The field goes when nodes come, when the template or the provider changes, and after that time. |
+| `status.waits` | autoscaler | Since when something is so that the autoscaler waits for. A new leader goes on with it: `unneeded`, the group has a node too many (see `unneeded_for`), and `unready`, fewer than half of its nodes are ready. `index` is the index of the state when it was written. Written when a wait has lasted 2 minutes and when it ends, not in between. |
 | `status.noPlaceFor` | autoscaler | The work that [found no place on a new node](/docs/configuration/autoscaler#work-that-a-new-node-does-not-take), the latest 100: the size of an allocation (`cpu`, `memory`, `disk`) and `tried`, when a node was last added for it again (in seconds since 1970). `asks` and `nodes` are short sums of what the work asks for and of what makes a node of the group. It names no job, as it holds for all work that asks for the same. |
 | `status.repair` | operator | The last replacement that was made while [half or more of the nodes were down](#when-all-nodes-are-down): `request`, the number of the last request before it, `revision`, the template with `rolling.generation`, and `failed`, since when it has failed. Gone when the replacement is ready. |
 | `status.scaleDownNodes` | autoscaler | The nodes that may go for the scale `replicas`: `nodes` (`id` and `name`), at most 3, and the `time` of the check. The operator takes one of them. It counts for 10 minutes; after that, any node may go for which the servers find another place. |
-| `status.nodes` | operator | One entry per instance of the provider: `instance`, `state` (`creating`, `running`, `deleting`, `failed`), `request`, `created`, a `reason` when it failed, `node` and `ready` once its node joined, `slow` while it joins after `join.slow_after`, and `removing` (the phase) for the instance a scale down removes. |
+| `status.nodes` | operator | One entry per instance of the provider: `instance`, `state` (`creating`, `running`, `deleting`, `failed`), `request`, `created` (the time that the provider reports), `seen` until its node joined (when the operator saw it first, by its own clock), a `reason` when it failed, `node` and `ready` once its node joined, `slow` while it joins after `join.slow_after`, and `removing` (the phase) for the instance a scale down removes. |
 | `status.lastRequest` | operator | The number of the last request to the provider. A request ID is `<region>/<group>/<number>`; the provider creates nothing more for an ID it has seen. |
 | `status.pendingRequests` | operator | The requests the provider answered whose instances its listing has not all shown: `number`, `count` (the instances the request made), `at` (when it was made, the last time), `asks` (how many times it was made), `asked` (the largest number of instances it was made for or answered with: its instances have the [names](#the-names-of-the-instances) `<base>-<number>-1` to `<base>-<number>-<asked>`), `listed` (the IDs of its instances a listing has shown) and `listedNames` (the names of those instances: a request made again does not name them). Gone when there is none. See [instances the provider does not list yet](#instances-the-provider-does-not-list-yet). |
 | `status.join` | operator | The join failures in a row: `failures`, `lastFailure`, the template (`revision`) and resume generation (`resumed`) they count for, `since`, the time of the last failure or of the last instance that was tried after the group had stopped, and `try`, the number of that request. |
@@ -184,6 +186,13 @@ provider reports as failed, is deleted, and counts as a join failure. (A replace
 (3) failures in a row the group stops asking for instances (`JoinFailing`)**, so a template that
 does not work does not create and delete many machines. From then on it
 [tries one at a time](#when-the-nodes-do-not-join). A node that joins ends the row.
+
+`join.deadline` and `join.slow_after` count from when the operator saw the instance first (`seen` in
+`status.nodes`), by its own clock, so the clock of the provider does not matter.
+
+**Nodes on their way hold the work that they were asked for** for `join.deadline` and 5 minutes at
+most. When the operator of the group is gone and they have not joined by then, other groups take the
+work.
 
 **A node still joining after `join.slow_after`** (5 minutes) is marked `slow` in `status.nodes`, and
 `JoinSlow` tells it. It no longer counts in `status.joining`:
@@ -215,6 +224,8 @@ at 12:50, and so on. When one joins, `JoinFailing` ends, and the group asks for 
 
 - **To start it at once**, change the template (`spec.node`, `provider` or `group`) or raise
   `join.resume_generation`. The row of failures begins anew then: the group asks for all it needs.
+  Instances of the template before say nothing about the new one: they are deleted when they do not
+  join, but neither their failure nor their join counts.
 - **There is one machine at most that may not join.** None is tried while another instance still joins.
   Only while the [repair is held](#when-all-nodes-are-down) there can be more: those that were asked for
   before the group stopped are kept, as they may join when the other nodes come back.
@@ -487,7 +498,9 @@ When the group has more instances than `spec.replicas`, the operator removes one
      [disruption budgets](/docs/features/disruption-budget) apply. **A node goes only when the
      servers find another place for its work.** The operator asks them for the nodes in its order
      ([drain plan](/docs/api/nodes#read-drain-plan)), up to five for each try, whoever lowered the
-     scale. When the autoscaler did, the node is one of `status.scaleDownNodes`.
+     scale. When the autoscaler did, the node is one of `status.scaleDownNodes`. An allocation that
+     failed and waits for its reschedule delay counts as work of its node, unless the node could not
+     take it any more either.
    - `empty`: only a node without allocations. Those of `system` jobs do not count, and end with the
      node; a running allocation of a `sysbatch` job keeps it. The node is made ineligible, looked at
      again after 10 seconds, and removed only if it is still empty; work that arrived meanwhile
@@ -855,7 +868,8 @@ A group written as a dependent after its owner was deleted stays and gets the ev
 An instance of a group that is gone (deleted with `orphan`, or whose finalizer was removed by force)
 is an **orphan**. The leader of the operator looks for them every `-orphan-sweep` (5 minutes; the
 variable `orphan_sweep` of the module) and deletes an orphan without a node once
-it is older than `-orphan-after` (15 minutes; `orphan_after`). **An orphan that runs a node is left as it is** and reported with an
+it is older than `-orphan-after` (15 minutes; `orphan_after`), counted from when the sweep saw it
+first; a new leader of the operator begins to count again. **An orphan that runs a node is left as it is** and reported with an
 `OrphanedInstance` event in the log of its `NodeProvider`; it is deleted only when the operator runs
 with `-delete-orphans` (the variable `delete_orphans` of the module). The metrics endpoint of the
 operator counts them by provider: `norca_nodescaler_orphaned_instances` (the orphans the last sweep

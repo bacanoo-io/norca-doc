@@ -43,10 +43,15 @@ A create request:
   "parameters": { "size": "cx32", "image": "norca-worker-4" },
   "labels": {
     "norca.region": "eu", "norca.node_group": "workers-dc2", "norca.pool": "workers",
-    "norca.datacenter": "dc2", "norca.class": "", "norca.request": "eu/workers-dc2/7"
+    "norca.datacenter": "dc2", "norca.class": "", "norca.request": "eu/workers-dc2/7",
+    "norca.join_revision": "..."
   }
 }
 ```
+
+`norca.join_revision` stands for the template of the group and its `join.resume_generation`. Return it
+like the other labels: the operator counts the join failures only of the instances whose label is that
+of the group. An instance without the label counts.
 
 An instance:
 
@@ -147,8 +152,9 @@ not shown yet. These rules are what make that safe.
   address and the host's (its parameter `host_addresses`, by default the address of its endpoint):
   its containers reach other machines from the host's address.
 - **Delete is idempotent:** deleting an instance that is gone is not an error.
-- **Set `created_at`.** The orphan sweep leaves an instance alone until it is older than
-  `-orphan-after`.
+- **Set `created_at`.** It is shown in the status of the group, and a scale down takes the newest of
+  the instances that have not joined. The time to join and the age of an
+  orphan count from when the operator saw the instance first, by its own clock.
 - **The `max` of a group is the provider's quota.** The operator may ask for one more machine than
   the scale during a rolling replacement (`max_surge`); a provider that refuses it with `quota` is
   handled, one that overcommits the platform is not.

@@ -285,7 +285,9 @@ the key of the secret store with the seal of the new server. The other new
 servers then join and replicate state and keys from the first one.
 
 **The nodes of the backup go down** after `failover_heartbeat_ttl` (default 5
-minutes) unless their clients join the new cluster, and the allocations on them
+minutes), or later in a region with more than about 7,250 Clients (see [Client
+Heartbeats](/docs/configuration/server#client-heartbeats)),
+unless their clients join the new cluster, and the allocations on them
 are replaced then. **Clients that survived the loss of the old servers resync
 themselves** (Norca): they saw the indexes of the old cluster, above the new
 cluster's, so at their next heartbeat the leader marks the node `initializing`

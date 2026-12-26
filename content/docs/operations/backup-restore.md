@@ -482,7 +482,9 @@ server. Then start or reconnect the clients; the scheduler places the
 allocations of the restored jobs.
 
 **The nodes of the backup go down** after `failover_heartbeat_ttl` (default 5
-minutes) unless their clients join, and the allocations on them are replaced
+minutes), or later in a region with more than about 7,250 Clients (see [Client
+Heartbeats](/docs/configuration/server#client-heartbeats)),
+unless their clients join, and the allocations on them are replaced
 then. A check that a node is down must wait longer than that.
 
 **A client that survived the loss of the old servers resyncs itself.** It
