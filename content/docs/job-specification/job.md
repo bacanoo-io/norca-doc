@@ -13,6 +13,10 @@ A job is a declarative specification of tasks that Norca should run. Jobs have
 one or more task groups, which are themselves collections of one or more tasks.
 Job names are unique per region or namespace.
 
+A job ID may hold a `/`, but it may not end in one of the requests of the HTTP API for a job: `/allocations`,
+`/deployment`, `/deployments`, `/dispatch`, `/disruption`, `/evaluate`, `/evaluations`, `/periodic/force`, `/plan`,
+`/revert`, `/scale`, `/services`, `/stable`, `/submission`, `/summary` or `/versions`.
+
 ```hcl
 job "docs" {
   constraint {

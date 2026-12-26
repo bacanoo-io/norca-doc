@@ -152,7 +152,9 @@ job "docs" {
     and after minutes in a large region. A client that sends its heartbeats in time stops
     nothing, however short this duration is.
   - When the client comes back after the servers can have given the allocation up, it asks them
-    first, and counts anew only for an allocation that is still to run.
+    first, and counts anew only for an allocation that is still to run. When the client is back
+    before the scheduler has marked the allocation as "lost", the allocation goes on, and the
+    time counts anew on both sides.
   - The stop does not wait for the servers. Services are taken out in the background.
   - The Norca client process must be running for this to occur. A client that restarts goes on
     with the count, and stops the allocation when it starts if the time is over by then.
@@ -160,7 +162,10 @@ job "docs" {
     5 seconds),** counted from the time the allocation was marked "lost". The time to stop is
     the `shutdown_delay` of the group, and the longest `shutdown_delay` and `kill_timeout` of
     a task. The leader task stops before the others and sidecars after them: their times add up.
-    A new version of the job does not shorten the wait.
+    A new version of the job does not shorten the wait. The same is true for an update in place
+    that shortens or removes this duration, or that shortens a `kill_timeout` or
+    `shutdown_delay`: until the client has reported that it has the update, the replacement waits
+    for the longer times of before.
   - **When the servers stop the allocation, its replacement waits for the end that the client
     reports**: for an update, a drain, a move or a preemption. A client that is cut off does not get
     the stop, and its node looks ready until a heartbeat is missed. When the node is lost before

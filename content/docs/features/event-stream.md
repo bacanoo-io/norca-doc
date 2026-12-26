@@ -75,7 +75,8 @@ sequenceDiagram
   client reconnects with `exact=true` from its last index plus one and gets
   either the missing events or `410 Gone`.
 - The Go API client offers this as `EventStream().StreamExact`, which returns
-  an error wrapping `api.ErrEventIndexGone` on `410`. The
+  an error wrapping `api.ErrEventIndexGone` on `410`. As an `api.EventIndexGoneError` it has the `MissingIndex`,
+  after which the stream goes on once the objects are [listed again](/docs/api/events#after-410-gone). The
   [controller SDK](/docs/features/operator-framework/controllers) builds its
   list and watch loop on it.
 

@@ -295,6 +295,17 @@ The table below shows this endpoint's support for
 
 - `HCLv1` `(bool: false)` - Use the legacy v1 HCL parser.
 
+### Limits
+
+A file is parsed in a process of its own, with the limits
+[`parse_max_*`](/docs/configuration#parse_max_memory) of the agent:
+
+| Status | Meaning |
+| ------ | ------- |
+| `400`  | The file has an error, or needs more memory or time to parse than the agent allows. |
+| `413`  | The request is larger than `parse_max_request_size`. |
+| `429`  | The agent parses other files, and the turn of this one did not come in time. Try again later. |
+
 ### Sample Payload
 
 ```json

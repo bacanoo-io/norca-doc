@@ -21,6 +21,10 @@ job "docs" {
 }
 ```
 
+The name of a task is the name of its directory in the
+[allocation directory](/docs/concepts/filesystem). A name with a `/` is refused, and so are names of dots only and the
+names that the client uses there itself: `alloc`, `.containers` and `.templates`.
+
 ## `task` Parameters
 
 - `artifact` <code>([Artifact][]: nil)</code> - Defines an artifact to download

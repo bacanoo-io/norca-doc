@@ -135,6 +135,8 @@ refer to the [`text/template` package documentation](https://pkg.go.dev/text/tem
   optionally be fetched using an [`artifact`][artifact] resource. **This template
   must exist on the machine prior to starting the task;** it is not possible to
   reference a template that's source is inside a Docker container, for example.
+  A link on the way to the source or to the destination is followed only inside
+  the directory of the task or the shared `alloc` directory.
 
 - `splay` `(string: "5s")` - Specifies a random amount of time to wait between
   0 ms and the given splay value before invoking the change mode. This is
@@ -799,7 +801,8 @@ options](/docs/configuration/client#options):
 
 - `disable_file_sandbox` `(bool: false)` - Allows templates access to arbitrary
   files on the client host via the `file` function. By default, templates can
-  access files only within the [task working directory].
+  access files only within the [task working directory], also through a link, and
+  a file that `file` reads is looked at for changes once a second.
 
 - `consul_retry`, `vault_retry`, `nomad_retry` - How often a template tries to
   reach Consul, Vault or Norca. By default it tries 12 times, waiting from 250ms

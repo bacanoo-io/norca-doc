@@ -372,6 +372,8 @@ config {
   by setting the `docker.volumes.enabled` option to `true` in the
   [client's configuration](#client-requirements). We recommend using
   [`mount`](#mount) if you wish to have more control over volume definitions.
+  A source inside of the allocation working directory that a link leads out of the
+  directories of the task is refused, also with `docker.volumes.enabled`.
 
   ```hcl
   config {

@@ -42,7 +42,9 @@ server {
 
 - `audit_file` `(string: "")` - Path of the append-only audit file of this server. Every value read and
   every write of a secret executed by this server (the leader) is recorded, **never a value.** Empty disables
-  the file; the `SecretAccess` event topic is always published.
+  the file; the `SecretAccess` event topic is always published. If the file cannot be rotated, the server goes on with
+  the current file, writes a warning to its log and tries again. **An access is refused only when its record cannot be
+  written.** The counter `norca.server.secrets.audit_errors` counts both.
 
 - `audit_rotate_bytes` `(int: 0)` - Rotates the audit file before it grows beyond this size in bytes. `0`
   disables size based rotation.

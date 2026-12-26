@@ -198,6 +198,9 @@ form. They do not change any state; the web UI uses them for its HCL editor.
   `Message` and the `Line` of an HCL error). **A file with errors is answered with `200` and its `Problems`.**
 - `format` takes `Items` and returns the HCL `Text`.
 
+`parse` has the [limits of a job file](/docs/api/jobs#limits), with the same status codes. `format` has only the
+limit of the size of the request.
+
 ### Sample Request
 
 ```shell

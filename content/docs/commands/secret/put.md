@@ -20,6 +20,16 @@ Items are given as arguments:
 **Values given as plain arguments end up in the shell history and the process list**, and the command warns
 about them; prefer `@<file>` or standard input. Standard input can be used once per command.
 
+**A value is UTF-8 text.** The command refuses other bytes, because they could not be stored unchanged. Encode binary
+data, such as a keytab or a PKCS#12 file, as base64, and decode it where it is used:
+
+```shell
+$ base64 keytab.bin | norca secret put app/kerberos keytab=-
+$ norca secret get -item keytab app/kerberos | base64 -d > keytab.bin
+```
+
+Base64 makes the data a third larger, which counts towards the limit of 64 KiB for a version.
+
 If ACLs are enabled, this command requires the `write-secret` capability for the path, and
 `dispatch-job` in the namespace to set or change the rotation job.
 

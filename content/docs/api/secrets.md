@@ -165,7 +165,9 @@ Writes a new version of a secret and/or its metadata.
 - `cas` `(int: <unset>)` - Check-and-set: write only if the secret's modify index is this value; `0`
   writes only if the secret does not exist. A mismatch fails with status 409. Query parameter.
 - `Items` `(map[string]string)` - The items of the new version: at most 64 KiB in total; keys use letters,
-  digits, `_`, `.` and `-`.
+  digits, `_`, `.` and `-`. Values are UTF-8 text. A body with other bytes is refused with status 400; encode binary
+  data, for example as base64. Many JSON encoders replace such bytes with U+FFFD without an error, and the server
+  cannot detect that, so encode the data before the JSON is made.
 - `Meta` `(object)` -
 
   - `Description`, `Owner`, `Labels`,

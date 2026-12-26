@@ -169,6 +169,9 @@ paths: `^[a-zA-Z0-9-_~/]{1,128}$`
 taking the sum of the length in bytes of all of the unencrypted keys and values
 in the `Items` field.
 
+The names and values of the items must be UTF-8 text. A request with other bytes
+is refused with status 400; encode binary data, for example as base64.
+
 ### Sample Request
 
 ```shell

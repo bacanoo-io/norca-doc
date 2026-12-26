@@ -331,6 +331,27 @@ consul {
     token, or a client address, may send at once above its rate. `0` is the rate itself (at least
     1). The burst of an IPv6 /48 is 16 times this value.
 
+  - `parse_max_memory` `(string: "512MiB")` <a id="parse_max_memory"></a> - (Norca) An
+    agent parses each job file and each file of external services that a request
+    brings ([`/v1/jobs/parse`](/docs/api/jobs#parse-job),
+    [`/v1/service/external/parse`](/docs/api/external-services#parse-and-format)) in a
+    process of its own, so a file that needs too much ends its request and not
+    the agent. This is the memory of one such process, at least `"64MiB"`. With the default, a usual job file of
+    3 MB still fits. On systems other than Linux a process may take more for a moment.
+
+    The four `parse_max_*` limits count on the agent that gets the request, a server or a client.
+    **None of them can be turned off**, and the agent does not start with a value that is not allowed.
+    A new value counts after a restart of the agent.
+
+  - `parse_max_time` `(string: "10s")` - (Norca) How long one file may take. A request
+    waits up to twice this time for its turn, and gets `429 Too Many Requests` after that.
+
+  - `parse_max_concurrent` `(int: 4)` - (Norca) How many files the agent parses at the
+    same time. **All together may take this number times `parse_max_memory`**, and two threads each.
+
+  - `parse_max_request_size` `(string: "8MiB")` - (Norca) The largest request with a file. The
+    answer may be four times as large.
+
 - `log_level` `(string: "INFO")` - Specifies the verbosity of logs the Norca
   agent will output. Valid log levels include `WARN`, `INFO`, or `DEBUG` in
   increasing order of verbosity.

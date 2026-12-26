@@ -581,6 +581,7 @@ those listed in [Key Metrics](#key-metrics) above.
 | `norca.scheduler.allocs.rescheduled.limit`           | Maximum number of attempts to reschedule an allocation                         | Integer              | Count   | alloc_id, job, namespace, task_group                    |
 | `norca.scheduler.allocs.rescheduled.wait_until`      | Time that a rescheduled allocation will be delayed                             | Float                | Gauge   | alloc_id, job, namespace, task_group, follow_up_eval_id |
 | `norca.state.snapshotIndex`                          | Current snapshot index                                                         | Integer              | Gauge   | host                                                    |
+| `norca.server.secrets.audit_errors`                    | Failures of the audit file of the secret store: `write` is a record that could not be written (the request is refused), `rotate` is a rotation that failed (the records go on into the current file) | Integer              | Counter | host, operation                                         |
 
 ## Badger Metrics
 

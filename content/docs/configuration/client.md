@@ -620,7 +620,7 @@ set `function_denylist = []`.
 
 - `disable_file_sandbox` `(bool: false)` - Allows templates access to arbitrary
   files on the client host via the `file` function. By default, templates can
-  access files only within the [task working directory].
+  access files only within the [task working directory], also through a link.
 
 - `max_stale` `(string: "87600h")` - This is the maximum interval to allow "stale"
   data. If `max_stale` is set to `0`, only the Consul leader will respond to queries, and

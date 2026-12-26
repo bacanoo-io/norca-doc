@@ -76,6 +76,9 @@ client {
   - `"variables"`: every key in a Norca Variable. To move the keys to the bus, run
     [`norca operator consul-kv migrate`](/docs/commands/operator/consul-kv/migrate).
   - `"nats"`: a JetStream key-value bucket of an external NATS (the `nats` block).
+
+  With `"bus"` and `"nats"` a key may be about 3800 bytes long, together with its namespace and its path, and with
+  three bytes for each escaped character. A longer one is refused with status 400.
   - `"disabled"`: the KV endpoints answer `501`.
 
   The keys of `"bus"` and `"variables"` are the **built-in** KV: releases can own them (a Rigger

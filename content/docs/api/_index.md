@@ -72,6 +72,9 @@ left for documentation about specific endpoints. There are also "Agent" APIs
 which interact with a specific agent and not the broader cluster used for
 administration.
 
+**A `/` in an identifier is sent as `%2F`**, for example `/v1/job/db%2Fbackup/versions` for the job `db/backup`. A proxy in
+front of the agents must pass it on as it is, without decoding it.
+
 ## ACLs
 
 Several endpoints in Norca use or require ACL tokens to operate. The tokens are used to authenticate the request and determine if the request is allowed based on the associated authorizations. Tokens are specified per-request by using the `X-Nomad-Token` request header or with the Bearer scheme in the authorization header set to the `SecretID` of an ACL Token.

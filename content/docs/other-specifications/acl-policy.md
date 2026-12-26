@@ -14,7 +14,7 @@ ACL policies are written using [HashiCorp Configuration Language
 machine-generated configuration. A detailed syntax specification for HCL can be
 found at [HCL Native Syntax Specification][hcl_syntax_spec].
 
-**All content of an ACL policy is case-sensitive.**
+**All content of an ACL policy is case-sensitive.** Its blocks and lists may be nested up to 100 levels deep.
 
 An ACL policy contains one or more **rules**. Each rule block contains a
 combination of `policy` and `capabilities` fields. The specific values permitted

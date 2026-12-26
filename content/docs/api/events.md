@@ -710,7 +710,7 @@ With `exact=true` a subscription starts exactly at `index`:
 | --------------- | ---------------------------------------------------------------------------------------- |
 | `200`           | Every event of the subscribed topics with an index at or after `index` is delivered.     |
 | `400`           | `exact=true` without a positive `index`.                                                 |
-| `410 Gone`      | Events at or after `index` may be missing; list the objects again and resume from the index of the listing. Also when the state of the server does not reach `index` minus one within 3 seconds (a server that lost its state), and for every `index` up to the point where the log continued after a restore of an older snapshot (`operator snapshot restore`, a full backup restore), even when the state is past it by then. |
+| `410 Gone`      | Events at or after `index` may be missing; list the objects again and [resume](#after-410-gone). Also when the state of the server does not reach `index` minus one within 3 seconds (a server that lost its state), and for every `index` up to the point where the log continued after a restore of an older snapshot (`operator snapshot restore`, a full backup restore), even when the state is past it by then. |
 
 **To resume after the last processed event, pass its index plus one.**
 
@@ -718,6 +718,15 @@ With `exact=true` a subscription starts exactly at `index`:
 $ curl -s -v -N \
     "http://127.0.0.1:4646/v1/event/stream?topic=Variables:crd/*&index=1235&exact=true"
 ```
+
+#### After 410 Gone
+
+1. Note the header `X-Norca-Index` of the `410` answer: the highest index at which events of the topics may be missing.
+   It is absent when the server lost its state.
+2. List the objects again. The listing holds every change up to that index.
+3. Subscribe with **the higher of that index and the `X-Norca-Index` of the listing, plus one**. The index of the listing
+   alone can be too low for good: it is the one of the last change of what is listed, and other events of the topic can be newer.
+4. When the answer is `410` again, wait before the next try, longer each time.
 
 ### Tokens
 
