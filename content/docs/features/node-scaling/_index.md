@@ -228,6 +228,38 @@ machines are bought for new work than it needs. The
 [`progress_deadline`](/docs/job-specification/update#progress_deadline) of a job need not be longer
 because of node scaling: it does not end while the job waits for a node that is on its way.
 
+### Machines that boot slowly
+
+Some machines, physical servers for example, take 15 minutes to boot. With the defaults a node that only restarts
+can then be taken for dead and replaced, and a new one can be given up before it joins. **Recommended for
+machines that take up to about 15 minutes:**
+
+| Setting | Default | Recommended | Where |
+| --- | --- | --- | --- |
+| `join.slow_after` | 5 minutes | 18 minutes | node group |
+| `join.deadline` | 15 minutes | 25 minutes | node group |
+| `repair.after` | 15 minutes | 25 minutes | node group |
+| `settle_timeout` | 20 minutes | 30 minutes | [`autoscaler`](/docs/configuration/autoscaler#autoscaler-parameters) block of the servers |
+
+In the node group:
+
+```hcl
+join {
+  slow_after = "18m"
+  deadline   = "25m"
+}
+
+repair {
+  after = "25m"
+}
+```
+
+- For slower machines raise all four, and keep the rules of the table above.
+- **A node that is really dead is replaced later too**, so set this only for the groups with slow machines.
+  `settle_timeout` is one for all groups.
+- Before a planned restart, [drain the node](/docs/commands/node/drain): its work then runs elsewhere while the
+  machine boots.
+
 ## A base that is always there
 
 **A node group always has at least one node.** How many nodes are there before any work comes is set

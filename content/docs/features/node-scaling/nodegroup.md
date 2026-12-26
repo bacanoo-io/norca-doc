@@ -651,6 +651,8 @@ repair {
   is replaced at a time**, see [when all nodes are down](#when-all-nodes-are-down).
   One node down is never too many: the only node of a group is repaired as always.
 - A node with the meta `norca.scale.protect = "true"` is never replaced.
+- **A machine that takes longer to boot than `repair.after` is replaced when it only restarts.** See
+  [machines that boot slowly](/docs/features/node-scaling#machines-that-boot-slowly).
 - `enabled = false` leaves nodes that are down alone.
 
 ### When all nodes are down
