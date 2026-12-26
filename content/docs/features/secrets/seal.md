@@ -62,7 +62,8 @@ yields nothing usable. With the `aead` seal the keys travel as in Nomad.
 ### Rewrap: moving to another seal
 
 `norca operator keyring rewrap -to <seal>` moves the root keys and the secret store key to another seal
-**online**:
+**online**. For a rewrap to `shares` the leader stores the rewrap first and hands out the shares only when that has
+succeeded. The servers begin after that:
 
 1. Every server adds wraps of the new seal to its keys. Until the rewrap is complete, both the old and the
    new seal unwrap them.

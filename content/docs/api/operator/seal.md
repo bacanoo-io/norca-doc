@@ -176,4 +176,5 @@ Starts moving the root keys and the secret store key of the region to another se
 
 > [!IMPORTANT]
 > `Shares` is returned only for a rewrap to `shares`, and **only in this response: the shares are stored
-> nowhere.**
+> nowhere.** When the request ends with an error because the leader was lost, nothing has changed, and you can
+> make it again. When the response is lost on its way, make the request again before any server restarts.

@@ -161,11 +161,20 @@ job "docs" {
     the `shutdown_delay` of the group, and the longest `shutdown_delay` and `kill_timeout` of
     a task. The leader task stops before the others and sidecars after them: their times add up.
     A new version of the job does not shorten the wait.
-  - **The wait holds for an allocation that is lost because heartbeats did not come.** When the
-    allocation is replaced for another reason while its client is cut off, the replacement does
-    not wait, and can start before the client has stopped the old one: when the node is drained,
-    purged or set to `down` by hand, or when the job is updated. The same holds when an update
-    shortens this duration then. Stop the machine first.
+  - **When the servers stop the allocation, its replacement waits for the end that the client
+    reports**: for an update, a drain, a move or a preemption. A client that is cut off does not get
+    the stop, and its node looks ready until a heartbeat is missed. When the node is lost before
+    that report, the replacement is placed after the time above.
+    - The group has one allocation less until then. With `count = 1` it has none.
+    - **An update stops an allocation only when a node has room for the new version.** Otherwise
+      the old one goes on, and the update waits for room. The room is not kept: when other work
+      takes it before the old allocation has ended, the replacement waits for room. A drain or a
+      move does not look for room first.
+    - The wait has no limit while the client sends heartbeats and the allocation does not end.
+  - **Stop the machine before you purge a node or set it to `down` by hand.** The servers then
+    count from that moment, and the client only from its next heartbeat that fails, so the
+    replacement can start before the client has stopped the old allocation. The same can happen
+    when an update shortens this duration while the client is cut off.
   - Until then the lost allocation holds its place and its index in the group. The other
     allocations are placed, updated and rescheduled as usual. An allocation with an index
     at or above `count` holds no place, and is not replaced.

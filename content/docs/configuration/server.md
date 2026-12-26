@@ -154,7 +154,9 @@ server {
 
 - `deployment_gc_threshold` `(string: "1h")` - Specifies the minimum time a
   deployment must be in the terminal state before it is eligible for garbage
-  collection. This is specified using a label suffix like "30s" or "1h".
+  collection. This is specified using a label suffix like "30s" or "1h". A failed
+  deployment is kept while its version is the current one of the job, or an
+  allocation of that version runs, also when the collection is forced.
 
 - `csi_volume_claim_gc_interval` `(string: "5m")` - Specifies the interval
   between CSI volume claim garbage collections.

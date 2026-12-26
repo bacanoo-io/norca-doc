@@ -147,6 +147,17 @@ job "docs" {
   in other namespaces of the version the revert goes to; see
   [the automatic revert follows the same rights](/docs/features/autoscaler#the-automatic-revert-follows-the-same-rights).
 
+  **Without `auto_revert`, a deployment that fails leaves the allocations that run as they are.**
+  - From then on, an allocation that is lost, drained, preempted, rescheduled or added by scaling
+    gets the last version that served the task group, not the one that failed. A version served
+    when its deployment did not fail, its canaries were promoted and its gate was approved. When no
+    older version is known to have served, the current one is used.
+  - [`norca alloc move`](/docs/commands/alloc/move) and the rebalancer do not move the allocations
+    of the group.
+  - It ends with the next version of the job, or when the job is reverted. **Registering the same
+    job again does not start the deployment again.** To try the same version once more, change a
+    value in `meta`.
+
 - `auto_promote` `(bool: false)` - Specifies if the job should auto-promote to
   the canary version when all canaries become healthy during a
   deployment. Defaults to false which means canaries must be manually updated

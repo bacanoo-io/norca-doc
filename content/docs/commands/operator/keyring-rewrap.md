@@ -20,6 +20,15 @@ The command is also available as `norca operator root keyring rewrap`.
 - In a new region whose servers are configured with `seal "shares"`, the first rewrap to `shares`
   initializes the keyring; unseal every other server with the new shares.
 
+A rewrap to `shares` begins once the leader answers with the shares:
+
+- When the command ends with an error because the leader was lost, nothing has changed. The seal of before opens
+  the region, and you can run the command again.
+- **When the output is lost on its way to you, run the command again before any server restarts**, if need be
+  after the rewrap in progress is complete. The servers can only be unsealed with shares that you have.
+- A rewrap that shows no finished server in [`norca operator seal-status`](/docs/commands/operator/seal-status) for
+  more than a minute has not begun. Run it again. Shares that it printed are void then.
+
 A rewrap does not rotate the keys. After leaving the `aead` seal, rotate the root keys with
 [`norca operator root keyring rotate -full`](/docs/commands/operator/root/keyring-rotate), since copies of
 the old key files or backups may still hold the keys unprotected.
