@@ -18,7 +18,7 @@ as an anonymous user that exists only for the task, and limits CPU, memory and
 processes with cgroups v2. Tasks start fast and need no copy of the host
 filesystem.
 
-The driver is a fork of the HashiCorp `nomad-driver-exec2` plugin v0.1.1 (MPL
+The driver comes from the HashiCorp `nomad-driver-exec2` plugin v0.1.1 (MPL
 2.0), built into the Norca agent on Linux; **it needs no plugin installation.**
 
 ## Task Configuration

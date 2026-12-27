@@ -7,12 +7,10 @@ description: "Validate and modify jobs and Variables writes at submission with C
 
 ## What and why
 
-Every job submitted to Nomad v1.6.5 passes through a fixed chain of built-in
-mutators and validators in the server code. A company rule such as "no
-privileged containers in production" or "every job needs an owner label" can
-only be enforced by changing that code or by a gate in front of the API.
-
-Norca makes the chain configurable in two ways:
+Every submitted job passes through a chain of built-in mutators and validators
+in the servers. Admission control adds the rules of a company to this chain,
+such as "no privileged containers in production" or "every job needs an owner
+label", without a gate in front of the API. There are two ways:
 
 - **Admission policies** are cluster objects stored in Raft. Each holds rules
   written as [CEL](https://cel.dev/) expressions over the submitted job (or a
@@ -27,11 +25,9 @@ Norca makes the chain configurable in two ways:
 **Both run for `norca job run` and for `norca job plan`**, so a user sees a
 rejection, a warning or a modification already when planning.
 
-The idea comes from Kubernetes (ValidatingAdmissionPolicy with CEL rules, and
-validating and mutating admission webhooks). The design and implementation are
-Norca's own: the controllers plug into the admission chain of the Nomad v1.6.5
-job endpoint, policies are Raft objects with their own ACL rule and event
-topic, and webhooks can only be configured by the operator of the servers.
+Policies have an [ACL rule](#cli-and-api) and an
+[event topic](/docs/api/events#additional-topics) of their own. Webhooks can only be
+configured by the operator of the servers.
 
 ## How it works
 
@@ -390,8 +386,3 @@ Telemetry: `norca.server.admission.denied`, `norca.server.admission.webhook.call
   `exclude_namespaces`**, or its redeployment can be blocked by itself.
 - Policy writes need every server of the region on a Norca version that
   supports admission policies.
-
-## Design
-
-[Kubernetes features: 2. Dynamic admission control](/docs/design/kubernetes-features-spec#2-dynamic-admission-control)
-and the [common principles](/docs/design/kubernetes-features-spec#common-principles).
