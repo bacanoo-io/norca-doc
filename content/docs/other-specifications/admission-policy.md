@@ -79,6 +79,12 @@ rule {
   costs too much CEL work, also in a single call of a function, or takes too long: each
   policy has 2 seconds, and all policies of a request have 6 seconds together.
 
+  The regular expression of a `matches()` may have a size of 250,000, counted as for
+  [a constraint](/docs/job-specification/constraint#operator-values), 50,000 bytes, and
+  about 300 classes such as `\p{L}`; with `(?i)` half of the bytes and classes. A policy
+  with a larger one in its text is refused when it is applied. A rule that computes a
+  larger one fails, so it counts as violated.
+
 - `message` `(string: "")` - The message returned to the submitter when the rule
   is violated.
 

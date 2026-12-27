@@ -80,9 +80,12 @@ behind a `$ref`.
 
 **The work of a schema is limited.** A schema that refers to itself so often that a
 check would take too long is refused with `the schema is too complex`, and so is one
-nested deeper than 128 levels. Ordinary schemas are far from both. The same limits
-hold for the schemas of [CRD-style Variables](/docs/features/admission-control) and
-of the variables of a release.
+nested deeper than 128 levels. The regular expressions of a schema (`pattern`,
+`patternProperties`) may have a size of about 100,000 together, counted as for
+[a constraint](/docs/job-specification/constraint#operator-values). Each may have 50,000
+bytes and about 300 classes such as `\p{L}`; with `(?i)` it is half of that. Ordinary
+schemas are far from all of this. The same limits hold for the schemas of
+[CRD-style Variables](/docs/features/admission-control) and of the variables of a release.
 
 The schema of the LoadBalancer sample (abridged):
 
