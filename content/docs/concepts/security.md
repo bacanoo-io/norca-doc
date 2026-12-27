@@ -195,16 +195,17 @@ environment.
 - **Linux Security Modules** - Use of security modules that can be directly
   integrated into operating systems such as AppArmor, SElinux, and Seccomp on
   both the Norca hosts and applied to containers for an extra layer of
-  security. Seccomp profiles are able to be passed directly to containers
-  using the
+  security. A container gets a seccomp profile of your own with the
   **[`security_opt`](/docs/drivers/docker#security_opt)**
-  parameter available in the default [Docker
-  driver](/docs/drivers/docker/).
+  parameter of the [Docker driver](/docs/drivers/docker/), when the operator lists the
+  profile.
 
 - **[What a Docker job may do](/docs/drivers/docker#what-a-job-may-do)** -
   Host paths, devices of the host, the namespaces of the host (except the network)
   and of foreign containers, and options that take a protection away each need a
-  permission in the plugin options of the client. All are off by default.
+  permission in the plugin options of the client. All are off by default. Log drivers and
+  private images that are on the client already are open to every job until the operator
+  sets `allow_log_drivers` and `verify_image_access`.
 
 - **Service Mesh** -
   Integrating service mesh technologies, such as the

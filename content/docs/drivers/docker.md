@@ -255,7 +255,8 @@ config {
 
   The archive is always the image of the task, also when the node has an image with
   that name. Only if `image` is an image ID or has a digest, the content that is there
-  already is used. **The image is for this task only:** Docker does not get its name,
+  already is used; with [`verify_image_access`](#plugin-options) the archive is always
+  used. **The image is for this task only:** Docker does not get its name,
   so `docker images` shows it as `<none>`, and another task can't use it by name.
 
 - `logging` - (Optional) A key-value map of Docker logging options.
@@ -272,6 +273,10 @@ config {
     }
   }
   ```
+
+  The operator can limit the drivers with [`allow_log_drivers`](#plugin-options). A
+  task with another driver, or with options but no `type`, then fails with the names
+  that are allowed.
 
 - `mac_address` - (Optional) The MAC address for the container to use (e.g.
   "02:68:b3:29:da:98").
@@ -313,6 +318,10 @@ config {
   pre-docker 1.9 are `default`, `bridge`, `host`, `none`, or
   [`container:<name>`](#namespaces-of-another-container).
 
+  **`network_mode = "host"` needs no permission of the operator**, unlike the other
+  namespaces of the host. Such a task sees all network interfaces of the client and
+  reaches services that listen only on its loopback address.
+
   The default `network_mode` for tasks that use group networking in [`bridge`]
   mode will be `container:<name>`, where the name is the container name of the
   parent container used to share network namespaces between tasks. If you set
@@ -345,20 +354,24 @@ config {
   ```hcl
   config {
     security_opt = [
-      "credentialspec=file://gmsaUser.json",
+      "no-new-privileges",
+      "seccomp=/etc/norca/seccomp/web.json",
     ]
   }
   ```
 
-  `seccomp=unconfined`, `apparmor=unconfined`, `systempaths=unconfined` and
-  `label=disable` take a protection of the container away and need
-  [`allow_privileged`](#plugin-options).
+  A task may have `no-new-privileges`, `apparmor=docker-default` and
+  `seccomp=builtin`, the profile that comes with Docker. **On Linux every other value
+  needs [`allow_privileged`](#plugin-options)**, because it can take a protection of the
+  container away: `seccomp=unconfined`, another AppArmor profile, and everything with
+  `label`.
 
-  A seccomp profile is given as `seccomp=<path>`, or in the job itself as
-  `seccomp={...}`. The path is relative to the directory of the task, such as
-  `seccomp=local/profile.json`, and may lead to the shared directory. A profile
-  elsewhere on the host needs an absolute path and `docker.volumes.enabled`. A
-  profile is a regular file of at most 1 MiB.
+  A seccomp profile of your own must be a file on the client that the operator lists in
+  [`allow_seccomp_profiles`](#plugin-options). Give the same absolute path. With
+  `allow_privileged` a profile may also be given in the job itself, as `seccomp={...}`,
+  or by a path relative to the directory of the task, such as
+  `seccomp=local/profile.json`; one elsewhere on the host also needs
+  `docker.volumes.enabled`. A profile is a regular file of at most 1 MiB.
 
 - `shm_size` - (Optional) The size (bytes) of `/dev/shm` for the container.
 
@@ -624,6 +637,31 @@ config {
   }
   ```
 
+  The runtime for GPUs (`nvidia`, or the name in `nvidia_runtime` of the plugin) needs a
+  GPU from the scheduler: ask for one with a
+  [`device`](/docs/job-specification/device) block. The task then gets the runtime by
+  itself. A task that names this runtime without having a GPU fails.
+
+  **The driver sets `NVIDIA_VISIBLE_DEVICES` in each container**: to the GPUs that the
+  scheduler gave the task, or to `void`, which is no GPU. A value from `env`, a
+  `template` or the image has no effect, also when the NVIDIA runtime is the default one
+  of Docker. A mount at or below `/var/run/nvidia-container-devices` is refused.
+
+  A task that watches all GPUs of a client, such as an exporter of metrics, takes none
+  from the scheduler. It needs [`allow_privileged`](#plugin-options) in the plugin, but
+  not `privileged = true` in the job. It names the runtime and the GPUs itself:
+
+  ```hcl
+  config {
+    image   = "example/gpu-exporter:1"
+    runtime = "nvidia"
+  }
+
+  env {
+    NVIDIA_VISIBLE_DEVICES = "all"
+  }
+  ```
+
 - `pids_limit` - (Optional) An integer value that specifies the pid limit for
   the container. Defaults to unlimited.
 
@@ -880,11 +918,13 @@ fails with an error that names what is missing, and the client does not try it a
 | `network_mode = "host"` | yes | none |
 | `container:<name>` | containers of the same allocation | `allow_privileged` |
 | `devices` | no | `allow_devices` or `allow_privileged` |
-| `security_opt` that takes a protection away | no | `allow_privileged` |
-| seccomp profile | from the task, the shared directory or the job | `volumes.enabled` for host paths |
+| `security_opt` | `no-new-privileges`, `apparmor=docker-default`, `seccomp=builtin` | `allow_privileged` |
+| seccomp profile of your own | no | `allow_seccomp_profiles` or `allow_privileged` |
+| `logging` | every driver | `allow_log_drivers` limits them |
+| an image that is on the client already | yes | `verify_image_access` asks the registry |
 | `memory_hard_limit` | up to `memory_max` or `memory` | [memory oversubscription](/docs/job-specification/resources#memory-oversubscription) |
 | `cap_add` | the capabilities in the default of `allow_caps` | `allow_caps` |
-| `runtime` | `runc`, `nvidia` | `allow_runtimes` |
+| `runtime` | `runc`; `nvidia` with a GPU from the scheduler | `allow_runtimes`; `allow_privileged` for `nvidia` without a GPU |
 
 ## Client Requirements
 
@@ -954,6 +994,10 @@ plugin "docker" {
     allow_privileged = false
     allow_caps       = ["chown", "net_raw"]
     allow_devices    = ["/dev/ttyUSB0"]
+
+    allow_seccomp_profiles = ["/etc/norca/seccomp/web.json"]
+    allow_log_drivers      = ["json-file", "local"]
+    verify_image_access    = false
   }
 }
 ```
@@ -978,8 +1022,9 @@ plugin "docker" {
   pid_mode = "host" shares a namespace of the host; the docker plugin allows it only with allow_privileged = true
   ```
 
-  It allows all `devices` as well, the `security_opt` values that take a protection
-  away, and `container:<name>` with a container outside the allocation.
+  It allows all `devices` as well, all values of `security_opt`, `container:<name>` with
+  a container outside the allocation, and the GPU runtime for a task without a GPU from
+  the scheduler.
 
 - `allow_devices` - A list of host paths of the devices that jobs may have with
   `devices`. Defaults to an empty list: no device. An entry is the absolute path of a
@@ -998,6 +1043,43 @@ plugin "docker" {
   Every job on the node may use the listed devices, and one device can be given to
   several tasks at once. **Never list disks, `/dev/mem`, `/dev/kvm` or `/dev` unless you
   trust every job as much as the host:** `/dev` is as much as `allow_privileged = true`.
+  Do not list GPUs either: the scheduler does not count those that a task gets this way.
+  Jobs ask for them with a [`device`](/docs/job-specification/device) block.
+
+- `allow_seccomp_profiles` - A list of absolute paths of seccomp profiles on the client
+  that tasks may use in [`security_opt`](#security_opt). Defaults to an empty list. Each
+  entry is one file; patterns and directories are not supported. A task names the same
+  path. The file and all directories above it must belong to root, only root may write to
+  them, and none may be a link. A file in the directory of an allocation is refused.
+  **Do not list a file in a directory that containers mount**, such as a host volume:
+  the root of a container can change it there.
+
+  ```hcl
+  plugin "docker" {
+    config {
+      allow_seccomp_profiles = ["/etc/norca/seccomp/web.json"]
+    }
+  }
+  ```
+
+- `allow_log_drivers` - A list of the log drivers that tasks may choose with
+  [`logging`](#logging), such as `["json-file", "local", "journald"]`. Defaults to an
+  empty list: every driver. The Docker daemon itself connects to the address that the
+  options of a driver name, so a list keeps jobs from choosing where the daemon connects
+  to. The driver in the `logging` block of the plugin is for tasks without a `logging`
+  block of their own and needs no entry.
+
+- `verify_image_access` - Defaults to `false`. When `true`, each start of a task asks the
+  registry whether it gives the image to the task, with the credentials of the task or
+  those of the `auth` block of the plugin, also when the image is on the client already.
+  Use it when jobs with different rights to private images share a client.
+
+  The task runs the image that the registry has for the name at that moment, so a tag
+  that has moved brings the new image. Without access the task fails and is not tried
+  again. When the registry is away or does not answer within 30 seconds, the
+  [`restart`](/docs/job-specification/restart) policy applies: **a start then needs the
+  registry**, and each start costs a few requests, which can count against a rate limit.
+  An image given by its ID is refused. An image from `load` is not asked about.
 
 - `pull_activity_timeout` - Defaults to `2m`. If Norca receives no communication
   from the Docker engine during an image pull within this timeframe, Norca will
@@ -1031,7 +1113,13 @@ plugin "docker" {
 > host system.
 
 - `allow_runtimes` - defaults to `["runc", "nvidia"]` - A list of the allowed
-  docker runtimes a task may use.
+  docker runtimes a task may use. **Do not list a second runtime that gives containers
+  GPUs**: the driver knows only the one in `nvidia_runtime`, and the scheduler does not
+  count the GPUs that a task gets from another.
+
+- `nvidia_runtime` - Defaults to `nvidia`. The name of the Docker
+  [runtime](#runtime) that gives containers the GPUs of NVIDIA. It must be in
+  `allow_runtimes` too.
 
 - `auth` block:
 

@@ -86,7 +86,10 @@ The Nvidia device plugin is used to expose Nvidia GPUs to Norca.
 
 The `nomad-device-nvidia` device plugin exposes the following environment variables:
 
-- `NVIDIA_VISIBLE_DEVICES` - List of Nvidia GPU IDs available to the task.
+- `NVIDIA_VISIBLE_DEVICES` - List of Nvidia GPU IDs available to the task. The Docker
+  driver sets it in every container, and
+  [a value of the job has no effect](/docs/drivers/docker#runtime), except for a task
+  that watches all GPUs.
 
 ### Additional Task Configurations
 
