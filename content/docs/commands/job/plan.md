@@ -66,6 +66,10 @@ update`. The tasks of a group restart together: when one change needs a new
 allocation, all changed tasks of the group have the second mark. See
 [changes without a restart](/docs/job-specification/update#changes-without-a-restart).
 
+Lists whose order counts are compared by place: `Args[0]` is the first argument. When the
+artifacts of a task have another order, the plan has an `ArtifactOrder` block with their
+destinations.
+
 If the job has specified the region, the `-region` flag and `NORCA_REGION`
 environment variable are overridden and the job's region is used. Every region
 is its own cluster: a job of another region than that of the agent is refused

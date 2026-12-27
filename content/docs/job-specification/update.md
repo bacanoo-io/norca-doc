@@ -197,7 +197,9 @@ Most changes of a task replace its allocation. These are taken over by the runni
   new number are removed at once.
 - `stop_after_client_disconnect`, [`preemptible`](/docs/job-specification/group#preemptible) and
   [`kill_exit_done`](/docs/job-specification/task#kill_exit_done).
-- `service` blocks: they are registered again. A change of `connect` or `mtls` can need a new
+- `service` blocks: they are registered again. A changed `check` that Norca runs itself uses its
+  new settings at once. The last result stays until the check has run with them, and
+  `success_before_passing` and `failures_before_critical` count from the start. A change of `connect` or `mtls` can need a new
   allocation. A change of the names or local ports of the
   [`upstreams`](/docs/job-specification/upstreams) of `connect` always does.
 

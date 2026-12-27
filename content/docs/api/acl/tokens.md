@@ -232,7 +232,8 @@ $ curl \
 
 ## Update Token
 
-This endpoint updates an existing ACL Token.
+This endpoint updates an existing ACL Token. The expiration time and TTL cannot be changed; an
+update that does not name them keeps them.
 
 | Method | Path                      | Produces           |
 | ------ | ------------------------- | ------------------ |

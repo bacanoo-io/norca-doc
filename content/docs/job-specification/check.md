@@ -169,7 +169,8 @@ job "example" {
 
 - `type` `(string: <required>)` - This indicates the check types supported by
   Norca. For Consul service checks, valid options are `grpc`, `http`, `script`<sup><small>1</small></sup>,
-  and `tcp`. For Norca service checks, valid options are `http` and `tcp`.
+  and `tcp`. For Norca service checks, valid options are `http` and `tcp`. Upper and lower case
+  do not matter.
 
 - `tls_server_name` `(string: "")` - Indicates the ServerName to use for SNI and
   validation of the certificate presented by the server being checked, when

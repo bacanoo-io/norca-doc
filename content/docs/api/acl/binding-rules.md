@@ -196,7 +196,14 @@ queries](/docs/api#blocking-queries) and [required ACLs](/docs/api#acls).
 | ---------------- | ------------ |
 | `NO`             | `management` |
 
+An update keeps the fields that the request leaves out or empty. With `?replace=true` the rule is
+written as it is sent, and a field that is left out is cleared. **A rule without a selector matches
+every login of its auth method.**
+
 ### Parameters
+
+- `replace` `(bool: false)` - Specifies that the payload is the complete rule. This is a query
+  parameter.
 
 - `Description` `(string: "")` - Human-readable, operator set description that
   can provide additional context about the binding role. This is an operational
@@ -214,13 +221,14 @@ queries](/docs/api#blocking-queries) and [required ACLs](/docs/api#acls).
 
 - `BindName` `(string: "")` - Target of the binding. Can be lightly templated
   using HIL `${foo}` syntax from available field names. How it is used depends on
-  the `BindType`.
+  the `BindType`. A rule of the type `management` has none: when the type changes to it, the
+  stored name is removed.
 
 ### Sample Payload
 
 ```json
 {
-  "Description": "new description",
+  "Description": "new description"
 }
 ```
 

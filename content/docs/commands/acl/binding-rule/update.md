@@ -13,6 +13,8 @@ The auth method of a binding rule can't be changed: there is no `-auth-method` o
 updated rule keeps the auth method it was created with. To bind the same selector for another auth
 method, create a new binding rule with [`acl binding-rule create`](/docs/commands/acl/binding-rule/create).
 
+A field whose option is not given keeps its value. An option with an empty value clears the field.
+
 ## Usage
 
 ```plaintext
@@ -69,17 +71,18 @@ The `acl binding-rule update` command requires an existing rule's ID.
 ## Update Options
 
 - `-description`: A free form text description of the binding-rule that must not exceed
-  256 characters.
+  256 characters. An empty value removes it.
 
 - `-selector`: Selector is an expression that matches against verified identity
-  attributes returned from the binding rule during login.
+  attributes returned from the auth method during login. `-selector ""` removes the selector:
+  **the rule then matches every login of its auth method.**
 
 - `-bind-type`: Specifies how this binding rule is applied at login time
   to internal Norca objects. Valid options are `role`, `policy`, and `management`.
 
 - `-bind-name`: Specifies the target of the binding used on selector match.
   This can be lightly templated using HIL `${foo}` syntax. If the bind type is
-  set to `management`, this should not be set.
+  set to `management`, this should not be set; the current one is removed.
 
 - `-json`: Output the ACL binding-rule in a JSON format.
 
