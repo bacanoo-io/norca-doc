@@ -1026,10 +1026,13 @@ that use this directory, and stop them.** What a driver can tell:
 
 | Driver | Can tell whether something is left |
 | --- | --- |
-| `docker` | Always |
-| `raw_exec`, `qemu` | On Linux with cgroups v2. With cgroups v1 only while the process that runs the task is there |
-| `exec`, `java` | With cgroups v1 only while the process that runs the task is there |
+| `docker`, `exec2` | Always |
+| `raw_exec`, `qemu` | On Linux with cgroups v2, and on Windows. With cgroups v1 only while the process that runs the task is there |
+| `exec`, `java` | With cgroups v2. With cgroups v1 only while the process that runs the task, or its saved container, is there |
 | Drivers in a plugin of their own | Never |
+
+`raw_exec` without cgroups, with `no_cgroups = true` or an agent that isn't root, tells as
+much as with cgroups v1.
 
 **After a restart of the machine the driver doesn't have to tell.** The allocation starts
 again on the node with any driver when
@@ -1039,10 +1042,18 @@ again on the node with any driver when
   the allocation that the servers know, and
 - the servers know the start of the tasks that ran.
 
-An event of the task then names both times. The data in the directory is lost. The clock of
-the machine is compared with the times that the client reported before, so keep the clocks
-of the nodes synchronized. A process that a driver finds counts more than the times, and
-drivers that run their tasks on other machines are left out.
+An event of the task then names both times. The clock of the machine is compared with the
+times that the client reported before, so keep the clocks of the nodes synchronized. A
+process that a driver finds counts more than the times, and drivers that run their tasks on
+other machines are left out.
+
+**When the directory of the allocation is gone, its prestart tasks run again.** The main
+tasks would otherwise start without the files that the prestart tasks made for them. This
+holds for prestart tasks that had ended and aren't sidecars, and only when a main task is to
+start again. An event of the task says so. What a prestart task did outside of the
+allocation, for example a migration of a database, is then done a second time: write such
+tasks so that they can run more than once. While the directory is there, a prestart task
+that had ended doesn't run again. Other data that the tasks had in the directory is gone.
 
 For a driver or a host that the table does not name, count on a replacement, unless the
 machine was restarted as described above.

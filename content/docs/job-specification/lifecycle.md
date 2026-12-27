@@ -35,6 +35,7 @@ A change of this block replaces the allocations of the group.
 
   - `prestart` - Will be started immediately. **The main tasks will not start until
     all `prestart` tasks with `sidecar = false` have completed successfully.**
+    (Norca) [They can run more than once](#prestart-tasks-that-run-again).
   - `poststart` - Will be started once all main tasks are running.
   - `poststop` - Will be started once all main tasks have stopped successfully
     or exhausted their failure [retries](/docs/job-specification/restart/).
@@ -44,6 +45,18 @@ A change of this block replaces the allocations of the group.
   (`sidecar = false`), the task will not be restarted after it completes successfully. If a
   lifecycle task is long-lived (`sidecar = true`) and terminates, it will be
   restarted as long as the allocation is running.
+
+## Prestart Tasks That Run Again
+
+(Norca) **A `prestart` task can run more than once for the same allocation:**
+
+- when the allocation is restarted with all of its tasks
+  ([`norca alloc restart -all-tasks`](/docs/commands/alloc/restart)), and
+- when the client has [lost its state](/docs/configuration/client#lost-client-state)
+  together with the directory of the allocation.
+
+Make sure that what it does outside of the allocation can be repeated, such as a migration
+of a database.
 
 ## Lifecycle Examples
 

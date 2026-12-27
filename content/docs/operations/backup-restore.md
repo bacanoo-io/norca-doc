@@ -653,7 +653,9 @@ of the agent is not enough**. For each such client, in this order:
 A client with `auto_resync = false` then runs the restored allocations of its
 node and follows the new cluster from then on. **After a restart of the host they start
 again with any driver that runs its tasks on the host**, as the client sees that the
-machine was started after them. Keep to the order of the steps: tasks that ran on the host
+machine was started after them. As the reset removes the directories of the allocations,
+[prestart tasks run again](/docs/job-specification/lifecycle#prestart-tasks-that-run-again)
+before the main tasks. Keep to the order of the steps: tasks that ran on the host
 after its last restart may not be in the backup, and an external driver plugin can't find
 them.
 
