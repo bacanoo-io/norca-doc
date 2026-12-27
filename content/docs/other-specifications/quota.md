@@ -80,7 +80,9 @@ A quota is attached to a namespace with the `quota` parameter of the
   - `submit` - In addition, `norca job plan` and `norca job run` reject a job
     whose total demand (the count multiplied by the resources of every task
     group) would by itself exceed the limit of the region. System and sysbatch
-    jobs are not checked.
+    jobs are not checked. A job that was scaled up can still be updated after the
+    limit was lowered, see
+    [a scaled job and a limit](/docs/features/admission-control#a-scaled-job-and-a-limit).
 
 ### `limit` Parameters
 

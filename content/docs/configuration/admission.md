@@ -121,7 +121,9 @@ The server posts a JSON document with `Content-Type: application/json`:
 - `request.user` - The submitter: `accessor_id`, `name`, `type` (`client`,
   `management`, `workload-identity` or `anonymous`), `roles`, `policies`.
 - `request.job` - The complete job in the API JSON form, without its Vault and
-  Consul tokens. Only for jobs.
+  Consul tokens. Only for jobs. A validating webhook sees the counts that will be
+  stored, also those that are
+  [kept from the running job](/docs/features/admission-control#a-scaled-job-and-a-limit).
 - `request.variable`, `request.old_variable` - The written Variable and the one
   it replaces or deletes, with `namespace`, `path`, `create_index`,
   `modify_index` and, with `include_variable_items`, `items`. Only for
@@ -136,7 +138,9 @@ and `kind` and a `response` object (at most 16 MiB):
 - `warnings` - Warnings returned to the submitter.
 - `patch` - Only for mutating webhooks: an RFC 6902 JSON Patch against the job,
   as a JSON array or a base64 encoded string of one. **The patch must not change
-  the job ID, namespace or region.**
+  the job ID, namespace or region.** It cannot set the fields that only the servers
+  write, such as `Stable` and `Version`. Its `copy` operations may copy at most
+  16 MiB together.
 
 Webhooks bound to custom object kinds are declared in the object kind, not
 here; see the [operator framework](/docs/features/operator-framework/object-kinds).

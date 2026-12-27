@@ -64,8 +64,8 @@ flowchart TB
   because it reads a missing field without `has()`) counts as violated, so **a
   broken `deny` rule fails closed.** The expressions are compiled when the policy
   is applied, and a policy that does not compile is not stored. A rule may cost
-  at most a bounded amount of CEL work, and all policies of one submission must
-  finish within 2 seconds.
+  at most a bounded amount of CEL work, also in a single call of a function. Each
+  policy has 2 seconds, and all policies of a submission have 6 seconds together.
 - **CEL variables.** `job` is the job in its API JSON form (`job.ID`,
   `job.TaskGroups`, `t.Driver`, `t.Config`, ...). `request` holds `resource`
   (`job`), `operation` (`register`, `plan`, `scale` or `dispatch`),
@@ -83,7 +83,9 @@ flowchart TB
   with a warning. Mutating webhooks are not called for a submitter that may not
   submit jobs to the namespace. A patch must not put a `null` into a list of
   the job (a task group, a task, a service); a `null` value for a member is
-  allowed. After a patch the built-in mutators run again, so what a webhook
+  allowed. The `copy` operations of one patch may copy at most 16 MiB together. A
+  patch cannot set the fields that only the servers write, such as `Stable` and
+  `Version`. After a patch the built-in mutators run again, so what a webhook
   adds (a task with a `vault` block, a mesh service, a `secret`, a `scaling`
   block) gets its sidecars, implied constraints and defaults like the rest of
   the job. The policies and the validating webhooks decide before the job
@@ -101,8 +103,9 @@ flowchart TB
   again.
 - **Kept counts.** An update can keep the count that runs instead of the one in the
   job file: with [`-preserve-counts`](/docs/commands/job/run), and for each
-  group that an enabled scaling policy scales. The policies and the webhooks see the
-  count that will run. See [a scaled job and a limit](#a-scaled-job-and-a-limit).
+  group that an enabled scaling policy scales. The policies, the validating webhooks
+  and a quota with `enforce = "submit"` see the count that will run. See
+  [a scaled job and a limit](#a-scaled-job-and-a-limit).
 - **Variables.** Policies and validating webhooks that select the `variable`
   resource also run for Variables writes and deletes, after the writer is
   authorized and before the Raft write. With `schema_from = "crd-schema"` a
@@ -143,6 +146,10 @@ flowchart TB
   `VariableAdmissionDenied`) event on the `AdmissionPolicy` topic of the
   [event stream](/docs/features/event-stream): namespace, job, operation, the
   submitter, the controller (`policy` or `webhook`), its name and the message.
+  When a rule failed to evaluate, the event says which rule and what kind of error it
+  was, such as `no such key`, without the values that the rule looked at. The writer
+  of a Variable gets the same short text, because the error could quote a value that
+  the writer may not read. The submitter of a job gets the whole error.
   The API answers a denial with the status `403`.
   **`-policy-override` of `norca job run` does not bypass admission policies.**
 - **Where the checks run.** The admission policies and the webhooks run on the
@@ -283,24 +290,39 @@ group at most 30 GB. On Friday afternoon the autoscaler raises the count to 40, 
 5. **Sunday evening, scaling.** From 40 to 45 is refused. From 40 to 35 goes with a warning,
    although 35 instances are still over the limit.
 
-The rule behind it: **a version that breaks a policy only because of a kept count is let
-through with a warning, unless it asks for more than the version before**, that is for more
-CPU, memory, disk or devices in one allocation of a group.
+The rule behind it: **a version that breaks a policy only because of a kept count goes with
+a warning, if the version that runs breaks the same rule too, and the new one asks for no
+more.** No more means: no new group, no higher count in another group, and no more CPU,
+cores, memory, `memory_max`, disk, ports or devices for an allocation. **What the update
+itself breaks is refused.** An example: a policy allows more than 3 instances only with a
+trusted image. A job that runs with 10 instances of a trusted image can go to another
+trusted one, but not to an untrusted one.
 
 The error of a refused version names the policy, the group, the count and where it comes
-from, what the version asks for against the one before, and the ways out.
-[`norca job plan`](/docs/commands/job/plan) shows the same before anything is submitted.
+from, what the version asks for against the one that runs, whether that one meets the
+policy, and the ways out. [`norca job plan`](/docs/commands/job/plan) shows the same before
+anything is submitted.
 
 What this does not do:
 
 - **It never stops a job that runs.** A stricter policy counts from the next submission or
   scaling up.
-- **Over the limit, any growth is refused**, also one from 500 to 510 MB.
-- **It makes no exception for other rules.** A forbidden image is refused with every count.
+- **It does not start a stopped job over the limit.** Nothing runs then that could go on.
+- **Over the limit, any growth is refused**, also one from 500 to 510 MB, and also in a
+  group that does not keep its count.
+- **It makes no exception for other rules.** A forbidden image is refused with every count,
+  and so is a job with a rule that fails to evaluate.
 - **A webhook has the last word.** It sees the count that will run, and its refusal stands,
   also for a scaling down.
-- **A [quota](/docs/features/quotas) of the namespace is a limit of its own** and holds
-  beside the policies.
+- **A [quota](/docs/features/quotas) of the namespace is a limit of its own.** With
+  `enforce = "submit"` it follows the same rule for kept counts. It also checks the job
+  with the counts of its file, so a count in the file that is over the quota is refused,
+  although the kept one is lower.
+
+**Going back to an older version.** [`norca job revert`](/docs/commands/job/revert) keeps
+the count of a group that an enabled scaling policy scales, and has no flag to change that.
+If a policy or a quota refuses the older version with this count, lower the count first with
+[`norca job scale`](/docs/commands/job/scale), or change the limit.
 
 ## Configuration reference
 

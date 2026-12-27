@@ -75,7 +75,9 @@ rule {
 - `expression` `(string: <required>)` - A CEL expression of at most 8192
   characters that must evaluate to a boolean. The rule is satisfied when it
   evaluates to `true`. **An expression that fails at runtime (for example because
-  it reads a missing field without `has()`) counts as violated.**
+  it reads a missing field without `has()`) counts as violated.** So does one that
+  costs too much CEL work, also in a single call of a function, or takes too long: each
+  policy has 2 seconds, and all policies of a request have 6 seconds together.
 
 - `message` `(string: "")` - The message returned to the submitter when the rule
   is violated.
@@ -91,7 +93,7 @@ expression that does not compile, or does not return a boolean, is rejected.**
 | `variable` | `null` | The written Variable: `namespace`, `path`, `items`, `create_index`, `modify_index` (no `items` for a delete) | `null` |
 | `oldVariable` | `null` | The Variable it replaces or deletes, or `null` | `null` |
 | `release` | `null` | `null` | The release with its package, `release.pack` (name, version, registry, digest, signer, signed, serverRendered), and `release.sources` (each `{kind, source, version, signed}`; only on a release the servers evaluated) |
-| `request` | `resource` (`job`), `operation` (`register` or `plan`), `namespace`, `user`, `secrets` | `resource` (`variable`), `operation` (`set` or `delete`), `cas`, `namespace`, `path`, `user` | see [releases](/docs/features/packages/releases) |
+| `request` | `resource` (`job`), `operation` (`register`, `plan`, `scale` or `dispatch`), `namespace`, `user`, `secrets` | `resource` (`variable`), `operation` (`set` or `delete`), `cas`, `namespace`, `path`, `user` | see [releases](/docs/features/packages/releases) |
 
 `request.user` describes the submitter: `accessor_id`, `name`, `type`
 (`client`, `management`, `workload-identity` or `anonymous`), `roles` and

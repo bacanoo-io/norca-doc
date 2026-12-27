@@ -23,6 +23,12 @@ from the start, before its deployment runs. Reverting to a version that is not
 stable registers one that is not stable either; like any new version, it is
 marked stable when a deployment of it succeeds.
 
+(Norca) **The count of a task group that an enabled scaling policy scales is
+kept**, as with [`norca job run`][run]. If an admission policy or a quota refuses
+the older version with that count, lower the count first with
+[`norca job scale`](/docs/commands/job/scale); see
+[a scaled job and a limit](/docs/features/admission-control#a-scaled-job-and-a-limit).
+
 The revert command will use a Consul token with the following preference:
 first the `-consul-token` flag, then the `$CONSUL_HTTP_TOKEN` environment variable.
 Because the consul token used to [run] the targeted job version was not

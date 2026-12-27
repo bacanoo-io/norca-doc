@@ -43,6 +43,11 @@ approved version is scaled without a gate; a version still marked for approval
 that holds nothing (`count = 0`) can be scaled, and a scale up of it waits for
 approval.
 
+(Norca) An [admission policy](/docs/features/admission-control#a-scaled-job-and-a-limit)
+can refuse a higher count. It does not refuse a lower one: the answer has a
+warning when the new count still does not meet the policy. A validating webhook
+can refuse both.
+
 When ACLs are enabled, this command requires a token with the
 `read-job-scaling` and either the `scale-job` or `submit-job` capabilities
 for the job's namespace. The `list-jobs` capability is required to run the

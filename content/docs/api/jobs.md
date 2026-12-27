@@ -188,6 +188,10 @@ releases; a kept mark holds for the job as it was read, as for the owner mark (`
 - `PreserveCounts` `(bool: false)` - If set, existing task group counts are
   preserved, over those specified in the new job spec.
 
+- `ResetCounts` `(bool: false)` - Takes the task group counts of the job also for the
+  groups that an enabled scaling policy scales, whose count is kept otherwise. It
+  cannot be set together with `PreserveCounts` (Norca).
+
 ### Sample Payload
 
 ```json
@@ -2206,6 +2210,14 @@ The table below shows this endpoint's support for
 
 - `PolicyOverride` `(bool: false)` - Accepted for compatibility and ignored:
   [admission policies](/docs/features/admission-control) cannot be overridden.
+
+- `PreserveCounts` `(bool: false)` - Plans the job as a registration with
+  `PreserveCounts` would store it: with the task group counts of the running job. It
+  cannot be set together with `ResetCounts` (Norca).
+
+- `ResetCounts` `(bool: false)` - Plans the job as a registration with `ResetCounts`
+  would store it: with the counts of the job also for the groups that an enabled scaling
+  policy scales (Norca).
 
 - `Rerun` `(bool: false)` - Plans a batch job as a registration with `Rerun` would store it:
   all of its work runs again.

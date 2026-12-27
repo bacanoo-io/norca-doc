@@ -46,7 +46,10 @@ flowchart LR
   `task_max`. With `enforce = "submit"` they also reject a job whose total
   demand (count times resources of every group) exceeds the limit of the region
   by itself; a scale to a higher count (`norca job scale`, the autoscaler) is
-  checked the same way. See [admission control](/docs/features/admission-control) for the
+  checked the same way. A job is checked with the counts of its file, and then with
+  those that will be stored, which can be
+  [kept from the running version](/docs/features/admission-control#a-scaled-job-and-a-limit).
+  Both have to fit. See [admission control](/docs/features/admission-control) for the
   order of the admission chain.
 - **Scheduling.** The scheduler places allocations only while they fit into the
   remaining quota. The remaining placements become a blocked evaluation marked
@@ -56,7 +59,11 @@ flowchart LR
   over-committed quota (for example after the limit was lowered) is allowed: running
   work can still be updated and drained while it does not need more than before, and
   everything else waits. With `enforce = "submit"` a new version of a job whose total
-  demand is above the lowered limit is still rejected.
+  demand is above the lowered limit is rejected, with one exception: it goes with a
+  warning when it is above the limit only because of a count that the job keeps, the
+  running version is above it too, and the job asks for no more than that one. **So a job
+  that was scaled up can still be updated after its quota was lowered**; see
+  [a scaled job and a limit](/docs/features/admission-control#a-scaled-job-and-a-limit).
 - **Usage.** The usage is updated in the same Raft transaction as the
   allocations, so it is always consistent. It counts the reserved resources of
   every allocation that has not ended and was not told to stop: `cpu` in MHz

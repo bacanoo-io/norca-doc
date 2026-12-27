@@ -159,7 +159,7 @@ policies](/docs/concepts/workload-identity#changing-a-job-with-associated-polici
   supported. The flag is still accepted for compatibility and prints a warning.
 
 - `-preserve-counts`: If set, the existing task group counts will be preserved
-  when updating a job. Admission policies decide on the kept counts, see
+  when updating a job. Admission policies and the quota decide on the kept counts, see
   [a scaled job and a limit](/docs/features/admission-control#a-scaled-job-and-a-limit).
 
 - `-rerun`: Do all the work of a batch job again. Without it the work that is done
@@ -176,7 +176,8 @@ policies](/docs/concepts/workload-identity#changing-a-job-with-associated-polici
   the counts of the job file are taken for those groups too. A kept count is
   brought within the bounds of the new policy. Groups without an enabled
   scaling policy in both versions of the job always take the count of the job
-  file. Cannot be used together with `-preserve-counts`.
+  file. Admission policies and the quota decide on the kept counts, as with
+  `-preserve-counts`. Cannot be used together with `-preserve-counts`.
 
 - `-consul-token`: If set, the passed Consul token is stored in the job before
   sending to the Norca servers. This allows passing the Consul token without

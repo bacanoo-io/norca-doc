@@ -154,6 +154,10 @@ capability for the job's namespace.
 - `-rerun`: Plan the job as [`job run -rerun`](/docs/commands/job/run) would store it: a new
   version of a batch job that does all of its work again.
 
+- `-preserve-counts`: Plan the job as
+  [`job run -preserve-counts`](/docs/commands/job/run) would store it: with the
+  counts of the running job. Cannot be used together with `-reset-counts`.
+
 - `-reset-counts`: Plan the job as [`job run -reset-counts`](/docs/commands/job/run)
   would store it. **The plan shows what the registration will do:** the count
   of a task group that an enabled scaling policy scales is kept, so it is not
