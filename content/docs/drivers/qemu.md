@@ -180,12 +180,18 @@ plugin "qemu" {
   including flags that provide the VM with access to host devices such
   as USB drives. Refer to the [QEMU documentation] for the available
   flags. When it is set, every entry of `args` has to be an allowed flag or the value
-  of one, and QEMU gets only the environment variables that begin with `NORCA_`.
+  of one.
 
   (Norca) **An option on the list is allowed with every value.** One that opens files, such
   as `-drive`, `-blockdev`, `-hda`, `-cdrom`, `-kernel`, `-fsdev` or `-readconfig`, lets a
   job use any file that the user of the task can open, also outside of `image_paths`. Leave
   these out when `image_paths` is to hold.
+
+(Norca) **With `image_paths` or `args_allowlist` set, QEMU gets only the environment
+variables that begin with `NORCA_`**, and none that the job sets with
+[`env`](/docs/job-specification/env), a `template` or a secret, because a variable can make
+a program load other code. The log of the client names those that are left out. The guest
+never sees the variables of QEMU: give it values through a file, such as one in its image.
 
 ## Resource Isolation
 

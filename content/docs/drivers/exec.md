@@ -63,6 +63,9 @@ The `exec` driver supports the following configuration in the job spec:
 > [!CAUTION]
 > If set to `"host"`, other processes running as the same user will
 > be able to access sensitive process information like environment variables.
+>
+> (Norca) **A task of `root` with the PID namespace of the host still reaches much of the
+> node**, whatever its capabilities are.
 
 - `ipc_mode` - (Optional) Set to `"private"` to enable IPC namespace isolation for
   this task, or `"host"` to disable isolation. If left unset, the behavior is
@@ -94,10 +97,12 @@ config {
   task with a user other than root does not need it, as it has no capabilities but
   those of `cap_add`. `cap_add` wins over `cap_drop`.
 
-(Norca) **A task of `root` has the capabilities `sys_admin`, `dac_read_search` and
-`sys_module` only when `cap_add` names them, or `"all"`**, and `allow_caps` has them.
-Without `sys_admin` no mount works in the task. The log of the client names those of the
-three that a task of `root` does not have.
+(Norca) **A task of `root` has the capabilities `sys_admin`, `dac_read_search`,
+`sys_module`, `sys_rawio` and `sys_boot` only when `cap_add` names them, or `"all"`**, and
+`allow_caps` has them. The same holds for `sys_ptrace` where the task has the PID namespace
+of the host, by its `pid_mode` or the `default_pid_mode` of the plugin. Without `sys_admin`
+no mount works in the task. The log of the client names those that a task of `root` does
+not have.
 
 ### User of the Task
 
@@ -200,9 +205,9 @@ that give a job more rights from `driver_options` of its plan.
 > able to make use of IPC features, like sending unexpected POSIX signals.
 
 - `allow_host_pid_mode` `(bool: false)` - Lets a task set `pid_mode = "host"`. Not
-  needed when `default_pid_mode` is `"host"`. A task of `root` with the PID namespace of
-  the host can reach the files of the node. **Do not allow both to jobs that you do not
-  trust.**
+  needed when `default_pid_mode` is `"host"`. **A task of `root` with the PID namespace of
+  the host still reaches much of the node**, such as its files, also without the capability
+  `sys_ptrace`. Allow both only to jobs that you trust as the node itself.
 
 - `allow_host_ipc_mode` `(bool: false)` - Lets a task set `ipc_mode = "host"`. Not
   needed when `default_ipc_mode` is `"host"`.
@@ -227,9 +232,10 @@ that give a job more rights from `driver_options` of its plan.
 > [!CAUTION]
 > Allowing more capabilities beyond the default may lead to
 > undesirable consequences, including untrusted tasks being able to compromise the
-> host system. With `sys_admin`, `dac_read_search` or `sys_module` a task can read or
-> change files of the node outside of its chroot: allow these only to jobs that you trust
-> as the node itself.
+> host system. With `sys_admin`, `dac_read_search`, `sys_module`, `sys_rawio` or
+> `sys_boot`, and with `sys_ptrace` in the PID namespace of the host, a task can
+> read or change more of the node than it sees: allow these only to jobs that you trust as
+> the node itself.
 
 ## Client Attributes
 

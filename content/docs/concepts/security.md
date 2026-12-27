@@ -215,9 +215,12 @@ environment.
 
 - **[Tasks of root](/docs/configuration/client#options-parameters)** - (Norca) By default a
   client refuses `root`, also by its ID or its group, for the `exec`, `exec2`, `qemu` and
-  `java` drivers. Where you allow it, leave `sys_admin`, `dac_read_search` and `sys_module`
-  out of [`allow_caps`](/docs/drivers/exec#allow_caps), and do not allow the PID namespace
-  of the host.
+  `java` drivers. Where you allow it, leave `sys_admin`, `dac_read_search`, `sys_module`,
+  `sys_rawio`, `sys_boot` and `sys_ptrace` out of
+  [`allow_caps`](/docs/drivers/exec#allow_caps), and do not allow the
+  [PID namespace of the host](/docs/drivers/exec#allow_host_pid_mode): a task of `root`
+  with it still reaches much of the node. Allow either only to jobs that you trust as the
+  node itself.
 
 - **[Images of QEMU](/docs/drivers/qemu#plugin-options)** - (Norca) Set `image_paths` and
   `args_allowlist` of the `qemu` driver together, to limit which files of the host a job can
