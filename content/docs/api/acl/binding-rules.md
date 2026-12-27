@@ -127,8 +127,8 @@ The table below shows this endpoint's support for
   valid [go-bexpr][] expression; for example, a dash in the claim name will
   require it to be encased in quotes and escaped such as
   `"\"project-developer\" in list.roles"`.
-  A `matches` has the limits of [filters](/docs/api#matching-operators): a rule with a larger
-  regular expression, or one that does not compile, is refused.
+  A selector has the limits of [filters](/docs/api#matching-operators): a rule above them,
+  or with a regular expression that does not compile, is refused.
 
   > [!WARNING]
   > Selectors that operate on `ClaimMappings` (as opposed to
@@ -217,8 +217,8 @@ every login of its auth method.**
   valid [go-bexpr][] expression; for example, a dash in the claim name will
   require it to be encased in quotes and escaped such as
   `"\"project-developer\" in list.roles"`.
-  A `matches` has the limits of [filters](/docs/api#matching-operators): a rule with a larger
-  regular expression, or one that does not compile, is refused.
+  A selector has the limits of [filters](/docs/api#matching-operators): a rule above them,
+  or with a regular expression that does not compile, is refused.
 
 - `BindType` `(string: "")` - Adjusts how this binding rule is applied at login
   time. Valid values are `role`, `policy`, and `management`.

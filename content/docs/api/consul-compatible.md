@@ -38,7 +38,7 @@ instances by Norca datacenter and responses report the datacenter of the node.
 | `tag` | Keep instances with the tag; may be repeated |
 | `node-meta` | `key:value` filter on the node meta; may be repeated |
 | `near` | `_agent` or `_self`: order by the service's topology preference relative to this client; any other value leaves the answer unsorted |
-| `filter` | A boolean expression evaluated against the response objects |
+| `filter` | A boolean expression evaluated against the response objects, with the [limits of a filter](/docs/api#matching-operators) |
 | `pretty` | Indent the JSON |
 
 **Response headers:** `X-Consul-Index` (the catalog index, at least 1), `X-Consul-KnownLeader`,

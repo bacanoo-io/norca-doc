@@ -75,8 +75,8 @@ The `acl binding-rule update` command requires an existing rule's ID.
 
 - `-selector`: Selector is an expression that matches against verified identity
   attributes returned from the auth method during login. `-selector ""` removes the selector:
-  **the rule then matches every login of its auth method.** The regular
-  expressions in a selector have the limits of [filters](/docs/api#matching-operators).
+  **the rule then matches every login of its auth method.** A selector has
+  the limits of [filters](/docs/api#matching-operators).
 
 - `-bind-type`: Specifies how this binding rule is applied at login time
   to internal Norca objects. Valid options are `role`, `policy`, and `management`.

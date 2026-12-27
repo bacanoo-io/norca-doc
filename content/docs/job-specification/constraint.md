@@ -174,9 +174,15 @@ constraint {
   (Norca) **The size of a regular expression may be at most 10,000**, and that of all
   regular expressions of the constraints and affinities of a job together 100,000. The size is
   about the number of letters with all repeats written out, and one more for each group
-  and each repeat: `(abc){100}` has 500. A job with a larger one is refused when it is
-  registered, planned or validated. When the expression comes from an attribute of the
-  node, a larger one matches no node.
+  and each repeat: `(abc){100}` has 500.
+
+  An expression that takes long to read is refused as well: one of more than 50,000 bytes,
+  or with more than about 300 classes such as `\p{L}`. With `(?i)` it is half of that, and
+  only a few ranges may go over a large part of Unicode. Ranges such as `[a-z]` make no
+  difference. All expressions of a job together may take ten times as much as one.
+
+  A job above a limit is refused when it is registered, planned or validated. When the
+  expression comes from an attribute of the node, one above the limits matches no node.
 
 - `"set_contains"` - Specifies a contains constraint against the attribute. The
   attribute and the list being checked are split using commas. This will check

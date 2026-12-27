@@ -175,9 +175,13 @@ those endpoints.
 <Selector> not matches "<Value>"
 ```
 
-(Norca) The regular expression of a `matches` may have a
-[size](/docs/job-specification/constraint#operator-values) of at most 10,000, all of a filter
-together 100,000. A filter with a larger one, or with one that does not compile, gets the status 400.
+(Norca) **A filter has limits**, and one above them gets the status 400:
+
+- It may have at most 100,000 bytes and 6 levels of nested parentheses.
+- One that is too complex to read is refused too. A thousand IDs joined by `or` pass.
+- The regular expressions of its `matches` have the
+  [limits of a constraint](/docs/job-specification/constraint#operator-values), each by
+  itself and all of the filter together. One that does not compile is refused as well.
 
 #### Selectors
 

@@ -71,8 +71,8 @@ via flags detailed below.
   binding rule is associated with.
 
 - `-selector`: Selector is an expression that matches against verified identity
-  attributes returned from the auth method during login. The regular expressions in it have
-  the limits of [filters](/docs/api#matching-operators).
+  attributes returned from the auth method during login. It has the limits of
+  [filters](/docs/api#matching-operators).
 
   > [!WARNING]
   > Selectors that operate on `ClaimMappings` (as opposed to

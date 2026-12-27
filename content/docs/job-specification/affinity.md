@@ -137,7 +137,7 @@ affinity {
   }
   ```
 
-  (Norca) The [limits for the size](/docs/job-specification/constraint#operator-values) of a regular
+  (Norca) The [limits](/docs/job-specification/constraint#operator-values) of a regular
   expression are those of a constraint.
 
 - `"set_contains_all"` - Specifies a contains affinity against the attribute. The
