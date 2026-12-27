@@ -109,9 +109,9 @@ for details on how tasks that get preempted are chosen.
 
 **System jobs are intended to run until explicitly stopped either by an operator
 or [preemption].** If a system task exits it is considered a failure and handled
-according to the job's [restart] block; **system jobs do not have rescheduling.** An allocation
-that failed for good is replaced on its node only when the job is evaluated again, for example
-with [`norca job eval`](/docs/commands/job/eval).
+according to the job's [restart] block. **An allocation that failed is not moved to another
+node:** it is replaced on its own one, after a wait that grows from 30 seconds to an hour. See
+[an agent that must not stay down](/docs/features/system-jobs#an-agent-that-must-not-stay-down).
 
 [System jobs](/docs/features/system-jobs) has examples, and shows which blocks work in a
 `system` or `sysbatch` job, which have no effect and which are refused.

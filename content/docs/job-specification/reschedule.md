@@ -38,7 +38,8 @@ job "docs" {
 > [!WARNING]
 > The reschedule block does not apply to `system` or `sysbatch` jobs because
 > they run on every node. A `system` job with the block is refused, a `sysbatch` job accepts it
-> with a warning and without any effect.
+> with a warning and without any effect. A failed allocation of a `system` job is
+> [tried again on its node](/docs/features/system-jobs#an-agent-that-must-not-stay-down).
 
 ## `reschedule` Parameters
 

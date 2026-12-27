@@ -148,7 +148,8 @@ restart {
   unlikely to succeed after a few failures. **The allocation will be
   marked as failed** and the scheduler will attempt to reschedule the
   allocation according to the
-  [`reschedule`] block.
+  [`reschedule`] block. That of a `system` job is
+  [tried again on its node](/docs/features/system-jobs#an-agent-that-must-not-stay-down).
 
 ### `restart` Examples
 

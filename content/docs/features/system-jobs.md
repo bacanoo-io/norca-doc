@@ -42,7 +42,7 @@ A node is **suitable** when all of this holds:
 | `update`: `canary`, `auto_promote`, `auto_revert`, `health_check`, `min_healthy_time`, `healthy_deadline`, `progress_deadline` | **No effect** | Refused | There is no deployment. **The next step does not wait until the allocations of the last one are healthy**, and a bad version is not taken back. |
 | [`gate`](/docs/job-specification/gate) | Refused | Refused | There is no deployment to hold. |
 | [`restart`](/docs/job-specification/restart) | Works | Works | By default a `system` job gives up after 2 restarts within 30 minutes, a `sysbatch` job after 3 within 24 hours. |
-| [`reschedule`](/docs/job-specification/reschedule) | Refused | **No effect** | An allocation that failed for good goes to no other node. See [an agent that must not stay down](#an-agent-that-must-not-stay-down). |
+| [`reschedule`](/docs/job-specification/reschedule) | Refused | **No effect** | A failed allocation goes to no other node. That of a `system` job is tried again on its own node, see [an agent that must not stay down](#an-agent-that-must-not-stay-down). |
 | [`migrate`](/docs/job-specification/migrate) | Refused | Refused | A [drain](/docs/commands/node/drain) stops `system` allocations last, and with `-ignore-system` not at all. It leaves `sysbatch` allocations until its deadline. |
 | [`disruption`](/docs/job-specification/disruption) | Refused | Refused | A drain needs no budget here, as nothing moves to another node. |
 | [`max_client_disconnect`](/docs/job-specification/group#max_client_disconnect) | Works | Works | The allocation is `unknown` until its client is back. No other node takes its place. |
@@ -263,9 +263,18 @@ group "agent" {
 }
 ```
 
-With `mode = "delay"` the client goes on trying. With the default `mode = "fail"` **the agent stays
-down on its node after the last attempt** until the job is evaluated again, for example with
-[`norca job eval`](/docs/commands/job/eval).
+With `mode = "delay"` the client goes on trying in the same allocation. With the default
+`mode = "fail"` the allocation fails after the last attempt, and **the servers place a new one on the
+node after a wait**:
+
+- The first wait is 30 seconds. Each further one is twice as long, up to an hour.
+- An allocation that ran for more than an hour starts with 30 seconds again.
+- [`norca alloc status`](/docs/commands/alloc/status) of the failed allocation shows the time of the
+  next attempt as `Reschedule Eligibility`.
+- [`norca job eval`](/docs/commands/job/eval), a new version of the job and a change of the node
+  place the new allocation at once.
+
+Choose `mode = "delay"` when the wait must stay short.
 
 ### Once on every node
 
