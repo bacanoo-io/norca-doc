@@ -73,6 +73,8 @@ job "docs" {
     minutes, while the new allocation waits to start; these retries do not
     count against the 5 attempts. Stopping the new allocation, or shutting down
     its client, ends the wait.
+  - When the new client ends during the migration, or after it and before the
+    first task starts, it migrates the data again after its next start.
   - When the data cannot be moved (the previous client is down or gone, its
     node was deleted, the snapshot failed, the attempts ran out, or in `direct`
     mode the previous client stayed busy for about 15 minutes), the new
@@ -102,7 +104,36 @@ job "docs" {
 
 - <a id="sticky">`sticky`</a> `(bool: false)` - Specifies that Norca should make a best-effort
   attempt to place the updated allocation on the same machine. This will move
-  the `local/` and `alloc/data` directories to the new allocation.
+  the `local/` and `alloc/data` directories to the new allocation. Whether its tasks
+  can use the files depends on [their owner](#the-owner-of-kept-files).
+
+## The Owner of Kept Files
+
+(Norca) With `sticky` or `migrate`, the files keep their mode and their owner. Whether
+the next task can use them depends on the user it runs as:
+
+| Task | On the same node | On another node (`migrate`) |
+| --- | --- | --- |
+| With a `user` | The same user, if the new version names the same one | The same number. **The user must have the same ID on both nodes** |
+| `exec`, `java` without a `user` | `nobody` | The same number, which is `nobody` on most systems |
+| `exec2` without a `user` | The same [dynamic user][dynamic users] as the task of that name before | The dynamic user that the task has there. Its files are given to that one |
+| `docker` | The user of the image, or the `user` of the task | The same number |
+
+- **A task that changes its driver or its `user` between two versions** may not be
+  able to read or change the files that are there. Change their owner or their
+  mode in a prestart task, or keep the user.
+- The directories `alloc/data` and `local` themselves are open to all users of the
+  allocation. A program that wants a directory of its own, such as most
+  databases, has to make one below them.
+- On the way to another node the setuid, setgid and sticky bits are dropped, and
+  sockets, pipes and device files are left out.
+
+On the same node the new allocation waits until all tasks of the previous one have ended,
+poststop tasks too, before it takes the data, and the data goes to one allocation only.
+
+[How long a task has its ID][task ids] lists for the `exec2` driver what happens at an
+update, a rollback, a reschedule and a drain, with an [example of a database][database]
+that keeps its data.
 
 ## `ephemeral_disk` Examples
 
@@ -125,3 +156,6 @@ ephemeral_disk {
 [alloc_migrate]: /docs/configuration/client#alloc_migrate-block
 [migration metrics]: /docs/operations/metrics-reference#data-migration-metrics
 [node scaler]: /docs/features/node-scaling/nodegroup#the-removal-of-nodes
+[dynamic users]: /docs/drivers/exec2#dynamic-users
+[task ids]: /docs/drivers/exec2#how-long-a-task-has-its-id
+[database]: /docs/drivers/exec2#example-a-database-that-keeps-its-data

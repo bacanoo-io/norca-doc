@@ -13,6 +13,16 @@ The client state is a Badger database in `<data_dir>/client/state`. The
 command reads it only while no agent uses the data directory: **stop the
 client first**.
 
+(Norca) `DynamicUsers` has the [dynamic users](/docs/drivers/exec2#dynamic-users) by the ID
+of the allocation, for every allocation with such a user whose directory is on the node:
+
+- `Tasks` - The user ID of each task, by its name. It can have tasks that the job no longer
+  has, as files that came with the data belong to them.
+- `Others` - IDs that files belong to and whose task is not known.
+- `TakenBy` - The allocation that took over the data and the IDs, if there is one.
+- `LeftSince` - Set when a process of the allocation could not be stopped. Its IDs are in use
+  until the machine is restarted.
+
 ## Usage
 
 ```plaintext

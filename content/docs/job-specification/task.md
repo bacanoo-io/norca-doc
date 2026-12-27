@@ -137,10 +137,14 @@ names that the client uses there itself: `alloc`, `.containers` and `.templates`
 
 - `user` `(string: <varies>)` - Specifies the user that will run the task.
   Defaults to `nobody` for the [`exec`][exec] and [`java`][java] drivers. With
-  the [`exec2`][exec2] driver a task without `user` runs as an anonymous
-  [dynamic user](/docs/drivers/exec2/#dynamic-users). The form
-  `norca:<number>`, the name of such a dynamic user, is refused as a `user`
-  for every driver.
+  the [`exec2`][exec2] driver a task without a `user` runs as an anonymous
+  [dynamic user](/docs/drivers/exec2/#dynamic-users), which stays the same as long
+  as the data of the task is kept on the node. **Name a `user` if the task keeps
+  data outside of its allocation, if it shares files with other tasks, or if its
+  driver may change** ([when to name a user](/docs/drivers/exec2/#when-to-name-a-user)).
+  The form `norca:<number>`, the name of a dynamic user, is refused as a `user`
+  for every driver. A new version of the job with another `user` does not change
+  the [owner of files that are kept](/docs/job-specification/ephemeral_disk/#the-owner-of-kept-files).
   The `exec` and `java` drivers set `USER`, `LOGNAME` and `HOME` of the task to
   those of this user. With these two drivers the user can have a group, such as
   `1234:1234`, and **a number needs one**, unless the node has a user with that ID (see

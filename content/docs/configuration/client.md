@@ -65,11 +65,13 @@ client {
   Keep the port on a trusted network.
 
 - `dynamic_user_min` `(int: 80000)` and `dynamic_user_max` `(int: 89999)` -
-  The range of user IDs (inclusive) that the client hands out to tasks without
-  a `user` on drivers that run such tasks as anonymous users, such as
+  The range of user IDs (inclusive) that the client gives to tasks without a
+  `user` on drivers that run such tasks as anonymous users, such as
   [`exec2`](/docs/drivers/exec2/#dynamic-users). Each task gets its own ID as
-  UID and GID while it may run. **Choose a range that no user or group of the
-  node uses;** the client does not start if the range is empty or not positive.
+  UID and GID. **Choose a range that no user or group of the node uses;** the
+  client does not start if the range is empty or not positive. See [the range of
+  dynamic users](#the-range-of-dynamic-users) for its size and for how to change
+  it.
 
 - `state_store` `(string: "badger")` - The store of the client state:
   `badger` (in `<data_dir>/client/state`) or `boltdb` (the BoltDB file
@@ -353,6 +355,48 @@ client {
 - `secrets` <code>([secrets](/docs/configuration/secrets#client-secrets-block): nil)</code> -
   (Norca) Configures the secret delivery of the client: provider routes, the mapping of Vault
   KV paths to the built-in secret store and the Vault-compatible endpoint for tasks.
+
+### The Range of Dynamic Users
+
+(Norca) The IDs from `dynamic_user_min` to `dynamic_user_max` are for tasks that run as
+[dynamic users](/docs/drivers/exec2#dynamic-users).
+
+**How long an ID is in use.** From before the start of the first task of an
+allocation until the directory of the allocation is removed from the node. An
+ended allocation keeps its IDs until it is [garbage collected](#gc_max_allocs).
+An allocation that [takes over the data](/docs/job-specification/ephemeral_disk#the-owner-of-kept-files)
+of another one on the node has the same IDs, which are in use until both directories
+are gone. An ID is never given to another task before that. The client hands the IDs
+out in turn, so one that has become free is not used again right away.
+
+**How large the range has to be.** Count the tasks without a `user` of all
+allocations that the node can have at the same time, the running ones and those
+that have ended and are not collected yet. With the defaults the client starts to
+collect at 50 allocations, so 10000 IDs are far more than a node needs. For a
+small range, take at least
+
+```text
+(gc_max_allocs + most running allocations) x tasks of an allocation
+```
+
+**If no ID is free, a new allocation fails**, and the event of its tasks names the
+range. The client does not remove other allocations for it.
+[`norca system gc`](/docs/commands/system/gc) frees the IDs of ended allocations.
+
+**How to change the range.** Drain the node first:
+
+1. `norca node drain -enable -self`, and wait until it is complete.
+2. `norca system gc`, so that the ended allocations are removed.
+3. Change `dynamic_user_min` and `dynamic_user_max`, and restart the client.
+4. `norca node eligibility -enable -self`
+
+Without a drain nothing breaks: allocations that are there keep their IDs, also
+those outside of the new range, and the log of the client has a warning for each.
+But their files keep these IDs, so do not give the old range to other users of
+the node before the allocations are gone.
+
+The ranges of two nodes don't have to be the same. When data moves to another
+node, the files of a task get the ID that the task has there.
 
 ### `chroot_env` Parameters
 

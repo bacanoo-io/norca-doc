@@ -214,9 +214,12 @@ situation in which the client knows, or once knew, its policies:
 | A new allocation starts | The current ones. The allocation waits for them before its tasks start. If the client can't get them for about 5 minutes, the allocation fails and the servers place it again. |
 | The client restarts or is updated, the tasks run on | The rules in the kernel stay without a gap. The client replaces them if the policies changed meanwhile. |
 | The node reboots, the servers answer | The allocation gets a new network with the last known rules, and the current ones before its tasks start. |
-| The node reboots, the servers can't be reached | The last known rules hold until the servers answer. |
+| The node reboots, the servers can't be reached | The last known rules hold until the servers answer. The client asks them for 5 seconds before it goes on with those. |
 | The client doesn't know the policies, for example because its state is damaged | The allocation waits for the servers before its tasks start, however long that takes. It doesn't fail. |
 | The servers can't be reached, nothing restarts | The rules stay as they are. |
+| An allocation takes over the data of another one ([`ephemeral_disk`](/docs/job-specification/ephemeral_disk#the-owner-of-kept-files)) | Those of the policies that select the new one. It does not take over the rules. |
+
+The rules are removed when the allocation has ended.
 
 **After a reboot without servers, only some tasks start at all.** The tasks of
 `system` jobs start at once, with the last known rules. The tasks of `service`,
