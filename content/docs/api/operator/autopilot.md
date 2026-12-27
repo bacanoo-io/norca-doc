@@ -175,7 +175,9 @@ $ curl \
       "Healthy": true,
       "Voter": true,
       "StableSince": "2017-03-06T22:07:51Z",
-      "Role": "voter"
+      "Role": "voter",
+      "ClockAhead": "0s",
+      "ClockDiffers": false
     },
     {
       "ID": "e36ee410-cc3c-0a0c-c724-63817ab30303",
@@ -190,7 +192,9 @@ $ curl \
       "Healthy": true,
       "Voter": false,
       "StableSince": "2017-03-06T22:18:26Z",
-      "Role": "observer"
+      "Role": "observer",
+      "ClockAhead": "-1.204ms",
+      "ClockDiffers": false
     }
   ]
 }
@@ -230,6 +234,12 @@ $ curl \
 
   - `Role` is the configured [role](/docs/configuration/server#role) of the server:
     `voter`, `standby` or `observer`.
+
+  - `ClockAhead` is by how much the clock of the server is ahead of the clock of the leader,
+    negative when it is behind. It is `0s` as long as it is not known.
+
+  - `ClockDiffers` is whether that is more than one second, in two checks in a row. It does
+    not count for `Healthy`. See [Synchronized clocks](/docs/operations/clocks).
 
   **The HTTP status code will indicate the health of the cluster.** If `Healthy` is `true`, then a
   status of `200` will be returned. If `Healthy` is `false`, then a status of `429` will be returned.

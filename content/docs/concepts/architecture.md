@@ -48,6 +48,9 @@ accepting jobs from users, managing clients, and [computing task placements](/do
 Each region may have clients from multiple datacenters, allowing a small number of servers
 to handle very large clusters.
 
+**The clocks of all servers and clients have to be synchronized**, for example with chrony. See
+[Synchronized clocks](/docs/operations/clocks).
+
 > [!NOTE]
 > A Norca `datacenter` is not the same as a Consul datacenter. A Norca datacenter
 > groups clients that are located together, under the servers of one region; a

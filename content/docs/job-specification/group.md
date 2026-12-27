@@ -336,7 +336,8 @@ of touch.
 > clocks of the servers differ, or the clock of a client is set back while its Norca agent
 > does not run, the replacement can start before the client has stopped the allocation. The
 > time in which a machine is suspended does not count on the client either: do not suspend
-> machines that run such a group.
+> machines that run such a group. The leader warns when a clock differs, see
+> [Synchronized clocks](/docs/operations/clocks).
 
 > [!NOTE]
 > `heartbeat_grace` is the room between the stop on the client and the replacement. Do not set

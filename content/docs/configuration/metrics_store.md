@@ -376,6 +376,10 @@ blocked work of a datacenter without nodes counts towards `max_series` instead.
 | `norca.cluster.autopilot_standbys_ready` | | [standby servers](/docs/configuration/server#role) ready for a promotion (healthy, without a vote); stored by the leader only |
 | `norca.cluster.autopilot_standby_promotions` | | standby promotions the leader saw since it became the leader; stored by the leader only |
 | `norca.cluster.autopilot_standby_demotions` | | promoted standbys that stepped back, since the leader became the leader; stored by the leader only |
+| `norca.cluster.clock_nodes_differing` | | clients whose [clock](/docs/operations/clocks) differs from that of the leader by more than one second; stored by the leader only |
+| `norca.cluster.clock_node_difference_max_seconds` | | the largest difference of a client, in seconds; stored by the leader only |
+| `norca.cluster.clock_servers_differing` | | servers whose clock differs from that of the leader by more than one second; stored by the leader only |
+| `norca.cluster.clock_server_difference_max_seconds` | | the largest difference of a server, in seconds; stored by the leader only |
 | `norca.quota.cpu_mhz_allocated` | `quota` | MHz of the allocations of the namespaces of the quota in the region, without those that were told to stop |
 | `norca.quota.cpu_mhz_used` | `quota` | MHz they actually use |
 | `norca.quota.memory_mb_allocated` | `quota` | MiB of the allocations |
@@ -618,7 +622,7 @@ The history and the series list of a metric need, when ACLs are enabled:
 | `norca.group.*`, including `norca.group.app.<name>` and `norca.group.reported.<name>` | `read-job` in the namespace of the job |
 | `norca.object.reported.<name>` | `read` on the kind (label `kind`) in the namespace of the label `ns`, or in the namespace `*` when `ns` is empty |
 | `norca.scaling.*` | `read-job` in the namespace of the label `ns`; a series without `ns` is for a management token only |
-| `norca.cluster.*`, `norca.nodes.*`, `norca.node.*` | `node:read`; `operator:read` for `norca.cluster.autopilot_*` |
+| `norca.cluster.*`, `norca.nodes.*`, `norca.node.*` | `node:read`; `operator:read` for `norca.cluster.autopilot_*` and `norca.cluster.clock_server*` |
 | `norca.quota.*` | `quota:read` |
 | `norca.sched.*`, `norca.secrets.*`, `norca.security.*`, `norca.autoscaler.*`, `norca.store.*`, `norca.server.*`, `norca.bus.*`, `norca.objects.*` | `operator:read` |
 | `norca.jobs.*` | `list-jobs` in the namespace of the label `ns` |

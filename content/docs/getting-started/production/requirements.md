@@ -28,6 +28,11 @@ supervision such as Consul and the operating system itself.
 Please see the [reservation configuration](/docs/configuration/client#reserved) for
 more detail.
 
+## Clocks
+
+**The clocks of all servers and clients have to be synchronized**, for example with chrony. See
+[Synchronized clocks](/docs/operations/clocks).
+
 ## Network Topology
 
 **Norca servers** are expected to have **sub 10 millisecond network latencies

@@ -518,8 +518,9 @@ $ curl \
 
 #### Field Reference
 
-- `Events` - A list of the last 10 node events for this node. A node event is a
-  high level concept of noteworthy events for a node.
+- `Events` - A list of the last 10 node events for this node, and beside them the
+  last 2 about its clock. A node event is a high level concept of noteworthy
+  events for a node.
 
   Each node event has the following fields:
 
@@ -535,6 +536,11 @@ $ curl \
     - `Heartbeat` - Either Norca client or server heartbeating subsystem.
 
     - `Cluster` - Norca server cluster management subsystem.
+
+    - `Clock` - (Norca) The comparison of the [clock](/docs/operations/clocks) of the
+      node with that of the leader. Only the servers write these events. The details
+      are `difference`, such as `3.2s ahead`, and `leader`, the server that measured
+      it.
 
   - `Details` - Any further details about the event, formatted as a key/value
     pair.

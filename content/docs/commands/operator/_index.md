@@ -28,6 +28,9 @@ The following subcommands are available:
 - [`operator autopilot get-config`][get-config] - Display the current Autopilot
   configuration
 
+- [`operator autopilot health`](/docs/commands/operator/autopilot/health) - (Norca)
+  Display the health of the servers and whether their clocks agree
+
 - [`operator autopilot set-config`][set-config] - Modify the current Autopilot
   configuration
 

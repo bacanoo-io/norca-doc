@@ -131,7 +131,7 @@ The topics added by Norca and their ACLs are listed under
 | NodeDeregistration            |
 | NodeEligibility               |
 | NodeDrain                     |
-| NodeEvent                     |
+| NodeStreamEvent               |
 | NodeResyncRequired            |
 | NodeResyncCompleted           |
 | NodePoolUpserted              |
