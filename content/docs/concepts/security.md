@@ -202,9 +202,9 @@ environment.
   driver](/docs/drivers/docker/).
 
 - **[What a Docker job may do](/docs/drivers/docker#what-a-job-may-do)** -
-  Host paths, devices of the host, the namespaces of the host and of foreign
-  containers, and options that take a protection away each need a permission in
-  the plugin options of the client. All are off by default.
+  Host paths, devices of the host, the namespaces of the host (except the network)
+  and of foreign containers, and options that take a protection away each need a
+  permission in the plugin options of the client. All are off by default.
 
 - **Service Mesh** -
   Integrating service mesh technologies, such as the

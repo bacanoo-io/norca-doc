@@ -30,9 +30,8 @@ Norca adds an optional `role` to service checks:
 - **liveness** - does the task need a restart? Its failure restarts the task.
   **It does not affect the catalog nor deployments.**
 
-**A check without a role stays what it was**: it decides whether the instance is
-healthy in the catalog, counts for deployments, and restarts the task when it has a
-`check_restart` block.
+**A check without a role** decides whether the instance is healthy in the catalog,
+counts for deployments, and restarts the task when it has a `check_restart` block.
 
 The idea comes from Kubernetes (startup, readiness and liveness probes). The
 design and implementation are Norca's own: the roles are a field of the

@@ -207,15 +207,14 @@ $ curl \
 
 This endpoint is used to delete a namespace.
 
-(Norca) A write into a namespace that is deleted at the same moment is refused.
-
 (Norca) A namespace that still has something in it is not deleted: the answer is `409` and names all
 that is left with its counts (jobs that are not dead, CSI volumes, variables, custom objects, running
 operations of Rigger, external services, secrets and secret engines). See
 [what holds a namespace](/docs/commands/namespace/delete). The service intentions and the network
 policies of the namespace are deleted with it, and so are the operations of Rigger stacks that have
 ended (`rigger.norca.io/Operation`), each published as a `CustomObjectDeleted` event. The deletion
-itself is the event `NamespaceDeleted` of the topic `Namespace`.
+itself is the event `NamespaceDeleted` of the topic `Namespace`. A write into a namespace that is
+deleted at the same moment is refused.
 
 | Method   | Path                       | Produces           |
 | -------- | -------------------------- | ------------------ |

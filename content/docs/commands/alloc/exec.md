@@ -43,11 +43,11 @@ ends the session** (WebSocket status `1009`, message too big); this can
 happen to a large paste in the web UI, which sends a paste as one frame.
 
 (Norca) **The command ends with its session.** When the connection is cut, for example
-because the terminal is closed, Norca kills the command and the processes that it
-started. A closed input alone does not end it. With the `docker` driver the command
-loses its input and output, but a process that ignores this goes on until the task ends.
-A driver plugin gets the end of the session and decides itself. Jobs that an
-interactive shell has put into the background go on.
+because the terminal is closed, Norca kills the command and its process group. A closed
+input alone does not end it. A job that an interactive shell has put into the background
+has a process group of its own and goes on. With the `docker` driver the command loses
+its input and output, but a process that ignores this goes on until the task ends. A
+driver plugin gets the end of the session and decides itself.
 
 ## General Options
 
