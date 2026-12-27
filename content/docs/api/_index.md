@@ -734,4 +734,5 @@ specific response codes are returned but all clients should handle the following
   request, it could potentially succeed.
 - `403` marks that the client isn't authenticated for the request.
 - `404` indicates an unknown resource.
-- `5xx` means that the client should not expect the request to succeed if retried.
+- `5xx` marks an error of the servers, or of a service that they ask, such as Vault.
+  The same request may succeed later.
