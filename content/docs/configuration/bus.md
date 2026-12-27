@@ -286,8 +286,14 @@ server joins, the bus of the first server restarts clustered:
    store is moved to `[data_dir]/server/bus.standalone`.
 2. The server carries the
    keys of the Consul KV over into the clustered bucket (a key already there is
-   kept) and marks the store as carried over; **the other streams, such as the
-   event history, are not carried over.**
+   kept) and marks the store as carried over once two servers have them; **the
+   other streams, such as the event history, are not carried over.**
+
+The store that was put aside stays until its keys are carried over and the next
+one is put aside. If the second server cannot be reached and you start the first
+one alone again, it gets its keys back by itself. An older store that is not
+carried over yet is never overwritten: the next one gets a number behind its name
+(`bus.standalone.1`).
 
 The streams and the Consul KV bucket have one replica per server, up to
 three. **With two servers they have two replicas and need both servers**, as
@@ -311,6 +317,26 @@ has to ask again.
 
 [`norca operator bus status`](/docs/commands/operator/bus/status) shows the
 routes, the JetStream meta leader, the usage and the connections of a server.
+
+## Start and full disks
+
+[`norca operator bus status`](/docs/commands/operator/bus/status) shows the state
+of the bus of a server:
+
+- `starting`: the bus opens its store. **The server does not wait for it longer
+  than 10 seconds**; with a large store after a crash the bus can take minutes. Until
+  it runs, whatever needs it answers with an error that says so, and clients that
+  connect are sent away and try the next server.
+- `running`: the bus works.
+- `degraded`: streams have stopped because a write to the disk failed. **Make room
+  on the disk; nothing else is needed.** The server checks its bus every 10 seconds
+  and restarts it once the disk takes writes again. The connections to the bus of
+  this server are closed once by that.
+- `failed`: the start did not work, for example because the cluster port is taken
+  when a second server joins. The server tries it again after 5 seconds, then with
+  longer waits up to a minute.
+
+A bus that fails at once when the server starts still ends the server.
 
 ## Isolation from the control plane
 

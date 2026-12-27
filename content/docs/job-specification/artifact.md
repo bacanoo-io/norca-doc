@@ -122,6 +122,14 @@ artifact {
 }
 ```
 
+The directory may exist already, as `local/` does: the files of the repository are
+added to it, and a file of the same name is replaced.
+
+**Git does not read the `~/.gitconfig` of the user who runs the Norca client.** Put
+settings that all jobs of a node need, such as a proxy or a credential helper,
+into `/etc/gitconfig` of the node. Proxy variables can also be passed on with
+[`artifact.set_environment_variables`][client_artifact].
+
 To download from a private repo, `sshkey` needs to be set. **The key must be
 base64-encoded string.** On Linux, you can run `base64 -w0 <file>` to encode the
 file. Or use [HCL2](/docs/job-specification/hcl2/)
@@ -243,6 +251,13 @@ artifact {
   source = "s3://my-bucket-example.s3-eu-west-1.amazonaws.com/my_app.tar.gz"
 }
 ```
+
+## Failed downloads
+
+An artifact is downloaded into a new directory beside its destination and moved
+there when it is complete. **A failed download leaves nothing in the destination**,
+and the next try starts from the beginning. What the task or another artifact has
+put there stays.
 
 ## Environment
 

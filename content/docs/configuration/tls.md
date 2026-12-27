@@ -61,8 +61,10 @@ agent certificates.
   - **A missing or empty file at start is an
     error.**
   - **Connections that are open already stay open until a `SIGHUP`:** the file
-    is part of the TLS configuration, so the reload closes them. On the
-    system bus the reload closes the routes whose certificate the list now
+    is part of the TLS configuration, so the reload closes the connections
+    between the agents. **Open connections of the HTTP API stay open at such a
+    reload** when nothing but files has changed; a restart of the agent ends them.
+    On the system bus the reload closes the routes whose certificate the list now
     refuses (see [reloads](#tls-configuration-reloads)).
 
 - `http` `(bool: false)` - Specifies if TLS should be enabled on the HTTP

@@ -27,7 +27,7 @@ The store has two parts, each with its own retention and disk cap:
   largest and the least needed far back; `host_retention` and
   `host_max_disk_size`.
 
-A query reads the part that keeps its metric; `max_series` covers both.
+A query reads the part that keeps its metric.
 
 **The store is enabled by default on servers.** It needs the
 [system bus](/docs/configuration/bus): **without the bus the clients report no
@@ -99,10 +99,12 @@ server {
   defaults the two stores take at most 5 GiB. A [reload](#reload) applies it
   without a restart.
 
-- `max_series` `(int: 50000)` - The largest number of series, of both stores
-  together. Every task group has 28 series (the average and the maximum of 14
-  metrics), every series of the other metrics counts 2 (a node has up to 7,
-  so 14); **the series beyond the limit are not stored.** The
+- `max_series` `(int: 50000)` - The largest number of series of the jobs: of the
+  task groups, and of everything else in a namespace. Every task group has 28
+  series (the average and the maximum of 14 metrics), every series of the other
+  metrics counts 2; **the series beyond the limit are not stored**, and the server
+  logs a warning, at most once an hour. The nodes and the cluster have a
+  [limit of their own](#series-of-the-cluster). The
   [scaled groups](#application-values-and-scaling-series) have 2 series more for
   each application value, 4 for each scaling policy target, and 5 % of the limit
   is kept for them. A series without a
@@ -115,6 +117,25 @@ server {
   **the points in memory, up to two partitions, are lost when the server stops
   abruptly.** See [crashes and full disks](#crashes-and-full-disks) for what
   the log keeps.
+
+## Series of the cluster
+
+The nodes, the datacenters and node pools, the quotas and the servers do not count
+towards `max_series`, so jobs cannot take their room. They have a fixed limit of
+160,000 series, with room for 10,000 nodes of 14 series each. The
+[status of the store](/docs/commands/operator/metrics-store/status) shows them as
+`Cluster Series`.
+
+**Every server needs the memory for the history of all nodes:** the points of the
+two newest partitions. Measured with the defaults:
+
+| Nodes | Memory of the store |
+| --- | --- |
+| 1,000 | about 0.4 GiB |
+| 10,000 | about 3.6 GiB |
+
+A shorter `partition_duration` needs less: with `"1h"`, 10,000 nodes take about
+0.8 GiB.
 
 ## Crashes and full disks
 
@@ -130,6 +151,10 @@ server {
   `*.damaged`, with a warning in the log, and the points in the other files are
   there. It counts toward the disk cap, is the first to go when the cap is
   reached, and is removed after the retention.
+
+- **When the clock of a server was ahead for a while**, the store records again as
+  soon as the clock is right. The server logs a warning. The points with a time in
+  the future stay.
 
 The counters `norca.server.metrics_store.*` count these errors, see
 [metrics](/docs/operations/metrics-reference).
@@ -179,7 +204,9 @@ in the output of
 
 Each metric is stored as an average and a maximum per sample interval. The
 usage values are per allocation of the task group, like those of the
-[built-in autoscaler](/docs/features/autoscaler):
+[built-in autoscaler](/docs/features/autoscaler). **The runs of a periodic or
+dispatched job are recorded as their parent job:** the usage is the average over
+the runs, the allocations and the restarts are their sum.
 
 | Metric | Unit | Source |
 | --- | --- | --- |
@@ -280,7 +307,7 @@ task group page and the policy page.
 
 **The reserve.** 5 % of `max_series` (rounded down, so none below 20) is
 reserved for the scaled groups. The series of the other task groups and the
-other gauges are refused when `max_series` less the reserve is reached; the
+other gauges of the jobs are refused when `max_series` less the reserve is reached; the
 series of the scaled groups (their usage, the allocation counts, the application
 values and the scaling series) may use the whole cap. A cluster that fills
 `max_series` with unscaled groups so keeps room for the groups a policy newly
@@ -305,7 +332,8 @@ at most 16 per group, in addition to the 16 application names.
 
 Every sample interval each server also samples the capacity of the cluster and
 the quotas from its state and from the latest usage report of every node. A
-series counts 2 towards `max_series`.
+series counts 2 towards the [limit of the cluster](#series-of-the-cluster). The
+blocked work of a datacenter without nodes counts towards `max_series` instead.
 
 | Metric | Labels | Value |
 | --- | --- | --- |
@@ -335,7 +363,7 @@ series counts 2 towards `max_series`.
 | `norca.quota.memory_mb_allocated` | `quota` | MiB of the allocations |
 | `norca.quota.memory_mb_used` | `quota` | MiB they actually use |
 
-The label `class` is the node class. The series with `class` empty covers all the nodes of the datacenter and node pool, whatever their class; every node class that is set has a series of its own with the nodes of that class only. A series counts 2 towards `max_series`, so a node class adds six series per datacenter and pool.
+The label `class` is the node class. The series with `class` empty covers all the nodes of the datacenter and node pool, whatever their class; every node class that is set has a series of its own with the nodes of that class only. So a node class adds six series per datacenter and pool.
 
 **The allocated share counts a stopped allocation until its client reports that it ended,**
 as the scheduler does, here and in the `norca.nodegroup.*_allocated` metrics. A node counts
@@ -368,8 +396,9 @@ one second by default), its maximum the largest one.
   default) within `host_max_disk_size`.
 - A node has up to 14 series (7 metrics):
   7 days of them take about 0.3 GB per 1 000 nodes, 30 days about 1.2 GB, so
-  **with many nodes or a longer `host_retention` plan `host_max_disk_size` and
-  `max_series` for them;** the series of a node that is gone are
+  **with many nodes or a longer `host_retention` plan `host_max_disk_size` for
+  them.** The nodes do not count towards `max_series`
+  ([series of the cluster](#series-of-the-cluster)); the series of a node that is gone are
   [forgotten](#forgotten-series) after `host_retention`.
 - A client with
   [`usage`](/docs/configuration/client) disabled or off the bus reports no
@@ -483,7 +512,7 @@ replication, its RPC requests and its own
   requests to.
 - A server has 11 series of its own and, while it is the leader,
   one more for every other server: with 3 servers up to 13 series, which count
-  26 towards `max_series` (a series counts 2).
+  26 towards the [limit of the cluster](#series-of-the-cluster) (a series counts 2).
 - The server metrics are kept in
   the hosts store, for `host_retention` (7 days by default) within
   `host_max_disk_size`. The `peer` series of a server that left, or that the
@@ -592,14 +621,14 @@ the state of the store with
 A series (of a task group, a node or another metric) without a point within
 the retention of its store (`host_retention` for the node and server
 metrics, `retention` for the others) leaves the list of the series: **it no
-longer counts toward**
-`max_series` and is no longer in the [series list](/docs/api/metrics-store#list-series),
+longer counts toward its limit**
+and is no longer in the [series list](/docs/api/metrics-store#list-series),
 so the series of nodes, jobs and objects that are gone make room for new ones.
 The store checks every minute; a series whose newest point is not written
 yet stays. Its old points stay on disk until their partition expires. A
 forgotten series that gets a point again, a node that reports again for
 example, starts again. The status of the store counts the forgotten series
-(`Forgotten Series`, as they counted toward `max_series`).
+(`Forgotten Series`).
 
 ## Autoscaler
 

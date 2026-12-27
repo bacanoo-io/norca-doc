@@ -8,6 +8,8 @@ weight: 1
 The `operator bus status` command displays the status of the system bus of one
 server:
 
+- its state: `starting`, `running`, `degraded` or `failed`, with the reason, see
+  [start and full disks](/docs/configuration/bus#start-and-full-disks);
 - its mode (clustered, or standalone in a single-server region), addresses
   and TLS;
 - the JetStream meta leader, the cluster size, the streams, consumers and
@@ -40,9 +42,10 @@ capability.
 
 ```shell-session
 $ norca operator bus status
-Server       = norca-1.global
-Cluster      = global
-Mode         = clustered
+State          = running
+Server         = norca-1.global
+Cluster        = global
+Mode           = clustered
 Client URL     = nats://10.0.0.11:4649
 Cluster Port   = 4650
 Leaf Node Port = off

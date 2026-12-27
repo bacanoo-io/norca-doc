@@ -32,7 +32,7 @@ system is needed for it.**
 | Usage of the task groups | Read live from the client (`/v1/client/allocation/:id/stats`) | The clients also publish it on the system bus, and every server stores it; `usage` in the [client block](/docs/configuration/client) | New |
 | Statistics of the host | Read live from the client (`/v1/client/stats`) | Also reported with the usage and stored as `norca.node.*` | New |
 | Metrics kept | — | Task groups, the cluster and quotas, the nodes, the scheduler and the control plane, the servers (Raft, RPC, bus), and the custom objects (NodeGroup, LoadBalancer) | New |
-| Retention and disk use | — | Two stores: the main one for 30 days within 4 GiB, the hosts one for 7 days within 1 GiB; at most `max_series` series, 50 000 | New |
+| Retention and disk use | — | Two stores: the main one for 30 days within 4 GiB, the hosts one for 7 days within 1 GiB; at most `max_series` series of the jobs, 50 000, and 160 000 of the nodes and the cluster | New |
 | Changing the settings | — | Retention, disk caps and `max_series` change with a reload (`SIGHUP`), without a restart | New |
 | Series of things that are gone | — | Forgotten after the retention, so they no longer count against `max_series` | New |
 | History API | Only current values | [`/v1/metrics/history`](/docs/api/metrics-store#read-history), `/series`, `/summary`, `/v1/operator/metrics-store` | New |

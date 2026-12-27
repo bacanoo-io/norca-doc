@@ -43,6 +43,8 @@ $ curl -H "X-Nomad-Token: $NORCA_TOKEN" \
 ```json
 {
   "Enabled": true,
+  "State": "running",
+  "Error": "",
   "Server": "nomad-1.global",
   "Cluster": "global",
   "ClientURL": "nats://10.0.0.11:4649",
@@ -101,6 +103,8 @@ $ curl -H "X-Nomad-Token: $NORCA_TOKEN" \
 
 - `Enabled` is `false`, and the other fields are empty, when the server runs
   without a bus.
+- `State` is `starting`, `running`, `degraded` or `failed`, and `Error` says what
+  is wrong; see [start and full disks](/docs/configuration/bus#start-and-full-disks).
 - `Clustered` is `false` while the region has a single server
   and the bus runs a standalone JetStream.
 - `MetaLeader` is empty while

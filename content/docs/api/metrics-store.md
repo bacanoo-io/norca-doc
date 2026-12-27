@@ -110,10 +110,14 @@ for the node and server metrics (`norca.node.*`, `norca.server.*`,
 `norca.bus.*`), which the hosts store keeps, `retention` for the others. It
 is the longest range the server holds of the metric.
 
+`JobID` is the job whose history it is. For a run of a periodic or dispatched job
+that is the parent job, which has the history of all its runs.
+
 ```json
 {
   "Enabled": true,
   "Metric": "norca.group.cpu",
+  "JobID": "api",
   "Step": 7200000000000,
   "Retention": 2592000000000000,
   "Points": [
@@ -207,6 +211,7 @@ version has: for every usage metric the mean of the interval averages, the
 ```json
 {
   "Enabled": true,
+  "JobID": "api",
   "Window": 2592000000000000,
   "AllocatedCPUMHz": 2000,
   "AllocatedMemoryMB": 1024,
@@ -218,7 +223,8 @@ version has: for every usage metric the mean of the interval averages, the
 ```
 
 The summary has `norca.group.cpu`, `cpu_mhz`, `cpu_throttled`, `memory`,
-`memory_mb` and `memory_cache_mb`.
+`memory_mb` and `memory_cache_mb`. `JobID` is the job whose usage it is: the
+parent job for a run of a periodic or dispatched job.
 
 ## Read Metrics Store Status
 
@@ -244,8 +250,10 @@ Durations are in nanoseconds. The fields at the top are those of the main
 store; `Hosts` is the state of the hosts store, which keeps the node and
 server metrics (`null` when the store is disabled). `Error` tells why the
 server could not open its store, which is enabled; `Enabled` is `false` then.
-`Series` counts the series of both stores, which `MaxSeries` limits; `Hosts.Series` the part in
-the hosts store. `Retention`, `MaxDiskSize`, `Hosts.Retention`,
+`Series` counts the series of the jobs, which `MaxSeries` limits, and `ClusterSeries`
+those of the nodes and the cluster, which have a
+[limit of their own](/docs/configuration/metrics_store#series-of-the-cluster);
+`Hosts.Series` counts the series in the hosts store. `Retention`, `MaxDiskSize`, `Hosts.Retention`,
 `Hosts.MaxDiskSize` and `MaxSeries` are the effective values, which a
 [reload](/docs/configuration/metrics_store#reload) of the server changes. **An
 `Oldest` point younger than the retention of its store, on a store that has
@@ -262,6 +270,8 @@ what the store left out are:
   first gives up the name it stopped reporting, if there is one.
 - **`DroppedScaledSeries`:** series of scaled task groups and of the scaling
   series refused at the series limit.
+- **`DroppedClusterSeries`:** series of the nodes and the cluster refused at their
+  limit, `MaxClusterSeries`.
 
 ```json
 {
@@ -272,14 +282,17 @@ what the store left out are:
   "DiskPartitions": 12,
   "DiskBytes": 48211968,
   "MaxDiskSize": 4294967296,
-  "Series": 960,
+  "Series": 700,
   "MaxSeries": 50000,
+  "ClusterSeries": 260,
+  "MaxClusterSeries": 160000,
   "Oldest": "2026-10-28T08:00:00Z",
   "Newest": "2026-10-31T08:41:30Z",
   "DroppedReports": 0,
   "DroppedGroups": 0,
   "DroppedNames": 0,
   "DroppedScaledSeries": 0,
+  "DroppedClusterSeries": 0,
   "ForgottenSeries": 0,
   "Retention": 2592000000000000,
   "SampleInterval": 30000000000,
