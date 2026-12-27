@@ -208,6 +208,21 @@ environment.
   private images that are on the client already are open to every job until the operator
   sets `allow_log_drivers` and `verify_image_access`.
 
+- **Directory of the Agent Configuration** - (Norca) Keep the configuration of the agent in
+  a directory of its own, such as `/etc/norca.d` with the mode 0700. The `exec` and `java`
+  drivers [hide it from their tasks](/docs/configuration/client#chroot_env-parameters), but
+  not a directory that other programs use too, such as `/etc`.
+
+- **[Tasks of root](/docs/configuration/client#options-parameters)** - (Norca) By default a
+  client refuses `root`, also by its ID or its group, for the `exec`, `exec2`, `qemu` and
+  `java` drivers. Where you allow it, leave `sys_admin`, `dac_read_search` and `sys_module`
+  out of [`allow_caps`](/docs/drivers/exec#allow_caps), and do not allow the PID namespace
+  of the host.
+
+- **[Images of QEMU](/docs/drivers/qemu#plugin-options)** - (Norca) Set `image_paths` and
+  `args_allowlist` of the `qemu` driver together, to limit which files of the host a job can
+  give to a virtual machine.
+
 - **Service Mesh** -
   Integrating service mesh technologies, such as the
   [native mTLS](/docs/features/native-mtls) of Norca or Consul service mesh,

@@ -142,7 +142,9 @@ names that the client uses there itself: `alloc`, `.containers` and `.templates`
   `norca:<number>`, the name of such a dynamic user, is refused as a `user`
   for every driver.
   The `exec` and `java` drivers set `USER`, `LOGNAME` and `HOME` of the task to
-  those of this user.
+  those of this user. With these two drivers the user can have a group, such as
+  `1234:1234`, and **a number needs one**, unless the node has a user with that ID (see
+  [User of the Task](/docs/drivers/exec#user-of-the-task)).
   [Docker][] and [rkt][] images specify their own default users. Clients can restrict
   [which drivers][user_drivers] are allowed to run tasks as
   [certain users][user_denylist]. By default a client refuses `root` for the `exec`,

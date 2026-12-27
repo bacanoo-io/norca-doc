@@ -40,6 +40,14 @@ via CLI arguments. The `agent` command accepts the following arguments:
 - `-config=<path>`: Specifies the path to a configuration file or a directory of
   configuration files to load. Can be specified multiple times.
 
+  (Norca) **Keep the configuration in a directory of its own**, such as `/etc/norca.d`: that
+  one is [hidden](/docs/configuration/client#chroot_env-parameters) from the tasks of the
+  `exec` and `java` drivers. On Linux the agent warns at its start about each file in a
+  directory that other programs use too, such as `/etc/norca.hcl`, that has a secret in it,
+  such as a token or the `encrypt` key. A task of `exec` or `java` that runs as `root` can
+  read such a file whatever its mode is. Tasks of `raw_exec` and `exec2` have no chroot, so
+  give the file the mode 0600 too.
+
 - `-consul-address=<addr>`: Equivalent to the [address] config option.
 
 - `-consul-auth=<auth>`: Equivalent to the [auth] config option.

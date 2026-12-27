@@ -42,6 +42,10 @@ The `qemu` driver supports the following configuration in the job spec:
   contains the image in a subfolder, the path will need to be the relative path
   (`subdir/from_archive/my.img`). A relative path is relative to the task directory.
 
+- `format` - (Optional) (Norca) The format of the image, such as `raw` or `qcow2`. Without
+  it QEMU finds it out from the image. **Required when the operator has set
+  [`image_paths`](#image_paths)**, which also limits the formats.
+
 - `drive_interface` - (Optional) This option defines on which type of interface
   the drive is connected. Available types are: `ide`, `scsi`, `sd`, `mtd`,
   `floppy`, `pflash`, `virtio` and `none`. Default is `ide`.
@@ -80,7 +84,8 @@ The `qemu` driver supports the following configuration in the job spec:
   ```
 
 - `args` - (Optional) A list of strings that is passed to QEMU as command line
-  options.
+  options. (Norca) Refused on a node whose plugin has `image_paths` but no
+  `args_allowlist`.
 
 ## Examples
 
@@ -156,13 +161,19 @@ options from `driver_options` of its plan.
 plugin "qemu" {
   config {
     image_paths    = ["/mnt/image/paths"]
-    args_allowlist = ["-drive", "-usbdevice"]
+    args_allowlist = ["-smp", "-nodefaults"]
   }
 }
 ```
 
 - `image_paths` (`[]string`: `[]`) - Specifies the host paths the QEMU
-  driver is allowed to load images from.
+  driver is allowed to load images from, beside the images in the allocation. (Norca)
+  When it is set:
+  - **Every task has to give the [`format`](#format) of its image**, and only `raw`,
+    `vdi`, `vhdx` and `vpc` are allowed, because an image of another format can name
+    further files. Convert it with `qemu-img convert -O raw`.
+  - A task can have [`args`] only when `args_allowlist` is set too, because an argument can
+    name another image.
 - `args_allowlist` (`[]string`: `[]`) - Specifies the command line
   flags that the [`args`] option is permitted to pass to QEMU. If
   unset, **a job submitter can pass any command line flag into QEMU**,
@@ -170,6 +181,11 @@ plugin "qemu" {
   as USB drives. Refer to the [QEMU documentation] for the available
   flags. When it is set, every entry of `args` has to be an allowed flag or the value
   of one, and QEMU gets only the environment variables that begin with `NORCA_`.
+
+  (Norca) **An option on the list is allowed with every value.** One that opens files, such
+  as `-drive`, `-blockdev`, `-hda`, `-cdrom`, `-kernel`, `-fsdev` or `-readconfig`, lets a
+  job use any file that the user of the task can open, also outside of `image_paths`. Leave
+  these out when `image_paths` is to hold.
 
 ## Resource Isolation
 
@@ -185,7 +201,7 @@ the host's interface(s).
 > [!IMPORTANT]
 > Note that **the strong isolation provided by virtualization only applies
 > to the workload once the VM is started.** Operators should use the
-> `args_allowlist` option to prevent job submitters from accessing
+> `args_allowlist` and `image_paths` options to prevent job submitters from accessing
 > devices and resources they are not allowed to access.
 
 [`args`]: /docs/drivers/qemu#args

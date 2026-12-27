@@ -51,7 +51,10 @@ The `java` driver supports the following configuration in the job spec:
   this task, or `"host"` to disable isolation. If left unset, the behavior is
   determined from the [`default_pid_mode`][default_pid_mode] in plugin configuration.
   `"host"` needs [`allow_host_pid_mode = true`][allow_host_pid_mode] there, or
-  `"host"` as the default mode. Otherwise the task is refused, and not tried again.
+  `"host"` as the default mode. A job that sets `"host"` is placed only on nodes that
+  allow it (see [Client Attributes](#client-attributes)). With a variable of the node in
+  the value, the job is placed on any node, and where it is not allowed the task is
+  refused, and not tried again.
 
 > [!CAUTION]
 > If set to `"host"`, other processes running as the same user will
@@ -61,7 +64,10 @@ The `java` driver supports the following configuration in the job spec:
   this task, or `"host"` to disable isolation. If left unset, the behavior is
   determined from the [`default_ipc_mode`][default_ipc_mode] in plugin configuration.
   `"host"` needs [`allow_host_ipc_mode = true`][allow_host_ipc_mode] there, or
-  `"host"` as the default mode. Otherwise the task is refused, and not tried again.
+  `"host"` as the default mode. A job that sets `"host"` is placed only on nodes that
+  allow it (see [Client Attributes](#client-attributes)). With a variable of the node in
+  the value, the job is placed on any node, and where it is not allowed the task is
+  refused, and not tried again.
 
 > [!CAUTION]
 > If set to `"host"`, other processes running as the same user will be
@@ -83,6 +89,24 @@ config {
 - `cap_drop` - (Optional) A list of Linux capabilities to disable for the task. A
   task with a user other than root does not need it, as it has no capabilities but
   those of `cap_add`. `cap_add` wins over `cap_drop`.
+
+(Norca) **A task of `root` has the capabilities `sys_admin`, `dac_read_search` and
+`sys_module` only when `cap_add` names them, or `"all"`**, and `allow_caps` has them.
+Without `sys_admin` no mount works in the task. The log of the client names those of the
+three that a task of `root` does not have.
+
+### User of the Task
+
+On Linux the [`user`](/docs/job-specification/task#user) of a task can have a group,
+such as `www:www` or `1234:1234`. Both are looked up in `/etc/passwd` and `/etc/group` of
+the [chroot](#chroot), which are those of the node by default.
+
+- **A number needs a group**, as `1234:1234`, unless the node has a user with that ID.
+  `norca job validate` warns about a number without a group, and a client that
+  [refuses `root`](/docs/configuration/client#options-parameters), as it does by default,
+  refuses the task.
+- The driver refuses a user that would have the group of `root` only because of a passwd
+  or group file that the task brings, or because it is missing there.
 
 ## Examples
 
@@ -167,7 +191,9 @@ that give a job more rights from `driver_options` of its plan.
 > able to make use of IPC features, like sending unexpected POSIX signals.
 
 - `allow_host_pid_mode` `(bool: false)` - Lets a task set `pid_mode = "host"`. Not
-  needed when `default_pid_mode` is `"host"`.
+  needed when `default_pid_mode` is `"host"`. A task of `root` with the PID namespace of
+  the host can reach the files of the node. **Do not allow both to jobs that you do not
+  trust.**
 
 - `allow_host_ipc_mode` `(bool: false)` - Lets a task set `ipc_mode = "host"`. Not
   needed when `default_ipc_mode` is `"host"`.
@@ -188,7 +214,9 @@ that give a job more rights from `driver_options` of its plan.
 > [!CAUTION]
 > Allowing more capabilities beyond the default may lead to
 > undesirable consequences, including untrusted tasks being able to compromise the
-> host system.
+> host system. With `sys_admin`, `dac_read_search` or `sys_module` a task can read or
+> change files of the node outside of its chroot: allow these only to jobs that you trust
+> as the node itself.
 
 ## Client Requirements
 
@@ -208,6 +236,9 @@ The `java` driver will set the following client attributes:
 - `driver.java.version` - Version of Java, ex: `1.6.0_65`
 - `driver.java.runtime` - Runtime version, ex: `Java(TM) SE Runtime Environment (build 1.6.0_65-b14-466.1-11M4716)`
 - `driver.java.vm` - Virtual Machine information, ex: `Java HotSpot(TM) 64-Bit Server VM (build 20.65-b04-466.1, mixed mode)`
+- `driver.java.host_pid_mode.enabled`, `driver.java.host_ipc_mode.enabled` - (Norca) `true`
+  when jobs may use the PID or the IPC namespace of the host. A node that does not allow it
+  does not have the attribute. A job that asks for one is placed only on nodes with it.
 
 Here is an example of using these properties in a job file:
 
@@ -256,7 +287,9 @@ The chroot created on Linux has the following directories of the host machine:
 
 **They are read-only mounts that only the task sees**; nothing is linked or copied.
 What the host has mounted below such a directory is there too. The allocation
-directory of the client is hidden. Programs in these directories with the setuid or
+directory of the client is hidden, and so are
+[the directories with the configuration of the agent](/docs/configuration/client#chroot_env-parameters).
+Programs in these directories with the setuid or
 setgid bit give no other rights, so `sudo` or `su` do nothing useful in a task.
 
 **The files of a task can't be placed below these directories.** A template or an

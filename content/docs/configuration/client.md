@@ -393,6 +393,11 @@ The files of a task, such as its templates, can't be placed below them (see
 out. Two sources for one destination are an error. When a source contains the
 `alloc_dir`, that directory is hidden in the chroot.
 
+**The directories with the configuration of the agent
+([`-config`](/docs/commands/agent#command-line-options)) are always empty in a task.** A
+directory that other programs use too, such as `/etc` or `/etc/default`, is not hidden. Keep
+the configuration in a directory of its own, such as `/etc/norca.d`, with the mode 0700.
+
 ### `options` Parameters
 
 > [!WARNING]
@@ -477,6 +482,14 @@ see the [drivers documentation](/docs/drivers/).
 
   **A user is refused however the job names it**: by its name, by its ID, or with a
   group. Each user with the ID 0 is `root`.
+
+  Where `root` is refused:
+  - **A job cannot name its group either**: `nobody:root`, `nobody:0`, or another group with
+    the ID 0 on the node. A user without a name, as `:www`, counts as `root`. Groups that a
+    user is in on the node are not affected.
+  - **A `user` that is only a number, as `1234`, needs a group too**, as `1234:1234`, unless
+    the node has a user with that ID. Without a group and an entry in the passwd file, such
+    a task would have the group of `root`.
 
 - `"user.checked_drivers"` `(string: see below)` - Specifies a comma-separated
   list of drivers for which to enforce the `"user.denylist"`. For drivers using
