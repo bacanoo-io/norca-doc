@@ -164,6 +164,10 @@ those endpoints.
 <Selector> is empty
 <Selector> is not empty
 
+// Checks for a value that is not set
+<Selector> is nil
+<Selector> is not nil
+
 // Contains checks or Substring Matching
 "<Value>" in <Selector>
 "<Value>" not in <Selector>
@@ -175,10 +179,14 @@ those endpoints.
 <Selector> not matches "<Value>"
 ```
 
+Only strings, lists, and maps can be empty. For a number or another kind of value,
+`is empty` and `is not empty` get the status 400. `is nil` and `is not nil` are for
+lists, maps, and optional objects, such as the `DrainStrategy` of a node.
+
 (Norca) **A filter has limits**, and one above them gets the status 400:
 
-- It may have at most 100,000 bytes and 6 levels of nested parentheses.
-- One that is too complex to read is refused too. A thousand IDs joined by `or` pass.
+- It may have at most 100,000 bytes and 100 levels of nested parentheses.
+- One that is too complex to read is refused too. Two thousand IDs joined by `or` pass.
 - The regular expressions of its `matches` have the
   [limits of a constraint](/docs/job-specification/constraint#operator-values), each by
   itself and all of the filter together. One that does not compile is refused as well.
