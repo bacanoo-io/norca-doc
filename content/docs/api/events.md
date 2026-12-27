@@ -61,8 +61,11 @@ The topics added by Norca and their ACLs are listed under
 
 - `namespace` `(string: "default")` - Specifies the target namespace to filter
   on. Specifying `*` includes all namespaces for event types that support
-  namespaces. If you specify all namespaces (`*`) you'll either need a management
-  token, or an ACL Policy that explicitly applies to all namespaces (`*`).
+  namespaces. With all namespaces (`*`) the stream has the events of the
+  namespaces that the token may read, and only those.
+
+  **The stream follows the rights of the token.** It ends when the token expires,
+  is deleted, or may not read its topics any more.
 
 - `topic` `(topic:filter_key: "*:*")` - Specifies a topic to subscribe to and
   filter on. **The default is to subscribe to all topics.** Multiple topics may be

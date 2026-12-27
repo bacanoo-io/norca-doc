@@ -58,7 +58,9 @@ The table below shows this endpoint's support for
   - `OIDCScopes` `(array<string>)` - List of OIDC scopes.
 
   - `BoundAudiences` `(array<string>)` - List of `aud` claims that are valid for
-    login; any match is sufficient.
+    login; any match is sufficient. A method of the type `JWT` without this list
+    refuses a token that names an audience, because the token was made for a
+    certain application.
 
   - `AllowedRedirectURIs` `(array<string>)` - A list of allowed values for
     `redirect_uri`. **Must be non-empty.**
@@ -76,6 +78,7 @@ The table below shows this endpoint's support for
 
     When mapped, the values in each list can be any of a number, string, or
     boolean and will all be stringified when returned.
+    Numbers keep all their digits. **Two claims cannot have the same target.**
 
   - `ListClaimMappings` `(map[string]string)` - Mappings of claims (key) will be
     copied to a metadata field (value). Use this if the claim you are capturing is
@@ -210,7 +213,9 @@ queries](/docs/api#blocking-queries) and [required ACLs](/docs/api#acls).
   - `OIDCScopes` `(array<string>)` - List of OIDC scopes.
 
   - `BoundAudiences` `(array<string>)` - List of `aud` claims that are valid for
-    login; any match is sufficient.
+    login; any match is sufficient. A method of the type `JWT` without this list
+    refuses a token that names an audience, because the token was made for a
+    certain application.
 
   - `AllowedRedirectURIs` `(array<string>)` - A list of allowed values for
     `redirect_uri`. **Must be non-empty.**
@@ -228,6 +233,7 @@ queries](/docs/api#blocking-queries) and [required ACLs](/docs/api#acls).
 
     When mapped, the values in each list can be any of a number, string, or
     boolean and will all be stringified when returned.
+    Numbers keep all their digits. **Two claims cannot have the same target.**
 
   - `ListClaimMappings` `(map[string]string)` - Mappings of claims (key) will be
     copied to a metadata field (value). Use this if the claim you are capturing is

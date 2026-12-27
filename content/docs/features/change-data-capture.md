@@ -50,6 +50,7 @@ namespace use `_`. The payload is the event JSON of `/v1/event/stream` with a
 | `Nomad-Index` | Raft index of the event |
 | `Norca-Job` | the job of a `Job`, `Evaluation`, `Allocation`, `Deployment` or `Service` event |
 | `Norca-Redacted` | `true` on a Job event without its secrets |
+| `Norca-Omitted` | `too-large` on an event that is larger than the bus takes, and so without its payload |
 
 The full list is on the [system bus](/docs/features/system-bus#the-event-stream) page.
 

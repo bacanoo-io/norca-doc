@@ -21,7 +21,7 @@ server {
     max_memory      = "256MiB"
     max_storage     = "4GiB"
     max_payload     = "1MiB"
-    max_connections = 10000
+    max_connections = 20000
 
     consul_kv_max_bytes      = "256MiB"
     rigger_logs_max_bytes    = "256MiB"
@@ -65,8 +65,12 @@ ports {
 - `max_payload` `(string: "1MiB")` - The largest message a connection may
   publish, up to `64MiB`.
 
-- `max_connections` `(int: 10000)` - The largest number of client connections
-  of a server.
+- `max_connections` `(int: 20000)` - The largest number of client connections
+  of a server. The connections of the server to itself do not count. **One
+  address may have
+  [`limits.rpc_max_conns_per_client`](/docs/configuration#rpc_max_conns_per_client)
+  of them**, 100 by default; raise that limit when many readers come from one
+  address, for example behind NAT.
 
 - `consul_kv_max_bytes` `(string: "256MiB")` - The size limit of the bucket of
   the [Consul KV of the Consul-compatible API](/docs/api/consul-compatible) on the bus; an
@@ -208,7 +212,9 @@ one way ([change data capture](/docs/features/change-data-capture#through-a-leaf
   certificates:
   - Routes require the certificate of a server of the region
     (`server.<region>.norca`, signed by the agent CA) in both directions.
-  - Client connections need no client certificate.
+  - With ACLs, client connections need no client certificate: they log in.
+    **Without ACLs, a client needs a certificate of the agent CA**, as on the
+    RPC port. The Norca agents have one.
 
   **Without RPC TLS the bus is not encrypted**, like RPC. A TLS reload
   (`SIGHUP`) reaches the bus: client and leaf node connections are closed and

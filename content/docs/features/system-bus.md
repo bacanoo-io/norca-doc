@@ -179,6 +179,7 @@ decoding the payload:
 | `Nomad-Key` | key of the event, e.g. the job ID (if any) |
 | `Norca-Job` | the job of a `Job`, `Evaluation`, `Allocation`, `Deployment` or `Service` event, so that a consumer keeps the events of its jobs without decoding the payload |
 | `Norca-Redacted` | `true` on a Job event without its secrets, or a Service event without the outputs of its checks (see below) |
+| `Norca-Omitted` | the reason why an event has no payload: `too-large` or `refused` (see below) |
 
 **Delivery is at least once and in order.**
 
@@ -195,6 +196,12 @@ the newest one in the stream on, for example after a long outage, the leader
 publishes a gap marker and continues with the newest events. The gap marker
 is on `<prefix>.<region>.Bus`, with the type `EventGap` and a payload
 `{"Gap": {"FromIndex": ..., "Reason": "index-gone"}}`.
+
+**An event that is larger than
+[`max_payload`](/docs/configuration/bus#parameters) is published without its
+payload.** The message has the header `Norca-Omitted: too-large` and the payload
+`{"Omitted": {"Reason": "too-large", "Size": ...}}`; the other headers are those of
+the event. The reader gets the object itself from the HTTP API.
 
 `events.topics` limits the published topics. Long-term audit, such as the
 `SecretAccess` and ACL events, is the job of a consumer that archives the

@@ -180,11 +180,17 @@ signal.
 > Note that this will only reload a subset of the configuration file,
 > including the TLS configuration.
 
-The agent reloads all its network connections when there are changes to its
-TLS configuration during a config reload via `SIGHUP`. Any new connections
-established will use the updated configuration, and **any outstanding old
-connections will be closed.** This process works when upgrading to TLS,
-downgrading from it, as well as rolling certificates.
+The agent reloads its network connections when there are changes to its
+TLS configuration during a config reload via `SIGHUP`. All settings of the block
+are applied. Any new connections established will use the updated configuration,
+and **the old connections between the agents are closed.** The open connections
+of the HTTP API are closed when a setting of the HTTP API has changed, and stay
+open when only the certificates are new. This process works when upgrading to
+TLS, downgrading from it, as well as rolling certificates.
+
+**A configuration that cannot be used changes nothing**, for example one with a
+certificate that does not match its key. The agent logs the reason and goes on
+with the old one.
 
 The [system bus](/docs/configuration/bus) of a server takes the new CA,
 certificate and TLS settings as well:
