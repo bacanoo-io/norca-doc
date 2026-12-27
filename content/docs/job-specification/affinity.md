@@ -137,6 +137,9 @@ affinity {
   }
   ```
 
+  (Norca) The [limits for the size](/docs/job-specification/constraint#operator-values) of a regular
+  expression are those of a constraint.
+
 - `"set_contains_all"` - Specifies a contains affinity against the attribute. The
   attribute and the list being checked are split using commas. This will check
   that the given attribute contains **all** of the specified elements.

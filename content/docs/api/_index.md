@@ -175,6 +175,10 @@ those endpoints.
 <Selector> not matches "<Value>"
 ```
 
+(Norca) The regular expression of a `matches` may have a
+[size](/docs/job-specification/constraint#operator-values) of at most 10,000, all of a filter
+together 100,000. A filter with a larger one, or with one that does not compile, gets the status 400.
+
 #### Selectors
 
 Selectors are used by matching operators to create an expression. They are

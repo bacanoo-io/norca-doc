@@ -237,7 +237,8 @@ The table below shows this endpoint's support for
   the evaluations does not exist or is not safe to delete, the request is refused.
 
 - `Filter` `(string: "")` - An [expression](/docs/api#filtering). All evaluations that
-  match and are safe to delete are deleted. Set either `EvalIDs` or `Filter`.
+  match and are safe to delete are deleted. Set either `EvalIDs` or `Filter`. A filter that
+  is not valid gets the status 400, and nothing is deleted.
 
 The answer has the number of the evaluations that are gone as `Count`. An evaluation
 that is no longer safe to delete when the servers come to it stays, and is not counted.
@@ -423,7 +424,7 @@ The table below shows this endpoint's support for
   parameter and is used before any `filter` expression is applied.
 
 - `filter` `(string: "")` - Specifies the [expression](/docs/api#filtering) used
-  to filter the results.
+  to filter the results. One that is not valid gets the status 400.
 
 - `namespace` `(string: "default")` - Specifies the target namespace.
   Specifying `*` will return all evaluations across all authorized namespaces.
