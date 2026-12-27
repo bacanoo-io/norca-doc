@@ -37,6 +37,8 @@ the nature of this endpoint individual topics require specific policies.
 | `ACLToken`   | `management`         |
 | `ACLPolicy`  | `management`         |
 | `ACLRole`    | `management`         |
+| `ACLAuthMethod` | `management`      |
+| `ACLBindingRule` | `management`     |
 | `Job`        | `namespace:read-job` |
 | `Allocation` | `namespace:read-job` |
 | `Deployment` | `namespace:read-job` |
@@ -85,6 +87,8 @@ The topics added by Norca and their ACLs are listed under
 | ACLToken   | ACLToken                        |
 | ACLPolicy  | ACLPolicy                       |
 | ACLRoles   | ACLRole                         |
+| ACLAuthMethod | ACLAuthMethod (its `OIDCClientSecret` is always empty) |
+| ACLBindingRule | ACLBindingRule              |
 | Allocation | Allocation (no job information) |
 | Job        | Job                             |
 | Evaluation | Evaluation                      |
@@ -104,6 +108,10 @@ The topics added by Norca and their ACLs are listed under
 | ACLPolicyDeleted              |
 | ACLRoleUpserted               |
 | ACLRoleDeleted                |
+| ACLAuthMethodUpserted         |
+| ACLAuthMethodDeleted          |
+| ACLBindingRuleUpserted        |
+| ACLBindingRuleDeleted         |
 | AllocationCreated             |
 | AllocationUpdated             |
 | AllocationUpdateDesiredStatus |
@@ -142,8 +150,9 @@ all events of one index: **expect lines of several megabytes.**
 
 (Norca) `ACLTokenUpserted` also comes for the management token that the
 [bootstrap](/docs/api/acl/tokens#bootstrap-token) of the ACL system creates; no event has
-the secret of a token. An external service that loses the node of its checks is still
-there: its event is `ServiceRegistration`.
+the secret of a token. **The events of an ACL auth method do not have its client secret**:
+`OIDCClientSecret` is empty in their payload. An external service that loses the node of
+its checks is still there: its event is `ServiceRegistration`.
 
 (Norca) `PeriodicLaunchSkipped` is an event of the `Job` topic: a launch of a periodic job
 was skipped, as

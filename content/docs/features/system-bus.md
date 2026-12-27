@@ -146,10 +146,10 @@ the jobs of a namespace:
 | Topics | Right |
 | --- | --- |
 | `ACLToken`, `ACLPolicy`, `ACLRole`, `ACLAuthMethod`, `ACLBindingRule`, `NodePool` | management token |
-| `Node` | `node` read |
+| `Node`, `Rebalance` | `node` read |
 | `Quota` | `quota` read |
 | `AdmissionPolicy` | `admission` read |
-| `SecretAccess` (the audit of the secret store), `Server`, `NetworkPolicy` of the admin network policies, `SchedulerConfig`, `AutopilotConfig` | `operator` read |
+| `SecretAccess` (the audit of the secret store), `Server`, `NetworkPolicy` of the admin network policies, `SchedulerConfig`, `AutopilotConfig`, `MTLSLinkCA` | `operator` read |
 | `Backup` | `backup` read |
 
 | Item | Value |
@@ -296,6 +296,9 @@ registration API returns the outputs.
 Keep secrets out of jobs anyway: a template that reads a
 [secret](/docs/job-specification/secret) or a Variable puts only the reference
 into the job.
+
+**An `ACLAuthMethod` event has no client secret of the identity provider**:
+`OIDCClientSecret` is empty in it, as in the [event stream API](/docs/api/events).
 
 ## Consul KV notices
 
