@@ -63,8 +63,9 @@ allocations, reading services and service intentions, the checks of the
 external services it runs, and the mTLS certificates of its allocations. Where
 such a request names a node or a registration, the client may only act on its
 own: it can drain only its own node (for
-[`drain_on_shutdown`](/docs/configuration/client#drain_on_shutdown-block)) and
-remove only the service registrations of its own node.
+[`drain_on_shutdown`](/docs/configuration/client#drain_on_shutdown-block)),
+remove only the service registrations of its own node, and claim and release
+CSI volumes only for its own allocations, as their jobs ask for them.
 
 **Every other endpoint denies a request authenticated with a node secret ID with
 `403 Permission denied`**, as it denies a request whose token can't be resolved.

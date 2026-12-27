@@ -133,6 +133,11 @@ scheduling. From its placement on, an allocation counts for the access
 mode of its volumes, before its client has claimed them. So no second
 job is placed on a volume that takes one writer.
 
+A client node can claim a volume only for its own allocations, in the
+access mode and attachment mode that their job asks for. A job that asks
+for modes that no `capability` block of the volume allows is not placed,
+and `norca job plan` shows the reason.
+
 The client then makes RPC calls to the node plugin running on that
 client, and the node plugin mounts the volume to a staging area in
 the Norca data directory. Norca will bind-mount this staged directory
@@ -160,6 +165,15 @@ use by another task). The client will then send an "unpublish" RPC to
 the server, which will forward it to the controller plugin (if
 any), and decrement the claim count for the volume. At this point the
 volume’s claim capacity has been freed up for scheduling.
+
+**A volume stays claimed until it is unmounted.** An allocation that has to
+stop keeps its claim through its `shutdown_delay` and `kill_timeout` and
+until its client has unmounted the volume. On a volume that takes one
+writer, its replacement is `pending` until then, and another job waits to be
+placed. When the unmount or the detach fails, the client and the servers try
+it again, after one second at first and after one minute at most. The claims
+of a node that is unreachable stay until the node is back or the servers mark
+it `down`.
 
 [csi-spec]: https://github.com/container-storage-interface/spec
 [csi-drivers-list]: https://kubernetes-csi.github.io/docs/drivers.html

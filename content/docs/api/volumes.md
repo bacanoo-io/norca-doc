@@ -293,6 +293,8 @@ The table below shows this endpoint's support for
 | ---------------- | ---------------------------- |
 | `NO`             | `namespace:csi-write-volume` |
 
+The capability is needed in the namespace of each volume of the request.
+
 ### Parameters
 
 - `:volume_id` `(string: <required>)` - Specifies the ID of the
@@ -359,6 +361,8 @@ The table below shows this endpoint's support for
 | Blocking Queries | ACL Required                 |
 | ---------------- | ---------------------------- |
 | `NO`             | `namespace:csi-write-volume` |
+
+The capability is needed in the namespace of each volume of the request.
 
 ### Parameters
 
