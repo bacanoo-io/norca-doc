@@ -120,9 +120,9 @@ server {
 
 - **A server that is killed** loses at most the last `wal_buffered_size` bytes of
   the write-ahead log of each store.
-- **A power loss** can cost the points since the last stop of the server that are
-  not in the file of a partition yet, up to two partitions: the log is synced to
-  the disk when the server stops.
+- **A power loss** costs about the points of the last minute: the log is synced
+  to the disk once a minute, and when the server stops. With the log disabled, it
+  costs the points in memory, up to two partitions.
 - **When the disk is full**, the store goes on. The points stay in memory and are
   written once there is room again. At most two partitions wait in memory beside
   the two newest.
