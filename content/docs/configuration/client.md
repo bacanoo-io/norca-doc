@@ -870,6 +870,11 @@ ineligible when:
   than ten node events follow it, the node is made eligible again;
 - the client lost its state dir.
 
+**A restore that the [rebalancer](/docs/features/rebalancer#restoring-eligibility) still
+has to make is not lost.** When the agent stops while a drain of the rebalancer runs, or
+before the node is eligible again after it, the servers make the node eligible after the
+restart, not the client.
+
 A drain that was still running when the agent was stopped, for example by
 `SIGKILL`, ends when the node is marked eligible again.
 

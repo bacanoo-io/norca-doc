@@ -94,9 +94,9 @@ shows up as a reason in a `RebalanceSkipped` event.
   drain, the cooldown still runs from the start of that drain, which the node's
   drain carries as `LastDrain.CountedStartedAt` (`Counted Start` in
   [`norca node status -verbose`](/docs/commands/node/status)). The mark is given
-  only when the node is not draining, or when its current drain is already its
-  own: a shutdown while another drain runs does not make that drain the node's
-  own, and it keeps counting from its start. Anyone else who updates the node's
+  only when the node is not draining, or when its current drain is its own already or
+  that of the rebalancer: a shutdown while the drain of an operator runs does not make
+  that drain the node's own, and it keeps counting from its start. Anyone else who updates the node's
   own drain takes it over, and from then on it counts as a drain of an operator.
 - **Budgets.** The drain moves the allocations under the `migrate` block and the
   disruption budget of their groups, as every drain does. A node is not drained
@@ -186,7 +186,9 @@ the rebalancer writes nothing for them.
 ## The life of one rebalance
 
 One pass of the rebalancer runs on the leader at every `interval` (the first
-one an interval after it starts), in this order.
+one an interval after it starts), in this order. The first two steps do not depend on
+the others: a drain past its `drain_timeout` is canceled, and a node restored, also when
+the jobs and allocations of the region cannot be read.
 
 1. **Supervise.** For every running rebalance drain, of a pass or of a manual
    move: if the node is protected, if
@@ -202,7 +204,8 @@ one an interval after it starts), in this order.
    System and sysbatch jobs do not count.
 2. **Restore.** For a node whose rebalance drain completed and that is
    ineligible, with `after_drain = "eligible"`, the rebalancer makes the node
-   eligible again and publishes `RebalanceRestored`. See
+   eligible again and publishes `RebalanceRestored`. A node whose client shut down
+   during or after the drain waits until the client is back. See
    [restoring eligibility](#restoring-eligibility).
 3. **Report changed datacenters.** An allocation the drain moved whose
    replacement runs in another datacenter is in the status, and is published
@@ -235,7 +238,7 @@ The drain it starts carries meta that stays on the node as the last drain:
 | `norca.rebalance.reason` | The pool, the datacenter, the fragmentation before and after, the improvement, the utilization, the number of allocations and the change of their score; for blocked work it starts with `room for blocked work <work>` |
 | `norca.rebalance.fragmentation` | For example `0.652->0.565` |
 | `norca.rebalance.scope` | `datacenter` or `region` |
-| `norca.rebalance.blocked_work` | Set with `trigger = "blocked"`: the work the node is drained for, as `<namespace>/<job>/<group>@<version>` |
+| `norca.rebalance.blocked_work` | Set with `trigger = "blocked"`: the work the node is drained for, as `<namespace>/<job>/<group>@<version>.<create index of the job>`, with the names escaped as in the path of a URL: `default/etl%2Fdaily/web@0.1234`. The status, the events and the reason show it without the escapes and the index |
 | `norca.rebalance.cancel_reason` | Set when the rebalancer cancels the drain: why |
 | `norca.rebalance.requested_by` | Set on the drain of a [manual move](#moving-a-node-by-hand): who asked for it, the accessor ID of the token, `alloc:<allocation ID>` for a workload identity, or `anonymous` without an identity |
 
@@ -314,8 +317,9 @@ together the first could wait for the second for good. So a pair that runs
 together on one node only is not moved.
 
 **Not every candidate is checked in every pass.** A pass has a limited number of
-scheduler checks: 200000 for all units together, and at most 100000 for one. There is
-no setting for them. The candidates it does not get to are skipped with the kind
+scheduler checks: 200000 for all units together, and at most 100000 for one. The first
+look at CPU and memory counts too: 4000 compared nodes are one check. There is
+no setting for the limits. The candidates a pass does not get to are skipped with the kind
 `simulation_limit`, and have their turn in the next passes:
 
 - `not simulated: the unit reached its limit of scheduler checks`: the next pass goes
@@ -326,8 +330,13 @@ no setting for them. The candidates it does not get to are skipped with the kind
 - `not simulated again: the other units have their turn first`: the node was checked in
   an earlier pass already.
 
+The first two texts go on with `; a later pass simulates the node, and norca operator
+rebalancer move -dry-run does it now`.
+
 This is no fault, and there is nothing to do. With very many units a plan can start
-some passes later: of 100 units of 50 nodes one pass looks at about 80.
+some passes later: of 100 units of 50 nodes one pass looks at about 80. The same holds
+for a very large unit: with 10000 nodes a pass can reach its limit after one or two
+candidates that the scheduler refuses.
 
 How long the checks take depends on the groups. Measured with 1000 nodes:
 
@@ -338,12 +347,20 @@ How long the checks take depends on the groups. Measured with 1000 nodes:
 | The spread, and `distinct_property` on the node name | about 200 µs | about 20 seconds |
 
 The time grows with the number of values: a `spread` over 10 racks costs little
-more than none. A pass over 5000 nodes, measured with 8 CPUs on a machine with other
+more than none. A pass over one unit, measured with 2 CPUs and 10 allocations on each
+node:
+
+| Nodes of the unit | The unit has a plan | Every candidate is refused |
+| --- | --- | --- |
+| 1000 | about 0.5 seconds | about 3.5 seconds |
+| 5000 | about 2.5 seconds | about 4.5 seconds |
+| 10000 | about 5 seconds | about 5 seconds |
+
+A pass over 5000 nodes in several units, measured with 8 CPUs on a machine with other
 load:
 
 | Units of the 5000 nodes | Every unit has a plan | Every candidate is refused |
 | --- | --- | --- |
-| 1 | about 2.5 seconds | about 10 seconds |
 | 5 | about 2.5 seconds | about 8 seconds; about 32 seconds when the groups have a `spread` over the node name |
 | 100 | about 2 seconds | about 2 seconds |
 
@@ -373,21 +390,30 @@ cancels or restores it. It keeps its start, so the node's
 [cooldown](#the-guards) still runs from it. This holds for the drain of a manual
 move too.
 
+**A client that shuts down with
+[`drain_on_shutdown`](/docs/configuration/client#drain_on_shutdown-block) takes a
+running drain over as well**, and it is the node's own from then on. Here the
+rebalancer still [restores the eligibility](#restoring-eligibility) after the client is
+back, and the cooldown and the
+[hold of the blocked work](#one-drain-for-one-work) stay as they are.
+
 ### Restoring eligibility
 
 A completed drain leaves the node ineligible. With `after_drain = "eligible"`
 (the default) the rebalancer makes the node eligible again, so that it can take
-work, but only when it can be sure that no one else changed the node meanwhile:
+work. The servers keep in the last drain of the node whether it is to be restored
+([`RebalanceRestore`](/docs/api/nodes#read-node)).
 
-- the node events must still reach back to the start of the drain: they hold the
-  start of the drain and its completion, and
-- **an operator's change of the eligibility since the drain started always
-  wins**: with one in the events the node is not restored. The servers check
-  this again when the restore is written, so a change that the operator makes
-  while the pass runs wins as well.
+- **Any change of the drain or of the eligibility by someone else ends that**, and the
+  node stays ineligible (`restore_operator`): an operator wants it so, or the servers
+  made the node ineligible because its plans were rejected. This is checked again when the
+  restore is written, so a change that comes while the pass runs wins as well.
+- **A shutdown of the client does not end it.** When the client shut down with
+  `drain_on_shutdown`, during or after the drain, the node is restored once the client is
+  back and the node is ready. Until then it is skipped with `restore_client_away`.
 
-Otherwise the node stays ineligible. The `RebalanceSkipped` event of the node and
-the reason in it say why. With `after_drain = "ineligible"` the node stays
+The `RebalanceSkipped` event of the node and the reason in it say why a node is not
+restored. With `after_drain = "ineligible"` the node stays
 ineligible, and an operator makes it eligible.
 
 ## The datacenter scope and the placement hint
@@ -430,7 +456,7 @@ One pass, and what each step reads:
 flowchart TD
   PASS(["Every interval, on the leader"]) --> SUP["Supervise the running rebalance drains<br/>reads: the node meta (protection), the blocked<br/>evaluations of the jobs on the node, drain_timeout"]
   SUP -->|"protected, a blocked evaluation<br/>or past drain_timeout"| CANCEL(["RebalanceCanceled:<br/>the drain is canceled"])
-  SUP --> RESTORE["Restore the completed drains<br/>reads: after_drain, the node events<br/>since the drain started (the restore check)"]
+  SUP --> RESTORE["Restore the completed drains<br/>reads: after_drain, the last drain of the<br/>nodes (the restore check)"]
   RESTORE -->|"the check passes"| RESTORED(["RebalanceRestored:<br/>the node is eligible again"])
   RESTORE --> MOVED["Look for replacements in another datacenter<br/>reads: the allocations of the drained nodes,<br/>their replacements"]
   MOVED -->|"a new one"| DCCHANGED(["RebalanceDatacenterChanged"])
@@ -642,14 +668,12 @@ empty one node after the other. The status shows such work as `held`, with the t
 - with a new version of the job, which is new work;
 - when an operator cancels the drain or [takes it over](#taking-over-a-drain), or drains
   the node again;
-- when the client of the node shuts down with
-  [`drain_on_shutdown`](/docs/configuration/client#drain_on_shutdown-block) **while the drain for
-  the work still runs**: the node takes the drain over, as an operator would;
 - when the node is down, disconnected or gone. A node that comes back in time holds the
   work again.
 
 It does not end when the rebalancer cancels the drain itself, for example at
-`drain_timeout`, and not when the node shuts down after the drain is over. A node that is
+`drain_timeout`, and not by the node's own shutdown drain, while the drain for the work
+runs or after it. A node that is
 not eligible after its drain still holds the work too: a second drain would take one more
 node out. The reason in the status then says so.
 
@@ -779,7 +803,7 @@ blocked work. The [events](#events) and the meta of a drain on its node
 | `active` | `enabled = true`, `dry_run = false`. |
 
 The last pass holds what that pass saw: when it ran, how long it took and its
-error; the fragmentation of each node pool in each datacenter; the blocked work with its
+error, with that of each cancel and restore that failed; the fragmentation of each node pool in each datacenter; the blocked work with its
 [state](#why-does-my-job-still-wait), with `trigger = "blocked"`; the plans, with
 the improvement, the expected moves and the change of their score; the running rebalance
 drains
@@ -792,8 +816,12 @@ in effect now, so after a reload it can differ from the settings of the last
 pass, whose `DryRun`, `Supervising` and `Scope` are kept with it.
 
 **The status does not block**: a request ignores the index of a blocking query,
-so a client polls it. The status lives in the memory of the leader, and after a
-change of leader it shows the passes of the new one.
+so a client polls it. The status lives in the memory of the leader. After a
+change of leader it has no pass until the first one of the new leader.
+
+**A pass that panics does not end the server.** The error of the last pass says so, and
+the rebalancer goes on with the next pass. Report it as a bug, with the stack from the log
+of the server.
 
 ## Moving a node by hand
 
@@ -838,6 +866,7 @@ asks the leader's rebalancer to move the work off one node. It needs
 A move whose write times out has an unknown outcome: the command fails, and
 the drain may still start. The rebalancer then keeps supervising, also with
 `enabled = false`, until it has read the state after the write could have
+applied. The events and the metric of the start come once the state shows that it
 applied. A retry by hand while that drain runs is refused with `node_draining`;
 check the status or `norca node status` first.
 
@@ -965,8 +994,8 @@ alerts and filters against it, not against the text.
 | `simulation_limit` | Not checked in this pass: the scheduler checks of the unit or of the pass [were used up](#the-planning-step), or other units have their turn first. The node has its turn in one of the next passes. |
 | `not_in_unit` | The node is not one of the unit. |
 | `max_concurrent_drains` | `max_concurrent_drains` is reached. |
-| `restore_operator` | Not restored: the eligibility changed since the drain started. |
-| `restore_no_completion` | Not restored: the node events no longer cover the drain. |
+| `restore_operator` | Not restored: the eligibility changed since the drain started, by an operator, or by the servers because the plans of the node were rejected. |
+| `restore_client_away` | Not restored yet: the client of the node shut down and is not back. |
 | `restore_changed` | Not restored: the node changed since the pass read it. |
 | `dry_run_restore` | Not restored in `dry_run`. |
 | `dry_run_cancel` | Not canceled in `dry_run`. |

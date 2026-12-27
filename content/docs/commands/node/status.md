@@ -126,7 +126,8 @@ it. It shows `No drain yet` for a node that was never drained.
 - `Started By`: the accessor of the drain: the accessor ID of a token,
   `rebalancer` for a drain of the rebalancer, `node:<node ID>` for the node's own
   shutdown drain ([`drain_on_shutdown`](/docs/configuration/client#drain_on_shutdown-block)),
-  the bare node ID when the node shut down during a drain that was not its own,
+  also when it took a running drain of the rebalancer over,
+  the bare node ID when the node shut down during another drain that was not its own,
   `alloc:<allocation ID>` for a workload identity, and `-` without one (ACLs
   off, or the anonymous token). The bare node ID comes with ACLs on, and with
   ACLs off too when the other drain started after the server checked the

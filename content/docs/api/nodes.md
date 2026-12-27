@@ -336,10 +336,13 @@ $ curl \
   "ID": "1ac61e33-a465-2ace-f63f-cffa1285e7eb",
   "LastDrain": {
     "AccessorID": "4e1b7ce1-f8aa-d7ff-09f1-55c3a0fd3988",
+    "ClientAway": false,
+    "CountedBlockedWork": "",
     "CountedStartedAt": "0001-01-01T00:00:00Z",
     "Meta": {
       "message": "node maintenance"
     },
+    "RebalanceRestore": false,
     "StartedAt": "2021-03-31T12:12:20Z",
     "Status": "complete",
     "UpdatedAt": "2021-03-31T12:12:20Z"
@@ -554,7 +557,8 @@ $ curl \
     an ACL token, `rebalancer` for a drain of the
     [rebalancer](/docs/features/rebalancer), `node:<node ID>` for the node's own
     shutdown drain (`drain_on_shutdown`, by its secret, with ACLs on and off),
-    the bare node ID when the node shut down during a drain that was not its
+    also when it took a running drain of the rebalancer over,
+    the bare node ID when the node shut down during another drain that was not its
     own, `alloc:<allocation ID>` for a workload identity, or empty without ACLs.
     The bare node ID comes with ACLs on, and with ACLs off too when the other
     drain started after the server checked the shutdown drain and before it
@@ -579,6 +583,13 @@ $ curl \
     none. The work
     [keeps its hold](/docs/features/rebalancer#one-drain-for-one-work) when the drained
     node restarts. Read it only as `CountedStartedAt`.
+
+  - `RebalanceRestore` - (Norca) The rebalancer may
+    [make the node eligible](/docs/features/rebalancer#restoring-eligibility) after this
+    drain. Any change of the drain or of the eligibility by someone else ends it.
+
+  - `ClientAway` - (Norca) Set by the node's own shutdown drain, until its client
+    registers again.
 
 - `Resync` - (Norca) The open resync mark of the node, `null` without one. The
   servers mark a node whose client reports a state of another cluster history,

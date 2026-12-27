@@ -64,7 +64,7 @@ server {
   operator makes it eligible.
 
 - `interval` `(string: "5m")` - How often the rebalancer looks at the node pools.
-  Must be greater than zero.
+  Must be at least `30s`: an agent with a shorter one does not start.
 
 - `max_concurrent_drains` `(int: 1)` - The number of rebalance drains that may
   run at the same time in the region. **Every draining node of the region
@@ -368,7 +368,7 @@ the default and the group stays where it is.
 The block is checked when the agent starts and on a reload. Every fault is
 reported, in the order of the table above:
 
-- `rebalancer.interval must be greater than 0, not <value>`
+- `rebalancer.interval must be at least 30s, not <value>`
 - `rebalancer.max_concurrent_drains must be at least 1, not <value>`
 - `rebalancer.drain_timeout must be greater than 0, not <value>`
 - `rebalancer.<key> must be between 0 and 1, not <value>`, for
