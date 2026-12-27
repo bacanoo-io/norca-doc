@@ -732,6 +732,10 @@ $ curl -s -v -N \
    alone can be too low for good: it is the one of the last change of what is listed, and other events of the topic can be newer.
 4. When the answer is `410` again, wait before the next try, longer each time.
 
+On a busy server more events can leave the buffer between these steps, and the answer is `410` again and again. The
+other order avoids it: subscribe without `index` and `exact`, which is never refused with `410` and starts at the oldest
+event of the buffer, and **list the objects once that answer has begun**. Events older than the listing can come once more.
+
 ### Tokens
 
 In addition to ACL tokens, the `X-Nomad-Token` header may carry a workload
