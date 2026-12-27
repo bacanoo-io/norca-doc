@@ -500,6 +500,9 @@ see the [drivers documentation](/docs/drivers/).
   java
   ```
 
+  The [Norca deployer](/docs/deployer/configuration#driver-options) sets this option with
+  `driver_options.exec2.allow_root`.
+
 - `"fingerprint.allowlist"` `(string: "")` - Specifies a comma-separated list of
   allowlisted fingerprinters. If specified, any fingerprinters not in the
   allowlist will be disabled. If the allowlist is empty, all fingerprinters are

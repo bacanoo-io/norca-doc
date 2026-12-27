@@ -130,7 +130,7 @@ Two security blocks of the servers are sections of the plan, written into `norca
 - **[`mtls`](/docs/deployer/configuration#mtls)**: the CA of native mTLS, which the leader runs. Its trust domain (`<region>.norca`) is not `pki.spiffe.trust_domain`, which goes into the agent certificates the deployer issues, nor `<region>.link`, the trust domain of region links. `leaf_cert_ttl` sets the lifetime of the workload certificates; the link certificates take it too but last at most 24 hours. Region links need the CA: `mtls.enabled: false` with `security.region_links` is an error.
 - **[`keyring`](/docs/deployer/configuration#keyring)**: the seal of the keyring. The deployer never holds or enters unseal shares, and its master key is not part of the seal. With `seal: shares` each server that `apply` starts or restarts is sealed until its share holders unseal it.
 
-The files of [admission webhooks](/docs/deployer/configuration#admission) (a CA bundle, a client certificate and its key) are read on the machine of the deployer, the key decrypted with the master key when it is encrypted, and uploaded into the TLS directory of every server.
+The files of [admission webhooks](/docs/deployer/configuration#admission) (a CA bundle, a client certificate and its key) are read on the machine of the deployer, the key decrypted with the master key when it is encrypted, and uploaded into the TLS directory of every server. So is the private key that [signs the backups](/docs/deployer/configuration#signed-backups). The [registry credentials](/docs/deployer/configuration#registry-credentials) of the Docker driver go to the nodes that run a client in the same way.
 
 ## Gossip encryption
 
@@ -168,6 +168,14 @@ The first of these that is set is the key. When it cannot be read or is not a ke
 - `scripts[].env` values
 - `security.gossip_encryption_key`
 
+The secret files that the plan names (such as `backup.signing.key_file`, `consul.token_file`, `driver_options.docker.auth.config_file` and the keys of the [admission webhooks](/docs/deployer/configuration#admission)) may be encrypted as a whole. `secret encrypt --file` prints the encrypted content of a file without quotes and without other text, so it can go straight into a file; the plain file is not removed:
+
+```bash
+norca-deployer secret encrypt --file webhook-key.pem > keys/webhook-key.pem.enc
+```
+
+In Windows PowerShell 5.1 write `... | Set-Content -Encoding ascii keys/webhook-key.pem.enc`, since its `>` writes UTF-16. A value on the command line stays in the history of the shell, and other users of the machine can see it in the list of processes, so prefer a file for what matters. The errors of `secret encrypt` never repeat the value they were given.
+
 An encrypted value that cannot be decrypted is an error; it is never sent as is. With a master key, the deployer's own secrets are also stored encrypted: the gossip key, the management token (and the bootstrap secret kept before it), the installed nodes, the generated values and NKey seeds, the key of the generated CA, and the key of the link root of region links. A master key that appears later encrypts the ones still in plain text in place on the next `apply` (each is reported as "encrypted with the master key"); commands that change nothing, such as `plan`, leave them as they are. Files you name in the plan (`security.pki.ca_key_path`, `consul.token_file`) are read, and decrypted when encrypted, but never rewritten.
 
 ## SSH host keys
@@ -188,4 +196,4 @@ When the known hosts files have keys of the node, the deployer asks the node onl
 - `secret create-key` never overwrites an existing key: the key decrypts your existing secrets. **Do not lose it: with it gone, the encrypted CA key and the encrypted link root key cannot be read.**
 - `ca_dir` of `security.region_links`: `link-root.pem` (mode 0644, public) and `link-root.key` (mode 0600, encrypted with the master key when there is one), and during a rotation `link-root-next.pem`, `link-root-next.key` (the same modes) and `link-rotation.json` (mode 0644). The root is replaced only by a rotation; a key in the clear is rewritten, encrypted, once a master key exists.
 - The key files of `pki issue-intermediate` and `pki issue-node-ca` (`certs/*-ca-key.pem`, mode 0600) are plain text: the operator or the PKI that uses them needs the key itself.
-- On the nodes, the TLS directory is 0700, keys are 0600, and script environment files are 0600 and deleted after use. The files of the admission webhooks are in the TLS directory of the servers: `admission-<name>-ca.pem` and `admission-<name>.pem` (0644), `admission-<name>-key.pem` (0600).
+- On the nodes, the TLS directory is 0700, keys are 0600, and script environment files are 0600 and deleted after use. The files of the admission webhooks are in the TLS directory of the servers: `admission-<name>-ca.pem` and `admission-<name>.pem` (0644), `admission-<name>-key.pem` (0600). The key that signs the backups is `backup-signing-key.pem` (0600) there, and the [registry credentials](/docs/deployer/configuration#registry-credentials) of the Docker driver are `docker-auth.json` (0600) on the nodes that run a client.

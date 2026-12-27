@@ -1031,6 +1031,10 @@ plugin "docker" {
 
 ## Plugin Options
 
+(Norca) The [Norca deployer](/docs/deployer/configuration#driver-options) writes the options
+that say what a job may do, and the credentials for registries, from `driver_options` of its
+plan.
+
 - `endpoint` - If using a non-standard socket, HTTP or another location, or if
   TLS is being used, `docker.endpoint` must be set. If unset, Norca will attempt
   to instantiate a Docker client using the `DOCKER_HOST` environment variable and
@@ -1176,18 +1180,22 @@ plugin "docker" {
 - `allow_runtimes` - defaults to `["runc", "nvidia"]` - A list of the allowed
   docker runtimes a task may use. **Do not list a second runtime that gives containers
   GPUs**: the driver knows only the one in `nvidia_runtime`, and the scheduler does not
-  count the GPUs that a task gets from another.
+  count the GPUs that a task gets from another. With an empty list a task can't name a
+  runtime, and a task with a GPU does not start, as it needs the runtime for GPUs in the
+  list.
 
 - `nvidia_runtime` - Defaults to `nvidia`. The name of the Docker
   [runtime](#runtime) that gives containers the GPUs of NVIDIA. It must be in
   `allow_runtimes` too.
 
-- `auth` block:
+- `auth` block: the credentials for tasks without an [`auth`](#authentication) block of their
+  own. **Every job on the client can use them.**
 
   - `config`<a id="plugin_auth_file"></a> - Allows an operator to specify a
     JSON file which is in the dockercfg format containing authentication
     information for a private registry, from either (in order) `auths`,
-    `credsStore` or `credHelpers`.
+    `credsStore` or `credHelpers`. The file is read for each pull; a changed one needs no
+    restart of the agent.
 
   - `helper`<a id="plugin_auth_helper"></a> - Allows an operator to specify a
     [credsStore](https://docs.docker.com/engine/reference/commandline/login/#credential-helper-protocol)

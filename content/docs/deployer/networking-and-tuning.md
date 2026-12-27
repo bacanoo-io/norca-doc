@@ -397,7 +397,7 @@ The archive is downloaded on the operator machine, verified against its `.sha256
 
 ## Drivers
 
-`client_settings.drivers` becomes the client's `driver.allowlist`. The default is `[docker, exec]`. `raw_exec` runs tasks without isolation, so it must also be enabled with `enable_raw_exec: true`. The Docker engine itself is not installed by the driver setting; install it with [host packages](/docs/deployer/host-packages-and-scripts).
+`client_settings.drivers` becomes the client's `driver.allowlist`. The default is `[docker, exec]`. `raw_exec` runs tasks without isolation, so it must also be enabled with `enable_raw_exec: true`. What a job may ask of the other drivers, such as privileged containers, devices of the node or capabilities, is set in [`client_settings.driver_options`](/docs/deployer/configuration#driver-options). The Docker engine itself is not installed by the driver setting; install it with [host packages](/docs/deployer/host-packages-and-scripts).
 
 ## Paths and volumes
 

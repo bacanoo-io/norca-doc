@@ -149,6 +149,9 @@ job "docs" {
 
 ## Plugin Options
 
+(Norca) The [Norca deployer](/docs/deployer/configuration#driver-options) writes these
+options from `driver_options` of its plan.
+
 ```hcl
 plugin "qemu" {
   config {

@@ -328,6 +328,9 @@ has the steps.
   is read, and every restore from it warns that its origin was not checked.
   While you change the key, list the old and the new one.
 
+The [Norca deployer](/docs/deployer/configuration#signed-backups) uploads the key to the
+servers and writes this block from `backup.signing` of its plan.
+
 ## `backup` Examples
 
 ### Two clouds

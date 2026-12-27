@@ -221,7 +221,37 @@ Built-in snapshots of the server state, written to the server block of `norca.hc
 | `destination.endpoint`, `bucket`, `prefix`, `force_path_style` | S3 settings; `bucket` is required for `s3` |
 | `destination.path` | Absolute directory on the servers for `directory`; refused for `s3` |
 | `encryption.recipients` | age recipients; at least one (Norca encrypts every backup) |
+| `signing.key_file` | Local PEM file (relative to the plan) of the private key that signs every backup; the file may be encrypted with the master key (`!enc:`). See [Signed backups](#signed-backups) |
+| `signing.trusted_keys` | Local PEM files (relative to the plan) with public keys. A backup that the servers have no record of is restored only when one of these keys signed it |
 | `retention.keep_hourly`, `keep_daily`, `keep_weekly`, `keep_monthly` | Snapshots to keep |
+
+### Signed backups
+
+A backup is encrypted for its recipients, but their keys are public: who can write to the destination can put a backup of their own there. With `signing.key_file` the servers sign each backup, and with `signing.trusted_keys` they refuse a backup without a record in the region, as in a cluster that is set up again, unless one of the keys signed it. Give the public key of `key_file` in `trusted_keys` too: the servers trust only the keys of the list.
+
+```yaml
+backup:
+  enabled: true
+  schedule: "0 */2 * * *"
+  destination: {name: s3, bucket: norca-backups}
+  encryption: {recipients: [age1...]}
+  signing:
+    key_file: keys/backup-signing.pem.enc
+    trusted_keys: [keys/backup-signing.pub]
+```
+
+```bash
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out backup-signing.pem
+openssl pkey -in backup-signing.pem -pubout -out keys/backup-signing.pub
+# The key as a file that can be kept with the plan; remove the plain one afterwards.
+norca-deployer secret encrypt --file backup-signing.pem > keys/backup-signing.pem.enc
+```
+
+- `apply` reads the files on the machine of the deployer and checks them before it changes a node. The private key is uploaded to every server as `backup-signing-key.pem` in the TLS directory, readable for root only, and removed when the plan has none any more. The public keys go into `norca.hcl`. A change restarts the servers one by one, as every change of their configuration.
+- The key is one in PEM, ECDSA, Ed25519 or RSA with at least 2048 bits (PKCS#8 or SEC 1), or one of `norca rigger key generate`. A key with a password is refused: every server would need the password next to the key, where it protects nothing. The master key protects the file on your side.
+- Who has the private key can write backups that the servers trust. Keep it away from the credentials of the destination.
+- To replace a key, add the public key of the new one to `trusted_keys` and keep the old one there as long as backups that it signed may be restored.
+- The deployer does not restore backups. `norca operator backup restore-bootstrap`, which builds a new cluster from one, takes a file with the public keys as `-trusted-keys`.
 
 ## metrics_store
 
@@ -269,7 +299,7 @@ The rebalancer of the leader, which drains the nodes of fragmented pools so that
 | --- | --- | --- |
 | `enabled` | `false` | Run the rebalancer on the leader; `false` stops the planning, while the drains the rebalancer already started are still supervised and restored until none is left |
 | `dry_run` | `false` | Publish the decisions without starting, canceling or restoring any drain |
-| `interval` | `5m` | How often the pools are looked at (a Go duration, greater than 0) |
+| `interval` | `5m` | How often the pools are looked at (a Go duration, at least `30s`) |
 | `max_concurrent_drains` | `1` | How many rebalance drains may run at the same time (at least 1) |
 | `drain_timeout` | `1h` | How long a rebalance drain may take before it is canceled (a Go duration, greater than 0) |
 | `fragmentation_threshold` | `0.5` | The fragmentation from which on a pool is rebalanced, `0` to `1`. It holds back small pools only: `n` equally used nodes of one size have `1 - 1/n`. Not used with `trigger: blocked` |
@@ -396,7 +426,8 @@ The built-in autoscaler of the servers: the leader runs the scaling policies of 
 | `metrics_window` | `5m` | How long the leader keeps the usage; not shorter than `client_metrics_interval` |
 | `eval_workers`, `rate_limit`, `rate_limit_burst` | `10`, `10`, `50` | Evaluations at once, scaling actions per second and their burst; positive |
 | `plugin_dir` | | Directory of external plugins on the servers; required by a plugin that is not built in |
-| `apms[]`, `strategies[]` | | Plugins, a block `apm "<name>"` or `strategy "<name>"` each: `name`, `driver` (default the name), `args`, `config` (a map of texts). The built-in APMs are `nomad-apm` and `prometheus`, the built-in strategies `target-value`, `threshold`, `fixed-value`, `pass-through` and `backlog`; a built-in strategy takes no `config`, `norca` is no APM name and `backlog` no strategy name |
+| `apms[]`, `strategies[]` | | Plugins, a block `apm "<name>"` or `strategy "<name>"` each: `name`, `driver` (default the name), `args`, `config` (a map of texts), and for an APM `namespaces`. The built-in APMs are `nomad-apm` and `prometheus`, the built-in strategies `target-value`, `threshold`, `fixed-value`, `pass-through` and `backlog`; a built-in strategy takes no `config`, an APM with the name `norca` can have only `namespaces`, and `backlog` is no strategy name |
+| `apms[].namespaces` | | The namespaces whose scaling policies may use the source, as names or patterns such as `team-*`; without it all may. It can't be empty, and not be set for `nomad-apm`. An APM `norca` with only `namespaces` limits the values of the whole cluster |
 | `node_scaling.expander` | `spread` | `spread`, `fill`, `priority` or `weighted`: which group of a pool grows |
 | `node_scaling.interval` | `30s` | How often the blocked work is looked at; a Go duration, not negative |
 | `node_scaling.pools[]` | | Per pool, a block `pool "<name>"` each: `name`, `expander`, `max_nodes`, `max_step` (not negative), `max_nodes_counts` (`ready` or `spec`), `balance`, `reserve_datacenter_loss` |
@@ -410,6 +441,7 @@ autoscaler:
     - name: prometheus
       config:
         address: http://prometheus.service.norca:9090
+      namespaces: [operations, "team-*"]
   node_scaling:
     expander: spread
     interval: 30s
@@ -647,6 +679,7 @@ Under `rigger.gitops` or the top-level `gitops`. A binding is an entry of `bindi
 | `bindings[].webhook.filter_tags` | | Patterns of the tags that run the binding; without it no tag does |
 | `bindings[].policy.mode` | `apply` | `apply`: the servers apply the stack; `plan-only`: they plan it, and the plan is logged. `apply`, and a `plan-only` binding that a webhook or the poll runs, need `verify` unless the servers evaluate stacks in a process of their own, which the run asks them ([unsigned stacks](/docs/gitops/stack-bindings#unsigned-stacks)); `validate` warns of it |
 | `bindings[].policy.prune` | `false` | Uninstall the releases the stack owns and no longer has |
+| `bindings[].policy.prune_data` | `false` | With `prune`: also delete the secrets and the secret engines of a namespace the run deletes and, of a workbook binding, Variables, CSI volumes and Consul KV keys, as `--prune-data` does ([GitOps](/docs/gitops/stack-bindings#policy)) |
 | `bindings[].policy.full` | `false` | Send every stack of a run, without asking the servers which of them changed since their last apply ([only the stacks that changed](/docs/gitops/stack-bindings)) |
 | `bindings[].policy.poll_interval` | `60s` | How often the head of the branch or tag is looked at; at least `10s`, `off` never |
 | `bindings[].policy.max_failures` | `3` | Failed runs of a commit in a row before the binding is `Degraded`; `0` never |
@@ -674,11 +707,16 @@ section and the GitOps bindings, through the first server with the management to
 | `region` | `metadata.region` | The region of the stacks |
 | `mode` | `apply` | `plan-only` plans the stacks and applies nothing |
 | `prune` | `false` | Allow deletes |
-| `prune_jobs`, `prune_data` | `false` | Also allow the deletes of jobs (purged) and of Variables, CSI volumes and Consul KV keys, with `prune` |
+| `prune_jobs`, `prune_data` | `false` | Also allow the deletes of jobs (purged) and of Variables, CSI volumes, Consul KV keys and the secrets of a deleted namespace, with `prune` |
 
 An ACL policy of `security.acl.policies`, a secret or Variable of `secrets.bootstrap`, a namespace of `namespaces`
 (or `norca-system`), a node pool of `node_pools`, or the stack of the `rigger` section that the workbook has too stops
 the stage before anything is sent: two tools never own one object.
+
+With `prune: true`, `apply` also deletes the namespaces that the workbook no longer has. It deletes one that still has
+secrets or secret engines only when both `prune` and `prune_data` are `true` in the plan, and then deletes these with it:
+they can't be restored. With `prune` alone the stage is blocked at the plan, before anything of the workbook is
+applied, and names each such namespace.
 
 ## node_scaling
 
@@ -853,6 +891,7 @@ Nodes to take out of the cluster and uninstall; see [Adding and removing nodes](
 | `drivers` | `[docker, exec]` | `driver.allowlist`. A name that is no built-in driver of Norca (`docker`, `exec`, `exec2`, `java`, `qemu`, `raw_exec`) is a warning of `validate`: fine for a driver plugin |
 | `enable_raw_exec` | `false` | Enable the `raw_exec` plugin |
 | `raw_exec_allowed_devices` | | Devices `raw_exec` tasks may use beyond the default ones and the devices of their `device` requests (cgroups v2 filters them): paths under `/dev`, e.g. `[/dev/fuse]` for FUSE mounts, or `["*"]`; written as `allowed_devices` of the `raw_exec` plugin |
+| `driver_options` | | What jobs may ask of the drivers `docker`, `exec`, `java`, `qemu` and `exec2`, such as privileged containers or devices of the node; see [Driver options](#driver-options) |
 | `network_interface` | | Interface for allocation addresses |
 | `gc_disk_usage_threshold` | | Allocation GC threshold in percent |
 | `max_kill_timeout` | `30s` (the agent default) | The longest `kill_timeout` a task of the client gets: a Go duration such as `45s`; a value that is no duration is refused. Written as `max_kill_timeout` of the client block. Setting it in `extra` as well is an error: the agent refuses a key that the client block has twice. The stop timeout of the service with `drain_on_shutdown.force` uses it |
@@ -871,7 +910,7 @@ Nodes to take out of the cluster and uninstall; see [Adding and removing nodes](
 | `usage.app_scrape_timeout` | `2s` (Norca) | How long one read of a metrics endpoint may take; a positive Go duration |
 | `bus.enabled` | `true` (Norca) | The client uses the system bus of the servers |
 | `dns` | | The built-in DNS server of the client: `enabled`, `bind` (`host:port`, default `127.0.0.1:8600`), `domain` (`norca`), `consul_compat`, `recursors`, `ttl` (`5s`), `namespaces` (`[default]`); see [Client blocks of Norca](#client-blocks-of-norca) |
-| `extra` | | HCL appended inside the client block (an `extra { ... }` block in HCL), after the blocks the plan writes; a block of the keys above belongs in its key, not in `extra` |
+| `extra` | | HCL appended inside the client block (an `extra { ... }` block in HCL), after the blocks the plan writes; a block of the keys above belongs in its key, not in `extra`. `options` in it is refused: the deployer writes the `options` of the client, and the agent does not start with two |
 | `cni_subnet`, `cni_plugins` | | Reserved; not supported yet. The deployer does not apply them, so `validate` refuses a plan that sets one, in `client_settings`, `client_defaults` or `node_scaling.client` |
 
 `client_defaults` takes the same keys; see [Node labels, pools and resources](/docs/deployer/node-labels-and-pools).
@@ -890,6 +929,73 @@ client_defaults:
     enabled: true
     recursors: [1.1.1.1]
 ```
+
+#### Driver options
+
+Norca refuses by default what would give a job power over the node it runs on. `driver_options` says what the jobs of a client may ask for, with one block for each driver. `docker`, `exec`, `java` and `qemu` become the `plugin` block of the driver in `norca.hcl`. These permissions are for every job that can be placed on the node, so give them to the clients of a node pool of their own, whose jobs you trust, rather than in `client_defaults`.
+
+| Key | Default of Norca | What it gives a job |
+| --- | --- | --- |
+| `docker.allow_privileged` | `false` | Power over the whole node: privileged containers, the namespaces of the node and of other allocations, every device, and containers without their protections (`seccomp`, AppArmor) |
+| `docker.allow_devices` | `[]` | The listed devices of the node. An entry is the absolute path of a device, or of a directory for all devices in it; no patterns, and no `:` with a path in the container or permissions. A disk gives a job all data on it, and `/dev` as much as `allow_privileged` |
+| `docker.allow_seccomp_profiles` | `[]` | Containers with the listed seccomp profiles, which can allow system calls that the profile of Docker refuses, up to all of them: what a profile allows is not checked. An entry is the absolute path of one file on the node, without patterns, and a job names the same path (`seccomp=/etc/norca/seccomp/web.json`). The file and the directories above it must belong to root, with no link among them, and nobody else may write to them. The deployer does not put it there: use a [script](/docs/deployer/host-packages-and-scripts) or the image of the machine |
+| `docker.allow_credential_specs` | `[]` | On Windows, containers with the listed credential specs, and with each the domain account that it names: the job can reach what that account can reach in the domain. An entry is the value that a job gives after `credentialspec=`: `file://web.json` for a file in the `CredentialSpecs` directory of Docker, `registry://web` for a value of the registry; no patterns. The deployer does not put them there. A job brings a spec of its own (`raw://`) only with `allow_privileged` |
+| `docker.allow_caps` | the default capabilities of a container | The Linux capabilities that a container may have. `sys_admin`, `sys_module`, `sys_ptrace` or `all` give power over the node |
+| `docker.allow_runtimes` | `[runc, nvidia]` | The runtimes of the Docker daemon that a job may name in `runtime`. A runtime runs as root on the node, and one that isolates less than `runc` gives a job that much more. The list takes the place of the default: a task with a GPU needs the GPU runtime (`nvidia`) in it |
+| `docker.allow_log_drivers` | every log driver | A limit, not a permission: the log drivers of Docker that a job may choose in `logging`, such as `json-file`. The Docker daemon itself, as root, connects to where the options of a driver say. Without the list a job may choose every driver. With it, `logging` with options needs the `type` too |
+| `docker.verify_image_access` | `false` | A limit, not a permission: with `true` each start of a task asks the registry whether the credentials of the task, or without them those of the node (`docker.auth`), may have the image. Without it a job runs every image that another job has pulled to the node, also a private one. A task does not start while the registry cannot be reached, and not with an image that is given by its ID |
+| `docker.auth.config_file`, `docker.auth.helper` | none | Every image that these credentials may pull, for the tasks that give no `auth` of their own: also images that the author of the job has no access to. See [Registry credentials](#registry-credentials) |
+| `docker.volumes.enabled` | `false` | Every file of the node: a job may mount any path into its container and write there |
+| `exec.allow_caps`, `java.allow_caps` | the default capabilities of the driver | The Linux capabilities that a task may ask for with `cap_add`; as for `docker` |
+| `exec.allow_host_pid_mode`, `java.allow_host_pid_mode` | `false` | The processes of the node: a task with `pid_mode = "host"` sees them all, with their arguments, and can signal those of its user |
+| `exec.allow_host_ipc_mode`, `java.allow_host_ipc_mode` | `false` | The shared memory and semaphores of the node: a task with `ipc_mode = "host"` can read and change those that its user may |
+| `qemu.image_paths` | none | The images in these directories, and in the directories below them, beside those in the allocation. Absolute paths, no patterns |
+| `qemu.args_allowlist` | every argument | A limit, not a permission: the options of QEMU that a job may give in `args`, such as `-smp`. Without it a job can give QEMU any option, and so any file or device that QEMU can open |
+| `exec2.allow_root` | `false` | Tasks with `user = "root"`. The sandbox stays, but the files that it opens to a task are open with the rights of root |
+
+- A key that is not set is not written, and the default of Norca applies. `allow_caps: []` is another value than no key: no capabilities at all. So is `allow_runtimes: []`: a job may name no runtime, and gets the default one of the daemon; a task with a GPU does not start then. `args_allowlist: []` and `allow_log_drivers: []` are refused, because Norca reads an empty list as "every one".
+- A node that sets the block of a driver takes that block whole in place of the one of `client_defaults`; the other drivers keep theirs. So a node refuses what the defaults allow with `allow_privileged: false`, or with an empty block (`docker: {}`), and gets no permission that its own block does not name. The limit goes the same way: a `qemu` block of the node without `args_allowlist` allows every argument again, and a `docker` block without `allow_log_drivers` every log driver.
+- `validate` checks paths and the names of capabilities (`net_raw`, `NET_RAW` and `CAP_NET_RAW` are the same), because an agent does not start with a plugin configuration that is wrong. It cannot check the kernel: the agent of a node whose kernel does not know a capability in `allow_caps` of `exec` or `java` does not start.
+- Options of a driver that is not in `drivers` are not written, and `validate` warns about them. On Windows `allow_devices` and `allow_seccomp_profiles` are not written, and on Linux `allow_credential_specs` is not, with a warning.
+- `exec2.allow_root` is written as the client option `user.checked_drivers`, without `exec2` in it.
+
+```yaml
+inventory:
+  clients:
+    - host: 10.0.1.20
+      client_settings:
+        node_pool: devices
+        drivers: [docker, exec]
+        driver_options:
+          docker:
+            allow_devices: [/dev/ttyUSB0, /dev/snd]
+            volumes: {enabled: true}
+          exec:
+            allow_caps: [net_bind_service, net_raw]
+```
+
+##### Registry credentials
+
+`docker.auth` has the credentials with which the Docker driver of a node pulls the images of private registries. Use an account that can only pull, and only what every job of the node may have: `verify_image_access` does not keep a job from the images that these credentials may pull.
+
+```yaml
+client_defaults:
+  driver_options:
+    docker:
+      auth: {config_file: keys/docker.json.enc}
+```
+
+```bash
+# A config.json with the credentials in it, in a directory of its own.
+docker --config ./docker-pull login registry.example.com
+norca-deployer secret encrypt --file docker-pull/config.json > keys/docker.json.enc
+```
+
+- `config_file` is a local file (relative to the plan) in the form of the `config.json` of Docker; it may be encrypted with the master key (`!enc:`). `apply` reads it on the machine of the deployer, checks it before it changes a node, and uploads it as `docker-auth.json` into the TLS directory of the nodes whose client runs Docker, readable for root only. `norca.hcl` has only its path. When the settings of a node have none any more, `apply` removes it after the agent runs with the new configuration.
+- The driver reads the file for each image that it pulls, so an `apply` with new credentials does not restart the agent.
+- Look into the file: when Docker keeps its credentials in a store of the desktop, `config.json` has only the name of that store in `credsStore`, and the node would need its program. `credHelpers` and `credsStore` name helpers that must be on the node.
+- `helper` is the name of a credential helper on the node: `ecr-login` for the program `docker-credential-ecr-login`, which must be in the `PATH` of the agent. It runs as root. The deployer does not install it. With both keys the driver asks the helper for the registries that the file has no credentials for.
+- The machines of the node scaling operator get no file of the plan: `config_file` is not written for them, and `validate` warns. Give `node_scaling.client` a `docker` block of its own, with the `helper` of an image that has one.
 
 ### node_pools[]
 

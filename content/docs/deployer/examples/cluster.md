@@ -163,6 +163,11 @@ backup {
     recipients = ["age1examplerecipientreplacewithyourownpublickeyxxxxxxxxxxxxxxxxxxxxxxxxxx"]
   }
 
+  # signing {                          # Local files, relative to the plan.
+  #   key_file     = "keys/backup-signing.pem.enc" # Signs every backup; uploaded to the servers.
+  #   trusted_keys = ["keys/backup-signing.pub"]   # Backups of unknown origin need one of these keys.
+  # }
+
   retention {
     keep_hourly  = 24
     keep_daily   = 7
@@ -439,6 +444,40 @@ client_defaults {
     deadline = "30m"
   }
   # raw_exec_allowed_devices = ["/dev/fuse"]   # Devices raw_exec tasks may use beyond the default ones.
+
+  # What the jobs may ask of the drivers. Each gives a job power over the node:
+  # better in the client_settings of the nodes of a pool of their own.
+  # driver_options {
+  #   docker {
+  #     allow_privileged = false               # true: power over the whole node.
+  #     allow_devices    = ["/dev/ttyUSB0"]    # Devices, or directories with devices.
+  #     allow_caps       = ["net_raw"]         # In place of the default list; [] for none.
+  #     allow_runtimes   = ["runc"]            # Runtimes a job may name; the default is ["runc", "nvidia"].
+  #
+  #     allow_seccomp_profiles = ["/etc/norca/seccomp/web.json"]   # Files on the node that a job may name.
+  #     allow_credential_specs = ["file://web.json"]   # Windows: domain accounts that a job may use.
+  #     allow_log_drivers      = ["json-file", "local"]            # Without it a job may choose every one.
+  #     verify_image_access    = true          # Ask the registry at each start whether the task may have the image.
+  #     auth {
+  #       config_file = "keys/docker.json.enc"   # Credentials for registries (config.json of Docker).
+  #     }
+  #     volumes {
+  #       enabled = true                       # Mounts of any path of the node.
+  #     }
+  #   }
+  #   exec {                                   # java has the same keys.
+  #     allow_caps          = ["net_bind_service"]
+  #     allow_host_pid_mode = false            # true: the processes of the node.
+  #     allow_host_ipc_mode = false            # true: the shared memory of the node.
+  #   }
+  #   qemu {
+  #     image_paths    = ["/srv/images"]
+  #     args_allowlist = ["-smp"]              # Without it a job may give every option.
+  #   }
+  #   exec2 {
+  #     allow_root = false                     # true: tasks with the user root.
+  #   }
+  # }
 }
 
 node_pools {
@@ -778,6 +817,9 @@ backup:
   encryption:
     recipients:                     # Every backup is encrypted with age; at least one recipient.
       - age1examplerecipientreplacewithyourownpublickeyxxxxxxxxxxxxxxxxxxxxxxxxxx
+  # signing:                        # Local files, relative to the plan.
+  #   key_file: keys/backup-signing.pem.enc   # Signs every backup; uploaded to the servers.
+  #   trusted_keys: [keys/backup-signing.pub] # Backups of unknown origin need one of these keys.
   retention:
     keep_hourly: 24
     keep_daily: 7
@@ -1032,6 +1074,29 @@ client_defaults:
   drain_on_shutdown:                # Stopping the agent (e.g. a reboot) drains the node first.
     deadline: 30m
   # raw_exec_allowed_devices: [/dev/fuse]   # Devices raw_exec tasks may use beyond the default ones.
+
+  # What the jobs may ask of the drivers. Each gives a job power over the node:
+  # better in the client_settings of the nodes of a pool of their own.
+  # driver_options:
+  #   docker:
+  #     allow_privileged: false             # true: power over the whole node.
+  #     allow_devices: [/dev/ttyUSB0]       # Devices, or directories with devices.
+  #     allow_seccomp_profiles: [/etc/norca/seccomp/web.json]   # Files on the node that a job may name.
+  #     allow_credential_specs: ["file://web.json"]   # Windows: domain accounts that a job may use.
+  #     allow_log_drivers: [json-file, local]   # Without it a job may choose every one.
+  #     verify_image_access: true           # Ask the registry at each start whether the task may have the image.
+  #     allow_caps: [net_raw]               # In place of the default list; [] for none.
+  #     allow_runtimes: [runc]              # Runtimes a job may name; the default is [runc, nvidia].
+  #     auth: {config_file: keys/docker.json.enc}   # Credentials for registries (config.json of Docker).
+  #     volumes: {enabled: true}            # Mounts of any path of the node.
+  #   exec:                                 # java has the same keys.
+  #     allow_caps: [net_bind_service]
+  #     allow_host_pid_mode: false          # true: the processes of the node.
+  #     allow_host_ipc_mode: false          # true: the shared memory of the node.
+  #   qemu:
+  #     image_paths: [/srv/images]
+  #     args_allowlist: [-smp]              # Without it a job may give every option.
+  #   exec2: {allow_root: false}            # true: tasks with the user root.
 
 node_pools:                         # Descriptions of the pools (created after the cluster is up;
   - name: apps                      # a pool named by a node also appears when the node registers).

@@ -147,6 +147,9 @@ The `java` driver implements the following [capabilities](/docs/concepts/plugins
 
 ## Plugin Options
 
+(Norca) The [Norca deployer](/docs/deployer/configuration#driver-options) writes the options
+that give a job more rights from `driver_options` of its plan.
+
 - `default_pid_mode` `(string: optional)` - Defaults to `"private"`. Set to
   `"private"` to enable PID namespace isolation for tasks by default, or `"host"` to
   disable isolation.
