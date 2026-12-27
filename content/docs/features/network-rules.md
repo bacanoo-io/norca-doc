@@ -88,7 +88,8 @@ the allocation from the servers (a blocking query, so policy changes and new
 peer allocations are picked up), compiles them and writes the table
 `inet norca` into the allocation's network namespace in one atomic
 transaction. Allocations that no policy selects get no table. The ingress rules
-for connections that the node forwards are in the network namespace of the node.
+for connections that the node forwards are in the network namespace of the node, in
+the table `inet norca_client`.
 
 **Restarts.** A new allocation waits for its policies before its tasks start. The
 client keeps the last known ones in its state, so they hold also after a reboot of
