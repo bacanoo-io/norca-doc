@@ -96,8 +96,9 @@ shows up as a reason in a `RebalanceSkipped` event.
   [`norca node status -verbose`](/docs/commands/node/status)). The mark is given
   only when the node is not draining, or when its current drain is its own already or
   that of the rebalancer: a shutdown while the drain of an operator runs does not make
-  that drain the node's own, and it keeps counting from its start. Anyone else who updates the node's
-  own drain takes it over, and from then on it counts as a drain of an operator.
+  that drain the node's own, and it keeps counting from its start. Anyone else who
+  updates the node's own drain takes it over, and from then on it counts as a drain of
+  an operator.
 - **Budgets.** The drain moves the allocations under the `migrate` block and the
   disruption budget of their groups, as every drain does. A node is not drained
   when its utilization is over
@@ -673,9 +674,8 @@ empty one node after the other. The status shows such work as `held`, with the t
 
 It does not end when the rebalancer cancels the drain itself, for example at
 `drain_timeout`, and not by the node's own shutdown drain, while the drain for the work
-runs or after it. A node that is
-not eligible after its drain still holds the work too: a second drain would take one more
-node out. The reason in the status then says so.
+runs or after it. A node that is not eligible after its drain still holds the work too: a
+second drain would take one more node out. The reason in the status then says so.
 
 The held node itself is not drained again for other work in this time, also when its
 cooldown is over: it is skipped with the kind `cooldown` and the reason
@@ -803,9 +803,9 @@ blocked work. The [events](#events) and the meta of a drain on its node
 | `active` | `enabled = true`, `dry_run = false`. |
 
 The last pass holds what that pass saw: when it ran, how long it took and its
-error, with that of each cancel and restore that failed; the fragmentation of each node pool in each datacenter; the blocked work with its
-[state](#why-does-my-job-still-wait), with `trigger = "blocked"`; the plans, with
-the improvement, the expected moves and the change of their score; the running rebalance
+error, with that of each cancel and restore that failed; the fragmentation of each node
+pool in each datacenter; the blocked work with its [state](#why-does-my-job-still-wait),
+with `trigger = "blocked"`; the plans, with the improvement, the expected moves and the change of their score; the running rebalance
 drains
 with `RequestedBy` for those of manual moves; the nodes in their cooldown, with
 the accessor of their last drain and whether the rebalancer backed off from its

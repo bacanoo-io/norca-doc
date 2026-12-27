@@ -168,8 +168,8 @@ $ curl -H "Authorization: Bearer $NORCA_TOKEN" \
   `Supervising` and `Scope` are those of that pass, which can differ from
   `Config` after a reload. `Time` is when it ran and `Duration` how long it took.
   `Error` is why it failed, with the error of each cancel and restore that did. After a
-  pass that panicked it says so, and the log of the server has the stack. **A zero `Time` with `Error` set is an error of the
-  loop before any pass**, for example a failed state snapshot.
+  pass that panicked it says so, and the log of the server has the stack. **A zero `Time`
+  with `Error` set is an error of the loop before any pass**, for example a failed state snapshot.
   - `Fragmentation`: per node pool and datacenter, the fragmentation of the free
     `CPU` and `Memory` and the larger of the two (`Max`). Empty in a pass of the
     `supervising` mode, which measures nothing.
