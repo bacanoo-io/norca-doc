@@ -41,7 +41,9 @@ updates to remove a volume that it depends on.**
   to access.
 
 - `destination` `(string: "")` - Specifies where the volume should be mounted
-  inside the task's allocation.
+  inside the task's allocation. With the `exec` and `java` drivers a path below a
+  [directory of the node](/docs/drivers/exec#chroot), such as `/etc` or `/usr`, must
+  exist on the node.
 
 - `read_only` `(bool: false)` - When a group volume is writeable, you may
   specify that it is `read_only` on a per mount level using the `read_only`

@@ -282,10 +282,11 @@ job "example" {
 }
 ```
 
-If you look at the allocation working directory from the host, you'll see a
-filesystem tree that has been populated with the task driver's [chroot
-contents], in addition to the `NORCA_ALLOC_DIR`, `NORCA_TASK_DIR`, and
-`NORCA_SECRETS_DIR`:
+If you look at the allocation working directory from the host, you'll see the
+directories of the task driver's [chroot contents], in addition to the
+`NORCA_ALLOC_DIR`, `NORCA_TASK_DIR`, and `NORCA_SECRETS_DIR`. **The directories of
+the chroot contents, such as `bin` and `etc`, are empty here**: the files of the node are
+mounted there read-only, and only the task sees these mounts.
 
 ```shell
 .
@@ -314,7 +315,8 @@ contents], in addition to the `NORCA_ALLOC_DIR`, `NORCA_TASK_DIR`, and
     └── usr
 ```
 
-Likewise, the root directory of the task is now available in the `norca alloc fs` command output:
+Likewise, the root directory of the task is now available in the `norca alloc fs` command output,
+with the same empty directories:
 
 ```shell
 $ norca alloc fs eebd13a7
@@ -336,7 +338,7 @@ drwxrwxrwx   4.0 KiB  2020-10-27T19:05:22Z  local/
 drwxrwxrwx   60 B     2020-10-27T19:05:22Z  private/
 drwxr-xr-x   4.0 KiB  2020-10-27T19:05:24Z  proc/
 drwxr-xr-x   4.0 KiB  2020-10-27T19:05:22Z  run/
-drwxr-xr-x   12 KiB   2020-10-27T19:05:22Z  sbin/
+drwxr-xr-x   4.0 KiB  2020-10-27T19:05:22Z  sbin/
 drwxrwxrwx   60 B     2020-10-27T19:05:22Z  secrets/
 drwxr-xr-x   4.0 KiB  2020-10-27T19:05:24Z  sys/
 dtrwxrwxrwx  4.0 KiB  2020-10-27T19:05:22Z  tmp/

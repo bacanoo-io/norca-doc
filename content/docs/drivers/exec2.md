@@ -41,7 +41,8 @@ The `exec2` driver supports the following configuration in the job spec:
   command is not made reachable automatically: a binary outside the default
   paths (see [unveil](#filesystem-isolation-unveil)) must be unveiled with
   `unveil` or the plugin option `unveil_paths`. A command that cannot be found
-  or run ends the task with exit code 127.
+  or run ends the task with exit code 127. For a command that a signal ended, the
+  exit code is 128 plus the number of the signal.
 
 - `args` `(array<string>: [])` - Arguments of the command. References to
   environment variables and [interpolated Norca
@@ -54,7 +55,7 @@ The `exec2` driver supports the following configuration in the job spec:
 
 - `oom_score_adj` `(int: 0)` - The `oom_score_adj` of the task process: how
   likely the kernel picks it when the node runs out of memory (a higher value
-  makes it more likely, see `proc(5)`).
+  makes it more likely, see `proc(5)`). The value of the agent is not passed on.
 
 - `pids_limit` `(int: 0)` - The most processes and threads the task may run
   (`pids.max`). It may only lower the plugin option `pids_limit`; a higher value
@@ -62,6 +63,8 @@ The `exec2` driver supports the following configuration in the job spec:
 
 The task [`user`](/docs/job-specification/task#user) is optional: without it
 the task runs as a [dynamic user](#dynamic-users).
+
+Environment variables whose name begins with `LD_` are not passed on to the command.
 
 ## Examples
 
@@ -276,6 +279,11 @@ uses.
 
 A task with a `user` runs as that user, which must exist on the node, as with
 the `exec` driver.
+
+**`user = "root"` is refused by default**, by the client options
+[`user.denylist` and `user.checked_drivers`](/docs/configuration/client#options-parameters).
+Where the operator allows it, the task has no Linux capabilities and can open only the
+devices that every container has.
 
 ## Resource Isolation
 

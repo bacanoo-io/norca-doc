@@ -40,7 +40,7 @@ The `qemu` driver supports the following configuration in the job spec:
 - `image_path` - The path to the downloaded image. In most cases this will just
   be the name of the image. However, if the supplied artifact is an archive that
   contains the image in a subfolder, the path will need to be the relative path
-  (`subdir/from_archive/my.img`).
+  (`subdir/from_archive/my.img`). A relative path is relative to the task directory.
 
 - `drive_interface` - (Optional) This option defines on which type of interface
   the drive is connected. Available types are: `ide`, `scsi`, `sd`, `mtd`,
@@ -48,7 +48,9 @@ The `qemu` driver supports the following configuration in the job spec:
 
 - `accelerator` - (Optional) The type of accelerator to use in the invocation.
   If the host machine has `qemu` installed with KVM support, users can specify
-  `kvm` for the `accelerator`. Default is `tcg`.
+  `kvm` for the `accelerator`. Default is `tcg`. The value is one of `hax`, `hvf`,
+  `kvm`, `mshv`, `nitro`, `nvmm`, `tcg`, `whpx` and `xen`, or several of them with a
+  colon in between, such as `kvm:tcg`: QEMU then uses the first one that works.
 
 - `graceful_shutdown` `(bool: false)` - Using the [qemu
   monitor](https://en.wikibooks.org/wiki/QEMU/Monitor), send an ACPI shutdown
@@ -163,7 +165,8 @@ plugin "qemu" {
   unset, **a job submitter can pass any command line flag into QEMU**,
   including flags that provide the VM with access to host devices such
   as USB drives. Refer to the [QEMU documentation] for the available
-  flags.
+  flags. When it is set, every entry of `args` has to be an allowed flag or the value
+  of one, and QEMU gets only the environment variables that begin with `NORCA_`.
 
 ## Resource Isolation
 

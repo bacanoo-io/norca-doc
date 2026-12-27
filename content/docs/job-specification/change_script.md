@@ -45,7 +45,8 @@ job "docs" {
   that is to be executed on template change.
 
 - `timeout` `(string: "5s")` - Timeout for script execution specified using a
-  label suffix like `"30s"` or `"1h"`.
+  label suffix like `"30s"` or `"1h"`. As whom a script runs, and what ends with it, is
+  the same as for a [script check](/docs/job-specification/check#script-checks-with-shells).
 
 - `fail_on_error` `(bool: false)` - If `true`, **Norca will kill the task if the
   script execution fails.** If `false`, script failure will be logged but the task

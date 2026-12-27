@@ -50,6 +50,8 @@ The `java` driver supports the following configuration in the job spec:
 - `pid_mode` - (Optional) Set to `"private"` to enable PID namespace isolation for
   this task, or `"host"` to disable isolation. If left unset, the behavior is
   determined from the [`default_pid_mode`][default_pid_mode] in plugin configuration.
+  `"host"` needs [`allow_host_pid_mode = true`][allow_host_pid_mode] there, or
+  `"host"` as the default mode. Otherwise the task is refused, and not tried again.
 
 > [!CAUTION]
 > If set to `"host"`, other processes running as the same user will
@@ -58,14 +60,19 @@ The `java` driver supports the following configuration in the job spec:
 - `ipc_mode` - (Optional) Set to `"private"` to enable IPC namespace isolation for
   this task, or `"host"` to disable isolation. If left unset, the behavior is
   determined from the [`default_ipc_mode`][default_ipc_mode] in plugin configuration.
+  `"host"` needs [`allow_host_ipc_mode = true`][allow_host_ipc_mode] there, or
+  `"host"` as the default mode. Otherwise the task is refused, and not tried again.
 
 > [!CAUTION]
 > If set to `"host"`, other processes running as the same user will be
 > able to make use of IPC features, like sending unexpected POSIX signals.
 
 - `cap_add` - (Optional) A list of Linux capabilities to enable for the task.
-  Effective capabilities (computed from `cap_add` and `cap_drop`) must be a subset
-  of the allowed capabilities configured with [`allow_caps`][allow_caps].
+  **A task with a user other than root, such as the default `nobody`, has only the
+  capabilities listed here**, and none without this option. They must be among the
+  allowed capabilities configured with [`allow_caps`][allow_caps]. A task that opens
+  a port below 1024 needs `cap_add = ["net_bind_service"]`. `ping` may need
+  `net_raw`, which `allow_caps` does not have by default.
 
 ```hcl
 config {
@@ -73,16 +80,9 @@ config {
 }
 ```
 
-- `cap_drop` - (Optional) A list of Linux capabilities to disable for the task.
-  Effective capabilities (computed from `cap_add` and `cap_drop`) must be a subset
-  of the allowed capabilities configured with [`allow_caps`][allow_caps].
-
-```hcl
-config {
-  cap_drop = ["all"]
-  cap_add  = ["chown", "sys_chroot", "mknod"]
-}
-```
+- `cap_drop` - (Optional) A list of Linux capabilities to disable for the task. A
+  task with a user other than root does not need it, as it has no capabilities but
+  those of `cap_add`. `cap_add` wins over `cap_drop`.
 
 ## Examples
 
@@ -163,6 +163,12 @@ The `java` driver implements the following [capabilities](/docs/concepts/plugins
 > If set to `"host"`, other processes running as the same user will be
 > able to make use of IPC features, like sending unexpected POSIX signals.
 
+- `allow_host_pid_mode` `(bool: false)` - Lets a task set `pid_mode = "host"`. Not
+  needed when `default_pid_mode` is `"host"`.
+
+- `allow_host_ipc_mode` `(bool: false)` - Lets a task set `ipc_mode = "host"`. Not
+  needed when `default_ipc_mode` is `"host"`.
+
 - `allow_caps` - A list of allowed Linux capabilities. Defaults to
 
 ```hcl
@@ -171,8 +177,8 @@ The `java` driver implements the following [capabilities](/docs/concepts/plugins
 ```
 
   which is modeled after the capabilities allowed by [docker by default][docker_caps]
-  (without `NET_RAW`). Allows the operator to control which capabilities
-  can be obtained by tasks using [`cap_add`][cap_add] and [`cap_drop`][cap_drop] options.
+  (without `NET_RAW`). It limits which capabilities a task can ask for with
+  [`cap_add`][cap_add]; a task with a user other than root gets none of them by itself.
   Supports the value `"all"` as a shortcut for allow-listing all capabilities supported
   by the operating system.
 
@@ -230,8 +236,7 @@ swap accounting cannot limit it.
 
 ### Chroot
 
-The chroot created on Linux is populated with data in the following
-directories from the host machine:
+The chroot created on Linux has the following directories of the host machine:
 
 ```
 [
@@ -246,20 +251,22 @@ directories from the host machine:
 ]
 ```
 
-The task's chroot is populated by linking or copying the data from the host into
-the chroot.
+**They are read-only mounts that only the task sees**; nothing is linked or copied.
+What the host has mounted below such a directory is there too. The allocation
+directory of the client is hidden. Programs in these directories with the setuid or
+setgid bit give no other rights, so `sudo` or `su` do nothing useful in a task.
 
-> [!NOTE]
-> Note that **this can take considerable disk space.**
-> The client manages garbage collection locally which mitigates any issue this may
-> create.
-
-This list is configurable through the agent client
-[configuration file](/docs/configuration/client#chroot_env).
+**The files of a task can't be placed below these directories.** A template or an
+artifact with a destination such as `etc/app.conf` fails the task before its start, and
+so does a volume at a path there that the host does not have. Use a path in the task
+directory, such as `local/app.conf`, or ask the operator for another list: it is set
+with [`chroot_env`](/docs/configuration/client#chroot_env-parameters) in the agent client
+configuration.
 
 [default_pid_mode]: /docs/drivers/java#default_pid_mode
 [default_ipc_mode]: /docs/drivers/java#default_ipc_mode
+[allow_host_pid_mode]: /docs/drivers/java#allow_host_pid_mode
+[allow_host_ipc_mode]: /docs/drivers/java#allow_host_ipc_mode
 [cap_add]: /docs/drivers/java#cap_add
-[cap_drop]: /docs/drivers/java#cap_drop
 [allow_caps]: /docs/drivers/java#allow_caps
 [docker_caps]: https://docs.docker.com/engine/reference/run/#runtime-privilege-and-linux-capabilities

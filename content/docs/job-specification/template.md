@@ -73,7 +73,9 @@ refer to the [`text/template` package documentation](https://pkg.go.dev/text/tem
   directory]. Only drivers without filesystem isolation (ex. `raw_exec`) or
   that build a chroot in the task working directory (ex. `exec`) can render
   templates outside of the `NORCA_ALLOC_DIR`, `NORCA_TASK_DIR`, or
-  `NORCA_SECRETS_DIR`. For more details on how `destination` interacts with
+  `NORCA_SECRETS_DIR`. With a chroot, a destination below a directory of the node,
+  such as `etc/`, [fails the task](/docs/drivers/exec#chroot). For more details on
+  how `destination` interacts with
   task drivers, see the [Filesystem internals][] documentation.
 
   > [!NOTE]
@@ -317,7 +319,8 @@ For more details see [go-envparser's README][go-envparse].
 Templates are rendered into the task working directory. Drivers without
 filesystem isolation (such as `raw_exec`) or drivers that build a chroot in
 the task working directory (such as `exec`) can have templates rendered to
-arbitrary paths in the task. **But task drivers such as `docker` can only access
+other paths in the task, but with a chroot not below the
+[directories of the node](/docs/drivers/exec#chroot) in it. **Task drivers such as `docker` can only access
 templates rendered into the `NORCA_ALLOC_DIR`, `NORCA_TASK_DIR`, or
 `NORCA_SECRETS_DIR`.** To work around this restriction, you can create a mount
 from the template `destination` to another location in the task.

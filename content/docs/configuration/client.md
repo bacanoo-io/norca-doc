@@ -387,8 +387,11 @@ environment with the most commonly used parts of the operating system. Please
 see the [Norca `exec` driver documentation](/docs/drivers/exec#chroot) for
 the full list.
 
-**Norca will never attempt to embed the `alloc_dir` in the
-chroot** as doing so would cause infinite recursion.
+**The entries are mounted read-only into the chroot of each task**; nothing is copied.
+The files of a task, such as its templates, can't be placed below them (see
+[Chroot](/docs/drivers/exec#chroot)). A source that does not exist on the node is left
+out. Two sources for one destination are an error. When a source contains the
+`alloc_dir`, that directory is hidden in the chroot.
 
 ### `options` Parameters
 
@@ -472,6 +475,9 @@ see the [drivers documentation](/docs/drivers/).
   Administrator
   ```
 
+  **A user is refused however the job names it**: by its name, by its ID, or with a
+  group. Each user with the ID 0 is `root`.
+
 - `"user.checked_drivers"` `(string: see below)` - Specifies a comma-separated
   list of drivers for which to enforce the `"user.denylist"`. For drivers using
   containers, this enforcement is usually unnecessary. If a value is provided,
@@ -489,6 +495,7 @@ see the [drivers documentation](/docs/drivers/).
 
   ```text
   exec
+  exec2
   qemu
   java
   ```

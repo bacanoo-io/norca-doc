@@ -146,7 +146,8 @@ names that the client uses there itself: `alloc`, `.containers` and `.templates`
   [Docker][] and [rkt][] images specify their own default users. This can only
   be set on Linux platforms, and clients can restrict
   [which drivers][user_drivers] are allowed to run tasks as
-  [certain users][user_denylist].
+  [certain users][user_denylist]. By default a client refuses `root` for the `exec`,
+  `exec2`, `qemu` and `java` drivers.
 
 - `template` <code>([Template][]: nil)</code> - Specifies the set of templates
   to render for the task. Templates can be used to inject both static and

@@ -366,6 +366,10 @@ selection.
 > chroot, it will run in the chroot. Please keep this in mind when authoring check
 > scripts.
 
+(Norca) With the `exec`, `java` and `raw_exec` drivers a script runs as the user of the
+task, with its groups and Linux capabilities. At its `timeout` it is ended together with
+the processes of its process group; on Windows only the script itself is ended.
+
 This example shows a service with a script check that is evaluated and interpolated in a shell; it
 tests whether a file is present at `${HEALTH_CHECK_FILE}` environment variable:
 
