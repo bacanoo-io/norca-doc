@@ -81,7 +81,8 @@ server {
 - `timeout` `(string: "1h")` - The maximum duration of a whole backup run.
 
 - `retry_interval` `(string: "10m")` - The wait after a failed scheduled
-  backup before it is tried again.
+  backup before it is tried again. One that failed because of a panic of the server is not
+  tried again: the next one is that of the schedule.
 
 - `part_size` `(string: "16MiB")` - The part size of the multipart upload,
   between `5MiB` and `5GiB`. The default allows objects of up to 160 GB.

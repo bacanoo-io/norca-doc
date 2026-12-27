@@ -303,7 +303,9 @@ time. While the region has no successful scheduled backup yet (manual backups
 don't count), the first scheduled backup is due at once; after that, the next
 one follows the slot of the last successful one, so a new leader neither
 repeats nor skips a slot. A failed scheduled backup is retried after
-[`retry_interval`](/docs/configuration/backup#retry_interval).
+[`retry_interval`](/docs/configuration/backup#retry_interval). One that failed because of a
+panic of the server (`Panicked` in the [API](/docs/api/backups)) is not: the next one is that
+of the schedule.
 
 ### Permissions
 

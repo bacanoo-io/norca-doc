@@ -87,7 +87,9 @@ or an observer with [`prefer_observer`](/docs/configuration/backup#prefer_observ
 (the root keys in its keyring) and `Seals`, and every destination
 `RecipientsFingerprint`, `Duration`, `Error` and `Objects` (`state`,
 `keyring`, `secret_store_key`, `consul_kv`, each with `Key`, `Size` and `SHA256`).
-`Status` is `complete`, `partial`, `failed` or `deleting`. `MissingKeys` are the
+`Status` is `complete`, `partial`, `failed` or `deleting`. `Panicked` is true for a failed
+backup in which the server panicked: the schedule goes on with its next one and does not try
+this one again. `MissingKeys` are the
 keys that the state of the backup needs and that are not in it, each with `KeyID`
 (the ID of a root key, or `secret_store_key`) and `NeededFor`; such a backup is
 `partial`. `SignedBy` is the ID of the key that

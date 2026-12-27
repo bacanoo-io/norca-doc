@@ -1507,6 +1507,11 @@ container. After a break of the connection to the Docker daemon, or a restart of
 the agent, the collection goes on a little before the last line it has: **some
 lines may be in the logs twice, and none is missing.**
 
+### Container Settings in the Log of the Client
+
+(Norca) At the level `debug` the log of the client has the command of a container, the number
+of its arguments and the names of its labels, not their values.
+
 ### Docker for Windows
 
 **Docker for Windows only supports running Windows containers.** Because Docker for

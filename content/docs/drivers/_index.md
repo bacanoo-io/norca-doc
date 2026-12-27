@@ -61,6 +61,12 @@ end with the helper process.
 because the disk is full. The task event `Setup Failure` names the cause, and the
 `restart` policy decides on the next try.
 
+## Interrupted Stops
+
+A task of `exec`, `java`, `raw_exec` or `qemu` is stopped by its helper process
+(`norca executor`). **When the helper process does not answer, the client ends it** one
+minute after the `kill_timeout` of the task, and stops the task without it.
+
 [plugin]: /docs/configuration/plugin/
 [docker_plugin]: /docs/drivers/docker#client-requirements
 [plugin_guide]: /docs/concepts/plugins/
