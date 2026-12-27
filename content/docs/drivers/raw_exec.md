@@ -166,6 +166,12 @@ The `raw_exec` driver will set the following client attributes:
 
 **The `raw_exec` driver provides no isolation.**
 
+On Windows, the helper processes of the agent, such as the log collector, the
+executor and external plugins, listen on a TCP port of the loopback address.
+Every user who can log in to the host, and every task that runs there without
+isolation, can reach these ports. **Do not let users you do not trust log in to a
+Windows client, and do not run jobs you do not trust on it with `raw_exec`.**
+
 A task runs as the user of the Norca agent, usually root, unless the job sets a
 [`user`](/docs/job-specification/task#user), and sees the whole file system of
 the node. **It can read the `secrets/` directory of every allocation on the

@@ -39,6 +39,28 @@ considered a security boundary.** See the [ACL concepts](/docs/concepts/acl) and
 the [security model](/docs/concepts/security) for how to protect Norca cluster
 operations.
 
+## Interrupted Starts
+
+A client that is killed while it starts a task does not know the process or the
+container that was started. It saves that it is about to start the task, so
+after its restart it looks for what was left, stops it with the `kill_signal`
+and the `kill_timeout` of the task, and only then starts the task again. **The
+task does not run twice.** The task event `Start Interrupted` says what became of
+the first process. It does not count against the
+[`restart`](/docs/job-specification/restart/) policy.
+
+This works with `raw_exec`, `exec`, `exec2`, `java`, `qemu` and `docker`. With
+another driver the client logs a warning and starts the task. When the process
+cannot be stopped, the task fails, so that it does not run beside the old one.
+
+`raw_exec` has a limit: when the helper process of the task (`norca executor`) is
+gone too, its processes are found only on Linux with cgroups v2. On Windows they
+end with the helper process.
+
+**A task does not start when the client cannot save its state**, for example
+because the disk is full. The task event `Setup Failure` names the cause, and the
+`restart` policy decides on the next try.
+
 [plugin]: /docs/configuration/plugin/
 [docker_plugin]: /docs/drivers/docker#client-requirements
 [plugin_guide]: /docs/concepts/plugins/

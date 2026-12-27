@@ -200,6 +200,8 @@ constraint {
   operator. **`version` will not consider a prerelease (eg `1.6.0-beta`)
   sufficient to match a non-prerelease constraint (eg `>= 1.0`).** Use the
   `semver` constraint for strict [Semantic Versioning 2.0][semver2] ordering.
+  This holds for `${attr.norca.version}` too: use `semver` to match nodes that
+  run a prerelease of Norca.
   For more examples please see the [go-version
   repository](https://github.com/hashicorp/go-version) for more specific
   examples.

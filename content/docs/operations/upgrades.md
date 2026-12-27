@@ -61,6 +61,10 @@ feature turns on once the last server runs a Norca version that supports it.
 Prerelease builds pass the gate of their version: `0.1.0-dev` meets
 `0.1.0`.
 
+A prerelease names its whole version, for example `0.3.0-rc.1`, in
+`norca version` and in the node attribute `norca.version`. **It does not restore
+a backup that a later prerelease or the final version took.**
+
 Clients matter too: only Norca clients (node attribute `norca.version` 0.1.0
 or later) report the readiness of their service instances from the startup and
 readiness checks. During a mixed upgrade, the servers don't treat the

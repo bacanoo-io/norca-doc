@@ -71,6 +71,10 @@ variables for the task, as well as a list of host devices and files to be mounte
 into the task's filesystem. Any orchestration required to prepare the device for
 use should also be performed in this function.
 
+`Reserve` may answer without data when the device needs nothing in the task. It
+has 5 minutes to answer, as `SetConfig`; `PluginInfo` and `ConfigSchema` have one
+minute.
+
 [baseplugin]: /docs/concepts/plugins/base/
 [skeletonproject]: https://github.com/hashicorp/nomad-skeleton-device-plugin
 [fingerprintfn]: https://github.com/hashicorp/nomad-skeleton-device-plugin/blob/v0.1.0/device/device.go#L159-L165

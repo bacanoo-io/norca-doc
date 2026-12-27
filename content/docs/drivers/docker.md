@@ -1233,6 +1233,13 @@ Operators can run the reaper in a dry-run mode, where it only logs dangling
 container ids without killing them, or disable it by setting the
 `gc.dangling_containers` config block.
 
+### Container Logs
+
+The end of a task waits a few seconds at most for the last output of its
+container. After a break of the connection to the Docker daemon, or a restart of
+the agent, the collection goes on a little before the last line it has: **some
+lines may be in the logs twice, and none is missing.**
+
 ### Docker for Windows
 
 **Docker for Windows only supports running Windows containers.** Because Docker for

@@ -102,6 +102,9 @@ too, and the restart counts against its `restart` policy. If plugins
 are unhealthy, Norca will mark the volumes they manage as
 "unschedulable".
 
+A call to a plugin that is not ready yet, or that does not answer in time, is
+made again, three times at most.
+
 Storage plugins don't have any responsibility (or ability) to monitor
 the state of tasks that claim their volumes. Norca sends mount and
 publish requests to storage plugins when a task claims a volume, and
@@ -143,6 +146,11 @@ The client then makes RPC calls to the node plugin running on that
 client, and the node plugin mounts the volume to a staging area in
 the Norca data directory. Norca will bind-mount this staged directory
 into each task that mounts the volume.
+
+**The mount of a volume takes 5 minutes at most in all.** After that the
+allocation fails, and the reason names the volume and the plugin. A stop of the
+allocation ends the mount at once. An unmount that hangs is tried again in the
+background, and the volume stays claimed until it is unmounted.
 
 The staging and publish paths of a volume have the namespace of the
 volume in them: `staging/<namespace>/<volume ID>` and

@@ -47,6 +47,10 @@ please see the [`norca alloc logs`][logs-command] command.
 New values of `max_files` and `max_file_size` count for running tasks at once. A change of
 `disabled` replaces the allocation.
 
+**A full disk does not stop the task.** When its log files cannot be written, the
+task runs on, and its output is dropped until they can be written again. The log
+of the agent says so, and how many bytes are missing.
+
 ## `logs` Parameters
 
 - `max_files` `(int: 10)` - Specifies the maximum number of rotated files Norca

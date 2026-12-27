@@ -188,6 +188,11 @@ returned by the `StartTask` function. If no error was returned, it is
 expected that the driver can now operate on the task by referencing the task
 ID. **If an error occurs, the Norca client will mark the task as `lost`.**
 
+When the client was killed while `StartTask` ran, there is no `TaskHandle` to
+recover. The client cannot ask an external driver plugin for the process that
+may be left: it logs a warning and calls `StartTask` with a new task ID. See
+[interrupted starts](/docs/drivers/#interrupted-starts).
+
 ### `WaitTask(context.Context, id string) (<-chan *ExitResult, error)`
 
 The `WaitTask` function is expected to return a channel that will send an

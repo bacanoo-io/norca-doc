@@ -49,6 +49,11 @@ repository and published as a GitHub release with:
 
 **Each release links the exact source tag; the code is available under the MPL 2.0.**
 
+The container image has the CA certificates of Mozilla in `/etc/ssl/certs/`. To
+trust a CA of your own, add its certificate to that directory. The Linux and
+Windows binaries contain the time zones, so a periodic job can name one on a host
+or in an image without a time zone database.
+
 ## The `nomad` compatibility alias
 
 A copy of the binary or a symlink named `nomad` behaves exactly like `norca`. **It is not installed by
