@@ -91,7 +91,11 @@ each one, in this order:
 7. Apply the saved metadata again: `norca node meta apply`.
 
 The client then runs the restored allocations of its node and follows the new
-cluster from then on. If the `Resync` line stays in `norca node status`, the
+cluster from then on. An allocation is started again only when the driver can tell
+that nothing is left of its old tasks. Tasks of `raw_exec`, `exec`, `java` and `qemu`
+on hosts with cgroups v1, and of external driver plugins, are not: their allocations
+fail and the servers place new ones (see
+[lost client state](/docs/configuration/client#lost-client-state)). If the `Resync` line stays in `norca node status`, the
 registration reached a leader that could not decide yet: restart the agent
 once (see the
 [runbook](/docs/operations/backup-restore#with-auto_resync--false)).

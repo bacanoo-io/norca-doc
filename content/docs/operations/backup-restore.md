@@ -650,7 +650,11 @@ of the agent is not enough**. For each such client, in this order:
 7. Apply the saved metadata again: `norca node meta apply`.
 
 A client with `auto_resync = false` then runs the restored allocations of its
-node and follows the new cluster from then on. A client with
+node and follows the new cluster from then on. An allocation is started again
+only when the driver can tell that nothing is left of its old tasks. Tasks of
+`raw_exec`, `exec`, `java` and `qemu` on hosts with cgroups v1, and of external
+driver plugins, are not: their allocations fail and the servers place new ones
+(see [lost client state](/docs/configuration/client#lost-client-state)). A client with
 `auto_resync = true` sent through this procedure (the CSI case in the table
 above) joins without allocations: the servers already marked them lost and
 replaced them elsewhere.

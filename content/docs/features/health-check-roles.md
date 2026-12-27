@@ -30,7 +30,9 @@ Norca adds an optional `role` to service checks:
 - **liveness** - does the task need a restart? Its failure restarts the task.
   **It does not affect the catalog nor deployments.**
 
-**A check without a role behaves exactly as in Nomad v1.6.5.**
+**A check without a role stays what it was**: it decides whether the instance is
+healthy in the catalog, counts for deployments, and restarts the task when it has a
+`check_restart` block.
 
 The idea comes from Kubernetes (startup, readiness and liveness probes). The
 design and implementation are Norca's own: the roles are a field of the
@@ -51,7 +53,7 @@ stateDiagram-v2
 
 | Role | Executed | Catalog (native) | Deployment health | Restarts the task |
 | --- | --- | --- | --- | --- |
-| none | as in Nomad v1.6.5 | yes | yes, per `on_update` | with `check_restart` |
+| none | from the start of the task | yes | yes, per `on_update` | with `check_restart` |
 | `startup` | from the start of the task | not ready until it passes | yes | after `startup_timeout` |
 | `readiness` | after the startup check passed | sets `Ready` | yes | never |
 | `liveness` | after the startup check passed | no effect | no | yes, `check_restart { limit = 3 }` by default |
@@ -63,6 +65,12 @@ stateDiagram-v2
   their results stay pending. A restarted task closes the gate again. The
   services defined at group level form their own workload, with at most one
   startup check of their own.
+- **A restarted task begins again.** The results of its checks go back to pending,
+  with and without a role: the instance gets no traffic, and does not count as healthy
+  for a deployment, until each check has passed once for the new process. A check of a
+  group service belongs to the task that it or its service names in
+  [`task`](/docs/job-specification/check#task); without one it begins again with every
+  task that has no `lifecycle` block.
 - **Readiness.** For the native provider, the client computes a `Ready` flag for
   each service registration from its startup and readiness checks (an instance
   without such checks is always ready) and a `Health` from its startup,

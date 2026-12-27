@@ -88,7 +88,9 @@ on node draining.
 - `min_healthy_time` `(string: "10s")` - Specifies the minimum time the
   allocation must be in the healthy state before it is marked as healthy and
   unblocks further allocations from being migrated. This is specified using a
-  label suffix like "30s" or "15m".
+  label suffix like "30s" or "15m". The time counts from the moment when all tasks
+  run and all checks pass, and begins again when a task starts again. With `"0s"`
+  the allocation is healthy as soon as all tasks run and each check has passed once.
 
 - `healthy_deadline` `(string: "5m")` - Specifies the deadline in which the
   allocation must be marked as healthy after which the allocation is

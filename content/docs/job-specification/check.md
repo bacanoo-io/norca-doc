@@ -94,12 +94,12 @@ job "example" {
   until Norca produces an initial check status result.
 
 - `success_before_passing` `(int:0)` - The number of consecutive successful checks
-  required before Consul will transition the service status to `passing`.
-  Only supported in the Consul service provider.
+  required before the service status becomes `passing`. (Norca) With the Norca service
+  provider the client counts them.
 
 - `failures_before_critical` `(int:0)` - The number of consecutive failing checks
-  required before Consul will transition the service status to `critical`.
-  Only supported in the Consul service provider.
+  required before the service status becomes `critical`. (Norca) With the Norca service
+  provider the client counts them.
 
 - `interval` `(string: <required>)` - Specifies the frequency of the health checks
   that Consul or Norca service provider will perform. This is specified using a label
@@ -153,7 +153,10 @@ job "example" {
   check. Scripts are executed within the task's environment, and
   `check_restart` blocks will apply to the specified task. Inherits
   the [`service.task`][service_task] value if not set. Must be unset
-  or equivalent to `service.task` in task-level services.
+  or equivalent to `service.task` in task-level services. **A check of a group
+  service that names no task [begins again](#when-a-task-starts-again) with every
+  task without a [`lifecycle`](/docs/job-specification/lifecycle) block**, so name the
+  task that answers the check (Norca).
 
 - `timeout` `(string: <required>)` - Specifies how long to wait for a health check
   query to succeed. This is specified using a label suffix like `"30s"` or `"1h"`. This
@@ -221,6 +224,14 @@ job "example" {
   > [`check_restart`][check_restart_block] configurations. `on_update = "ignore_warnings"` requires that `check_restart.ignore_warnings = true`.
   > `check_restart` can however specify `ignore_warnings = true` with `on_update = "require_healthy"`. If `on_update` is set to `ignore`, `check_restart` must
   > be omitted entirely.
+
+### When a Task Starts Again
+
+(Norca) When a task starts again, its checks begin again: the service gets no
+traffic until each check has passed once for the new process, and the counters of
+`success_before_passing` and `failures_before_critical` start at zero. The same holds
+after a restart of the machine. It is so for the checks that the Norca client runs,
+with and without a [`role`](#norca-extensions).
 
 ### `header` Block
 

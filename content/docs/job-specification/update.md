@@ -91,14 +91,18 @@ job "docs" {
 - `min_healthy_time` `(string: "10s")` - Specifies the minimum time the
   allocation must be in the healthy state before it is marked as healthy and
   unblocks further allocations from being updated. This is specified using a
-  label suffix like `"30s"` or `"15m"`.
+  label suffix like `"30s"` or `"15m"`. The time counts from the moment when all
+  tasks run and all checks pass, and begins again when a task starts again. With
+  `"0s"` the allocation is healthy as soon as all tasks run and each check has
+  passed once.
 
 - `healthy_deadline` `(string: "5m")` - Specifies the deadline in which the
   allocation must be marked as healthy after which the allocation is
   automatically transitioned to unhealthy. This is specified using a label suffix
   like `"2m"` or `"1h"`. **If [`progress_deadline`](#progress_deadline) is non-zero, it
   must be greater than `healthy_deadline`.** Otherwise the `progress_deadline` may
-  fail a deployment before an allocation reaches its `healthy_deadline`.
+  fail a deployment before an allocation reaches its `healthy_deadline`. The event of
+  an allocation that did not become healthy names the checks that did not pass.
 
 - `progress_deadline` `(string: "10m")` - Specifies the deadline in which an
   allocation must be marked as healthy.

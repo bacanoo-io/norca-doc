@@ -200,7 +200,8 @@ client {
 - `state_dir` `(string: "[data_dir]/client")` - Specifies the directory to use
   to store client state. By default, this is the top-level
   [data_dir](/docs/configuration#data_dir) suffixed with
-  "client", like `"/opt/norca/client"`. This must be an absolute path.
+  "client", like `"/opt/norca/client"`. This must be an absolute path. See
+  [lost client state](#lost-client-state) for a state that is damaged or gone.
 
 - `gc_interval` `(string: "1m")` - Specifies the interval at which Norca
   attempts to garbage collect terminal allocation directories.
@@ -994,6 +995,33 @@ attribute, and `auto` uses the relay.
 The TCP port of every client must be open to the other clients of its
 datacenter and nowhere else. The previous node must still be up and connected
 to the servers on both paths.
+
+## Lost Client State
+
+(Norca) The state in [`state_dir`](#state_dir) tells the client which processes belong
+to its allocations. When that state is lost or can't be read, the client doesn't know
+them any more. **For each allocation that the servers have as running, it first stops
+what is left of the old processes, and then starts the allocation again on the same
+node with its data**, as after a restart of the machine.
+
+When the driver can't be sure that nothing is left, nothing is started beside the old
+task: the allocation is reported as failed, an event of the task names the directory
+to look for, and the servers place a replacement. **Look then on the node for processes
+that use this directory, and stop them.** What a driver can tell:
+
+| Driver | Can tell whether something is left |
+| --- | --- |
+| `docker` | Always |
+| `raw_exec`, `qemu` | On Linux with cgroups v2. With cgroups v1 only while the process that runs the task is there |
+| `exec`, `java` | With cgroups v1 only while the process that runs the task is there |
+| Drivers in a plugin of their own | Never |
+
+For a driver or a host that the table does not name, count on a replacement.
+
+**If the agent does not start because a file of the state is damaged**, the error names
+the path: move it to another place and start the agent again. Keep `client-id` and
+`secret-id`, which are the identity of the node: without them the client registers as a
+new node, and doesn't look for what is left of the allocations of the old one.
 
 ## `client` Examples
 
