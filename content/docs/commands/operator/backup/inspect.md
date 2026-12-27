@@ -8,7 +8,10 @@ weight: 3
 The `operator backup inspect` command displays the details of a backup: its
 status per destination, the object counts recorded at backup time, the Norca
 version, the Raft index and term, the IDs of the root keys in its keyring,
-labels and pinning. The content is not decrypted; use
+labels and pinning. `Missing Key IDs` names the keys that the backup lacks and
+what can't be read without them, and `Signed By` the key that
+[signed](/docs/configuration/backup#signing-parameters) it. The content is not
+decrypted; use
 [`operator backup contents`](/docs/commands/operator/backup/contents) to browse
 it.
 

@@ -8,7 +8,8 @@ weight: 8
 The `operator backup delete` command deletes a backup from the destinations
 that allow pruning ([`prune`](/docs/configuration/backup#prune)), and its
 record. Pinned backups and the newest backups kept by
-[`min_keep`](/docs/configuration/backup#min_keep) can't be deleted.
+[`min_keep`](/docs/configuration/backup#min_keep) can't be deleted. A backup that
+a waiting or running restore needs is refused too, with the ID of the restore.
 
 ## Usage
 

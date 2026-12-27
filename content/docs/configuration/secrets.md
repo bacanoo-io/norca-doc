@@ -50,9 +50,10 @@ server {
   disables size based rotation.
 
 - `audit_rotate_duration` `(string: "")` - Rotates the audit file once it is older than this duration, for
-  example `"24h"`. Empty disables time based rotation.
+  example `"24h"`. Empty disables time based rotation. The age of the file goes on over a restart of the server.
 
-- `audit_rotate_max_files` `(int: 0)` - Number of rotated audit files kept. `0` keeps all of them.
+- `audit_rotate_max_files` `(int: 0)` - Number of rotated audit files kept. `0` keeps all of them. Other files
+  beside the audit file are left alone.
 
 - `vault_fallback` `(bool: true)` - Accepts the registration of jobs with `vault` blocks when the server
   has no Vault integration: their Vault-style lookups are served by the built-in store on clients without

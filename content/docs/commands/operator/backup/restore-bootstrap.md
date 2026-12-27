@@ -17,7 +17,7 @@ configuration and `bootstrap_expect = 1`, and bootstrap its ACLs if they are
 enabled. Then run this command against it with that management token. The
 command:
 
-1. downloads and verifies the backup;
+1. downloads and verifies the backup, with `-trusted-keys` also who signed it;
 2. writes the keys of the backup into the server's keystore;
 3. restores the Raft state of the backup;
 4. re-wraps the key of the backup's secret store with the seal of the new
@@ -169,6 +169,13 @@ The keys of the Consul KV of the [system bus](/docs/features/system-bus) are not
 - `-from=<url>`: The `s3://` or `file://` URL of the backup folder, or of a
   destination prefix for the latest backup.
 
+- `-trusted-keys=<path>`: A file with the public keys (PEM) of which one must
+  have signed the backup: the
+  [`trusted_keys`](/docs/configuration/backup#signing-parameters) of the old
+  servers. Without it the origin of the backup is not checked, and everybody who
+  can write to the store can have written it. `latest.json` is not signed:
+  compare the ID and the time of the backup that the command prints.
+
 - `-endpoint=<url>`: The S3-compatible endpoint, for example
   `https://s3.example.com`. Empty means AWS S3.
 
@@ -197,6 +204,7 @@ first server:
 ```shell
 $ export AWS_ACCESS_KEY_ID=norca-backup AWS_SECRET_ACCESS_KEY=<secret key>
 $ norca operator backup restore-bootstrap -age-identity ~/backup-identity.txt \
+    -trusted-keys ~/backup-signing.pub \
     -endpoint http://10.0.0.10:9000 -s3-region us-east-1 -force-path-style \
     -from s3://norca-backup/norca/eu-aws/
 ```

@@ -134,10 +134,10 @@ The leader of each region reports the state of its backups:
 
 | Metric | Type | Description |
 | --- | --- | --- |
-| `norca.server.backup.last_success_age_seconds` | gauge | Age of the last successful backup |
+| `norca.server.backup.last_success_age_seconds` | gauge | Age of the last successful backup; one that [lacks a key](/docs/features/backup-restore#taking-a-backup) is none |
 | `norca.server.backup.size_bytes` | gauge, per `destination` | Size of the state object of the last backup |
 | `norca.server.backup.duration_seconds` | gauge, per `destination` | Duration of the last upload |
-| `norca.server.backup.failures_total` | counter, per `destination` (`all` when the backup failed before the upload) | Failed backups |
+| `norca.server.backup.failures_total` | counter, per `destination` (`all` when the backup failed before the upload or lacks a key) | Failed backups |
 
 Suggested alerts:
 

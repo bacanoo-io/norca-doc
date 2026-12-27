@@ -8,7 +8,8 @@ weight: 11
 The `operator backup approve` command approves a pending full restore of the
 region as the second administrator, and runs it. Review the preview first with
 [`operator backup restores <restore_id>`](/docs/commands/operator/backup/restores).
-**The requester can't approve their own request.**
+**The requester can't approve their own request.** A backup that was changed in
+the store since the request is refused: it needs a new request.
 
 The restore takes an automatic, pinned backup of the current state first
 (shown as the pre-restore backup, to undo the restore), adds the keys of the

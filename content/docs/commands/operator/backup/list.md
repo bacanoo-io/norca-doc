@@ -7,8 +7,15 @@ weight: 2
 
 The `operator backup list` command lists the backups of the region, newest
 first, and the state of the backup schedule: the schedule, the destinations,
-the last successful backup, the last error, the next due time, and a warning
-when the last successful backup is older than two intervals.
+the last successful backup, the last error and the next due time. It warns when:
+
+- the last successful backup is older than two intervals;
+- the last scheduled backup lacks a key that its state needs, with the ID of the key and
+  what it is needed for;
+- the time of a backup is still to come, because the clock of a server is or was
+  wrong;
+- the server that answers has no key to sign backups, but others were signed in
+  the last 30 days.
 
 ## Usage
 
@@ -88,5 +95,5 @@ $ NORCA_ADDR=https://10.0.1.11:4646 norca operator backup list
 ```
 
 The list has the columns `ID`, `Started`, `Trigger` (`schedule`, `manual` or
-`pre-restore`), `Status` (`complete`, `partial` or `failed`), `Raft Index`,
+`pre-restore`), `Status` (`complete`, `partial`, `failed` or `deleting`), `Raft Index`,
 `Size`, `Destinations` (with their status), `Pinned` and `Labels`.

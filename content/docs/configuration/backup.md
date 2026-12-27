@@ -101,8 +101,9 @@ server {
   up first; the observer takes the snapshot from its own copy of the state,
   uploads the backup and returns its record, which the leader writes to Raft
   and applies the retention to. An observer takes a backup only when its
-  `backup` block names the same destinations and encryption as the leader's
-  (compared by a fingerprint, credentials excluded) and its keyring is ready;
+  `backup` block names the same destinations, encryption and signing key as the
+  leader's (compared by a fingerprint, credentials excluded) and its keyring is
+  ready;
   **an observer without a matching `backup` block never takes one.** The leader
   takes the backup itself when no observer can, when the observer's backup
   fails, and always for the automatic backup before a full restore. The
@@ -137,6 +138,9 @@ server {
 - `retention` <code>([Retention](#retention-parameters))</code> - Which
   backups the leader keeps.
 
+- `signing` <code>([Signing](#signing-parameters))</code> - Signs every backup,
+  and checks who signed a backup that the region has no record of.
+
 ### `destination` Parameters
 
 ```hcl
@@ -170,7 +174,9 @@ The parameters of both types:
 - `prune` `(bool: true)` - Lets the retention, and `norca operator backup
   delete`, delete backups on this destination. Turn it off where the servers
   may only write, and expire the objects with lifecycle rules of the store or
-  a cleanup job of the file server.
+  a cleanup job of the file server. A new leader also removes what an
+  unfinished backup left on a destination with `prune`: objects that have
+  neither a manifest nor a record, once they are older than two `timeout`s.
 
 #### `type = "directory"`
 
@@ -280,10 +286,46 @@ within the prefix of its own region.
 
 - `min_keep` `(int: 3)` - The number of newest usable backups that are never
   deleted, by the retention or by hand, even if the schedule has not run for
-  a long time.
+  a long time. Backups that [lack a key](/docs/features/backup-restore#taking-a-backup)
+  are counted apart, here and in the numbers above: they never push out a
+  complete one.
 
 - `keep_failed` `(int: 10)` - The number of records of failed backups to
   keep.
+
+### `signing` Parameters
+
+```hcl
+signing {
+  key_file     = "/etc/norca.d/backup-signing.key"
+  trusted_keys = [<<EOT
+-----BEGIN PUBLIC KEY-----
+...
+-----END PUBLIC KEY-----
+EOT
+  ]
+}
+```
+
+The public keys of the `encryption` block keep a backup secret, but they do not
+say who wrote it. A signature does. The block is optional. **Without signing,
+write access to the store is as good as management of a cluster that is restored
+from it.** [Sign the backups](/docs/operations/backup-restore#sign-the-backups)
+has the steps.
+
+- `key_file` `(string: "")` - The file with the private key (PEM) that signs
+  the manifest of every backup, which has the checksums of its objects. It is a
+  key of `norca rigger key generate` or `cosign generate-key-pair`, whose
+  password the server reads from the environment variable `RIGGER_KEY_PASSWORD`,
+  or a PKCS#8 or SEC 1 key without a password. **Every server of the region needs
+  the same key**, as each of them can become the leader; a server without it
+  takes backups that are not signed.
+
+- `trusted_keys` `(array<string>: [])` - Public keys (PEM). A backup that has no
+  record in the region, for example one of a lost state or of another region, is
+  read only when one of these keys signed it. Without trusted keys such a backup
+  is read, and every restore from it warns that its origin was not checked.
+  While you change the key, list the old and the new one.
 
 ## `backup` Examples
 

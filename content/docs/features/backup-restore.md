@@ -85,8 +85,11 @@ from its own copy of the state, so the leader does not spend CPU, disk and
 network on it. The leader gives the backup its ID, asks the observer over the
 server RPC (only servers of the region, only from the current leader), and
 writes the record the observer returns (step 5). The observer must have the
-same `backup` block (destinations and encryption); otherwise, or when no
-observer is healthy or its backup fails, the leader takes the backup itself.
+same `backup` block (destinations, encryption and signing key), and it waits
+until its state has everything that was written before the request. The leader
+takes the backup itself when no observer is healthy, when that wait takes too
+long, when the clock of the observer is more than an hour off, when the observer
+lacks a key, or when its backup fails.
 The automatic backup before a full restore is always taken by the leader. The
 `TakenBy` field of the record and `taken_by` in the manifest name the server.
 
@@ -97,9 +100,23 @@ snapshot again.
 
 A backup is:
 
-- `complete` when it was verified on every destination,
-- `partial` when on at least one,
-- and `failed` otherwise.
+- `complete` when it was verified on every destination and has every key that its
+  state needs,
+- `partial` when it was verified on at least one destination, or when the server
+  lacked a root key that the state still needs or the key of the secret store,
+- `failed` when it was verified on none,
+- and `deleting` while its objects are being deleted; it can't be pinned,
+  labeled or restored any more.
+
+**A backup that lacks a key can't be restored with everything that is in it.**
+Its record and the state of the schedule
+([`operator backup list`](/docs/commands/operator/backup/list)) name the IDs of
+the missing keys and what they are needed for. Such a backup takes its slot in
+the schedule, but it is no success: it doesn't count for the last success, it
+counts as a failure in the metrics, and it sends the event `BackupFailed`.
+
+A destination that does not answer, such as a network mount whose server is gone,
+counts as failed, and does not stop the others.
 
 All servers of the region must
 run a Norca version that supports backups.
@@ -134,6 +151,7 @@ norca/eu-1/
   2026/10/24/
     20261024T140000Z-1834567/      backup ID: start time (UTC) and Raft index
       manifest.json                unencrypted description, counts only
+      manifest.sig                 signature of the manifest, with a signing key
       state.snap.age               Raft snapshot, age-encrypted
       keyring.age                  root keys, age-encrypted
       secret-store-key.age         key of the built-in secret store, age-encrypted
@@ -148,6 +166,30 @@ object, the encryption mode and a fingerprint of the recipients, object counts
 no content, so backups can be listed without decrypting them, and a store that
 lost its Raft records can still be read.
 
+### Who wrote a backup
+
+The encryption keeps a backup secret, but everybody who can write to the store
+can put a whole backup there: the public keys that encrypt it are no secret. Two
+things tell a backup of the region from another one:
+
+- **The record in the region.** It has the checksums of the objects. A backup
+  whose objects are not the ones of the record is refused.
+- **A signature.** With a [`signing`](/docs/configuration/backup#signing-parameters)
+  block the servers sign the manifest of every backup, which has the checksums
+  too. A backup without a record, for example after the state was lost, is read
+  only when one of the `trusted_keys` signed it and nothing was changed since.
+  Without trusted keys it is read, and a restore from it warns that its origin was
+  not checked.
+
+**Without signing, write access to the store is as good as management of a
+cluster that is restored from it.** The labels and the pin are not signed, as
+they can be changed later. When a server has no signing key while the backups of
+the last 30 days are signed, the state of the schedule warns about it.
+
+Before a backup is browsed or restored, the region, the Norca version, the Raft
+index and the time in its manifest are also compared with those in its state, and
+a difference is refused.
+
 ### Retention and pinning
 
 The [`retention`](/docs/configuration/backup#retention-parameters) block keeps
@@ -158,6 +200,14 @@ automatic backup taken before a full restore is always pinned. Each leader
 deletes only within the prefix of its own region, and only on destinations
 with [`prune`](/docs/configuration/backup#prune) enabled, so a destination the
 servers may only write to can expire its objects with lifecycle rules instead.
+
+**A backup that a waiting or running restore needs is not deleted**, neither by
+the retention nor by hand. The backup before a full restore runs no retention, so
+it can't cost the one that is being restored.
+
+A backup whose time is still to come, because the clock of a server was ahead,
+counts neither for the schedule nor against the newer backups in the retention.
+The state of the schedule names it.
 
 ### Browsing and selective restore
 
@@ -221,6 +271,10 @@ It is guarded:
   token, approves the request; the requester can't. ACLs must be enabled.
   Only one request can wait at a time, and it expires after
   [`approval_ttl`](/docs/configuration/backup#approval_ttl).
+- **The backup that was requested.** The request keeps a checksum of the manifest,
+  without its labels and pin, and the approval reads the manifest again. When the
+  backup in the store is not the one that was requested, the approval is refused,
+  nothing is changed, and the request keeps waiting: reject it and make a new one.
 - **Undo.** Before anything changes, an automatic, pinned backup of the
   current state is taken. If it fails, nothing is restored.
 - **Keys.** The root keys of the backup are added to the keystore of every
@@ -283,6 +337,13 @@ It reads the backup from the store with the administrator's S3 credentials,
 or from a folder copied from a directory destination, decrypts it locally, restores the root keys, then the Raft state, and re-wraps
 the key of the secret store with the seal of the new server. The other new
 servers then join and replicate state and keys from the first one.
+
+**A new cluster has no record of the backup, so give the public keys of the old
+servers with `-trusted-keys`:** the backup must then be signed by one of them.
+Without the option the command says that the origin was not checked.
+`latest.json`, which points to the latest backup, is not signed: whoever can write
+to the store can make it point to an older signed backup, so compare the ID and
+the time that the command prints.
 
 **The nodes of the backup go down** after `failover_heartbeat_ttl` (default 5
 minutes), or later in a region with more than about 7,250 Clients (see [Client
@@ -432,6 +493,7 @@ The [`backup` block](/docs/configuration/backup) of the server configuration:
 | `destination "<name>"` | block | | `type = "s3"`: `endpoint`, `bucket`, `prefix`, `region`, `force_path_style`, credentials, `ca_file`, `sse`, `kms_key`, `encryption`, `prune`; `type = "directory"`: `path`, `prefix`, `encryption`, `prune` |
 | `encryption` | block | | `recipients` (age public keys) |
 | `retention` | block | | `keep_hourly` 24, `keep_daily` 14, `keep_weekly` 8, `keep_monthly` 12, `min_keep` 3, `keep_failed` 10 |
+| `signing` | block | | `key_file` (private key that signs the backups), `trusted_keys` (public keys of which one must have signed a backup without a record) |
 
 The [`backup` ACL rule](/docs/other-specifications/acl-policy#backup-rules)
 grants `read` (list, inspect, browse, compare, selective restore together with
@@ -464,7 +526,9 @@ The event stream has a `Backup` topic (events `BackupCompleted`,
 `BackupFailed`, `BackupUpdated`, `BackupDeleted`, `BackupRestoreRequested`,
 `BackupRestoreApproved`, `BackupRestoreRejected`, `BackupRestoreStarted`,
 `BackupRestoreFinished`), readable with the `backup` read permission; see
-[Event stream](/docs/features/event-stream). The leader reports the metrics
+[Event stream](/docs/features/event-stream). `BackupFailed` is sent for a backup
+that failed and for one that lacks a key; a backup that failed on some
+destinations only sends `BackupCompleted`. The leader reports the metrics
 `norca.server.backup.last_success_age_seconds`, `norca.server.backup.size_bytes`,
 `norca.server.backup.duration_seconds` and `norca.server.backup.failures_total` (labeled by
 destination); see [Monitoring](/docs/operations/monitoring#backups).

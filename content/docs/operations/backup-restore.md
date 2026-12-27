@@ -206,6 +206,46 @@ removing the old one once no backup that is still needed was encrypted only
 for it. `norca operator backup inspect` shows the recipients fingerprint of
 every backup and destination.
 
+## Sign the backups
+
+The encryption does not say who wrote a backup: everybody who can write to the
+store can put one there. Let the servers sign the backups, so that a new cluster
+is only built from a backup of yours.
+
+```shell
+RIGGER_KEY_PASSWORD=<password> norca rigger key generate --out backup-signing
+# backup-signing.key, the encrypted private key, and backup-signing.pub
+```
+
+Install the private key on **every server of the region**, readable only by the
+user of the agent, and give the agent the password in its environment. Add the
+block to the configuration of every server:
+
+```hcl {filename="/etc/norca.d/norca.hcl"}
+server {
+  backup {
+    signing {
+      key_file     = "/etc/norca.d/backup-signing.key"
+      trusted_keys = [<<EOT
+-----BEGIN PUBLIC KEY-----
+...
+-----END PUBLIC KEY-----
+EOT
+      ]
+    }
+  }
+}
+```
+
+**Keep `backup-signing.pub` with the age identity, outside the cluster**: a new
+cluster is built with it (`-trusted-keys`). `norca operator backup inspect` shows
+the key that signed a backup (`Signed By`), and `norca operator backup list` warns
+when a server has no signing key while other backups are signed.
+
+To change the key, list the old and the new public key in `trusted_keys`, then
+change `key_file` on every server. Remove the old public key when no backup that
+is still needed was signed with it.
+
 ## Configure the schedule
 
 In the `server` block of every server of the region:
@@ -290,7 +330,9 @@ Alert on the metrics of the leader (see [Monitoring](/docs/operations/monitoring
 - `norca.server.backup.last_success_age_seconds` above twice the interval;
 - an increase of `norca.server.backup.failures_total` for a destination, or three
   failed backups in a row (the leader also logs an error then);
-- backups in the `partial` status in `norca operator backup list`.
+- backups in the `partial` status in `norca operator backup list`: a destination
+  failed, or the server that took the backup lacked a key. `norca operator backup
+  inspect` names the missing keys and what can't be read without them.
 
 The `Backup` topic of the [event stream](/docs/features/event-stream) carries
 `BackupCompleted`, `BackupFailed` and the restore events; the
@@ -384,7 +426,12 @@ norca operator backup restores <restore ID>
 norca operator backup approve -age-identity ~/backup-identity.txt <restore ID>
 ```
 
-Or rejects it, which the requester can do too:
+The approval is refused, and nothing is changed, when the backup in the store is
+not the one that was requested any more. Find out who changed it, reject the
+request and make a new one. If only the manifest was damaged, a change of the pin
+or of a label writes it again (`norca operator backup pin`).
+
+A second administrator can also reject the request, and so can the requester:
 
 ```shell
 norca operator backup reject -reason "wrong backup" <restore ID>
@@ -446,9 +493,15 @@ store (they are never sent to the cluster):
 ```shell
 export AWS_ACCESS_KEY_ID=norca-backup AWS_SECRET_ACCESS_KEY=<secret key>
 norca operator backup restore-bootstrap -age-identity ~/backup-identity.txt \
+  -trusted-keys ~/backup-signing.pub \
   -endpoint http://10.0.0.10:9000 -s3-region us-east-1 -force-path-style \
   -from s3://norca-backup/norca/eu-1/
 ```
+
+`-trusted-keys` is the file with the public keys that the old servers
+[signed their backups](#sign-the-backups) with; a backup that none of them signed
+is refused. Leave it out when the backups are not signed: the command then warns
+that the origin of the backup was not checked.
 
 From a copy of a directory destination on the administrator's machine, give
 its folder as a `file://` URL; the S3 options and credentials are not needed:
@@ -460,7 +513,8 @@ norca operator backup restore-bootstrap -age-identity ~/backup-identity.txt \
 
 `-from` with the prefix of a destination (the folder with `latest.json`)
 restores the latest backup; give the folder of a backup
-(`.../2026/10/24/<backup ID>/`) for an older one. The
+(`.../2026/10/24/<backup ID>/`) for an older one. **Compare the ID and the time
+that the command prints with what you expect**: `latest.json` is not signed. The
 command checks that the cluster is new (one server, no jobs), that the region
 matches and that the backup was not taken by a newer Norca version, downloads
 and verifies everything before it touches the cluster, then restores the

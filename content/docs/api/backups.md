@@ -86,14 +86,23 @@ The sample is shortened: a backup record also carries `TakenBy` (the server that
 or an observer with [`prefer_observer`](/docs/configuration/backup#prefer_observer)), `KeyIDs`
 (the root keys in its keyring) and `Seals`, and every destination
 `RecipientsFingerprint`, `Duration`, `Error` and `Objects` (`state`,
-`keyring`, `secret_store_key`, `consul_kv`, each with `Key`, `Size` and `SHA256`). The
+`keyring`, `secret_store_key`, `consul_kv`, each with `Key`, `Size` and `SHA256`).
+`Status` is `complete`, `partial`, `failed` or `deleting`. `MissingKeys` are the
+keys that the state of the backup needs and that are not in it, each with `KeyID`
+(the ID of a root key, or `secret_store_key`) and `NeededFor`; such a backup is
+`partial`. `SignedBy` is the ID of the key that
+[signed](/docs/configuration/backup#signing-parameters) the backup. The
 `Location` of a backup folder is an `s3://<bucket>/<key>` URL on an S3
 destination and a `file://` URL of the folder on a directory destination, for
 example `file:///var/backups/norca/norca/eu-1/2026/10/24/20261024T140000Z-1834567/`
 (`file:///C:/...` on Windows). The
 schedule also carries `Interval`, `LastSuccess`, `LastSuccessID`,
-`LastAttempt`, `LastError`, `NextDue` and `Overdue` (the last successful
-backup is older than two intervals).
+`LastAttempt`, `LastError`, `NextDue`, `Overdue` (the last successful
+backup is older than two intervals), `MissingKeys` (of the last scheduled backup),
+`DatedAheadID` (the newest scheduled backup whose time is still to come, as the
+clock of a server was ahead; it does not count for the schedule),
+`SigningKeyMissing` (this server has no key to sign backups, but others were signed
+in the last 30 days) and `LastSignedID` (the last of those).
 
 ## Take a Backup
 
@@ -178,7 +187,8 @@ The response is the updated backup record.
 
 This endpoint deletes a backup from the destinations that allow pruning, and
 its record. **Pinned backups and the newest backups kept by `min_keep` can't be
-deleted.**
+deleted** (`400`). **Neither can a backup that a waiting or running restore needs**
+(`409`, with the ID of the restore).
 
 | Method   | Path                       | Produces           |
 | -------- | -------------------------- | ------------------ |
@@ -337,7 +347,14 @@ previews and requests a full restore of the region.
 ```
 
 The response has the fields `Restore` (the restore record, `null` for a dry
-run), `Results` (one per item) and `Preview` (the effect of a full restore).
+run), `Results` (one per item), `Preview` (the effect of a full restore) and
+`Warnings` (of a selective restore; those of a full one are in the preview): keys
+that the backup lacks, and an origin that was not checked.
+
+The record of a full restore has the `ManifestChecksum` of the backup it was
+requested for: the SHA-256 of its manifest, without the labels and the pin. The
+request is refused with `409` when the manifest in the store is not the one of the
+record of the backup.
 
 After a full restore, the leader reconciles the clients with the restored
 state: allocations that are not in the backup are stopped, restored allocations
@@ -387,7 +404,9 @@ This endpoint approves a pending full restore as the second administrator and
 runs it: an automatic, pinned backup of the current state is taken first, the
 keys of the backup are added to the keystore of every server, and the Raft
 state of the backup is restored. **The requester can't approve their own
-request.**
+request.** When the manifest of the backup in the store is not the one that was
+requested (`ManifestChecksum`), the approval is refused with `409`, nothing is
+changed and the request keeps waiting: reject it and make a new one.
 
 | Method | Path                                                | Produces           |
 | ------ | --------------------------------------------------- | ------------------ |
