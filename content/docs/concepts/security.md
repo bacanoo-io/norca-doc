@@ -202,8 +202,9 @@ environment.
 
 - **[What a Docker job may do](/docs/drivers/docker#what-a-job-may-do)** -
   Host paths, devices of the host, the namespaces of the host (except the network)
-  and of foreign containers, and options that take a protection away each need a
-  permission in the plugin options of the client. All are off by default. Log drivers and
+  and of foreign containers, domain accounts of Windows, and options that take a
+  protection away each need a permission in the plugin options of the client. All are off
+  by default. A permission counts for every job on the client. Log drivers and
   private images that are on the client already are open to every job until the operator
   sets `allow_log_drivers` and `verify_image_access`.
 

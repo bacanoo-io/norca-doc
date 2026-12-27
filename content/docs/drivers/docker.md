@@ -361,7 +361,8 @@ config {
   ```
 
   A task may have `no-new-privileges`, `apparmor=docker-default` and
-  `seccomp=builtin`, the profile that comes with Docker. **On Linux every other value
+  `seccomp=builtin`, the profile that comes with Docker. What the operator lists for
+  seccomp profiles and domain accounts comes to that, see below. **Every other value
   needs [`allow_privileged`](#plugin-options)**, because it can take a protection of the
   container away: `seccomp=unconfined`, another AppArmor profile, and everything with
   `label`.
@@ -372,6 +373,20 @@ config {
   or by a path relative to the directory of the task, such as
   `seccomp=local/profile.json`; one elsewhere on the host also needs
   `docker.volumes.enabled`. A profile is a regular file of at most 1 MiB.
+
+  On Windows, `credentialspec` names the domain account (gMSA) that a task uses. The task
+  can name one of those that the operator lists in
+  [`allow_credential_specs`](#plugin-options):
+
+  ```hcl
+  config {
+    security_opt = ["credentialspec=file://web.json"]
+  }
+  ```
+
+  It is a file below the `CredentialSpecs` directory of Docker (`file://`) or a value in
+  the registry (`registry://`). Upper and lower case do not matter. A spec in the job
+  itself, `credentialspec=raw://{...}`, needs `allow_privileged`.
 
 - `shm_size` - (Optional) The size (bytes) of `/dev/shm` for the container.
 
@@ -647,6 +662,17 @@ config {
   `template` or the image has no effect, also when the NVIDIA runtime is the default one
   of Docker. A mount at or below `/var/run/nvidia-container-devices` is refused.
 
+  The NVIDIA runtime reads more variables, and the driver leaves them as the job sets
+  them. They count only for a task that has the runtime for GPUs:
+
+  - `NVIDIA_IMEX_CHANNELS` gives the container channels for sharing the memory of GPUs
+    between nodes. The scheduler does not count them. On clients that several teams share,
+    set the feature flag `ignore-imex-channel-requests` of the NVIDIA toolkit.
+  - `NVIDIA_MIG_CONFIG_DEVICES` and `NVIDIA_MIG_MONITOR_DEVICES` give the devices that
+    manage the partitions of GPUs. They need the capability `SYS_ADMIN`, which the operator
+    has to allow in [`allow_caps`](#plugin-options).
+  - `NVIDIA_GDS` and `NVIDIA_MOFED` add the storage and the InfiniBand devices of the node.
+
   A task that watches all GPUs of a client, such as an exporter of metrics, takes none
   from the scheduler. It needs [`allow_privileged`](#plugin-options) in the plugin, but
   not `privileged = true` in the job. It names the runtime and the GPUs itself:
@@ -920,6 +946,7 @@ fails with an error that names what is missing, and the client does not try it a
 | `devices` | no | `allow_devices` or `allow_privileged` |
 | `security_opt` | `no-new-privileges`, `apparmor=docker-default`, `seccomp=builtin` | `allow_privileged` |
 | seccomp profile of your own | no | `allow_seccomp_profiles` or `allow_privileged` |
+| `credentialspec` (Windows) | no | `allow_credential_specs`; `allow_privileged`, also for `raw://` |
 | `logging` | every driver | `allow_log_drivers` limits them |
 | an image that is on the client already | yes | `verify_image_access` asks the registry |
 | `memory_hard_limit` | up to `memory_max` or `memory` | [memory oversubscription](/docs/job-specification/resources#memory-oversubscription) |
@@ -1059,6 +1086,40 @@ plugin "docker" {
     config {
       allow_seccomp_profiles = ["/etc/norca/seccomp/web.json"]
     }
+  }
+  ```
+
+- `allow_credential_specs` - A list of the credential specs that tasks on a Windows client
+  may use in [`security_opt`](#security_opt). Defaults to an empty list: none. An entry is
+  `file://` with the path of a file below the `CredentialSpecs` directory of Docker, or
+  `registry://` with the name of a value in the registry. Patterns are not supported, and
+  an entry of another form is an error at the start of the agent. On other systems the
+  option has no effect.
+
+  ```hcl
+  plugin "docker" {
+    config {
+      allow_credential_specs = ["file://web.json", "registry://db"]
+    }
+  }
+  ```
+
+  A credential spec gives a container a domain account, and Active Directory checks only
+  whether the client may use the account. **Every job on the client can use every entry.**
+  If the jobs of other teams must not have an account:
+
+  1. Put the clients that may use it into a [node pool](/docs/concepts/node-pools) of
+     their own, and list the credential spec only there. The pool alone does not keep a job
+     out, as each job names its pool itself.
+  2. Refuse this pool, and the pool `all`, to the other namespaces with an
+     [admission policy](/docs/other-specifications/admission-policy):
+
+  ```hcl
+  name = "pool-team-a"
+
+  rule {
+    expression = "job.Namespace == 'team-a' || !(job.NodePool in ['team-a-windows', 'all'])"
+    message    = "The node pools team-a-windows and all are only for the namespace team-a."
   }
   ```
 
