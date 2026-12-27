@@ -40,6 +40,14 @@ environment variables.
 | `NORCA_META_<key>`       | The metadata value given by `key` on the task's metadata. <br/> **Note:** this is different from [`${meta.<key>}`](/docs/runtime/interpolation#node-variables-) which are keys in the node's metadata.                                                                    |
 | `VAULT_TOKEN`            | The task's Vault token. See the [Vault Integration][vault] documentation for more details                                                                                                                                                                                       |
 
+(Norca) **These variables are set by the client only**, and a job whose
+[`env`](/docs/job-specification/env) sets one is refused: `NORCA_ALLOC_DIR`,
+`NORCA_ALLOC_ID`, `NORCA_ALLOC_INDEX`, `NORCA_ALLOC_NAME`, `NORCA_GROUP_NAME`,
+`NORCA_JOB_ID`, `NORCA_JOB_NAME`, `NORCA_JOB_PARENT_ID`, `NORCA_PARENT_CGROUP`,
+`NORCA_SECRETS_DIR`, `NORCA_SHORT_ALLOC_ID`, `NORCA_TASK_DIR` and `NORCA_TASK_NAME`. In a
+[template with `env = true`](/docs/job-specification/template#environment-variables) they
+have no effect, and an event of the task says so.
+
 ### Network-related Variables
 
 | Variable                           | Description                                                                                                                                                                                                                                             |
@@ -161,10 +169,8 @@ key-value pairs are passed through to the job as `NORCA_META_<key>=<value>`
 environment variables. Both the original case and an uppercased version of the key
 are injected. The uppercased version will be deprecated in a future release.
 
-> [!WARNING]
-> Currently there is no enforcement that the meta keys be lowercase, but **using
-> multiple keys with the same uppercased representation will lead to undefined
-> behavior.**
+Do not use several keys that give the same variable, such as `foo` and `FOO`. Which one
+counts is told with the [`meta` block](/docs/job-specification/meta#meta-parameters).
 
 ## Host environment variables
 

@@ -30,6 +30,11 @@ are both of type `string`, but they can be specified as other types. They will
 automatically be converted to strings. **Invalid characters such as dashes (`-`)
 will be converted to underscores.**
 
+(Norca) The variables that tell a task which one it is and where its directories are, such
+as `NORCA_ALLOC_ID` and `NORCA_TASK_DIR`, can't be set here: the job is refused. The
+[list](/docs/runtime/environment#job-related-variables) is in the reference of the
+variables.
+
 ## `env` Examples
 
 The following examples only show the `env` blocks. Remember that the
