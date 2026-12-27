@@ -95,10 +95,14 @@ flowchart TB
   the validating webhooks decide on them too: they see the stored job with the
   new count and `request.operation == "scale"`, or the child job with
   `request.operation == "dispatch"`. Mutating webhooks do not run for them.
-  **A policy that a stored job does not meet also refuses its scaling, down as
-  well as up, and that of the autoscaler**; write the rule for the operations it
-  is about (`request.operation in ["register", "plan"] && ...`) when that is
-  not wanted. The launches of a periodic job are not checked again.
+  **A policy that is not met refuses a scaling up, by hand or by the autoscaler.
+  A scaling down always goes**, with a warning while the policy is still not met.
+  A webhook decides on both itself. The launches of a periodic job are not checked
+  again.
+- **Kept counts.** An update can keep the count that runs instead of the one in the
+  job file: with [`-preserve-counts`](/docs/commands/job/run), and for each
+  group that an enabled scaling policy scales. The policies and the webhooks see the
+  count that will run. See [a scaled job and a limit](#a-scaled-job-and-a-limit).
 - **Variables.** Policies and validating webhooks that select the `variable`
   resource also run for Variables writes and deletes, after the writer is
   authorized and before the Raft write. With `schema_from = "crd-schema"` a
@@ -256,6 +260,47 @@ with the same `uid`:
 The `patch` is applied only for mutating webhooks; a validating webhook that
 returns one gets a warning. The response must have status `200` and be at most
 16 MiB; redirects are not followed.
+
+## A scaled job and a limit
+
+A web shop has 3 instances in its job file, each with 500 MB of memory. A policy allows a
+group at most 30 GB. On Friday afternoon the autoscaler raises the count to 40, which takes
+20 GB. What happens to the updates of the weekend:
+
+1. **Friday evening, a fix: a new image, the same memory.** The new version starts with 40
+   instances. Nobody has to scale the job down first.
+2. **Saturday morning, a version that asks for 1 GB instead of 500 MB.** With 40 instances
+   that is 40 GB, more than the limit, so **the version is refused** and the old one goes on.
+   One new submission solves it, in one of these ways:
+   - ask for at most 750 MB, which fits with 40 instances;
+   - write the count that you want into the job file, for example 30, and submit it with
+     `-reset-counts`, so that the count of the file is taken;
+   - or an administrator raises the limit.
+3. **Saturday afternoon, an administrator lowers the limit to 15 GB.** The 40 instances
+   that run are left alone.
+4. **Sunday, another fix with the same memory.** The job is over the limit, but not because
+   of this version. **It starts with 40 instances, and the answer has a warning.**
+5. **Sunday evening, scaling.** From 40 to 45 is refused. From 40 to 35 goes with a warning,
+   although 35 instances are still over the limit.
+
+The rule behind it: **a version that breaks a policy only because of a kept count is let
+through with a warning, unless it asks for more than the version before**, that is for more
+CPU, memory, disk or devices in one allocation of a group.
+
+The error of a refused version names the policy, the group, the count and where it comes
+from, what the version asks for against the one before, and the ways out.
+[`norca job plan`](/docs/commands/job/plan) shows the same before anything is submitted.
+
+What this does not do:
+
+- **It never stops a job that runs.** A stricter policy counts from the next submission or
+  scaling up.
+- **Over the limit, any growth is refused**, also one from 500 to 510 MB.
+- **It makes no exception for other rules.** A forbidden image is refused with every count.
+- **A webhook has the last word.** It sees the count that will run, and its refusal stands,
+  also for a scaling down.
+- **A [quota](/docs/features/quotas) of the namespace is a limit of its own** and holds
+  beside the policies.
 
 ## Configuration reference
 

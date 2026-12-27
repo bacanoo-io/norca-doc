@@ -159,7 +159,8 @@ policies](/docs/concepts/workload-identity#changing-a-job-with-associated-polici
   supported. The flag is still accepted for compatibility and prints a warning.
 
 - `-preserve-counts`: If set, the existing task group counts will be preserved
-  when updating a job.
+  when updating a job. Admission policies decide on the kept counts, see
+  [a scaled job and a limit](/docs/features/admission-control#a-scaled-job-and-a-limit).
 
 - `-rerun`: Do all the work of a batch job again. Without it the work that is done
   [stays done](/docs/concepts/schedulers#a-new-version-of-a-batch-job), also in a new
