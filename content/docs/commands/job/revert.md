@@ -29,6 +29,9 @@ the older version with that count, lower the count first with
 [`norca job scale`](/docs/commands/job/scale); see
 [a scaled job and a limit](/docs/features/admission-control#a-scaled-job-and-a-limit).
 
+(Norca) The command prints the warnings of the servers for the job, as
+[`norca job run`][run] does.
+
 The revert command will use a Consul token with the following preference:
 first the `-consul-token` flag, then the `$CONSUL_HTTP_TOKEN` environment variable.
 Because the consul token used to [run] the targeted job version was not
