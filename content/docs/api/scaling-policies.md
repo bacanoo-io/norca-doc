@@ -214,6 +214,7 @@ $ curl \
 | `HoldReason` | Meaning |
 | --- | --- |
 | `schedule` | Outside the schedule of the policy. |
+| `waiting` | The policy is due for longer than its evaluation interval and waits for the evaluations of other policies with the same sources. `Message` says since when, and names the sources. |
 | `not ready` | The job is stopped. |
 | `deployment`, `canary` | A deployment of the job runs, and the policy says `scale_during_deployment = "never"` or the checks ask for fewer; canaries wait for promotion. |
 | `gate` | The deployment of the job waits for approval at its [approval gate](/docs/job-specification/gate): nothing is scaled until it is decided. |
@@ -224,7 +225,7 @@ $ curl \
 | `quota` | The quota of the namespace has no room for one more. |
 | `capacity` | A scale up is held: allocations of the group have waited for capacity for `settle_timeout`, and node scaling says none is coming. |
 | `changed` | The count of the group changed, or the job was registered, between the decision and the scaling: nothing was written, and the policy decides again at its next evaluation. |
-| `policy` | The policy was disabled, removed or moved to the external engine while it was evaluated: nothing is scaled. |
+| `policy` | The policy was changed, disabled, removed or moved to the external engine while it was evaluated: nothing is scaled. A changed policy is evaluated again with its new version. |
 | `scale_down` | Only for [node groups](/docs/features/node-scaling/nodegroup): the checks ask for fewer nodes, but checks only raise a node group, and its `scale_down` block lowers it. A node group has no policy in this API; the reason shows in its `ScalingHeld` event. |
 | `rate limit` | Dropped by the limit of scaling actions; tried again at the next interval. |
 

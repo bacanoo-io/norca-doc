@@ -55,6 +55,10 @@ server {
   requests to Prometheus. Several headers may be specified and the final header
   name will be set as the key with the `header_` prefix removed.
 
+  **The headers and the basic auth are sent to the scheme, host and port of `address`
+  only**, not to another one that a redirect names. Set `address` to where Prometheus
+  answers itself.
+
 - `skip_verify` `(bool: false)` - Do not verify TLS certificates when
   connecting to the Prometheus server. **This is strongly discouraged.**
 
@@ -81,6 +85,12 @@ whole seconds.
 **A series whose newest point is older than
 [`query_max_age`](/docs/features/autoscaler/reference/policy#check-options)** (`5m` by
 default) gives no value.
+
+**A point that is not a finite number**, such as a ratio in a moment without requests,
+is left out when a newer point has a value. When the newest point is none, the check has
+failed.
+
+An answer of Prometheus is read up to 2 MiB; a larger one is an error.
 
 **The value is taken as a load per instance** unless the check says
 `metric_scope = "group"`, as it should for a latency; see

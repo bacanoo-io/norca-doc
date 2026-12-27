@@ -536,6 +536,10 @@ the `SecretAccess` and `ConsulKV` events are **published only by the leader**. A
 subscription that asks for `SecretAccess` or `ConsulKV` is served by the leader:
 a follower forwards it.
 
+A `ScalingQuotaCapped` event tells that the load of a group asks for more than the quota of its
+namespace has room for. It is published when the ceiling or the quota changes, and once an hour while
+they stay the same.
+
 A `ScalingCheckNoData` event tells that **a check of a scaling policy has gone
 into "no data"**: its source has no valid value for it, for example a
 [reported value](/docs/features/autoscaler#values-reported-by-an-operator) that

@@ -26,6 +26,7 @@ default telemetry settings their names start with `norca.autoscaler.`.
 | `norca.autoscaler.policy.invalid` | Policies that could not be loaded for evaluation | Number of policies | Counter |
 | `norca.autoscaler.queue` | Policies waiting for a free evaluation worker | Number of policies | Gauge |
 | `norca.autoscaler.evaluate` | Time taken to evaluate one policy | Milliseconds | Timer |
+| `norca.autoscaler.evaluate.wait` | Time from when a policy was due to the start of its evaluation; the label `sources` has the external and Prometheus sources and the external strategies of the policy, or `built-in` | Milliseconds | Summary |
 | `norca.autoscaler.evaluate.skipped` | Evaluations skipped because of a cooldown or a suspension | Number of evaluations | Counter |
 | `norca.autoscaler.evaluate.deployment` | Evaluations skipped because of an active deployment | Number of evaluations | Counter |
 | `norca.autoscaler.evaluate.held` | Evaluations that were held; the label `reason` has the [hold reason](/docs/api/scaling-policies#read-the-status-of-a-scaling-policy) | Number of evaluations | Counter |

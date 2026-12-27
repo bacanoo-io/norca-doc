@@ -69,7 +69,12 @@ server {
   set one.
 
 - `eval_workers` `(int: 10)` - The number of policy evaluations that may run in
-  parallel on the leader.
+  parallel on the leader for the policies with the same external or Prometheus
+  sources and external strategies. Policies that use only built-in ones have as many
+  of their own. **A slow source therefore delays only the policies that use it.** An
+  evaluation asks external and Prometheus sources for one minute, or for its
+  `evaluation_interval` when that is longer; the checks that are left then count as
+  failed.
 
 - `rate_limit` `(float: 10)` - The number of scaling actions per second allowed
   in the region (a token bucket). **Actions over the limit are dropped;** the policy
@@ -147,8 +152,9 @@ group for 15 minutes) is not configurable.**
 
 ```hcl
 apm "<name>" {
-  driver = "<driver>"
-  args   = ["<arg>"]
+  driver     = "<driver>"
+  args       = ["<arg>"]
+  namespaces = ["<namespace or pattern>"]
   config {
     <key> = "<value>"
   }
@@ -160,10 +166,10 @@ The `nomad-apm` source is always available and serves the
 [built-in metrics](/docs/features/autoscaler/reference/plugins/apm/nomad); it
 does not need a block.
 
-**An `apm "norca"` block is refused** and the agent does not start: `norca` is the
-name of the built-in source of the cluster values, which needs no configuration
-and is always available. Give the block another name. A block with the driver
-`nomad-apm` under another name stays valid.
+`norca` is the name of the built-in source of the cluster values, which needs no
+configuration and is always available. **An `apm "norca"` block may have
+[`namespaces`](#namespaces) and nothing else**; with anything else the agent does not
+start. A block with the driver `nomad-apm` under another name is valid.
 
 - `driver` `(string: <label>)` - The plugin implementation. The built-in drivers
   are `nomad-apm` and [`prometheus`](/docs/features/autoscaler/reference/plugins/apm/prometheus).
@@ -176,6 +182,34 @@ and is always available. Give the block another name. A block with the driver
 
 - `config` `(map<string|string>: nil)` - The configuration passed to the plugin.
   Values are converted to strings.
+
+- `namespaces` `(array<string>: <optional>)` - The namespaces whose scaling policies
+  may use this source. A name can be a pattern, such as `team-*`. Without it every
+  namespace may; an empty list is an error.
+
+  **Set it when a source has values that not every team may see.** A policy sends any
+  query to its source, and the value it read is in the status of the policy, so whoever
+  may submit a job can read single values of a source that is open to its namespace.
+
+  - A job whose check names a source that is not open to its namespace is refused at
+    `norca job plan` and `norca job run`.
+  - For a policy that is stored already the check counts as failed, and
+    [`on_check_error`](/docs/job-specification/scaling) decides, as for a source that is
+    down. The status of the policy says why.
+  - The leader checks a submission by its own configuration, so set the same on all
+    servers. A configuration reload takes it over.
+  - The usage of task groups (`nomad-apm`: `norca.cpu`, `norca.memory`, `group.*`,
+    `app.*`, `reported.*`) is always open, and `namespaces` can't be set for it. The
+    checks of node groups are not limited: an operator writes them.
+
+The values of the whole cluster (`source = "norca"`, `cluster.*`) are limited by a block
+that has nothing else:
+
+```hcl
+apm "norca" {
+  namespaces = ["operations"]
+}
+```
 
 ## `node_scaling` Block
 

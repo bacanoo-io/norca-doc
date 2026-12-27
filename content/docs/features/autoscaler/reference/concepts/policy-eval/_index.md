@@ -10,8 +10,10 @@ When a server becomes the leader and the built-in autoscaler is enabled, the
 autoscaler loads all scaling policies of the `builtin` engine from the state
 store and watches them for changes with blocking queries. Each policy is
 scheduled for evaluation at its [`evaluation_interval`][policy_eval_interval];
-a bounded pool of workers (the server's `eval_workers`) evaluates the policies
-that are due.
+a bounded pool of workers evaluates the policies that are due. Each combination of
+external and Prometheus sources and external strategies has a pool of its own, with
+the server's [`eval_workers`](/docs/configuration/autoscaler#eval_workers)
+evaluations at once.
 
 An evaluation executes a series of steps:
 

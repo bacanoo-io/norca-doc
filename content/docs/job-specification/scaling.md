@@ -92,6 +92,11 @@ engine.
   task group. This is honored by the autoscaler, and by Norca during job updates
   and scaling operations. It has the same
   [largest value](/docs/job-specification/resources#largest-values) as [`count`][].
+  (Norca) **Choose `max` so that you can bear it.** The usage and the
+  [application values](/docs/features/autoscaler#application-values) come from the client
+  that runs the allocation. The usage of CPU and memory counts with at most what its
+  node has, but nothing limits an application value, so a wrong one can raise the group
+  to its `max`.
 
 - `enabled` - <code>(bool: true)</code> - Whether the scaling policy is enabled.
   This allows temporarily disabling an autoscaling policy without removing it.
@@ -157,8 +162,9 @@ next to the original document. The attributes of the `policy` block are:
   external autoscaler needs `engine = "external"`. See
   [targets](/docs/features/autoscaler/reference/plugins/target).
 
-- `check "<name>"` <code>(block: nil)</code> - One or more checks. A policy
-  without a check only bounds the count and is not evaluated.
+- `check "<name>"` <code>(block: nil)</code> - One or more checks, at most 20; a job
+  with more is refused. A policy without a check only bounds the count and is not
+  evaluated.
 
 ### `check` Parameters
 
@@ -206,7 +212,9 @@ change, and outside a group that vote wins over a lower count.
   Cannot be combined with `query`.
 
 - `source` `(string: "nomad-apm")` - The APM that runs `query`: `nomad-apm` or
-  the name of an `apm` block of the server configuration.
+  the name of an `apm` block of the server configuration. The operator can open a source
+  to some namespaces only (`namespaces` of the
+  [`apm` block](/docs/configuration/autoscaler#apm-block)).
 
 - `query` `(string: "")` - The query sent to the APM. Required unless `metric`
   is set or the strategy is `fixed-value`.
@@ -261,8 +269,9 @@ own**: the `scaling` block of the parameterized or periodic job applies.
 
 The validation at submission checks, among others: `min <= max`, a known
 strategy and source, the required parameters of the built-in strategies (for
-example `target` for `target-value`), a known target, at least one check when the
-policy has a `target` block, unique check names, the lower bounds of the intervals, valid
+example `target` for `target-value`), a known target, a source that is open to the
+namespace, at least one check when the policy has a `target` block, at most 20 checks,
+unique check names, the lower bounds of the intervals, valid
 schedules, and that a `threshold` check does not ask for more than one data point
 (`within_bounds_trigger`) from
 [a source that gives one](/docs/features/autoscaler/reference/plugins/strategy/threshold#data-points),

@@ -80,7 +80,8 @@ flowchart LR
    Prometheus APM or an external APM plugin configured in the server's
    `autoscaler` block.
 3. **Evaluation.** Every policy is evaluated at its `evaluation_interval` by a
-   bounded pool of workers. An evaluation is skipped when the job is stopped or
+   bounded pool of workers; the policies with the same external sources and strategies
+   have one of their own, so that a slow source delays no other policy. An evaluation is skipped when the job is stopped or
    missing, the policy is outside its `schedule`, or the group is in its
    cooldown or suspended. While a deployment of the job is active the group is
    scaled up and not down (`scale_during_deployment`, `up_only` by default). Otherwise every check queries its
@@ -89,7 +90,8 @@ flowchart LR
 4. **Coordination.** A scale up is capped at what still fits into the
    [namespace quota](/docs/features/quotas): the autoscaler scales to the quota
    ceiling instead of the desired count and publishes a `ScalingQuotaCapped`
-   event. The ceiling is the number of allocations the group has, at most its
+   event when the ceiling or the quota changes, and once an hour while they stay the
+   same. The ceiling is the number of allocations the group has, at most its
    count, plus the number that still fits into the quota. A cluster-wide token
    bucket limits the number of scaling actions, and a group that changes direction
    three times within 10 minutes is suspended for 15 minutes and gets an error
@@ -191,7 +193,10 @@ flowchart TD
 Every way out of an evaluation is in the
 [status of the policy](/docs/api/scaling-policies#read-the-status-of-a-scaling-policy),
 which `norca scaling policy info` prints: the count asked for and what runs,
-what each check read and voted for, the result, and why nothing was done. A hold
+what each check read and voted for, the result, and why nothing was done. **A policy that
+is due for longer than its interval**, because the evaluations of other policies with the
+same sources take long, is held for `waiting`. A policy that changes while it is evaluated
+is not scaled by its old version. A hold
 that lasts [`hold_warn`](/docs/configuration/autoscaler#autoscaler-parameters)
 raises a `ScalingHeld` event.
 
@@ -1086,11 +1091,11 @@ Server configuration, `server { autoscaler { ... } }` (full reference:
 | `min_cooldown` | duration | `"10s"` | Lower bound of `cooldown` and `cooldown_on_scale_up`. |
 | `default_evaluation_interval` | duration | `"10s"` | Interval of policies that do not set one. |
 | `default_cooldown` | duration | `"5m"` | Cooldown of policies that do not set one. |
-| `eval_workers` | int | `10` | Policy evaluations that may run in parallel. |
+| `eval_workers` | int | `10` | Policy evaluations that may run in parallel, for each set of external sources and strategies. |
 | `rate_limit`, `rate_limit_burst` | float, int | `10`, `50` | Token bucket on scaling actions (per second, burst). |
 | `metrics_window`, `client_metrics_interval` | duration | `"5m"`, `"10s"` | Usage window kept by the leader and the client aggregation interval. |
 | `plugin_dir` | string | `""` | Directory of external APM and strategy plugin binaries. |
-| `apm "<name>"`, `strategy "<name>"` | block | none | Named APM and strategy instances. |
+| `apm "<name>"`, `strategy "<name>"` | block | none | Named APM and strategy instances. `namespaces` of an `apm` block says [which namespaces may use it](/docs/configuration/autoscaler#apm-block). |
 
 Job specification, `group -> scaling` (full reference:
 [`scaling` block](/docs/job-specification/scaling) and

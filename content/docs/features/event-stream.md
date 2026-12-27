@@ -109,7 +109,7 @@ older version, with that version as payload and not the job. They need
 | `Variables` | `VariableUpserted`, `VariableDeleted` | Variables `list` on the keys |
 | `Quota` | `QuotaSpecUpserted`, `QuotaSpecDeleted`, `QuotaExhausted`, `QuotaFreed` | `quota:read` |
 | `AdmissionPolicy` | `AdmissionPolicyUpserted`, `AdmissionPolicyDeleted`, `JobAdmissionDenied`, `VariableAdmissionDenied` | `admission:read` |
-| `Scaling` | `ScalingDecision`, `ScalingQuotaCapped` | `namespace:read-job` or `namespace:list-scaling-policies` |
+| `Scaling` | `ScalingDecision`, `ScalingQuotaCapped`, `ScalingHeld`, `ScalingCheckNoData`, `ScalingNodeBlocked`, `ScalingNodeUnverifiable`, `ScalingNodeAllocationTooLarge` | `namespace:read-job` or `namespace:list-scaling-policies` |
 | `NetworkPolicy` | `NetworkPolicyUpserted`, `NetworkPolicyDeleted`, `AdminNetworkPolicyUpserted`, `AdminNetworkPolicyDeleted` | read of the namespace's network policies; operator read for admin policies |
 | `CustomObject` | `ObjectKindUpserted`, `ObjectKindDeleted`, `CustomObjectUpserted`, `CustomObjectStatusUpdated`, `CustomObjectDeleted` | object `read` on the kind |
 | `Secret` | `SecretUpserted`, `SecretDeleted`, `SecretExpiring`, `SecretExpired`, `SecretRotationDue`, `SecretRotationDispatched`, `SecretRotationFailed` | `list-secrets` on the keys |
