@@ -283,6 +283,8 @@ consul {
     - **An IPv6 source is counted by its /64** (Norca), for the streaming
       connections too: all addresses of a /64 share one limit. IPv4 and
       IPv4-mapped IPv6 addresses are counted by the address.
+    - The port of the [system bus](/docs/configuration/bus) has the same limit,
+      counted for itself.
     - Norca clients multiplex many RPC calls over a
       single TCP connection, except for streaming endpoints such as [log
       streaming][log-api] which require their own connection when routed through

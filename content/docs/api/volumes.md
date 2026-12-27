@@ -25,6 +25,8 @@ The table below shows this endpoint's support for
 | ---------------- | --------------------------- |
 | `YES`            | `namespace:csi-list-volume` |
 
+With `namespace=*` the answer has only what lies in namespaces that the token may read.
+
 ### Parameters
 
 - `type` `(string: "")` - Specifies the type of volume to

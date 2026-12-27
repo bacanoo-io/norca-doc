@@ -25,6 +25,8 @@ The table below shows this endpoint's support for
 | ---------------- | ------------------------------------------------ |
 | `NO`             | `node:read, node_pool:read, namespace:read-jobs` |
 
+With `namespace=*` the answer has only what lies in namespaces that the token may read.
+
 When ACLs are enabled, requests must have a token valid for `node:read`,
 `node_pool:read`, or `namespace:read-jobs` roles. If the token is only valid
 for a portion of these capabilities, then the results will include only data
@@ -143,6 +145,8 @@ The table below shows this endpoint's support for
 | Blocking Queries | ACL Required                                                                |
 | ---------------- | --------------------------------------------------------------------------- |
 | `NO`             | `node:read, node_pool:read, namespace:read-jobs, namespace:csi-list-plugin` |
+
+With `namespace=*` the answer has only what lies in namespaces that the token may read.
 
 When ACLs are enabled, requests must have a token valid for `node:read`,
 `node_pool:read`, `plugin:read`, or `namespace:read-jobs` roles. If the token

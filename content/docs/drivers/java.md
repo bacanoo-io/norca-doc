@@ -225,6 +225,9 @@ running as root, many of these mechanisms cannot be used.**
 As a baseline, the Java jars will be run inside a Java Virtual Machine,
 providing a minimum amount of isolation.
 
+A task uses no swap above its memory limit, on cgroups v1 and v2. A kernel without
+swap accounting cannot limit it.
+
 ### Chroot
 
 The chroot created on Linux is populated with data in the following

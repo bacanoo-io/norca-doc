@@ -39,7 +39,9 @@ automatically unarchived before starting the task.
   download the artifact, relative to the root of the [task's working
   directory]. If omitted, the default value is to place the artifact in
   `local/`. The destination is treated as a directory unless `mode` is set to
-  `file`. Source files will be downloaded into that directory path. For more
+  `file`. Source files will be downloaded into that directory path. What is in
+  the directory already stays, and a file of the same name is replaced: **files
+  that a new version of the artifact no longer has are not removed.** For more
   details on how the `destination` interacts with task drivers, see the
   [Filesystem internals] documentation.
 
@@ -122,13 +124,11 @@ artifact {
 }
 ```
 
-The directory may exist already, as `local/` does: the files of the repository are
-added to it, and a file of the same name is replaced.
-
 **Git does not read the `~/.gitconfig` of the user who runs the Norca client.** Put
-settings that all jobs of a node need, such as a proxy or a credential helper,
-into `/etc/gitconfig` of the node. Proxy variables can also be passed on with
-[`artifact.set_environment_variables`][client_artifact].
+settings that all jobs of a node need, such as `http.proxy`,
+`url.<base>.insteadOf` or `http.<url>.extraHeader`, into `/etc/gitconfig` of the
+node; it holds for all users of the machine. Proxy variables can also be passed on
+with [`artifact.set_environment_variables`][client_artifact].
 
 To download from a private repo, `sshkey` needs to be set. **The key must be
 base64-encoded string.** On Linux, you can run `base64 -w0 <file>` to encode the

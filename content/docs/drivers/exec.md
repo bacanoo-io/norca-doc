@@ -227,6 +227,9 @@ hugetlb 1
 pids 1
 ```
 
+A task uses no swap above its memory limit, on cgroups v1 and v2. A kernel without
+swap accounting cannot limit it.
+
 ### Chroot
 
 The chroot is populated with data in the following directories from the host
