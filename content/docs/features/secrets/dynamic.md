@@ -66,13 +66,15 @@ sequenceDiagram
   role's `ttl`, never beyond `max_ttl` after its creation, and reaches the operator. When the lease can't be
   extended any more, the client asks for a new credential at half of the time that is left, delivers it
   and applies the block's `change_mode`. A renewal that finds the lease revoked also leads to a new
-  credential.
+  credential. If the operator names no end of the credential, or a date after the year 2262, `max_ttl`
+  decides. A credential that has ended already is an error.
 - **Revocation.** The client revokes the lease when the task stops. The **lease watcher** of the leader
   revokes every lease whose allocation has stopped (or is gone), that expired without renewal, or that
   reached `max_ttl`. The operator gets the whole list of revoked credentials that have not expired, in one
   call, whenever the list changes and every 5 minutes, so an operator that was down catches up. Failed calls
   are retried with a backoff from 5 seconds up to 5 minutes and counted in
-  `norca.server.secrets.engine.sync_failed`. The leases are in Raft, so a new leader's watcher continues after a
+  `norca.server.secrets.engine.sync_failed`. The operators are called beside each other, so one that does not
+  answer does not hold up the others. The leases are in Raft, so a new leader's watcher continues after a
   leader change. Revoked leases are removed once their credential has expired.
 - **Audit and events.** Every creation, renewal and revocation is an audit record on the `SecretAccess`
   topic and in the audit file (operations `lease-create`, `lease-renew`, `lease-revoke`), with the
@@ -263,9 +265,10 @@ func main() {
 the [PostgreSQL operator](#the-postgresql-operator) a real one. The rules of the contract:
 
 - **`Issue` is idempotent** by the lease ID: a credential must not be created twice.
-- **`Revoke` gets every revoked credential** that has not expired, again with each change. It must accept
-  references it doesn't know. A reference is the lease ID when an issue did not finish, so keep the lease
-  ID with what you create.
+- **`Revoke` gets every revoked credential** that has not expired, again with each change. Each is named by
+  its reference and by its lease ID, because an instance may have created one whose answer was lost. It must
+  accept names it doesn't know. Keep the lease ID with what you create.
+- **A reference (`Ref`) is at most 1 KiB long.** A longer one fails the request.
 - **Refusing a request:** return `&secrets.Invalid{Reason: "..."}`, for example for a param out of the bounds of
   the role. The task fails instead of waiting or starting on its fallback. Any other error counts as an
   outage.

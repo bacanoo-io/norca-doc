@@ -129,7 +129,8 @@ key, then wraps it with the region's seal.
 
 ### Parameters
 
-- `Key` `(string)` - One old unseal share (base64).
+- `Key` `(string)` - One old unseal share (base64). Up to two shares of another key among the entered ones
+  do no harm.
 - `CoreKey` `(bytes)` - Instead of shares: the key of the secret store from the secret store key object of
   a backup. `norca operator backup restore-bootstrap` uses it.
 - `Reset` `(bool: false)` - Discard the old shares entered so far.

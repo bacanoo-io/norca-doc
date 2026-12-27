@@ -14,9 +14,10 @@ is never taken from the command line, so it does not end up in the shell history
 With `-recover`, the share is one of the **old** shares of a secret store that a full restore brought back
 wrapped by a seal the region no longer uses (`norca operator seal-status` shows "needs recovery"). The
 leader collects the old shares until they unwrap the key of the store, then wraps it with the seal of the
-region, and the store unseals. A backup records no threshold, so from the second share on, all shares
-entered are combined and tried; a wrong share spoils the attempt until `-recover -reset` discards the
-shares entered so far.
+region, and the store unseals. A backup records no threshold, so from the second share on the shares entered
+are tried together, and also without one or two of them (with up to 32 shares). Up to two shares of another
+key do no harm. If all old shares are entered and the store is not recovered, discard them with
+`-recover -reset` and enter those of the time of the backup.
 
 If ACLs are enabled, this command requires a token with the `operator:write` capability.
 

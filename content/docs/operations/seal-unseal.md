@@ -142,7 +142,9 @@ message that points to the recovery.
   norca operator seal-status
   ```
 
-  When the store is recovered, its key is wrapped by the region's current seal.
+  When the store is recovered, its key is wrapped by the region's current seal. Up to two shares of
+  another key among them do no harm. If all old shares are entered and the store is still not recovered,
+  discard them and enter those of the time of the backup.
 
 A full restore and `norca operator snapshot restore` keep the region's own seal configuration: the
 keystores are not part of the snapshot. See [backup and restore](/docs/operations/backup-restore).
