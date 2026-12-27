@@ -207,6 +207,8 @@ $ curl \
 
 This endpoint is used to delete a namespace.
 
+(Norca) A write into a namespace that is deleted at the same moment is refused.
+
 (Norca) A namespace that still has something in it is not deleted: the answer is `409` and names all
 that is left with its counts (jobs that are not dead, CSI volumes, variables, custom objects, running
 operations of Rigger, external services, secrets and secret engines). See

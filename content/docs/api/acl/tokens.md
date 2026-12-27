@@ -441,7 +441,8 @@ $ curl \
 ## Exchange One-Time Token
 
 This endpoint exchanges a one-time token for the original ACL token used to
-create it.
+create it. **A token can be exchanged once,** within 10 minutes after it was created; a
+restart of the servers does not end it.
 
 | Method | Path                          | Produces           |
 | ------ | ----------------------------- | ------------------ |

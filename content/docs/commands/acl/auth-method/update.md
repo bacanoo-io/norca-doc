@@ -69,7 +69,8 @@ The `acl auth-method update` command requires an existing method's name.
   method should be valid for.
 
 - `-default`: Specifies whether this auth method should be treated as a default
-  one in case no auth method is explicitly specified for a login command.
+  one in case no auth method is explicitly specified for a login command. Only one
+  method can be the default: take it from the other one first (`-default=false`).
 
 - `-config`: Auth method [configuration](/docs/api/acl/auth-methods#Config) in JSON format. May be prefixed with `'@'`
   to indicate that the value is a file path to load the config from. `'-'` may also

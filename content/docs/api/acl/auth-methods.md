@@ -40,7 +40,9 @@ The table below shows this endpoint's support for
   `"5m"` (i.e., 60 seconds or 5 minutes, respectively).
 
 - `Default` `(bool: false)` - Defines whether this ACL Auth Method is to be
-  set as default when running `norca login` command.
+  set as default when running `norca login` command. Only one method can be
+  the default: a request that would make a second one is refused, so take it from the other
+  method first.
 
 - `Config` `(ACLAuthMethodConfig: <required>)` - The raw configuration to use for
   the auth method. This parameter is part of the auth method configuration, not
@@ -195,7 +197,9 @@ queries](/docs/api#blocking-queries) and [required ACLs](/docs/api#acls).
   `"5m"` (i.e., 60 seconds or 5 minutes, respectively).
 
 - `Default` `(bool: false)` - Defines whether this ACL Auth Method is to be
-  set as default when running `norca login` command.
+  set as default when running `norca login` command. Only one method can be
+  the default: a request that would make a second one is refused, so take it from the other
+  method first.
 
 - `Config` `(ACLAuthMethodConfig: nil)` - The raw configuration to use for
   the auth method. This parameter is part of the auth method configuration, not

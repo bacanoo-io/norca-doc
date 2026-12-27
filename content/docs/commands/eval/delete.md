@@ -24,7 +24,8 @@ norca eval delete [options] [args]
 
 It takes an optional argument which is the ID of the evaluation to delete. If
 the evaluation ID is omitted, this command will use the filter flag to identify
-and delete a set of evaluations.
+and delete a set of evaluations. The command prints the number of the evaluations
+that are gone; one that is no longer safe to delete stays.
 
 When ACLs are enabled, this command requires a `management` token.
 

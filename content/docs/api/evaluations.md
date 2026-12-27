@@ -207,7 +207,7 @@ $ curl \
 
 ## Delete Evaluations
 
-This endpoint deletes evaluations. In order to utilise this endpoint the
+This endpoint deletes evaluations, by their IDs or by a filter. In order to utilise this endpoint the
 eval broker should be paused via the
 [operator scheduler update configuration][update_scheduler_configuration] API
 endpoint.
@@ -232,8 +232,15 @@ The table below shows this endpoint's support for
 
 ### Parameters
 
-- `EvalIDs` `(array<string>: <required>)`- An array of evaluation UUIDs to
-  delete. **This must be a full length UUID and not a prefix.**
+- `EvalIDs` `(array<string>: nil)`- An array of evaluation UUIDs to
+  delete, at most 7281. **This must be a full length UUID and not a prefix.** If one of
+  the evaluations does not exist or is not safe to delete, the request is refused.
+
+- `Filter` `(string: "")` - An [expression](/docs/api#filtering). All evaluations that
+  match and are safe to delete are deleted. Set either `EvalIDs` or `Filter`.
+
+The answer has the number of the evaluations that are gone as `Count`. An evaluation
+that is no longer safe to delete when the servers come to it stays, and is not counted.
 
 ### Sample Payload
 

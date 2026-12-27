@@ -186,7 +186,8 @@ characters).
   1).
 
 - `max_objects_per_namespace` `(int: 0)` - Objects of the kind per namespace
-  (for cluster-scoped kinds: in total).
+  (for cluster-scoped kinds: in total). It holds for all creates, also for those at the
+  same time and those that operators create.
 
 - `max_watches_per_identity` `(int: 0)` - Concurrent blocking queries of each
   identity on objects of the kind, per server.

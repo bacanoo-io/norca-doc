@@ -29,6 +29,9 @@ With `namespace=*` the answer has only what lies in namespaces that the token ma
 
 ### Parameters
 
+- `prefix` `(string: "")` - Specifies a string to filter volumes based on the beginning
+  of their ID. This is specified as a query string parameter.
+
 - `type` `(string: "")` - Specifies the type of volume to
   query. Currently only supports `csi`. This is specified as a query
   string parameter. **Returns an empty list if omitted.**
@@ -38,10 +41,9 @@ With `namespace=*` the answer has only what lies in namespaces that the token ma
   the prefix must have an even number of hexadecimal characters
   (0-9a-f). This is specified as a query string parameter.
 
-- `plugin_id` `(string: "")` - Specifies a string to filter volumes
-  based on a plugin ID prefix. Because the value is decoded to bytes,
-  the prefix must have an even number of hexadecimal characters
-  (0-9a-f). This is specified as a query string parameter.
+- `plugin_id` `(string: "")` - Only the volumes of the CSI plugin with this
+  ID, the whole ID. It works together with `prefix` and with `namespace=*`. This is
+  specified as a query string parameter.
 
 - `next_token` `(string: "")` - This endpoint supports paging. The `next_token`
   parameter accepts a string which identifies the next expected volume. This
@@ -550,10 +552,8 @@ The table below shows this endpoint's support for
 
 ### Parameters
 
-- `plugin_id` `(string: "")` - Specifies a string to filter volumes
-  based on a plugin ID prefix. Because the value is decoded to bytes,
-  the prefix must have an even number of hexadecimal characters
-  (0-9a-f). This is specified as a query string parameter.
+- `plugin_id` `(string: <required>)` - Specifies the ID of the CSI plugin whose
+  volumes are listed, the whole ID. This is specified as a query string parameter.
 
 - `next_token` `(string: "")` - This endpoint supports paging. The
   `next_token` parameter accepts a string returned in a previous response's
@@ -693,10 +693,8 @@ stored when the CSI snapshot was created.
 
 ### Parameters
 
-- `plugin_id` `(string: <required>)` - Specifies the prefix of a CSI plugin ID
-  to perform the delete. Because the value is decoded to bytes, the prefix
-  must have an even number of hexadecimal characters (0-9a-f). This is
-  specified as a query string parameter.
+- `plugin_id` `(string: <required>)` - Specifies the ID of the CSI plugin
+  to perform the delete, the whole ID. This is specified as a query string parameter.
 
 - `snapshot_id` `(string: <required>)` - Specifies the snapshot ID to
   delete. This is specified as a query parameter.
@@ -735,10 +733,8 @@ stored when the CSI snapshot was created.
 
 ### Parameters
 
-- `plugin_id` `(string: <required>)` - Specifies the prefix of a CSI plugin ID
-  to perform the list. Because the value is decoded to bytes, the prefix must
-  have an even number of hexadecimal characters (0-9a-f). This is specified as
-  a query string parameter.
+- `plugin_id` `(string: <required>)` - Specifies the ID of the CSI plugin
+  to perform the list, the whole ID. This is specified as a query string parameter.
 
 - `next_token` `(string: "")` - This endpoint supports paging. The
   `next_token` parameter accepts a string returned in a previous response's

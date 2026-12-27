@@ -301,6 +301,7 @@ whatever the outcome, how its allocations fare:
 | Stopped | `Allocation` / `AllocationUpdateDesiredStatus`, `AllocationUpdated` | `DesiredStatus` `stop` or `evict`, then `ClientStatus` `complete` or `failed` |
 | Lost or replaced | `Allocation` / `AllocationUpdated`, `PlanResult` | `ClientStatus` `lost`; `NextAllocation` and `PreviousAllocation` link the replacement |
 | Job gone | `Job` / `JobDeregistered` | |
+| Collected | `Allocation` / `AllocationDeleted`, `Evaluation` / `EvaluationDeleted`, `Deployment` / `DeploymentDeleted` | the ID: a consumer that keeps a copy removes the object |
 
 **What counts as ready, and how long to wait, is the controller's
 decision**: an allocation may wait for capacity (a blocked evaluation) or

@@ -107,10 +107,13 @@ The topics added by Norca and their ACLs are listed under
 | AllocationCreated             |
 | AllocationUpdated             |
 | AllocationUpdateDesiredStatus |
+| AllocationDeleted             |
 | DeploymentStatusUpdate        |
 | DeploymentPromotion           |
 | DeploymentAllocHealth         |
+| DeploymentDeleted             |
 | EvaluationUpdated             |
+| EvaluationDeleted             |
 | JobRegistered                 |
 | JobDeregistered               |
 | JobBatchDeregistered          |
@@ -129,6 +132,18 @@ The topics added by Norca and their ACLs are listed under
 | PlanResult                    |
 | ServiceRegistration           |
 | ServiceDeregistration         |
+
+(Norca) **`EvaluationDeleted`, `AllocationDeleted` and `DeploymentDeleted` tell that the
+object is gone**, by the garbage collection or by hand. The payload of the first two has
+only the fields that tell which object it was: the IDs, the namespace, the job, the last
+statuses and the indexes, for an allocation also the group, the name and the node. The
+garbage collection deletes thousands of objects at once, and one line of the stream has
+all events of one index: **expect lines of several megabytes.**
+
+(Norca) `ACLTokenUpserted` also comes for the management token that the
+[bootstrap](/docs/api/acl/tokens#bootstrap-token) of the ACL system creates; no event has
+the secret of a token. An external service that loses the node of its checks is still
+there: its event is `ServiceRegistration`.
 
 (Norca) `PeriodicLaunchSkipped` is an event of the `Job` topic: a launch of a periodic job
 was skipped, as
