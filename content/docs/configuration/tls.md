@@ -62,10 +62,9 @@ agent certificates.
     error.**
   - **Connections that are open already stay open until a `SIGHUP`:** the file
     is part of the TLS configuration, so the reload closes the connections
-    between the agents. **Open connections of the HTTP API stay open at such a
-    reload** when nothing but files has changed; a restart of the agent ends them.
-    On the system bus the reload closes the routes whose certificate the list now
-    refuses (see [reloads](#tls-configuration-reloads)).
+    between the agents. Of the HTTP API and of the routes of the system bus it
+    closes those whose certificate the list now refuses (see
+    [reloads](#tls-configuration-reloads)).
 
 - `http` `(bool: false)` - Specifies if TLS should be enabled on the HTTP
   endpoints on the Norca agent, including the API. By default this is non-mutual
@@ -189,6 +188,12 @@ and **the old connections between the agents are closed.** The open connections
 of the HTTP API are closed when a setting of the HTTP API has changed, and stay
 open when only the certificates are new. This process works when upgrading to
 TLS, downgrading from it, as well as rolling certificates.
+
+With [`verify_https_client`](#verify_https_client), **each reload checks the client
+certificate of every open connection of the HTTP API again**, with the new `ca_file` and
+`distrusted_ca_file`. One that would be refused now is closed, also when it carries a session of
+[`norca alloc exec`](/docs/commands/alloc/exec), and the agent logs its address and the reason.
+The others go on without a break.
 
 **A configuration that cannot be used changes nothing**, for example one with a
 certificate that does not match its key. The agent logs the reason and goes on

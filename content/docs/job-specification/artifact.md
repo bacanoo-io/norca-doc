@@ -112,6 +112,9 @@ artifact {
 }
 ```
 
+**Norca does not read the `~/.netrc` of the user who runs the client.** The job
+brings the credentials, in `headers` or in the URL.
+
 ### Download using git
 
 This example downloads the artifact from the provided GitHub URL and places it at

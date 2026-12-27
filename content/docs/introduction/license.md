@@ -89,9 +89,9 @@ We do not mix licenses within one file: code from a third party goes into a sepa
 
 ## Dependencies
 
-**Allowed licenses** in the compiled binaries and in the UI bundle: MPL-2.0, Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, ISC, and the Go and Go standard library license (BSD-3-Clause).
+**Allowed licenses** in the compiled binaries and in the UI bundle: MPL-2.0, Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, ISC, and the Go and Go standard library license (BSD-3-Clause). The npm packages of the UI may also be under 0BSD, CC0-1.0 or MIT-0, which ask for no attribution.
 
-**UI exceptions** (decisions of 2026-10-25): the UI may contain `caniuse-lite` (CC-BY-4.0) and `jsonify` (public domain): build-time dependencies of the Ember tooling (Babel/browserslist and json-stable-stringify 1.0) that the Ember addons declare as production dependencies, not part of the UI bundle. The exceptions are recorded in `norca/tools/thirdparty/overrides.go` and in the `ui-licenses` CI job.
+**UI exceptions** (decisions of 2026-10-25): the UI may contain `caniuse-lite` (CC-BY-4.0) and `jsonify` (public domain): build-time dependencies of the Ember tooling (Babel/browserslist and json-stable-stringify 1.0) that the Ember addons declare as production dependencies, not part of the UI bundle. Since 2026-12-27 also `glob` 7.2.0: its code is under the ISC license, and the CC-BY-SA-4.0 in its license file covers the logo of the project only, which is not in the package. The exceptions are recorded in `norca/tools/thirdparty/overrides.go` and in the `ui-licenses` CI job.
 
 **Prohibited:**
 

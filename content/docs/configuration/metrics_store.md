@@ -97,7 +97,9 @@ server {
 - `host_max_disk_size` `(string: "1GiB")` - The disk cap of the hosts store,
   enforced the same way on the partitions of the hosts store only. With the
   defaults the two stores take at most 5 GiB. A [reload](#reload) applies it
-  without a restart.
+  without a restart. **In a region with more than about 700 nodes the default
+  keeps less than the seven days of `host_retention`**, see
+  [the disk for a week](#disk-for-a-week-of-node-metrics).
 
 - `max_series` `(int: 50000)` - The largest number of series of the jobs: of the
   task groups, and of everything else in a namespace. Every task group has 28
@@ -136,6 +138,22 @@ two newest partitions. Measured with the defaults:
 
 A shorter `partition_duration` needs less: with `"1h"`, 10,000 nodes take about
 0.8 GiB.
+
+### Disk for a week of node metrics
+
+The hosts store needs about 1.5 GiB for 1,000 nodes and seven days, measured with the
+defaults and values that change all the time. Set `host_max_disk_size` on every server
+to what the region needs, with some room:
+
+| Nodes | A week takes | `host_max_disk_size` |
+| --- | --- | --- |
+| up to 700 | up to 1 GiB | `"1GiB"`, the default |
+| 1,000 | about 1.5 GiB | `"2GiB"` |
+| 5,000 | about 7 GiB | `"10GiB"` |
+| 10,000 | about 14 GiB | `"20GiB"` |
+
+With less, the store works as well and the history is shorter: with 10,000 nodes the
+default keeps about half a day.
 
 ## Crashes and full disks
 
