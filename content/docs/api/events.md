@@ -591,7 +591,8 @@ The key of a `SchedulerConfig` and of an `AutopilotConfig` event is `region`
 (the name a release gives these configurations); they have no namespace. The
 payloads are `SchedulerConfig` and `AutopilotConfig`, the configuration as it was
 written, also by a check-and-set that passed and for the default configuration of
-a new cluster.
+a new cluster. The durations of an `AutopilotConfig` are numbers there, in
+nanoseconds; the operator endpoint has them as texts such as `10s`.
 
 The events of the `Rebalance` topic tell what the [rebalancer](/docs/features/rebalancer)
 decided. The key is the node ID, or `<node pool>/<datacenter>` for a skip of a whole

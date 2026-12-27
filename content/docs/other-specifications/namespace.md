@@ -32,6 +32,8 @@ capabilities {
 
 ## Namespace Specification Parameters
 
+A file with an unknown key is refused, with the name of the key.
+
 - `name` `(string: <required>)` - Specifies the namespace to create or update.
 
 - `description` `(string: "")` - Specifies an optional human-readable

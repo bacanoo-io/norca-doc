@@ -82,6 +82,10 @@ The provided address must be reachable from your local machine. There are a
 variety of ways to accomplish this (VPN, SSH Tunnel, etc). **If the port is
 exposed to the public internet it is highly recommended to configure TLS.**
 
+**Use the address that answers itself, not one that redirects.** A redirect that
+would turn a write into a read, or that leads with a token to another host or
+from `https` to `http`, is an error, and the error names the address to use.
+
 ### Environment Variables
 
 Norca can use environment variables to configure command-line tool options.

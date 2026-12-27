@@ -72,6 +72,8 @@ tasks](/docs/job-specification/update#changes-without-a-restart), except of
 
 ## `restart` Parameters
 
+The rules are the same for the block of a group and that of a task.
+
 - `attempts` `(int: <varies>)` - Specifies the number of restarts allowed in the
   configured interval. It cannot be negative. Defaults vary by job type, see
   below for more information.
@@ -84,11 +86,13 @@ tasks](/docs/job-specification/update#changes-without-a-restart), except of
   first task starts and ensures that only `attempts` number of restarts happens
   within it. If more than `attempts` number of failures happen, behavior is
   controlled by `mode`. This is specified using a label suffix like `"30s"` or
-  `"1h"`. Defaults vary by job type, see below for more information.
+  `"1h"`. It is at least 5 seconds, and the restarts with their `delay` have to
+  fit into it. Defaults vary by job type, see below for more information.
 
 - `mode` `(string: "fail")` - Controls the behavior when the task fails more
   than `attempts` times in an interval. For a detailed explanation of these
   values and their behavior, please see the [mode values section](#mode-values).
+  With `"delay"`, `attempts` must be above 0.
 
 - `render_templates` `(bool: false)` - Specifies whether to re-render all
   templates when a task is restarted. If set to `true`, all templates will be re-rendered

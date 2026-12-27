@@ -37,7 +37,8 @@ Rigger, the module), and the job meta keys of a release start with `pack.`.
 | `status.conditions` | `Ready`, `HooksSucceeded`, `Drifted` |
 | `status.lastOperation`, `status.lastTest` | the last operation (ID, action, user, error, rollback) and test run |
 
-A revision holds the rendered resources (msgpack, gzip, base64; at most about 224 KiB compressed), the
+A revision holds the rendered resources (msgpack, gzip, base64; at most 8 MiB before and about 224 KiB
+after the compression; an apply with more is refused before anything is written), the
 values recorded with it (values of variables whose name looks secret, for example `password` or
 `token`, are recorded as `(redacted)`), the digest of what Rigger applied, the action (`install`,
 `upgrade`, `rollback` with `rollbackOf`) and its phase (`deployed`, `superseded`, `failed`). The

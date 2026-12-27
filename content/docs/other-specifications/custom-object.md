@@ -59,6 +59,7 @@ spec {
   the kind (which usually requires it). Blocks inside the spec become objects; a block type that
   repeats becomes a list, and a labeled block becomes an object keyed by its
   label. The spec can also be given as an attribute: `spec = { ... }`.
+  Integers of up to 64 bits are kept exactly, larger ones are rounded.
 
 The status is not part of the file; controllers write it through the
 [status endpoint](/docs/api/objects#update-the-status).

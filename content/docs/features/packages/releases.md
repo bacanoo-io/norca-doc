@@ -40,7 +40,8 @@ A [stack](/docs/rigger/writing-a-stack) installs several releases together and o
   network policies, service intentions, Variables, keys of the built-in Consul KV, CSI volumes
   (registered, never created), object
   kinds, admission policies, external services, custom objects, jobs; deletion in reverse. A release
-  has at most 256 resources. See [resources and their order](/docs/rigger/releases#resources-and-their-order).
+  has at most 256 resources, which have at most 8 MiB before they are compressed. See
+  [resources and their order](/docs/rigger/releases#resources-and-their-order).
 - **Requirements:** `requires { norca, features }` of a module are checked by the servers, also in a
   plan.
 - **Install, upgrade, rollback, uninstall** run on the leader, one operation per release at a time,

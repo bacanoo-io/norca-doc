@@ -68,7 +68,8 @@ allocation, all changed tasks of the group have the second mark. See
 
 Lists whose order counts are compared by place: `Args[0]` is the first argument. When the
 artifacts of a task have another order, the plan has an `ArtifactOrder` block with their
-destinations.
+destinations, and for its templates a `TemplateOrder` block. Mount flags and cipher suites have
+no order: writing them in another one is no change.
 
 If the job has specified the region, the `-region` flag and `NORCA_REGION`
 environment variable are overridden and the job's region is used. Every region

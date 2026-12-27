@@ -70,8 +70,9 @@ Plugins mount and unmount volumes but are not in the data path once
 the volume is mounted for a task. Plugin tasks are needed when tasks
 using their volumes stop, so **plugins should be left running on a Norca
 client until all tasks using their volumes are stopped.** The `norca
-node drain` command handles this automatically by stopping plugin
-tasks last.
+node drain` command handles this automatically: it stops a plugin when
+the volumes that need it are released, at the latest at the deadline of
+the drain.
 
 Typically, **you should run node plugins as Norca `system` jobs** so they
 can mount volumes on any client where they are running. Controller

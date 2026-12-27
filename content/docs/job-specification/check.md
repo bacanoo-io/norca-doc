@@ -112,6 +112,8 @@ job "example" {
 
 - `name` `(string: "service: <name> check")` - Specifies the name of the health
   check. If the name is not specified Norca generates one based on the service name.
+  **The names of the checks of a service must be different**, so only one check
+  can be without a name.
 
 - `path` `(string: <varies>)` - Specifies the path of the HTTP endpoint which
   will be queried to observe the health of a service. Norca will automatically

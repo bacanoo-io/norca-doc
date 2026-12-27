@@ -833,6 +833,9 @@ The agent waits for the drain before it shuts down: up to the `deadline` and a
 margin of 5 seconds, plus the 5 seconds it gives every graceful leave. A forced
 drain is waited for up to the client's [`max_kill_timeout`](#max_kill_timeout)
 and the margin. With `deadline = "0"` the agent waits until the drain is done.
+The drain includes the unmount of the CSI volumes, except with
+`ignore_system_jobs` for plugins that run as system jobs: give it a deadline
+that covers it.
 **A second interrupt or terminate signal ends the wait at once**, and the
 agent shuts down without waiting for the rest of the drain.
 

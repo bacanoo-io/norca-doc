@@ -512,9 +512,10 @@ perspective of the agent. It is included in the archive produced by
 `norca operator debug`.
 
 > [!WARNING]
-> Known sensitive environment variables are shown as
-> `<redacted>`, but **the response may still contain sensitive
-> information.**
+> The names of all environment variables of the agent are listed. The values are
+> `<redacted>`, except those of `GODEBUG`, `GOGC`, `GOMAXPROCS`, `GOMEMLIMIT`,
+> `HOME`, `LANG`, `PATH`, `TZ`, `SSL_CERT_DIR` and `SSL_CERT_FILE`. **The
+> response may still contain sensitive information**, such as the hosts file.
 
 | Method | Path          | Produces           |
 | ------ | ------------- | ------------------ |
@@ -577,8 +578,8 @@ $ curl \
     "ResolvConf": "nameserver 172.17.0.1\nnameserver 8.8.8.8\n",
     "Hosts": "127.0.0.1 localhost\n\n# The following lines are desirable for IPv6 capable hosts\n::1 ip6-localhost ip6-loopback\nfe00::0 ip6-localnet\nff00::0 ip6-mcastprefix\nff02::1 ip6-allnodes\nff02::2 ip6-allrouters\nff02::3 ip6-allhosts\n127.0.0.1 ip-172-31-71-163\n127.0.0.1 ip-172-31-92-147\n",
     "Environment": {
-      "INVOCATION_ID": "b106b6ac67764c9b9f85c5cc5c3357e5",
-      "JOURNAL_STREAM": "9:109527",
+      "INVOCATION_ID": "<redacted>",
+      "JOURNAL_STREAM": "<redacted>",
       "LANG": "C.UTF-8",
       "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
     },

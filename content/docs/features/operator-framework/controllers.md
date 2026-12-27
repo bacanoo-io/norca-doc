@@ -156,11 +156,18 @@ return ctrl.Run(ctx)
 | `Workers` | `1` | Concurrent reconciles. |
 | `ResyncPeriod` | 10 minutes | Reconciles every object and lists again periodically; negative disables it. |
 | `WatchMode` | stream with fallback | Event stream, blocking queries, or the stream with fallback to blocking queries. |
-| `OwnsJobs` | `false` | Watches the jobs owned by the objects and maps their changes back to the owner. |
+| `OwnsJobs` | `false` | Watches the jobs owned by the objects and maps their changes back to the owner. It falls back to blocking queries as well when the token may not read the event stream. Jobs whose owner was deleted while no controller ran are found at the start. |
 | `Sources` | none | Extra change sources, for example an `EventSource` on another topic. |
 | `Predicate` | `SpecChanged` | Filters object updates; status-only changes (the controller's own writes) are skipped. `AnyChange` reconciles every update. |
 | `LeaderElection` | none | Runs reconciles only on the elected leader; the informer runs on every candidate, so a new leader starts with a warm cache. |
 | `RateLimiter`, `Metrics`, `Logger` | defaults | Retry backoff, metrics sink, `slog` logger. |
+
+**The numbers in `Spec` and `Status` of an `api.CustomObject` are `json.Number`**,
+so that integers up to 64 bits keep all their digits. Decoding into a struct
+with `DecodeSpec` needs nothing special.
+
+A request of the SDK that is not answered within 2 minutes ends with an error
+and is tried again; a blocking query has about 5 minutes more.
 
 ### Leader election
 

@@ -535,6 +535,9 @@ $ curl \
 
   - `Details` - Any further details about the event, formatted as a key/value
     pair.
+    A drain that waits until the volumes of the node are released has the
+    message `Node drain waits for volumes to be released`, with `volumes` (their
+    number), `plugins` and `allocations`.
 
   - `Timestamp` - Each node event has an ISO 8601 timestamp.
 

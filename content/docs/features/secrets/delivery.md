@@ -134,9 +134,10 @@ a new version makes all templates of the task render again, with their own chang
 ### Admission policies
 
 Admission policies see the secrets a job references in the `request.secrets` list (group, task, source,
-name, provider, default and effective provider, path with placeholders replaced, version, file format,
-environment variables, optional). For example, `request.secrets.all(s, size(s.env) == 0)` forbids
-environment delivery in a namespace. `norcaSecret` calls are found in embedded templates only. See
+name, provider, default and effective provider, computed, path with placeholders replaced, version, file
+format, environment variables, optional). For example, `request.secrets.all(s, size(s.env) == 0)` forbids
+environment delivery in a namespace. `norcaSecret` calls are found in embedded templates only, however
+they are written; one whose path is computed has `computed` set and an empty path. See
 [admission control](/docs/features/admission-control).
 
 ## Example

@@ -68,7 +68,8 @@ plugin {
 
 **A policy with a block that is not one of the rules below is refused**, and
 so is a policy that gives a rule without a label, such as `node` or `agent`,
-more than once:
+more than once, one with an unknown key, one that gives a value twice in a
+block, and one with a block without its label:
 
 ```plaintext
 invalid acl policy: unknown block "nodes"
@@ -78,6 +79,10 @@ invalid acl policy: block agent is given more than once
 A rule with a label, such as `namespace "foo"` or `host_volume "data"`, may be
 given more than once with the same label: the capabilities of all of them
 apply.
+
+In JSON, a namespace that has only a `variables` or a `secret` block needs
+`"capabilities": []` beside it. Without that it is refused, because it can't be
+read as it is written.
 
 ## Namespace Rules
 

@@ -325,7 +325,8 @@ network {
 
 ### Limitations
 
-- Only one `network` block can be specified, when it is defined at the task group level.
+- A group has at most one `network` block, which can have any number of `port`
+  blocks. A job with a second one is refused.
 - Only the `NORCA_PORT_<label>` and `NORCA_HOST_PORT_<label>` environment
   variables are set for group network ports.
 

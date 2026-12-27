@@ -119,6 +119,10 @@ agent certificates.
   the RPC port may. The node certificates that Norca issues (`norca-join`, the
   node scaling operator, the deployer) carry `client.<region>.norca`.
 
+  `norca alloc fs`, `alloc logs` and `alloc exec` connect to the client node
+  directly when they can, and expect that name in its certificate. Without it
+  they go through the servers.
+
 ## `tls` Examples
 
 The following examples only show the `tls` blocks. Remember that the

@@ -28,8 +28,8 @@ series of key-value pairs, or both. The value for a key-value pair can be a
 string, an @-prefixed file reference, or a '-' to get the value from stdin. Item
 values provided from file references or stdin are consumed as-is with no
 additional processing and do not require the input format to be specified.
-A number or a boolean in JSON items is stored as its text. Each key can be given
-once.
+A number or a boolean without quotes in a specification is stored as the text
+that is written. Each key can be given once.
 
 **A value must be UTF-8 text.** Encode binary data, such as a keytab or a PKCS#12
 file, as base64: `base64 <file> | norca var put <path> <key>=-`.

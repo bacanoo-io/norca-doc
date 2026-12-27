@@ -97,9 +97,16 @@ expression that does not compile, or does not return a boolean, is rejected.**
 (`client`, `management`, `workload-identity` or `anonymous`), `roles` and
 `policies`. `request.secrets` lists every secret the job references, with
 `group`, `task`, `source` (`secret`, `template`, `vault` or `vault_template`),
-`name`, `provider`, `default_provider`, `effective_provider`, `path`,
+`name`, `provider`, `default_provider`, `effective_provider`, `computed`, `path`,
 `version`, `file_format`, `env` and `optional` (see
 [secret delivery](/docs/features/secrets/delivery)).
+
+`computed` is true for a call in a template whose path is not a constant text,
+such as `norcaSecret $path`, and for a template that does not parse. `path`,
+`provider` and `effective_provider` are empty then, so a rule that asks for a
+path or a provider refuses the job. A rule that forbids a path has to name such
+calls too: `request.secrets.all(s, !s.computed && s.path != "shared/root")`.
+**Templates that are read from a file (`source`) are not inspected.**
 
 The standard CEL functions are available, together with the CEL string, set and
 list extensions.

@@ -32,6 +32,11 @@ unless `-deadline` is given), so they have that time to finish. What still runs 
 stopped, and runs [again from the start](/docs/concepts/schedulers#batch) on another node.
 With `-no-deadline` the drain waits for their end, with `-force` they are stopped at once.
 
+**A drain keeps the CSI plugins of the node until its volumes are released**, at most until its
+deadline. System jobs that are no plugins are stopped before that. While it waits, the node has
+the event `Node drain waits for volumes to be released`, and the monitor names the plugins and the
+allocations. With `-no-deadline` it waits without a limit, with `-force` not at all.
+
 By default the `node drain` command blocks until a node is done draining and
 all allocations have terminated. **Canceling the `node drain` command _will not_
 cancel the drain.** Drains may be canceled by using the `-disable` parameter
@@ -150,7 +155,8 @@ capability.
 
 - `-ignore-system`: Ignore system allows the drain to complete without
   stopping system job allocations. By default system jobs (and CSI
-  plugins) are stopped last.
+  plugins) are stopped last. A plugin that runs as a system job stays on the
+  node, so the drain does not wait for volumes then.
 
 - `-keep-ineligible`: Keep ineligible will maintain the node's scheduling
   ineligibility even if the drain is being disabled. This is useful when an

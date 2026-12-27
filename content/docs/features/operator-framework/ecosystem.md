@@ -134,6 +134,10 @@ mux.Handle("/default", webhook.Defaulting(func(ctx context.Context, req *webhook
 return webhook.ListenAndServeTLS(ctx, ":8443", "cert.pem", "key.pem", mux)
 ```
 
+- `webhook.Defaulting` answers with a patch of the fields that the function
+  changed. It gives the numbers of the spec as `json.Number`.
+- `webhook.ListenAndServeTLS` reads its certificate files again every minute, so
+  a renewed certificate needs no restart.
 - Webhooks are called over **https only**. The CA comes from the kind
   (`ca_cert`, usually provided by the module); without it the system roots are
   used. No client certificate is sent.

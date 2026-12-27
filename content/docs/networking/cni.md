@@ -96,6 +96,10 @@ Norca reads the following extensions from the [`cni_config_dir`][]—
 * `.conf` and `.json` files are loaded as individual [plugin
   configurations][cni_spec_plugin_config] for a specific network.
 
+A reload of the agent (`SIGHUP`) reads the directory again: new networks are
+added, and those whose file is gone are removed from the node. When a file
+can't be read, the networks stay as they were.
+
 ## Using CNI networks with Norca jobs
 
 To specify that a job should use a CNI network, set the task group's

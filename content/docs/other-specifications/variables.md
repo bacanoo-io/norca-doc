@@ -55,8 +55,9 @@ $ norca var put -in hcl some/path @spec.nv.hcl
   overridden by the `-namespace` command line flag or `NORCA_NAMESPACE`
   environment variable.
 
-- `items` `(object: <required>)` - Object of keys and values to set. Must be
-  strings.
+- `items` `(object: <required>)` - Object of keys and values to set. A number or
+  a boolean without quotes is stored as the text that is written: `007` stays
+  `007`. A key that is given twice is an error.
 
 See [Variable Restrictions][var-restrict] for details on `path` and `items`
 name restrictions.
