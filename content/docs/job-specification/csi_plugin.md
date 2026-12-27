@@ -28,7 +28,8 @@ csi_plugin {
 - `id` `(string: <required>)` - This is the ID for the plugin. Some
   plugins will require both controller and node plugin types (see
   below); you need to use the same ID for both so that Norca knows they
-  belong to the same plugin.
+  belong to the same plugin. (Norca) The ID may have slashes, but no empty, `.` or
+  `..` element between them.
 
 - `type` `(string: <required>)` - One of `node`, `controller`, or
   `monolith`. Each plugin supports one or more types.

@@ -67,7 +67,8 @@ parameters {
 
 - `id` `(string: <required>)` - The unique ID of the volume. This is how the
   [`volume.source`][csi_volume_source] field in a job specification will refer
-  to the volume.
+  to the volume. (Norca) The ID may have slashes, but no empty, `.` or `..` element
+  between them, such as in `a//b` or `../a`.
 
 - `namespace` `(string: <optional>)` - The namespace of the volume. This field
   overrides the namespace provided by the `-namespace` flag or `NORCA_NAMESPACE`

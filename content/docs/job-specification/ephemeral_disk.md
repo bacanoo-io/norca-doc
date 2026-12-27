@@ -39,6 +39,7 @@ job "docs" {
   - **Enabling `migrate` automatically enables `sticky` as well.**
   - During data migration, the task will block starting until the data migration has completed.
   - Migration is atomic and any partially migrated data will be removed if an error is encountered.
+  - Unix sockets, fifos and devices are not moved to another node.
   - When the previous allocation was on another client, the data moves through
     the servers, over the RPC connections both clients keep with them, also when
     the two clients are in different datacenters of the region. The clients do

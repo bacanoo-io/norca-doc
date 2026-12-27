@@ -282,6 +282,9 @@ client {
   runs as a normal user, log the failure and run their tasks without cpuset
   management.
 
+  (Norca) On cgroups v2 the client also makes the cgroup `executors` in it, for the helper
+  processes of stopped tasks.
+
 - `native_service_discovery` <code>([native_service_discovery](/docs/configuration/native_service_discovery): nil)</code> -
   (Norca) Makes the service lookups of the client's workloads (templates, Task API) return only
   healthy instances by default.

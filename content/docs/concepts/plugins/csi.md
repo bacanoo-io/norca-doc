@@ -156,10 +156,17 @@ The staging and publish paths of a volume have the namespace of the
 volume in them: `staging/<namespace>/<volume ID>` and
 `per-alloc/<allocation ID>/<namespace>/<volume ID>`, each followed by
 the usage mode. Two volumes of the same ID in two namespaces can so be
-used on one client without sharing a path or a usage count. The client
+used on one client without sharing a path or a usage count. The namespace
+and the ID are one directory each: a `/` in an ID is written as `%2F`
+there. The client
 runs one mount, unmount or expand of a volume at a time, so an
 allocation that stops does not unstage a volume that another
 allocation is mounting.
+
+Beside the mounts, `claims/<namespace>/<volume ID>/<usage mode>/` has a
+file for each allocation that uses the volume on this client. **The
+volume is unstaged when the last one is gone**, also after a restart of
+the client or an update of the plugin. Do not remove these files.
 
 > [!IMPORTANT]
 > **Drain a node before upgrading its client to a version whose paths
