@@ -1031,7 +1031,21 @@ that use this directory, and stop them.** What a driver can tell:
 | `exec`, `java` | With cgroups v1 only while the process that runs the task is there |
 | Drivers in a plugin of their own | Never |
 
-For a driver or a host that the table does not name, count on a replacement.
+**After a restart of the machine the driver doesn't have to tell.** The allocation starts
+again on the node with any driver when
+
+- the directory of the allocation is gone too,
+- the machine was started more than a minute after the last start or event of the tasks of
+  the allocation that the servers know, and
+- the servers know the start of the tasks that ran.
+
+An event of the task then names both times. The data in the directory is lost. The clock of
+the machine is compared with the times that the client reported before, so keep the clocks
+of the nodes synchronized. A process that a driver finds counts more than the times, and
+drivers that run their tasks on other machines are left out.
+
+For a driver or a host that the table does not name, count on a replacement, unless the
+machine was restarted as described above.
 
 **If the agent does not start because a file of the state is damaged**, the error names
 the path: move it to another place and start the agent again. Keep `client-id` and

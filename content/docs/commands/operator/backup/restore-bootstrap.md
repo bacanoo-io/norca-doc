@@ -79,7 +79,8 @@ each one, in this order:
    would start with the old state: `sudo systemctl disable --now norca`.
 3. Restart the host. Or stop the tasks the agent left running and unmount
    their alloc directory mounts; external driver plugins lose their reattach
-   state.
+   state. Without a restart the client can't always be sure that nothing is left,
+   see below.
 4. Remove the client state: `client.state_dir`, by default
    `<data_dir>/client`, which holds `state` or `state.db`. Keep `client-id`
    and `secret-id` in it: they are the identity of the node in the restored
@@ -91,11 +92,18 @@ each one, in this order:
 7. Apply the saved metadata again: `norca node meta apply`.
 
 The client then runs the restored allocations of its node and follows the new
-cluster from then on. An allocation is started again only when the driver can tell
+cluster from then on. **After a restart of the host they start again with any driver that
+runs its tasks on the host**, as the client sees that the machine was started after them.
+Keep to the order of the steps: tasks that ran on the host after its last restart may not
+be in the backup, and an external driver plugin can't find them.
+
+If the host was not restarted, an allocation is started again only when the driver can tell
 that nothing is left of its old tasks. Tasks of `raw_exec`, `exec`, `java` and `qemu`
 on hosts with cgroups v1, and of external driver plugins, are not: their allocations
 fail and the servers place new ones (see
-[lost client state](/docs/configuration/client#lost-client-state)). If the `Resync` line stays in `norca node status`, the
+[lost client state](/docs/configuration/client#lost-client-state)).
+
+If the `Resync` line stays in `norca node status`, the
 registration reached a leader that could not decide yet: restart the agent
 once (see the
 [runbook](/docs/operations/backup-restore#with-auto_resync--false)).
