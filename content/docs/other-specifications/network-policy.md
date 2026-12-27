@@ -147,7 +147,10 @@ egress {
 A peer is either an address block or a set of allocations on the same node:
 
 - `cidr` `(array<string>: [])` - IPv4 or IPv6 prefixes, up to 256. Cannot be
-  combined with `namespace` or `selector`.
+  combined with `namespace` or `selector`. An IPv4 prefix is written as IPv4:
+  the IPv6 form (`::ffff:10.0.0.0/104`) is refused, here and in `except`. All
+  peers of a policy together may have 16,384 prefixes, `cidr` and `except`
+  counted.
 
 - `except` `(array<string>: [])` - Prefixes taken out of the `cidr` blocks of
   the same peer, up to 256. Each one must lie inside one of the `cidr` prefixes
@@ -177,13 +180,70 @@ A peer is either an address block or a set of allocations on the same node:
   by their merged job and task group `meta`. Empty selects every allocation of
   the namespace.
 
-**Allocation peers match only allocations running on the same node.** Traffic
-from other nodes arrives through host ports with the address of the sending
-node (or external client) as source, so it is matched with `cidr`.
+**Allocation peers match only allocations running on the same node**, also when
+they connect through a host port of the node. Traffic from other nodes arrives
+through host ports with the address of the sending node (or external client) as
+source, so it is matched with `cidr`. So is another container of the node that is
+no allocation in bridge mode, such as one on the Docker bridge: it is matched by
+its own address.
 
 ## Always allowed
 
 Regardless of the policies, the rule set accepts loopback traffic, replies to
 allowed connections (`established,related`), IPv6 neighbor discovery and, for
-ingress, traffic from the node itself (the gateway of the allocation network),
-so health checks run by the client keep working.
+ingress, traffic from the node itself (the gateway of the allocation network and
+the node's own addresses), so health checks run by the client keep working, also
+those of a host port. Tasks in `host` networking count as the node.
+
+**A connection that the node only forwards is not traffic of the node.** Ingress
+rules hold for it too, such as for a connection of a neighbour to a host port of
+the allocation, or of a [mesh sidecar](/docs/features/native-mtls/sidecar) that is
+reached through one: allow it with a peer that selects the neighbour.
+
+A connection that exists stays allowed when a policy gets stricter; the new rules
+decide about new connections.
+
+## Restarts and unreachable servers
+
+The client gets the policies of its allocations from the servers and keeps the
+last ones it got in its state directory. So an allocation is restricted in every
+situation in which the client knows, or once knew, its policies:
+
+| Situation | Which rules hold |
+| --- | --- |
+| A new allocation starts | The current ones. The allocation waits for them before its tasks start. If the client can't get them for about 5 minutes, the allocation fails and the servers place it again. |
+| The client restarts or is updated, the tasks run on | The rules in the kernel stay without a gap. The client replaces them if the policies changed meanwhile. |
+| The node reboots, the servers answer | The allocation gets a new network with the last known rules, and the current ones before its tasks start. |
+| The node reboots, the servers can't be reached | The last known rules hold until the servers answer. |
+| The client doesn't know the policies, for example because its state is damaged | The allocation waits for the servers before its tasks start, however long that takes. It doesn't fail. |
+| The servers can't be reached, nothing restarts | The rules stay as they are. |
+
+**After a reboot without servers, only some tasks start at all.** The tasks of
+`system` jobs start at once, with the last known rules. The tasks of `service`,
+`batch` and `sysbatch` jobs wait until the client has reached the servers. An
+allocation that no policy selected before the reboot starts without restrictions,
+also if a policy was added since: the client can't know of it yet.
+
+**The last known rules are as old as the last contact with the servers.** A policy
+that was changed or deleted while the node was away holds in its former version
+until the servers answer; the client asks again about once a minute. The same is
+true for peers that are selected by `namespace` and `selector`: the rules hold the
+addresses that those allocations had. After a reboot allocations get new
+addresses, so a peer may be refused for a time, and an address may belong to
+another allocation of the node, which then has the access of the former one.
+**Where that matters, let the services authenticate each other as well**, for
+example with [native mTLS](/docs/features/native-mtls); a network policy alone
+knows only addresses. Rules with `cidr` are not affected.
+
+A change of the policies is stored at once. A change of the peers alone is stored
+at most once a minute for each allocation, and when the client stops, because a
+deployment changes them often. After a crash or a power failure the stored peers
+can therefore be up to a minute older than the last ones. If the state can't be
+written, the client logs a warning and goes on enforcing the policies.
+
+Allocations in `host` networking have no network of their own, and nothing is
+stored for them. A client in `-dev` mode stores nothing.
+
+`enforcement` works as at any other start: if the last known rules can't be written
+into the kernel, an allocation with a `required` policy fails, and one with only
+`best_effort` policies starts with a `Network Policy Not Enforced` event.

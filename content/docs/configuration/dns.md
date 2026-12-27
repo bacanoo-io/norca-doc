@@ -49,7 +49,8 @@ client {
   TTL). Must be a non-negative duration.
 
 - `namespaces` `(array<string>: ["default"])` - Namespaces the server answers for. The first one is used
-  for names without a namespace; names of other namespaces are refused. (Norca) **The entries after the
+  for names without a namespace; names of other namespaces are refused. Case makes no difference, as in
+  the names that are looked up. (Norca) **The entries after the
   first may be patterns**: `*` matches any characters, `?` one character, `[...]` one of a set, so
   `"team-*"` answers for every namespace whose name starts with `team-`, and a new
   [tenant](/docs/features/tenants) namespace of that name needs no change of the clients; `"*"`

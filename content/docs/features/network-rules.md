@@ -59,8 +59,10 @@ selected by `namespace` and `selector`. Ports are `5432/tcp`,
 
 **Always allowed.** Loopback traffic, replies to allowed connections
 (`ct state established,related`), IPv6 neighbor discovery and, for ingress,
-traffic from the node itself (the gateway of the allocation network), so the
-client's health checks keep working.
+traffic from the node itself (the gateway of the allocation network and the
+node's own addresses), so the client's health checks keep working. A connection
+that the node only forwards, such as one of a neighbour to a host port, is not
+traffic of the node: the rules hold for it, with the address of the neighbour.
 
 **Evaluation order.** For each packet of a new connection:
 
@@ -85,7 +87,13 @@ set up, the `network_policy` alloc runner hook fetches the effective rules of
 the allocation from the servers (a blocking query, so policy changes and new
 peer allocations are picked up), compiles them and writes the table
 `inet norca` into the allocation's network namespace in one atomic
-transaction. Allocations that no policy selects get no table.
+transaction. Allocations that no policy selects get no table. The ingress rules
+for connections that the node forwards are in the network namespace of the node.
+
+**Restarts.** A new allocation waits for its policies before its tasks start. The
+client keeps the last known ones in its state, so they hold also after a reboot of
+the node while the servers can't be reached. See
+[restarts and unreachable servers](/docs/other-specifications/network-policy#restarts-and-unreachable-servers).
 
 **Scheduling.** When a policy with `enforcement = "required"` (the default)
 selects a task group, only nodes with `norca.network_policy.nftables = true`
@@ -256,10 +264,10 @@ ingress between nodes by label, is dropped in favor of
   enforced.**
 - Selector peers match allocations on the same node; other nodes and external
   clients are matched by CIDR.
-- Not available: sampled logs of dropped connections, protection against deleting a namespace that has network
-  policies.
+- Not available: sampled logs of dropped connections.
+- The network policies of a namespace are deleted [with it](/docs/commands/namespace/delete).
 - Limits per policy: 64 rules per direction, 64 peers per rule, 256 CIDRs per
-  peer, 64 ports per rule, 32 selector keys.
+  peer, 16,384 CIDRs in all, 64 ports per rule, 32 selector keys.
 - All servers of the region must run Norca 0.1.0 or later to write policies.
 
 ## Design

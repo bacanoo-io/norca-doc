@@ -256,6 +256,16 @@ You can use the following command to list the iptables rules in the NAT table.
 $ sudo iptables -t nat -L
 ```
 
+### Network policies
+
+(Norca) The rules of a [network policy](/docs/features/network-rules) are not part
+of the CNI configuration: the client writes them with nftables, into the network
+namespace of the allocation and, for the connections that the node forwards to the
+allocation, such as those to its host ports, into the one of the node. When
+something else removes the rules of the node, for example a reload of its nftables
+configuration that begins with `flush ruleset`, the client writes them again within
+5 minutes; until then these connections are decided without them.
+
 ## Create your own
 
 You can use this template as a basis for your own CNI-based bridge network

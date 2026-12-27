@@ -46,6 +46,14 @@ order). SRV queries return one record per instance with its port; the target is
 host name, such as an [external service](/docs/features/service-discovery/external-services) of kind
 `alias`, is answered with a CNAME record; a name has a CNAME only when no instance has an IP address.
 
+An answer has 1000 records at most, and fewer when the names are long: of a service with more
+instances, a random part.
+
+**Names have no case.** `Web.service.norca` and `web.service.norca` find the service `Web`, and when a
+service `web` exists as well, the instances of both. The same holds for the namespace, a tag and a
+datacenter in a name. The API, templates and the
+[Consul-compatible API](/docs/features/service-discovery/consul-compatible-api) ask for the exact name.
+
 **Which instances.** **Only healthy instances** (and those of services with
 `discovery { include_not_ready = true }`) **are returned**, all of the client's own region, selected by
 the [topology preference](/docs/features/service-discovery/topology) of the service. A service without
@@ -80,7 +88,13 @@ for recursion; without recursors they are refused.
 
 **Cache.** The client keeps the registrations of each looked-up service in memory and keeps them up to
 date with blocking queries, so repeated answers don't reach the servers. An entry that is not used for
-five minutes is dropped.
+five minutes is dropped. A name that no service has is not kept up to date: it is asked for again when
+it is looked up, so **a service that is registered for the first time is found within 30 seconds**.
+
+**Unknown names are limited**, so that lookups of random names don't take the memory of the client: 4096
+different names without a service at a time, and 1024 of one client address. Over the limit, new names are
+answered with `SERVFAIL` until the others have not been asked for during 5 seconds. Services that are in
+use are answered as always.
 
 **Authorization.** The cache reads the catalog with the `token` of the `dns` block, or with the
 identity of the node, which can read the services of every namespace of its region. A `token` is a token
