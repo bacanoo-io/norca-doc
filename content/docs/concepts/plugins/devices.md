@@ -29,7 +29,9 @@ necessary for a device plugin, along with detailed comments.
 
 A device plugin is long-lived. **Norca will ensure that one instance of the plugin is
 running.** If the plugin crashes or otherwise terminates, Norca will launch another
-instance of it.
+instance of it. A device or driver plugin that fails, by its end or by an error, is started
+or asked again after 5 seconds, and then with a growing wait of up to 2 minutes. Until it
+answers, its devices are not offered, or the driver is unhealthy.
 
 However, unlike [task drivers](/docs/concepts/plugins/task-drivers/), **device plugins do not currently
 have an interface for persisting state to the Norca client.** Instead, the device

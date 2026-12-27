@@ -43,14 +43,16 @@ task "webservice" {
 ```
 
 The `docker` driver supports the following configuration in the job spec. **Only
-`image` is required.**
+`image` is required.** Some options need a permission of the operator: see
+[what a job may do](#what-a-job-may-do).
 
 - `image` - The Docker image to run. The image may include a tag or custom URL
   and should include `https://` if required. By default it will be fetched from
   Docker Hub. **If the tag is omitted or equal to `latest` the driver will always
   try to pull the image.** If the image to be pulled exists in a registry that
   requires authentication credentials must be provided to Norca. Please see the
-  [Authentication section](#authentication).
+  [Authentication section](#authentication). An image with a tag and a digest, such
+  as `app:1.2@sha256:...`, is pulled by its digest.
 
   ```hcl
   config {
@@ -205,9 +207,8 @@ config {
 
 - `ipc_mode` - (Optional) The IPC mode to be used for the container. The default
   is `none` for a private IPC namespace. Other values are `host` for sharing
-  the host IPC namespace or the name or id of an existing container. Note that
-  it is not possible to refer to Docker containers started by Norca since their
-  names are not known in advance. Note that **`host` also requires the docker
+  the host IPC namespace, or [`container:<name>`](#namespaces-of-another-container)
+  for that of another container. Note that **`host` also requires the docker
   plugin to allow privileged containers** ([`allow_privileged`](#plugin-options));
   without it the task is refused.
 
@@ -230,9 +231,8 @@ config {
   ```
 
 - `load` - (Optional) Load an image from a `tar` archive file instead of from a
-  remote repository. Equivalent to the `docker load -i <filename>` command. If
-  you're using an `artifact` block to fetch the archive file, you'll need to
-  ensure that Norca keeps the archive intact after download.
+  remote repository. If you're using an `artifact` block to fetch the archive
+  file, you'll need to ensure that Norca keeps the archive intact after download.
 
   ```hcl
   artifact {
@@ -246,6 +246,17 @@ config {
     image = "redis"
   }
   ```
+
+  The path is relative to the `local/` directory of the task. The archive must be a
+  regular file in the directory of the task or in the shared one. **It may hold only
+  the image that `image` names, or images without a name:** write it with
+  `docker save <image>`. An archive with another name is refused, and so is one of
+  Docker before 1.10.
+
+  The archive is always the image of the task, also when the node has an image with
+  that name. Only if `image` is an image ID or has a digest, the content that is there
+  already is used. **The image is for this task only:** Docker does not get its name,
+  so `docker images` shows it as `<none>`, and another task can't use it by name.
 
 - `logging` - (Optional) A key-value map of Docker logging options.
   Defaults to `json-file` with log rotation (`max-file=2` and `max-size=2m`).
@@ -273,6 +284,12 @@ config {
   hard limit. When the host is under memory pressure, the behavior of soft limit
   activation is governed by the [Kernel](https://www.kernel.org/doc/Documentation/cgroup-v1/memory.txt).
 
+  **The hard limit can't be above the memory that the scheduler gave the task:**
+  [`memory_max`](/docs/job-specification/resources#memory_max), or `memory` when
+  `memory_max` is not set or the cluster has no memory oversubscription. A task with a
+  higher limit fails to start. To let a task use more than it reserves, set
+  `memory_max` to the hard limit and turn on memory oversubscription.
+
 - `network_aliases` - (Optional) A list of network-scoped aliases, provide a way for a
   container to be discovered by an alternate name by any other container within
   the scope of a particular network. Network-scoped alias is supported only for
@@ -293,7 +310,8 @@ config {
   value. The default is `bridge` for all operating systems but Windows, which
   defaults to `nat`. Other networking modes may not work without additional
   configuration on the host (which is outside the scope of Norca). Valid values
-  pre-docker 1.9 are `default`, `bridge`, `host`, `none`, or `container:name`.
+  pre-docker 1.9 are `default`, `bridge`, `host`, `none`, or
+  [`container:<name>`](#namespaces-of-another-container).
 
   The default `network_mode` for tasks that use group networking in [`bridge`]
   mode will be `container:<name>`, where the name is the container name of the
@@ -310,10 +328,11 @@ config {
   firewalld enabled. This behavior is often caused by the CNI plugin not registering the group
   network as trusted and can be resolved as described in the [network block] documentation.
 
-- `pid_mode` - (Optional) `host` or not set (default). Set to `host` to share
+- `pid_mode` - (Optional) `host`, [`container:<name>`](#namespaces-of-another-container)
+  or not set (default). Set to `host` to share
   the PID namespace with the host. Note that **this also requires the docker
   plugin to allow privileged containers** ([`allow_privileged`](#plugin-options));
-  without it the task is refused. See below for more details.
+  without it the task is refused.
 
 - `ports` - (Optional) A list of port labels to map into the container (see below).
 
@@ -330,6 +349,16 @@ config {
     ]
   }
   ```
+
+  `seccomp=unconfined`, `apparmor=unconfined`, `systempaths=unconfined` and
+  `label=disable` take a protection of the container away and need
+  [`allow_privileged`](#plugin-options).
+
+  A seccomp profile is given as `seccomp=<path>`, or in the job itself as
+  `seccomp={...}`. The path is relative to the directory of the task, such as
+  `seccomp=local/profile.json`, and may lead to the shared directory. A profile
+  elsewhere on the host needs an absolute path and `docker.volumes.enabled`. A
+  profile is a regular file of at most 1 MiB.
 
 - `shm_size` - (Optional) The size (bytes) of `/dev/shm` for the container.
 
@@ -372,8 +401,14 @@ config {
   by setting the `docker.volumes.enabled` option to `true` in the
   [client's configuration](#client-requirements). We recommend using
   [`mount`](#mount) if you wish to have more control over volume definitions.
-  A source inside of the allocation working directory that a link leads out of the
-  directories of the task is refused, also with `docker.volumes.enabled`.
+
+  The source may be a directory or a file in the directory of the task, such as
+  `local`, in the shared one, such as `../alloc/shared`, or in that of another task of
+  the group, such as `../db/local`. **The directory of the allocation itself and the
+  whole directory of a task (`.`, `..`, `../db`) are refused**, because they hold the
+  directories that Norca mounts into the containers. A relative path never leads out
+  of the allocation, and neither does a link, also with `docker.volumes.enabled`: name
+  a host path by its absolute path.
 
   ```hcl
   config {
@@ -386,6 +421,11 @@ config {
     ]
   }
   ```
+
+  On Linux, a client that runs as root gives Docker a mount of its own for each source
+  in the allocation. `docker inspect` shows it as `.docker-mounts-<task>`, and
+  `docker cp` does not work with such a container: use
+  [`norca alloc fs`](/docs/commands/alloc/fs) or `docker exec`.
 
 - `volume_driver` - (Optional) The name of the volume driver used to mount
   volumes. Must be used along with `volumes`. If `volume_driver` is omitted,
@@ -410,6 +450,8 @@ config {
 - `mount` - _Since 1.0.1_ (Optional) Specify a
   [mount](https://docs.docker.com/engine/reference/commandline/service_create/#add-bind-mounts-volumes-or-memory-filesystems)
   to be mounted into the container. Volume, bind, and tmpfs type mounts are supported. May be specified multiple times.
+  The source of a bind mount follows the rules of `volumes`; a mount of the type `volume` needs
+  `docker.volumes.enabled`.
 
   ```hcl
   config {
@@ -510,17 +552,21 @@ config {
   to be exposed the container. **`host_path` is the only required field.** By default, the container will be able to
   `read`, `write` and `mknod` these devices. Use the optional `cgroup_permissions` field to restrict permissions.
 
+  **A job gets no device unless the operator lists it in [`allow_devices`](#plugin-options)** or sets
+  `allow_privileged`; otherwise the task fails with the name of the device. The reason: a device can give a container
+  as much power over the host as privileged mode, and the disk of the host is an example. Devices that the scheduler
+  gives with a [`device`](/docs/job-specification/device) block, such as GPUs, need nothing.
+
   ```hcl
   config {
     devices = [
       {
-        host_path = "/dev/sda1"
-        container_path = "/dev/xvdc"
+        host_path = "/dev/ttyUSB0"
+        container_path = "/dev/ttyS0"
         cgroup_permissions = "r"
       },
       {
-        host_path = "/dev/sda2"
-        container_path = "/dev/xvdd"
+        host_path = "/dev/ttyUSB1"
       }
     ]
   }
@@ -590,7 +636,8 @@ Norca creates a container after pulling an image. Containers are named
 container from the same task on a host (e.g. with count > 1). This also means
 that each container's name is unique across the cluster.
 
-**This is not configurable.**
+**This is not configurable.** The container is created by the ID of its image, so
+`docker ps` shows this ID and not the name of the image; the name is in the job.
 
 ### Authentication
 
@@ -796,6 +843,16 @@ Some networking modes like `container` or `none` will require coordination
 outside of Norca. First-class support for these options may be improved later
 through Norca plugins or dynamic job configuration.
 
+### Namespaces of Another Container
+
+`container:<name>` in `network_mode`, `ipc_mode`, `pid_mode`, `uts_mode` or
+`userns_mode` joins the namespace of another container of the same allocation. The
+container of a task has the name `<task>-<allocation ID>`, for example
+`container:db-${NORCA_ALLOC_ID}`, and must run already, so start it in an earlier
+[`lifecycle`](/docs/job-specification/lifecycle) hook. **A container outside the
+allocation needs [`allow_privileged`](#plugin-options)**, because its files, memory
+and environment are in reach from its namespaces.
+
 ## Capabilities
 
 The `docker` driver implements the following [capabilities](/docs/concepts/plugins/task-drivers#capabilities-capabilities-error).
@@ -807,6 +864,27 @@ The `docker` driver implements the following [capabilities](/docs/concepts/plugi
 | filesystem isolation | image             |
 | network isolation    | host, group, task |
 | volume mounting      | all               |
+
+## What a Job May Do
+
+What a job asks for beyond its own container needs a permission of the operator, in
+the [plugin options](#plugin-options) of the client. A task without the permission
+fails with an error that names what is missing, and the client does not try it again.
+
+| Option of the job | Without a permission | Permission for the rest |
+| --- | --- | --- |
+| `privileged` | no | `allow_privileged` |
+| `volumes`, `mount` | directories in the allocation, except its root and whole task directories | `volumes.enabled` for host paths, volumes and volume drivers |
+| `load` | an archive of the task or the shared directory with the name in `image` | none |
+| `ipc_mode`, `pid_mode`, `uts_mode`, `userns_mode` = `host` | no | `allow_privileged` |
+| `network_mode = "host"` | yes | none |
+| `container:<name>` | containers of the same allocation | `allow_privileged` |
+| `devices` | no | `allow_devices` or `allow_privileged` |
+| `security_opt` that takes a protection away | no | `allow_privileged` |
+| seccomp profile | from the task, the shared directory or the job | `volumes.enabled` for host paths |
+| `memory_hard_limit` | up to `memory_max` or `memory` | [memory oversubscription](/docs/job-specification/resources#memory-oversubscription) |
+| `cap_add` | the capabilities in the default of `allow_caps` | `allow_caps` |
+| `runtime` | `runc`, `nvidia` | `allow_runtimes` |
 
 ## Client Requirements
 
@@ -853,7 +931,7 @@ plugin "docker" {
       ca   = "/etc/norca/norca.cert"
     }
 
-    extra_labels = ["job_name", "job_id", "task_group_name", "task_name", "namespace", "node_name", "node_id"]
+    extra_labels = ["job_name", "job_id", "task_group_name", "task_name", "namespace", "node_name"]
 
     gc {
       image       = true
@@ -875,6 +953,7 @@ plugin "docker" {
 
     allow_privileged = false
     allow_caps       = ["chown", "net_raw"]
+    allow_devices    = ["/dev/ttyUSB0"]
   }
 }
 ```
@@ -898,6 +977,27 @@ plugin "docker" {
   ```plaintext
   pid_mode = "host" shares a namespace of the host; the docker plugin allows it only with allow_privileged = true
   ```
+
+  It allows all `devices` as well, the `security_opt` values that take a protection
+  away, and `container:<name>` with a container outside the allocation.
+
+- `allow_devices` - A list of host paths of the devices that jobs may have with
+  `devices`. Defaults to an empty list: no device. An entry is the absolute path of a
+  device, or of a directory for all devices in it. Patterns are not supported. The path
+  in the job and the device that it leads to must both be allowed; an entry that is a
+  link, as in `/dev/serial/by-id`, covers its target.
+
+  ```hcl
+  plugin "docker" {
+    config {
+      allow_devices = ["/dev/ttyUSB0", "/dev/snd"]
+    }
+  }
+  ```
+
+  Every job on the node may use the listed devices, and one device can be given to
+  several tasks at once. **Never list disks, `/dev/mem`, `/dev/kvm` or `/dev` unless you
+  trust every job as much as the host:** `/dev` is as much as `allow_privileged = true`.
 
 - `pull_activity_timeout` - Defaults to `2m`. If Norca receives no communication
   from the Docker engine during an image pull within this timeframe, Norca will
@@ -944,7 +1044,8 @@ plugin "docker" {
     [credsStore](https://docs.docker.com/engine/reference/commandline/login/#credential-helper-protocol)
     like script on `$PATH` to lookup authentication information from external
     sources. The script's name must begin with `docker-credential-` and this
-    option should include only the basename of the script, not the path.
+    option should include only the basename of the script, not the path. It has one
+    minute to answer; after that the start of the task fails and is tried again.
 
     **If you set an auth helper, it will be tried for all images, including
     public images.** If you mix private and public images, you will need to
@@ -970,8 +1071,10 @@ plugin "docker" {
   this option to disable Norca log collection overhead.
 
 - `extra_labels` - Extra labels to add to Docker containers.
-  Available options are `job_name`, `job_id`, `task_group_name`, `task_name`,
-  `namespace`, `node_name`, `node_id`. Globs are supported (e.g. `task*`)
+  Available options are `job_name`, `job_id`, `parent_job_id`, `task_group_name`,
+  `task_name`, `namespace`, `node_name`. Globs are supported (e.g. `task*`). The IDs of
+  the allocation and of the node are always there, in the labels
+  `com.hashicorp.nomad.alloc_id` and `com.hashicorp.nomad.node_id`.
 
 - `logging` block:
 
@@ -1224,14 +1327,29 @@ containers. However, if the Docker Engine remains unhealthy, subsequent retries
 and stop attempts may still fail, and the started container becomes a dangling
 container that Norca no longer manages.
 
-The newly added reaper periodically scans for such containers. It only targets
-containers with a `com.hashicorp.nomad.allocation_id` label, or match Norca's
-conventions for naming and bind-mounts (i.e. `/alloc`, `/secrets`, `local`).
-**Containers that don't match Norca container patterns are left untouched.**
+The reaper periodically scans for such containers. It only removes running containers
+with the labels `com.hashicorp.nomad.alloc_id` and `com.hashicorp.nomad.node_id`, which
+Norca sets on each container, and **only when the node ID is that of its own client.**
+So several clients can use the same Docker daemon, and all other containers are left
+alone.
+
+> [!WARNING]
+> **A client whose data directory was deleted gets a new node ID**, so it does not remove
+> the containers that still run from before. Remove them by hand before you start
+> the client again; `docker ps --filter label=com.hashicorp.nomad.alloc_id` lists them.
+> Only a client with [`no_host_uuid = false`](/docs/configuration/client#no_host_uuid)
+> keeps its node ID.
 
 Operators can run the reaper in a dry-run mode, where it only logs dangling
 container ids without killing them, or disable it by setting the
 `gc.dangling_containers` config block.
+
+### Restart of the Docker Daemon
+
+When the Docker daemon is away while a task runs, for example during an upgrade with
+`live-restore`, the task stays in the state running. Norca asks the daemon again until
+it says that the container has ended. A stop of the task that did not reach the daemon
+is made up for when it is back.
 
 ### Container Logs
 
