@@ -50,8 +50,11 @@ A file with an unknown key is refused, with the name of the key.
   Specifies capabilities allowed in the namespace. These values are checked at
   job submission.
 
-- `node_pool_config` - Not supported in Norca: **a namespace specification
-  with a `node_pool_config` block is rejected.**
+- `node_pool_config` - Not supported in Norca. The command reads a block with the keys
+  `default`, `allowed` and `denied`, but **the servers refuse a namespace that has one**,
+  with `namespace node_pool_config is not supported`. To keep the jobs of a namespace out of
+  a node pool, use an [admission policy](/docs/other-specifications/admission-policy) with a
+  rule on `job.NodePool`.
 
 ### `capabilities` Parameters
 
