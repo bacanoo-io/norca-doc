@@ -207,10 +207,13 @@ $ curl \
 
 This endpoint is used to delete a namespace.
 
-(Norca) A namespace that still holds non-terminal jobs, CSI volumes, variables or custom objects is
-not deleted, and the answer says what holds it. The operations of Rigger stacks that have ended
-(`rigger.norca.io/Operation`) are deleted with the namespace, each published as a `CustomObjectDeleted`
-event; a running operation keeps it until it has ended. The namespace itself has no event topic.
+(Norca) A namespace that still has something in it is not deleted: the answer is `409` and names all
+that is left with its counts (jobs that are not dead, CSI volumes, variables, custom objects, running
+operations of Rigger, external services, secrets and secret engines). See
+[what holds a namespace](/docs/commands/namespace/delete). The service intentions and the network
+policies of the namespace are deleted with it, and so are the operations of Rigger stacks that have
+ended (`rigger.norca.io/Operation`), each published as a `CustomObjectDeleted` event. The deletion
+itself is the event `NamespaceDeleted` of the topic `Namespace`.
 
 | Method   | Path                       | Produces           |
 | -------- | -------------------------- | ------------------ |
@@ -228,10 +231,21 @@ The table below shows this endpoint's support for
 
 - `:namespace` `(string: <required>)` - Specifies the namespace to delete.
 
+- `purge_secrets` `(bool: false)` - (Norca) Deletes the secrets of the namespace, with all of their
+  versions, and its secret engines, with their roles and configuration, in one step with the namespace.
+  They can't be restored. Each has the event and the audit record of its single deletion. A lease that
+  is not revoked keeps the namespace also then. Query parameter.
+
 ### Sample Request
 
 ```shell
 $ curl \
     --request DELETE \
     https://localhost:4646/v1/namespace/api-prod
+```
+
+```shell
+$ curl \
+    --request DELETE \
+    "https://localhost:4646/v1/namespace/api-prod?purge_secrets=true"
 ```

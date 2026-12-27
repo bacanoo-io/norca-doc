@@ -33,6 +33,7 @@ server; [`GET /v1/rigger/info`](/docs/api/rigger-info) reports the limits.
 | `Values`, `ValuesJSON` | The values of the variables: a values file (HCL), or the same as one JSON object, a member per variable, as a form sends them (`"ValuesJSON": {"count": 2}`). Both give the same values, so the same release. One of them at most. |
 | `Prune` | An apply uninstalls the releases the stack no longer has: those it owns whose block is gone. A release that is written with `enabled = false` is still of the stack: if it was installed before, it **stays installed** and is not pruned. The plan shows it once, as `disabled` with the revision that stays, and warns when the stack has another version of its module than the one installed. |
 | `Adopt` | An apply takes over what its plan shows as taken over: the releases another manager applied or another stack owns, the resources another release owns (the `owner` of a change), and the objects that exist and no release owns (the `owner` `(no release)`). A release that became another's after the plan is refused (409), not taken over. |
+| `PurgeSecrets` | An apply or a destroy deletes the secrets and the secret engines of the namespaces that its releases delete. Without it such an operation is refused (409) with the names of the namespaces, before it starts. They can't be restored. The operation records it (`purgeSecrets` of its spec). |
 | `Origin` | Where a stack sent as a package came from; only with `Files`. See [the origin](#the-origin-of-a-stack-sent-as-a-package). |
 
 The token needs object `read` on `rigger.norca.io/Release` in the namespace for `plan` and `status`, and
@@ -48,7 +49,7 @@ registries**: the servers fetch nothing for it. For a published stack the token 
 
 | Method | Path | Answers |
 | --- | --- | --- |
-| `PUT`, `POST` | `/v1/rigger/stack/plan` | the plan: its `region`, the `region_file` it took ([the values of a region](#the-values-of-a-region)), the action of each release (`install`, `upgrade`, `unchanged`, `remove`) with its `drift`, `warnings`, `takes_over` and `changes` (each with its `namespace`, its `owner` when another release owns it or `(no release)` when the object exists and no release owns it, the `error` of a change the servers would refuse, and `not_checked` of one not checked for a right of the token), the values an apply generates, the secrets with their `namespace` |
+| `PUT`, `POST` | `/v1/rigger/stack/plan` | the plan: its `region`, the `region_file` it took ([the values of a region](#the-values-of-a-region)), the action of each release (`install`, `upgrade`, `unchanged`, `remove`) with its `drift`, `warnings`, `takes_over` and `changes` (each with its `namespace`, its `owner` when another release owns it or `(no release)` when the object exists and no release owns it, the `error` of a change the servers would refuse, `not_checked` of one not checked for a right of the token, and `purge`, the counts of the secrets that go with a namespace that is deleted), the values an apply generates, the secrets with their `namespace` |
 | `PUT`, `POST` | `/v1/rigger/stack/status` | the releases the stack owns, their current revision and their drift |
 | `PUT`, `POST` | `/v1/rigger/stack/apply` | the operation of the apply, started |
 | `PUT`, `POST` | `/v1/rigger/stack/destroy` | the operation of the uninstall of the releases of the stack, started |

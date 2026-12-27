@@ -80,6 +80,10 @@ signed by a key of its namespace; its advisories are shown as warnings.
   exist and no release owns. Without it such an install is refused. See
   [taking over](/docs/rigger/lifecycle#taking-over-adopt).
 
+- `--purge-secrets`: Delete the secrets and the secret engines of a namespace that is deleted with it,
+  because the release no longer has it. Without it nothing is changed when there are any. They can't be
+  restored.
+
 ## Examples
 
 ```shell

@@ -47,6 +47,10 @@ norca rigger release uninstall shop --namespace apps
   stored value.
 - **An uninstall deletes only what is still the release's.** A resource someone else re-created
   under its name, or one another release or a tenant owns now, is left with a warning.
+- **A namespace with secrets in it needs `--purge-secrets`.** An install, an apply, an uninstall or a
+  destroy that would delete a namespace with secrets or secret engines changes nothing without it, and
+  names them; see
+  [releases](/docs/rigger/releases#install-upgrade-rollback-uninstall).
 
 ## A stack
 

@@ -431,6 +431,9 @@ for a turn. A task waits for that long at most for one attempt when it starts.
   operator. For an engine whose operator is gone for good, a management token deletes it with
   `norca secret engine delete -force`: the credentials of its revoked leases may then still be valid
   in the target system until they expire, and the server logs those leases.
+- **Deleting the namespace of an engine.** An engine with leases that are not revoked keeps its namespace,
+  also with [`-purge-secrets`](/docs/commands/namespace/delete): revoke the leases first, as above. When the
+  revocations can't be sent to the operator, neither the engine nor the namespace is deleted.
 - **Sealed store.** Credentials can't be created or renewed while the store is sealed; the watcher waits
   for the unseal.
 

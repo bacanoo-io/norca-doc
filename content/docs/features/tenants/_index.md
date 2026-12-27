@@ -230,7 +230,7 @@ where it can be.
 | --- | --- |
 | `Ready` | every resource is as the spec says |
 | `Conflict` | a resource of the tenant's name exists that the tenant did not create, or that belongs to a release or to another tenant, or that a release operation is writing at that moment (until a later pass finds it free), or that holds too much to be given back (more than 32 KiB for one resource, 128 KiB for all adopted resources of a tenant), or a role the tenant created was renamed and its name is taken; it is left alone, and with the namespace or the quota in conflict nothing else is created |
-| `NamespaceNotEmpty` | the tenant is being deleted and its namespace still has jobs, volumes, variables or objects |
+| `NamespaceNotEmpty` | the tenant is being deleted and its namespace still has jobs, volumes, variables, objects, external services, secrets or secret engines; the message names them with their counts |
 | `RestoreFailed` | a resource the tenant took over can't be given back as the tenant found it; the message says what is missing, or who has the name a renamed role has now |
 | `Degraded` | a write failed; it is tried again |
 
@@ -415,11 +415,13 @@ $ norca object delete norca.io/Tenant team-a
 ```
 
 The tenant stays (with the condition `NamespaceNotEmpty`, which says what is
-left) until its namespace has no jobs, no CSI volumes, no variables and no
+left) until its namespace has no jobs, no CSI volumes, no variables, no
 objects of namespaced kinds (certificates, load balancers, DNS records,
-releases); stop and purge the jobs and delete the rest first. Nothing is
-deleted while the tenant waits. Then the servers delete the namespace, its
-network policy, the roles, the policies and, last, the quota the namespace
+releases), no external services, no secrets and no secret engines; stop and
+purge the jobs and delete the rest first. **A tenant never deletes secrets**:
+delete them, or the engines, by hand. Nothing is deleted while the tenant
+waits. Then the servers delete the namespace, with its network policy and its
+service intentions, the roles, the policies and, last, the quota the namespace
 named. The namespace goes first: if its deletion is refused, nothing else of
 the tenant is deleted and the tenant waits again, so the namespace keeps its
 isolation and the people of the tenant can still empty it. The tenant holds

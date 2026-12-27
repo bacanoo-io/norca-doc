@@ -283,6 +283,7 @@ The generated forms of the deployer (`!generate:<name>`, `!nkey-seed:<name>`, `!
 policy {
   mode           = "plan-only"   # apply (default) | plan-only
   prune          = true          # default false
+  prune_data     = false         # true: also delete the secrets of a namespace that is deleted
   poll_interval  = "60s"         # default 60s, at least 10s; "off" never
   max_failures   = 3             # failed runs of a commit in a row before Degraded; 0 never
   drift          = "report"      # report (default) | heal
@@ -299,6 +300,7 @@ policy {
 | --- | --- | --- |
 | `mode` | `apply` | `apply`: the servers apply the stack. `plan-only`: the run stops after the plan and logs it: the releases to install, upgrade and remove, the secrets and the generated values. Without a `verify` block, `apply`, and `plan-only` run by a webhook or the poll, need servers that evaluate stacks in a process of their own ([unsigned stacks](#unsigned-stacks)) |
 | `prune` | `false` | Uninstall the releases the stack owns and no longer has. Without it they stay and the plan says so; a stack that differs from the cluster only by such releases is in sync |
+| `prune_data` | `false` | With `prune`: a run may also delete the secrets and the secret engines of a namespace that it deletes. Without it such a run fails at the plan, before anything is applied, and names the namespaces. They [can't be restored](/docs/commands/namespace/delete). For a workbook binding it is `--prune-data` of `workbook apply` |
 | `poll_interval` | `60s` | How often the daemon looks at the head of the branch or tag; at least `10s`, `off` never |
 | `max_failures` | `3` | Failed runs of a commit in a row before the binding is `Degraded`; `0` never |
 | `drift` | `report` | `heal`: a binding that applies sets a drifted release back to its deployed revision ([Drift and heal](/docs/gitops/drift-and-heal)) |

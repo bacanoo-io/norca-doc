@@ -83,6 +83,12 @@ flowchart LR
   namespace default, then (for Vault-style lookups only) the agent's Vault integration, then the
   built-in `norca` store as the fallback. **Fallback means "nothing defined", never "the defined provider
   failed".**
+- **Secrets and their namespace.** A namespace is not deleted while it has secrets or secret engines, whoever
+  deletes it: a person, a release, a stack or a tenant. They go with it only when the request says so:
+  [`norca namespace delete -purge-secrets`](/docs/commands/namespace/delete), `--purge-secrets` of
+  `norca rigger stack apply`, `stack destroy`, `install` and `release uninstall`, or `--prune --prune-data` of
+  `norca-deployer workbook apply` (`prune_data` in the policy of a GitOps binding). A tenant and a rollback
+  never delete secrets.
 
 {{< cards >}}
   {{< card link="/docs/features/secrets/seal" title="Seal" subtitle="The shares seal, unsealing, seal status and online rewrap." >}}

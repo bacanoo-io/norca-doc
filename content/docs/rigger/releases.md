@@ -244,7 +244,7 @@ other types the one deletion request after the read is the window left.
 
 **A namespace is deleted before the quota it names, and a namespace that stays keeps its quota.**
 No quota is taken off a namespace. A namespace that is not deleted (it is no longer the release's,
-or its deletion is refused, for example because it still has running jobs or Variables) is not
+or its deletion is refused, for example because it still has running jobs, Variables or secrets) is not
 written at all and still names the quota, so the quota is not deleted either: the quota endpoint
 refuses to delete a quota in use. The operation fails with that error, for example
 `quota "web" is in use by namespace "web"`, the release keeps the quota (`status.resources` still
@@ -254,6 +254,23 @@ An upgrade stops at the first deletion that fails: when the deletion of the name
 refused, the upgrade fails with the error of the namespace and does not come to the quota, which
 stays the release's too. A quota that a namespace outside the release names is not deleted either,
 with the same error and without the warning.
+
+**The secrets of a namespace go with it only when you ask for it.** A release that no longer has a
+namespace deletes it, and so does the uninstall of a release that made one. Secrets are no resources
+of a release, so the servers look for them before the operation changes anything. If a namespace that
+would go has secrets or secret engines, the operation is refused (`409 Conflict`) with the names of the
+namespaces and the counts, and nothing is changed. `--purge-secrets` agrees to it: the secrets go with
+the namespace and can't be restored. The release, or the operation of a stack, records that it was asked
+for. A lease of a secret engine that is not revoked keeps the namespace
+[also then](/docs/commands/namespace/delete).
+
+- The plan shows it before: `namespace data: delete (deletes its secrets too: 2 secret(s), with
+  --purge-secrets)`. The plan of a stack lists also what the uninstall of a release that `--prune`
+  removes would delete.
+- **A rollback never deletes secrets.** If the earlier revision does not have a namespace that has
+  secrets now, delete them first, or the namespace with `norca namespace delete -purge-secrets`.
+- **A rollback does not bring secrets back.** It makes a deleted namespace again, but not the secrets
+  that were in it; the restore of a failed atomic apply does the same and leaves a warning in the release.
 
 **A resource is written by one operation at a time.** An install, upgrade or rollback claims every
 resource of its release (hooks aside) on the leader before it writes anything, the release itself
@@ -593,7 +610,7 @@ nothing is written.
 | Rollback | `POST /v1/release/:name/rollback` (`Revision`, `Atomic`, `Wait`, `Timeout`, `DryRun`, `Adopt`) |
 | Tests | `POST /v1/release/:name/test?timeout=` |
 | Drift | `GET /v1/release/:name/drift` |
-| Uninstall | `DELETE /v1/release/:name?propagation=background\|orphan&no_hooks=&timeout=` |
+| Uninstall | `DELETE /v1/release/:name?propagation=background\|orphan&no_hooks=&timeout=&purge_secrets=&dry_run=` |
 
 The Go client is `client.Releases()` in `github.com/bacanoo-io/norca/norca/api`. The endpoints are described
 in detail in the [Releases HTTP API](/docs/api/releases).

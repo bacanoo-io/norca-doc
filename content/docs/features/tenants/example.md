@@ -731,9 +731,10 @@ What happens when the order is another one:
   removed from the zone (event `RecordDeleted`): the address is no longer
   the team's. It is written again when a load balancer of the name is back.
 - **The tenant is deleted while jobs are left.** The tenant stays, with the
-  condition `NamespaceNotEmpty` (`the namespace "team-a" still has 1 job(s):
-  the tenant is deleted when it is empty`), until the jobs are stopped and
-  purged and the namespace has no CSI volumes, variables and objects. Then
+  condition `NamespaceNotEmpty` (`the namespace "team-a" still has 1 job(s)
+  that are not dead: the tenant is deleted when it is empty`), until the jobs
+  are stopped and purged and the namespace has no CSI volumes, variables,
+  objects, external services, secrets and secret engines. Then
   the servers delete the namespace, its network policy if it has one, the
   roles, the policies and, last, the quota. A namespace the tenant had adopted would be given back as the tenant
   found it, see

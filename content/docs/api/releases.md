@@ -127,7 +127,8 @@ This endpoint reads a release.
   [jobs with an approval gate](/docs/rigger/releases#jobs-with-an-approval-gate).
 
 - `Status.LastOperation` - `ID` (the operation's unique ID, set when it starts), `Action`, `Revision`,
-  `User`, `StartTime`, `EndTime`, `Error`, `Warnings`, `RolledBack`.
+  `User`, `StartTime`, `EndTime`, `Error`, `Warnings`, `RolledBack`, `PurgeSecrets` (the request agreed
+  to the deletion of secrets).
 
 - `Status.LastTest` - `Revision`, `StartTime`, `EndTime`, `Succeeded`, `Hooks` (per hook job:
   `Phase`, `Namespace`, `Job`, `Status` (`succeeded`, `failed`, `timeout`), `Message`).
@@ -299,6 +300,10 @@ and uninstall endpoints:
   interrupted by then takes nothing off them and answers with the warning
   `resources of release "<namespace>/<name>" not taken over: ...`, and the next operation decides.
 
+- `PurgeSecrets` `(bool: false)` - Agrees to the deletion of the secrets and the secret engines of the
+  namespaces that the release no longer has. Without it such an operation is refused with
+  `409 Conflict` before anything is changed. They can't be restored.
+
 - `MaxHistory` `(int: 10)` - Number of revisions to keep (at most 100).
 
 - `RecordOnly` `(bool: false)` - Only record the revision of resources that the client deployed
@@ -318,7 +323,9 @@ and uninstall endpoints:
 - `Revision` - The number of the new revision.
 - `Changes` - Per resource: `Type`, `Namespace`, `Name`, `Action` (`create`, `update`, `delete`,
   `unchanged`, `hook`, `adopt`), `Hook`, `Owner`, `JobDiff` (plans), `Error` (the change failed),
-  `NotChecked` ([plans](#plan-release)). A resource the upgrade dropped and did not delete because
+  `NotChecked` ([plans](#plan-release)), `Purge` (plans: which secrets go with a namespace that is
+  deleted, as counts, such as `2 secret(s), 1 secret engine(s)`). A resource the upgrade dropped and did
+  not delete because
   it is no longer the release's is a `delete` with `Error` `not deleted: <why>`
   ([install, upgrade, rollback, uninstall](/docs/rigger/releases#install-upgrade-rollback-uninstall)).
 - `Warnings` - Warnings, for example of admission policies with `action = "warn"`, or of a scheduler
@@ -539,6 +546,11 @@ it again.
   and deletes only the release. Query parameter.
 - `no_hooks` `(bool: false)` - Skip the hooks. Query parameter.
 - `timeout` `(duration: "5m")` - How long to wait for the hooks. Query parameter.
+- `purge_secrets` `(bool: false)` - Agrees to the deletion of the secrets and the secret engines of the
+  namespaces of the release. Without it the uninstall of a release with such a namespace is refused with
+  `409 Conflict` before anything is changed. Query parameter.
+- `dry_run` `(bool: false)` - Answers in `Changes` what the uninstall would delete, and deletes nothing.
+  Hook jobs are not listed. Query parameter.
 
 The response has `Release` (the release before deletion) and `Changes`. The uninstall deletes only
 what is still the release's: a resource somebody else created again under its name, or that a

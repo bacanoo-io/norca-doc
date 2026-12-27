@@ -419,7 +419,8 @@ These are `SKIPPED` entries of the log.
 : A file was removed. Give `--prune` when the delete is meant, or restore the file.
 
 **`... purges the job: it needs --prune-jobs`**, **`... needs --prune-data`**
-: Deletes of jobs, Variables, CSI volumes and keys of the Consul KV need their own flag on top of `--prune`.
+: Deletes of jobs, Variables, CSI volumes and keys of the Consul KV, and of a namespace that still has secrets, need
+  their own flag on top of `--prune`.
 
 **`the <kind> <name> of the release ... is never deleted by a workbook`**
 : The namespace `default` and the ACL policy `anonymous` are never deleted.

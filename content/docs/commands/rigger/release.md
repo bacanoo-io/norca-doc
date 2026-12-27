@@ -15,7 +15,7 @@ norca rigger release status <name> [--namespace ns]
 norca rigger release history <name> [--namespace ns]
 norca rigger release rollback <name> [revision] [--namespace ns] [--adopt]
 norca rigger release test <name> [--namespace ns] [--timeout d]
-norca rigger release uninstall <name> [--namespace ns]
+norca rigger release uninstall <name> [--namespace ns] [--purge-secrets]
 ```
 
 | Command | What it does |
@@ -25,7 +25,7 @@ norca rigger release uninstall <name> [--namespace ns]
 | `release history` | Lists the revisions of the release. |
 | `release rollback` | Makes a revision current again: the one given, else the previous one. |
 | `release test` | Runs the tests of the current revision: the jobs of its modules with `hook { on = "test" }`. Prints each hook job with its status and ends with exit code 1 when a test failed; a release without test hooks passes. The servers keep the result as the last test of the release. |
-| `release uninstall` | Uninstalls the release. |
+| `release uninstall` | Uninstalls the release. When it would delete a namespace with secrets in it, nothing is uninstalled without `--purge-secrets`. |
 
 The table has the columns `NAMESPACE`, `RELEASE`, `REVISION`, `STATUS`, `MODULE` and `OWNER` (the
 stack that owns the release).
@@ -40,6 +40,9 @@ stack that owns the release).
 - `--adopt`: `rollback`: restore a revision of another manager or stack.
 
 - `--timeout`: `test`: how long to wait for the tests. Defaults to the servers' default.
+
+- `--purge-secrets`: `uninstall`: delete the secrets and the secret engines of a namespace that is
+  deleted with it. Without it nothing is changed when there are any. They can't be restored.
 
 ## Examples
 

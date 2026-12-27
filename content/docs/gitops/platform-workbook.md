@@ -606,7 +606,9 @@ See [taking over](/docs/rigger/lifecycle#taking-over-adopt) for the rule of the 
 
 - the delete of a resource needs `--prune`; the delete of a job (which purges it) also `--prune-jobs`, and of
   a Variable, a CSI volume (deregistered, its data left in the storage) or a key of the Consul KV also
-  `--prune-data`. This holds for the resources of a release that is removed as a whole;
+  `--prune-data`, as does the delete of a namespace that has secrets or secret engines: they go with it, and
+  [nothing brings them back](/docs/commands/namespace/delete). This holds for the resources of a release that is
+  removed as a whole;
 - the namespace `default` and the ACL policy `anonymous` are never deleted by a workbook;
 - a stack whose plan changes a kind outside `limits.kinds` or `--kind` (kind identifiers or groups);
 - more changes than `limits.max_changes` (default 50), unless `--yes-really`;
@@ -616,7 +618,7 @@ See [taking over](/docs/rigger/lifecycle#taking-over-adopt) for the rule of the 
 flowchart TD
     Plans["Plans of every stack"] --> Del{"A delete?"}
     Del -- "without --prune" --> Block["Blocked, exit code 3"]
-    Del -- "a job without --prune-jobs,<br/>a Variable, a volume or a KV key<br/>without --prune-data" --> Block
+    Del -- "a job without --prune-jobs,<br/>a Variable, a volume, a KV key or<br/>a namespace with secrets<br/>without --prune-data" --> Block
     Del -- "default namespace or<br/>anonymous policy" --> Block
     Del -- "no, or allowed" --> Kinds{"Only kinds of<br/>limits.kinds and --kind?"}
     Kinds -- "no" --> Block
@@ -783,7 +785,7 @@ workbook {
 | `region` | `metadata.region` | The region of the stacks |
 | `mode` | `apply` | `plan-only` plans the stacks and applies nothing |
 | `prune` | `false` | Allow deletes |
-| `prune_jobs`, `prune_data` | `false` | Also allow the deletes of jobs (purged) and of Variables, CSI volumes and Consul KV keys, with `prune` |
+| `prune_jobs`, `prune_data` | `false` | Also allow the deletes of jobs (purged) and of Variables, CSI volumes, Consul KV keys and the secrets of a deleted namespace, with `prune` |
 
 The same checks run there, before anything is sent.
 

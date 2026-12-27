@@ -61,7 +61,7 @@ The commands that talk to the cluster (`plan`, `apply`, `status`, `diff`, `runs`
 | `--placement`, `--proxy` | How the region is reached, for this run ([placement](/docs/gitops/placement-and-proxies)) |
 | `--stack S`, `--namespace NS` | Only these stacks, or the stacks of these namespace directories (`workbook-ns-<ns>`); whole stacks, in the order of the workbook. In `plan` and `apply` they may also name the stack of a namespace directory that is gone: its release is planned for removal (applied with `--prune`) |
 | `--kind K` | Only stacks whose plans change these kinds (identifiers and groups); others are blocked |
-| `--prune`, `--prune-jobs`, `--prune-data` | Allow deletes, and the deletes of jobs (purged) and of Variables, CSI volumes (deregistered) and keys of the Consul KV |
+| `--prune`, `--prune-jobs`, `--prune-data` | Allow deletes, and the deletes of jobs (purged) and of Variables, CSI volumes (deregistered), keys of the Consul KV and the secrets of a deleted namespace |
 | `--on-failure rollback\|stop`, `--rollback-scope release\|run` | The failure policy ([when a stack fails](/docs/gitops/platform-workbook#when-a-stack-fails)); they change what is sent |
 | `--format text\|json` | The output |
 

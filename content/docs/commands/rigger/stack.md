@@ -16,10 +16,10 @@ norca rigger stack sync [dir] [--upgrade]
 norca rigger stack vendor [dir]
 norca rigger stack validate [dir] [-f values] [--var name=value]
 norca rigger stack render [dir] [--region region] [-f values] [--var name=value]
-norca rigger stack plan [dir] [-f values] [--var name=value] [--prune] [--adopt] [--json]
-norca rigger stack apply [dir] [-f values] [--var name=value] [--prune] [--adopt] [--json]
+norca rigger stack plan [dir] [-f values] [--var name=value] [--prune] [--adopt] [--purge-secrets] [--json]
+norca rigger stack apply [dir] [-f values] [--var name=value] [--prune] [--adopt] [--purge-secrets] [--json]
 norca rigger stack status [dir] [--json]
-norca rigger stack destroy [dir]
+norca rigger stack destroy [dir] [--purge-secrets]
 norca rigger stack publish [dir] [-f values] [--var name=value] [--key name.key]
 ```
 
@@ -79,7 +79,10 @@ Region values: regions/eu.vars.hcl
   [taking over](/docs/rigger/lifecycle#taking-over-adopt).
 - **A release taken over** shows `(takes it over from <what>, with --adopt)` after its action: `the stack
   <namespace>/<name>` or `the package manager pack` for a release that is another's.
-- **A release to remove** is a change only with `--prune`; without it the line says `(with --prune)`.
+- **A release to remove** is a change only with `--prune`; without it the line says `(with --prune)`. The
+  plan lists what its uninstall would delete.
+- **A namespace that goes with its secrets** says how many: `namespace data: delete (deletes its secrets
+  too: 2 secret(s), with --purge-secrets)`.
 - **Secrets** are shown with their namespace and what the apply does with them (`create`, `keep`,
   `overwrite`); a secret with `overwrite` whose items are those of the store is kept, not written again.
 

@@ -157,7 +157,7 @@ description: "The terms of GitOps in Norca (binding, run, stack binding, workboo
   commit in Git, sign and push.
 
 **Does deleting a file delete the object?**
-: In a workbook, only with `--prune` (and `--prune-jobs` for jobs, `--prune-data` for Variables, CSI volumes and Consul KV keys), or `policy.prune` for
+: In a workbook, only with `--prune` (and `--prune-jobs` for jobs, `--prune-data` for Variables, CSI volumes, Consul KV keys and the secrets of a deleted namespace), or `policy.prune` for
   a binding. Secrets are never deleted. In a stack binding, a release the stack no longer has is uninstalled only
   with `policy.prune`.
 
