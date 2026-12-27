@@ -257,6 +257,21 @@ The `ExecTask` function is used by the Norca client to execute commands inside
 the task execution context. For example, the Docker driver executes commands
 inside the running container. `ExecTask` is called for Consul script checks.
 
+### `ExecTaskStreaming(ctx context.Context, taskID string, execOptions *ExecOptions) (*ExitResult, error)`
+
+> [!NOTE]
+> Optional
+
+The `ExecTaskStreaming` function runs a command with streams, for
+[`norca alloc exec`](/docs/commands/alloc/exec). (Norca) **Its context ends when the
+user is gone: end the command then.**
+
+### Unknown tasks
+
+(Norca) `StopTask`, `DestroyTask`, `SignalTask`, `InspectTask` and `ExecTask` return
+`drivers.ErrTaskNotFound`, also wrapped, for a task that the driver does not have. The
+client then knows that the task is gone, and does not try to kill it again.
+
 [lxcdriver]: https://github.com/hashicorp/nomad-driver-lxc
 [skeletonproject]: https://github.com/hashicorp/nomad-skeleton-driver-plugin
 [baseplugin]: /docs/concepts/plugins/base/

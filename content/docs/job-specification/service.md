@@ -99,6 +99,10 @@ Connect][connect] integration.
   - `${TASK}` - the name of the task
   - `${BASE}` - shorthand for `${JOB}-${TASKGROUP}-${TASK}`
 
+  (Norca) **`name` and `port` together must be unique in a task and in a group**, also
+  when they are joined with `-`: `web` with the port `http-admin` and `web-http` with
+  the port `admin` are refused.
+
   Validation of the name occurs in two parts. When the job is registered, an initial validation pass checks that
   the service name adheres to RFC-1123 §2.1 and the length limit, excluding any variables requiring interpolation.
   Once the client receives the service and all interpretable values are available, the service name will be
@@ -141,6 +145,13 @@ Connect][connect] integration.
   mode. Useful with interpolation - for example to advertise the public IP address
   of an AWS EC2 instance set this to `${attr.unique.platform.aws.public-ipv4}`.
 
+  (Norca) The address can't be a link-local one (`169.254.0.0/16`, `fe80::/10`), and a
+  loopback address (or `0.0.0.0`, `::`) is allowed only in a group with the network of
+  the host: these addresses belong to the host, not to the service. A literal address
+  is refused when the job is registered or planned. For a host name or an interpolated
+  value the service is registered, and the checks that the client runs fail, with the
+  reason in their output, if the address that they connect to is one of these.
+
 - `tagged_addresses` `(map<string|string>` - Specifies custom tagged addresses to
   advertise in the Consul service registration. Only available where `provider = "consul"`.
 
@@ -182,15 +193,17 @@ Connect][connect] integration.
   than one task in the task group.
 
 - `meta` <code>([Meta](/docs/job-specification/meta): nil)</code> - Specifies a key-value map that annotates
-  the Consul service with user-defined metadata. Only available where
-  `provider = "consul"`.
+  the service with user-defined metadata. (Norca) With `provider = "consul"` the rules
+  of Consul hold: keys of letters, digits, `-` and `_` with up to 128 characters, values
+  of up to 512 characters, and up to 63 pairs, as Norca adds one. Norca checks this when
+  the job is registered or planned; interpolated values are checked by Consul only.
 
 - `canary_meta` <code>([Meta](/docs/job-specification/meta): nil)</code> - Specifies a key-value map that
-  annotates the Consul service with user-defined metadata when the service is
+  annotates the service with user-defined metadata when the service is
   part of an allocation that is currently a canary. Once the canary is
   promoted, the registered meta will be updated to those specified in the
   `meta` parameter. If this is not supplied, the registered meta will be set to
-  that of the `meta` parameter. Only available where `provider = "consul"`.
+  that of the `meta` parameter. The same rules hold as for `meta`.
 
 - `on_update` `(string: "require_healthy")` - Specifies how checks should be
   evaluated when determining deployment health (including a job's initial
@@ -275,6 +288,12 @@ _after_ the task has started.
 **Updating**: If a service or check definition is updated, Norca will update
 the service in the provider as well. This update happens without restarting a
 task.
+
+**When the provider does not answer** (Norca): tasks start and stop as usual while the
+servers can't be reached, and the client registers and removes their `nomad` services
+as soon as the servers answer. If Consul refuses a service, for example because its
+token may not write the name, only that service is missing: the client logs the reason
+and tries again.
 
 **Deregistering**: If a running task with a service block exits, the services
 and checks are immediately deregistered from the provider without delay. If,

@@ -118,7 +118,10 @@ job "example" {
 - `path` `(string: <varies>)` - Specifies the path of the HTTP endpoint which
   will be queried to observe the health of a service. Norca will automatically
   add the IP of the service and the port, so this is just the relative URL to
-  the health check endpoint. This is required for HTTP-based health checks.
+  the health check endpoint. This is required for HTTP-based health checks. (Norca)
+  The path can have a query, but no scheme, host or user: **the check asks the
+  address of its service.** Such a path is refused when the job is registered. If an
+  interpolation makes it one, the check fails and its output says why.
 
 - `expose` `(bool: false)` - Specifies whether an [Expose Path](/docs/job-specification/expose#path-parameters)
   should be automatically generated for this check. Only compatible with
@@ -225,6 +228,17 @@ job "example" {
   > `check_restart` can however specify `ignore_warnings = true` with `on_update = "require_healthy"`. If `on_update` is set to `ignore`, `check_restart` must
   > be omitted entirely.
 
+### Redirects
+
+(Norca) For services with the `nomad` provider the client follows a redirect to the
+same host and port, and from `http` to `https` on the same host. **Any other redirect
+is not followed**: the redirect itself is the result, and a status of 3xx is a
+success. So a service that sends its users to a login page elsewhere stays healthy.
+Checks of services with the `consul` provider are run by Consul, by its own rules.
+
+The checks that the client runs connect to the service itself and don't use the proxy
+of the environment of the agent (`HTTP_PROXY`, `HTTPS_PROXY`).
+
 ### When a Task Starts Again
 
 (Norca) When a task starts again, its checks begin again: the service gets no
@@ -262,7 +276,8 @@ service {
 This example shows a service with an HTTP health check. This will query the
 service on the IP and port registered with Norca at `/_healthz` every 5 seconds,
 giving the service a maximum of 2 seconds to return a response, and include an
-Authorization header. Any non-2xx code is considered a failure.
+Authorization header. Consul considers any non-2xx code a failure; the client, which
+runs the checks of the `nomad` provider, any status of 400 and above.
 
 ```hcl
 service {

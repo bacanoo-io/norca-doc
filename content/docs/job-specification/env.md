@@ -63,6 +63,31 @@ env {
 }
 ```
 
+(Norca) A value can use the attributes and the metadata of the node, the `NORCA_`
+variables, and the variables that the task has without the block, such as
+`PATH = "${PATH}:/app/bin"` for drivers that pass on the environment of the host. **It
+can't use another variable of the same block**: the reference gets the value that the
+variable has without the block, or stays as it is written. `norca job run`, `plan` and
+`validate` warn about it. Use a value of a
+[`locals` block](/docs/job-specification/hcl2/locals) for both variables:
+
+```hcl
+locals {
+  data = "/srv/data"
+}
+
+job "docs" {
+  group "example" {
+    task "server" {
+      env {
+        DATA_DIR  = local.data
+        CACHE_DIR = "${local.data}/cache"
+      }
+    }
+  }
+}
+```
+
 ### Environment variables with dots
 
 Environment variables that aren't valid HCLv2 identifiers, like ones containing `.`, require an alternative map assignment syntax.

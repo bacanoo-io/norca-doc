@@ -48,6 +48,12 @@ are both of type `string`, but they can be specified as other types. They will
 automatically be converted to strings. **Any `-` character existing in the key
 will also be converted to `_`.**
 
+(Norca) In the name of the variable, characters that a variable can't have become
+underscores. If several keys give the same variable, the key that has the name of the
+variable is used, then the last one in alphabetical order, and Norca warns about it.
+The values of `meta` can't refer to each other; use a value of a
+[`locals` block](/docs/job-specification/hcl2/locals) for both.
+
 ## `meta` Examples
 
 The following examples only show the `meta` blocks. Remember that the
