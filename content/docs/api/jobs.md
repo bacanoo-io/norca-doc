@@ -631,7 +631,7 @@ $ curl \
 This endpoint reads original source information about a specific version of a single
 job. **The data this endpoint provides is only available if it was provided with the
 original job during job registration.** Only the most recent 6 job source files are
-retained.
+retained. A revert has the source of the version that it brings back.
 
 | Method | Path                           | Produces           |
 | ------ | ------------------------------ | ------------------ |

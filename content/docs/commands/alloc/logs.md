@@ -96,6 +96,7 @@ When ACLs are enabled, this command requires a token with the `read-logs`,
 - `-f`: Causes the output to not stop when the end of the logs are reached, but
   rather to wait for additional output. When supplied with no other flags except
   optionally `-job` and `-task`, both stdout and stderr logs will be followed.
+  The command ends when the logs of the task have ended.
 
 - `-tail`: Show the logs contents with offsets relative to the end of the logs.
   If no offset is given, `-n` is defaulted to 10.

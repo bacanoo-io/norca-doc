@@ -81,6 +81,9 @@ Several endpoints in Norca use or require ACL tokens to operate. The tokens are 
 
 **The secret ID of a client node is not an ACL token**: with ACLs enabled, the servers accept it only on the requests client nodes make themselves and deny it with `403` everywhere else. See [client node identity](/docs/concepts/acl#client-node-identity).
 
+**A token that is not known, not valid or expired gets status `403`**, on every
+endpoint and in the [Task API](/docs/api/task-api).
+
 For more details about ACLs, see the [ACL concepts](/docs/concepts/acl) page.
 
 ## Authentication

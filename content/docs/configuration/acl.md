@@ -33,8 +33,11 @@ acl {
 - `token_ttl` `(string: "30s")` - Specifies the maximum time-to-live (TTL) for
   cached ACL tokens. This does not affect servers, since they do not cache tokens.
   Setting this value lower reduces how stale a token can be, but increases
-  the request load against servers. If a client cannot reach a server, for example
-  because of an outage, the TTL will be ignored and the cached value used.
+  the request load against servers. While no server answers, for example
+  because of an outage, the TTL is ignored and the cached value used, until the
+  token expires. **As soon as a server says that a token is not valid, the client
+  refuses it.** The servers check a workload identity each time, so a client takes
+  none during an outage.
 
 - `policy_ttl` `(string: "30s")` - Specifies the maximum time-to-live (TTL) for
   cached ACL policies. This does not affect servers, since they do not cache policies.
