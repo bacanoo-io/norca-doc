@@ -8,6 +8,17 @@ upstream:
 
 The `/jobs` endpoints are used to query for and interact with jobs.
 
+(Norca) A request that changes, plans or runs a job and is not carried out gets one of
+these statuses, whichever server receives it:
+
+| Status | Meaning |
+| ------ | ------- |
+| `400`  | The job or the request is refused for what it says, for example by the validation of the job. The same request is refused again as long as nothing else changes, such as a quota. |
+| `403`  | The token lacks a permission, or an [admission policy or webhook](/docs/features/admission-control) denied the job. |
+| `404`  | The job or the version does not exist. |
+| `409`  | `EnforceIndex` or `EnforcePriorVersion` does not match, or the job was changed meanwhile. |
+| `500`  | An error of the servers, or of a webhook, Vault or Consul that does not answer. The same request may pass later. |
+
 ## List Jobs
 
 This endpoint lists all known jobs in the system registered with Norca.
