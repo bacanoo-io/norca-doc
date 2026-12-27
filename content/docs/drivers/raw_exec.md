@@ -10,7 +10,7 @@ Name: `raw_exec`
 
 The `raw_exec` driver is used to execute a command for a task without any
 isolation. Further, the task is started as the same user as the Norca process,
-unless it sets a [`user`](/docs/job-specification/task#user).
+unless it sets a [`user`](/docs/job-specification/task#user) on Linux.
 As such, **it should be used with extreme care and is disabled by default.**
 
 ## Task Configuration
@@ -176,8 +176,10 @@ Windows client, and do not run jobs you do not trust on it with `raw_exec`.**
 
 A task runs as the user of the Norca agent, usually root, unless the job sets a
 [`user`](/docs/job-specification/task#user); it then has the groups of that user
-too. It sees the whole file system of the node. **As the user of the agent it can read the
-`secrets/` directory of every allocation on the
+too. **On Windows `user` has no effect**: every task runs as the user of the agent.
+
+A task sees the whole file system of the node. **As the user of the agent it can read
+the `secrets/` directory of every allocation on the
 node**: their workload identity tokens (`norca_token`), and with them the ACL
 policies bound to their jobs, and the secrets delivered to them as files. A
 command started with [`norca alloc exec`](/docs/commands/alloc/exec) in a

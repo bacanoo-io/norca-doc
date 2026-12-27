@@ -143,11 +143,12 @@ names that the client uses there itself: `alloc`, `.containers` and `.templates`
   for every driver.
   The `exec` and `java` drivers set `USER`, `LOGNAME` and `HOME` of the task to
   those of this user.
-  [Docker][] and [rkt][] images specify their own default users. This can only
-  be set on Linux platforms, and clients can restrict
+  [Docker][] and [rkt][] images specify their own default users. Clients can restrict
   [which drivers][user_drivers] are allowed to run tasks as
   [certain users][user_denylist]. By default a client refuses `root` for the `exec`,
   `exec2`, `qemu` and `java` drivers.
+  **With the `raw_exec`, `java` and `qemu` drivers `user` has an effect on Linux only**:
+  on Windows and other systems the task runs as the user of the agent.
 
 - `template` <code>([Template][]: nil)</code> - Specifies the set of templates
   to render for the task. Templates can be used to inject both static and
