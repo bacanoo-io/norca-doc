@@ -18,7 +18,8 @@ norca object-kind lint [options] <kind file> [<object file>...]
 Sample objects given as further arguments (in the
 [`norca object apply`](/docs/commands/object/apply) format) are validated
 against the kind: the defaults of the schema are filled in, then the schema and
-the CEL rules (as for a create) are checked.
+the CEL rules (as for a create) are checked. A sample is checked as the servers
+check an object, with its status and the limit of its size (256 KiB).
 
 Errors are printed as errors, conventions as warnings, followed by a summary
 line. The exit code is 1 if there are errors, 0 otherwise (warnings included).

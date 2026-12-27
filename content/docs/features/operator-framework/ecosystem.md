@@ -198,7 +198,8 @@ migration {
 - `norca object-kind apply -dry-run` (`PUT /v1/object-kind/:group/:kind/plan`)
   returns the report: how many objects were checked, how many are at an older
   version, how many change, which would be invalid and why, and before and after
-  samples.
+  samples. An object is invalid too when its migrated status is not valid, or when it
+  is larger than 256 KiB after the migration.
 - After the write, the leader migrates the objects in the background, in batches
   of 200 with check-and-set; the generation increases when the spec changes.
   Writes to an object not yet migrated migrate it first. An object whose

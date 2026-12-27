@@ -74,8 +74,17 @@ ACL rules are looked up in the `namespace "*"` block of a policy.
 The `schema` is a JSON Schema (draft 2020-12 unless it declares another
 `$schema`) of the whole document `{"spec": ..., "status": ...}`, at most 256 KiB.
 The `default` values of the schema are filled in on every write, so the stored
-object always shows the complete, effective configuration. The schema of the
-LoadBalancer sample (abridged):
+object always shows the complete, effective configuration. A default is filled in where
+the schema applies, also one of `patternProperties` or `prefixItems`, and one
+behind a `$ref`.
+
+**The work of a schema is limited.** A schema that refers to itself so often that a
+check would take too long is refused with `the schema is too complex`, and so is one
+nested deeper than 128 levels. Ordinary schemas are far from both. The same limits
+hold for the schemas of [CRD-style Variables](/docs/features/admission-control) and
+of the variables of a release.
+
+The schema of the LoadBalancer sample (abridged):
 
 ```json {filename="loadbalancer.schema.json"}
 {
