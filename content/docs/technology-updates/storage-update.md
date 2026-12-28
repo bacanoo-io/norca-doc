@@ -127,7 +127,7 @@ v1.5.0). What Norca gets from the update:
 | Fix of rare leadership transfer failures during writes | 1.6.1 | safer leader changes (server shutdown, leadership transfer by raft) |
 | Data race fix in the network transport | 1.7.0 | – |
 | `CommitIndex()`, `CurrentTerm()` | 1.6.0, 1.7.2 | better raft metrics and diagnostics |
-| Commit index kept in the log store for faster recovery (optional interface) | 1.8.0 | used by the Badger store, see [3](#3-boltdb-to-badger) |
+| Commit index kept in the log store for faster recovery (optional interface) | 1.8.0 | the Badger store has the interface, see [3](#3-boltdb-to-badger), but Norca does not turn it on |
 
 ### Norca's changes in the fork
 
@@ -190,7 +190,8 @@ part of the design, not an afterthought.**
 ### Data layout
 
 - Raft log: key = prefix `l/` + the 8-byte big-endian index, value = the encoded `raft.Log` (the
-  MessagePack bytes of today). Stable store: prefix `s/` + the key. The commit index: `c/commit`.
+  MessagePack bytes of today). Stable store: prefix `s/` + the key. The commit index: `c/commit`, which is
+  not written today, as Norca does not turn on the feature of the library that uses it.
 - Client state (`<data_dir>/client/state/`): the buckets of `state.db` became key paths whose parts
   are separated by a zero byte: `a/<alloc>/alloc`, `a/<alloc>/deploy_status`,
   `a/<alloc>/t/<task>/local_state`, `c/<alloc>_<check>`, `node/meta` and so on. Deleting an

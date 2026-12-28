@@ -30,8 +30,9 @@ replace github.com/hashicorp/raft => github.com/bacanoo-io/raft v1.8.0-norca.1
 
 - **Upstream 1.8.0** instead of 1.5.0: the pre-vote extension (fewer needless elections when a server
   is cut off and comes back), safer leadership transfer during writes, a data race fix in the network
-  transport, `CommitIndex()` and `CurrentTerm()` for diagnostics, and the commit index kept in the log
-  store for faster recovery (used by the Badger store).
+  transport, and `CommitIndex()` and `CurrentTerm()` for diagnostics. Upstream can also keep the
+  commit index in the log store for a faster start. The Badger store has the interface for it, but
+  Norca does not turn it on: a server learns the commit index from the leader after its start.
 - **One Norca change in the fork:** the transport and the log encoding helpers keep
   `hashicorp/go-msgpack` v1.1.5, the codec of everything else Norca stores and sends, so the Raft
   messages and the encoded configuration stay byte for byte what they were. The network transport
@@ -51,6 +52,15 @@ The details, the measurements before and after and the licence notes are in
 - **Values above 4 KB go to the value log.** With batches of 512 × 16 KB entries this cut the batch time
   from 153 ms (values up to 1 MB in the LSM tree) to 36.7 ms (BoltDB: 42.5 ms) and halved the memory per
   batch; small entries are unchanged.
+- **Deleted entries give their space back.** After a snapshot removed old entries, the value log is
+  collected when its finished files take more than twice the space of the entries that are left. With
+  entries of 20 KB the disk use at its peak is half of what it was. Appends wait meanwhile, at most
+  41 ms in our measurement (metric
+  [`norca.badger.raft.reclaim_blocked`](/docs/operations/metrics-reference)).
+- **Badger comes from [`bacanoo-io/badger`](https://github.com/bacanoo-io/badger)**, version 4.9.6 with
+  three changes. A write on a full disk returns an error and no longer ends the agent, which goes on when
+  there is space again. A damaged file gives an error that names it. On Windows a write is on the disk
+  when it is confirmed.
 - `norca operator raft info/logs/state` read both formats.
 
 The data layout, the profiles against compaction spikes and the results are in
