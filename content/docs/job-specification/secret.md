@@ -126,7 +126,7 @@ operator returns.
 
 - `destination` `(string: <required>)` - The file, relative to the task directory and below `secrets/`,
   for example `secrets/db.env`. It must be a clean relative path, can't be the destination of another
-  secret or of a template, and can't be `secrets/norca_token` or `secrets/vault_token`. The file is written
+  secret or of a template, and can't be [a file that Norca writes](#reserved-names). The file is written
   atomically with mode `0400`. **Symlinks are not followed:** if `secrets/` or a directory below it on the way to
   the file is a symlink or junction, the delivery fails; a symlink at the destination is replaced.
 
@@ -139,6 +139,19 @@ operator returns.
 
 - `template` `(string: "")` - The Go template of the `template` format, for example
   `"{{ .password }}"`. Allowed only with that format. A missing item fails the rendering.
+
+### Reserved names
+
+Norca writes some files into the `secrets/` directory itself. Neither the `destination` of a `file`
+nor that of a [`template`](/docs/job-specification/template#template-parameters) can be one of them, or lie
+below one. A job that names one is refused.
+
+| Name below `secrets/` | Reserved for |
+| --- | --- |
+| `norca_token`, `vault_token`, `api.sock` | every task |
+| `mtls` | the tasks of a group that uses mTLS |
+| `envoy` | the proxy task of mTLS |
+| `si_token`, `envoy_bootstrap.json`, `.envoy_bootstrap.env`, `.envoy_bootstrap.cmd`, `consul_ca_file.pem`, `consul_cert_file.pem`, `consul_key_file.pem` | the tasks that use Consul Connect |
 
 ## `secret` Examples
 

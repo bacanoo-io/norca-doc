@@ -101,7 +101,7 @@ The table below shows this endpoint's support for
 
 - `LastContactThreshold` `(string: "200ms")` - Specifies the maximum amount of
   time a server can go without contact from the leader before being considered
-  unhealthy. Must be a duration value such as `10s`.
+  unhealthy. Must be a duration value such as `10s`; a negative one is refused.
 
 - `MaxTrailingLogs` `(int: 250)` specifies the maximum number of log entries
   that a server can trail the leader by before being considered unhealthy.
@@ -109,7 +109,7 @@ The table below shows this endpoint's support for
 - `ServerStabilizationTime` `(string: "10s")` - Specifies the minimum amount of
   time a server must be stable in the 'healthy' state before being added to the
   cluster. Only takes effect if all servers are running Raft protocol version 3
-  or higher. Must be a duration value such as `30s`.
+  or higher. Must be a duration value such as `30s`; a negative one is refused.
 
 - `EnableRedundancyZones` `(bool: false)` - **Not supported in Norca**: the
   request is rejected when this is `true`.
@@ -221,6 +221,8 @@ $ curl \
   - `Leader` is whether this server is currently the leader.
 
   - `LastContact` is the time elapsed since this server's last contact with the leader.
+    A server that has not heard from a leader since its start is unhealthy, and has
+    the longest duration here, `2562047h47m16.854775807s`.
 
   - `LastTerm` is the server's last known Raft leader term.
 

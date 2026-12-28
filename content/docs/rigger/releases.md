@@ -346,14 +346,15 @@ A hook is a batch (or sysbatch) job of the module with a `hook` block: `on` name
 `post-install`, `pre-upgrade`, `post-upgrade`, `pre-delete`, `post-delete` or `test` (several in a
 list). Rigger writes the block as the job meta `pack.hook`, `pack.hook_weight`, `pack.hook_timeout`
 and `pack.hook_delete`, which the servers read. Hooks of a phase run one after the other ordered by
-`weight` (then job ID); an earlier run of a hook job is purged first. **A hook job is registered only
-while its ID is free and purged only while it is the release's**: a job of the same ID that does not
-belong to the release is never overwritten or purged. The hook fails if such a job holds the ID when
-the hook registers, or replaces the hook job while it runs; a purge that finds such a job leaves it
-and records a warning of the operation. A hook succeeds when all its allocations complete; it fails
-on a failed allocation or after its `timeout` (default 5m). The deletion policy `delete` is
-`on-success` (default: purge after success, keep failed runs for debugging), `always` or `never`.
-Hook jobs run with the caller's token, like all resources.
+`weight` (then job ID). A `weight` that is no whole number is refused. An earlier run of a hook job
+is purged first. **A hook job is registered only while its ID is free and purged only while it is
+the release's**: a job of the same ID that does not belong to the release is never overwritten or
+purged. The hook fails if such a job holds the ID when the hook registers, or replaces the hook job
+while it runs; a purge that finds such a job leaves it and records a warning of the operation. A
+hook succeeds when all its allocations complete; it fails on a failed allocation or after its
+`timeout` (default 5m). The deletion policy `delete` is `on-success` (default: purge after success,
+keep failed runs for debugging), `always` or `never`. Hook jobs run with the caller's token, like
+all resources.
 
 ```hcl {filename="smoke-test.norca.hcl"}
 job "smoke-test" {

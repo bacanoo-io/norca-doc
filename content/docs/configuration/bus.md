@@ -113,7 +113,9 @@ ports {
   - `subject_prefix` `(string: "norca")` - The first part of the subjects
     `<prefix>.<region>.<namespace>.<topic>`. One or more
     tokens separated by dots.
-  - `max_age` `(string: "72h")` - How long events are kept.
+  - `max_age` `(string: "72h")` - How long events are kept, at least `100ms`. `0`
+    keeps them without a limit of time. With less than two minutes, a repeated event
+    is recognized only within that time.
   - `max_bytes` `(string: "1GiB")` - The size limit of the event streams
     together, within `max_storage`: five eighths for `NORCA_EVENTS_<region>`,
     a quarter for the admin events in `NORCA_ADMIN_EVENTS_<region>`, an eighth

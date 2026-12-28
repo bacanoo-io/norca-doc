@@ -613,6 +613,7 @@ see the [drivers documentation](/docs/drivers/).
     left, they run on them.
   - A task that already has a core that is reserved later keeps it until it is replaced.
     Until then the core counts twice on the node: for the task and as reserved.
+  - The agent does not start with a range that ends before it starts, such as `4-0`.
 
   ```hcl
     client {
@@ -891,7 +892,8 @@ client {
 The `drain_on_shutdown` block controls the behavior of the client when
 [`leave_on_interrupt`][] or [`leave_on_terminate`][] are set. **By default
 `drain_on_shutdown` is not configured and clients will not drain on any
-signal.**
+signal.** With several configuration files, `force = false` and `ignore_system_jobs = false`
+in a later one replace `true` of an earlier one.
 
 If `drain_on_shutdown` is configured, the node will drain itself when receiving
 the appropriate signal (`SIGINT` for `leave_on_interrupt` or `SIGTERM` on

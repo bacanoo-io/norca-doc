@@ -88,6 +88,9 @@ The clocks of 1 server(s) differ from that of the leader by more than one second
 
 - `Failure Tolerance` - The number of healthy servers that can fail without an outage.
 
+- `Last Contact` - The time since the last contact with the leader. A server that has not
+  heard from a leader since its start is unhealthy, and shows `2562047h47m16.854775807s`.
+
 - `Clock` - `ok`, or by how much the clock of the server is ahead or behind when that is more
   than one second. `unknown` for a server that is not alive. It does not count for `Healthy`.
 

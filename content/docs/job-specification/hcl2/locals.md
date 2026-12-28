@@ -43,7 +43,8 @@ value can be any expression that is valid within the current file.
 
 The expression of a local value can refer to other locals, but **reference cycles
 are not allowed.** That is, a local cannot refer to itself or to a variable that
-refers (directly or indirectly) back to it.
+refers (directly or indirectly) back to it. Such a cycle is an error that names the
+locals in it. The order of the locals in the file does not matter.
 
 It's recommended to group together logically-related local values into a single
 block, particularly if they depend on each other. This will help the reader

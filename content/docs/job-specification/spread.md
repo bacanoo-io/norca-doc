@@ -79,6 +79,8 @@ Additionally, spread may be specified at the [job][job] and [group][group] level
 - `attribute` `(string: "")` - Specifies the name or reference of the attribute
   to use. This can be any of the [Norca interpolated
   values](/docs/runtime/interpolation#interpreted_node_vars).
+  An `attribute` that starts with `${` must be one reference to a node field, an attribute, a
+  metadata key or a device. A job with any other is refused.
 
 - `target` <code>([target](#target-parameters): nil)</code> - Specifies one or more target
   percentages for each value of the `attribute` in the spread block. If this is omitted,

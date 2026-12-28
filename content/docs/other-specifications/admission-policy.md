@@ -107,7 +107,9 @@ expression that does not compile, or does not return a boolean, is rejected.**
 `group`, `task`, `source` (`secret`, `template`, `vault` or `vault_template`),
 `name`, `provider`, `default_provider`, `effective_provider`, `computed`, `path`,
 `version`, `file_format`, `env` and `optional` (see
-[secret delivery](/docs/features/secrets/delivery)).
+[secret delivery](/docs/features/secrets/delivery)). A secret with files in several
+formats has one entry for each format. The entry of a fallback has the format and the
+variables of its secret.
 
 `computed` is true for a call in a template whose path is not a constant text,
 such as `norcaSecret $path`, and for a template that does not parse. `path`,

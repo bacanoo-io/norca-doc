@@ -78,6 +78,8 @@ place and stay on their nodes, and the new affinities apply to the allocations p
 - `attribute` `(string: "")` - Specifies the name or reference of the attribute
   to examine for the affinity. This can be any of the [Norca interpolated
   values](/docs/runtime/interpolation#interpreted_node_vars).
+  An `attribute` or a `value` that starts with `${` must be one reference to a node field, an attribute, a
+  metadata key or a device. A job with any other is refused.
 
 - `operator` `(string: "=")` - Specifies the comparison operator. If the operator
   is one of `>, >=, <, <=`, the ordering is compared numerically if the operands

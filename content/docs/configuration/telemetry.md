@@ -321,6 +321,9 @@ sends to the target of the `logs` block.
 
 On `SIGHUP` the agent reads the headers files again (also those of the
 signal blocks) and applies a changed `traces.sample_ratio` and `logs.level`.
+It reads the client certificates (`cert_file`, `key_file`) again too; a new one
+is used from the next connection to the receiver on. The `ca_file` is read only
+at the start.
 **Any other change
 of the `otlp` block, adding or removing it included, needs a restart**; the
 agent logs a warning when it sees one. The other keys of `telemetry` are not

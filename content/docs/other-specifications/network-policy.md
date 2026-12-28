@@ -136,7 +136,8 @@ egress {
   - `"8000-8100/udp"` - a port range;
   - `"53"` - a port without protocol means TCP;
   - `"db/tcp"` - a port label of the allocation (ingress only), resolved to the
-    port inside the allocation, the `to` side of the port mapping.
+    port inside the allocation, the `to` side of the port mapping. The label can have a
+    dash, as in `"db-admin/tcp"`.
 
   Ingress ports are always the ports inside the allocation's network namespace.
 

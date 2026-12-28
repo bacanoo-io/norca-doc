@@ -154,7 +154,7 @@ spec {
 | `ip_addresses` | | IP addresses; the built-in issuer only |
 | `secret_path` | required | the secret, in the namespace of the object; it can't be changed later |
 | `validity` | `2160h` | how long the certificate is valid, at most `8760h`; the built-in issuer only, an external one chooses |
-| `renew_before` | | renew this long before the end of the validity, instead of at two thirds of it |
+| `renew_before` | | renew this long before the end of the validity, instead of at two thirds of it; at most nine tenths of the validity |
 | `key_type` | `ecdsa-p256` | `ecdsa-p256`, `ecdsa-p384`, `rsa-2048`, `rsa-4096` or `ed25519` |
 | `delete_secret` | `false` | delete the secret when the certificate is deleted |
 | `keep_certificates` | `false` | keep the certificates of the object valid when it is deleted; without it they are revoked first. See [Deleting](#deleting) |
@@ -217,7 +217,8 @@ in `tls_certificates`.
 ### When a certificate is issued again
 
 1. At **two thirds of its validity**, or `renew_before` ahead of its end,
-   or at the time an external issuer suggests.
+   or at the time an external issuer suggests. A certificate is held for at
+   least a tenth of its validity, also when the issuer suggests less.
 2. When the **spec changes**: the names, the key type, the issuer, the
    validity.
 3. After a **revocation**

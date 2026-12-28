@@ -30,6 +30,8 @@ stores it when it bootstraps, and later changes are made with
 
 ## `autopilot` Parameters
 
+The agent does not start with a negative value in this block.
+
 - `cleanup_dead_servers` `(bool: true)` - Specifies automatic removal of dead
   server nodes periodically and whenever a new server is added to the cluster.
   A server that comes back with its data under a new [`name`](/docs/configuration/#name)
@@ -40,15 +42,17 @@ stores it when it bootstraps, and later changes are made with
 
 - `last_contact_threshold` `(string: "200ms")` - Specifies the maximum amount of
   time a server can go without contact from the leader before being considered
-  unhealthy. Must be a duration value such as `10s`.
+  unhealthy. Must be a duration value above 0, such as `10s`.
 
 - `max_trailing_logs` `(int: 250)` specifies the maximum number of log entries
-  that a server can trail the leader by before being considered unhealthy.
+  that a server can trail the leader by before being considered unhealthy. Must
+  be above 0.
 
 - `server_stabilization_time` `(string: "10s")` - Specifies the minimum amount of
   time a server must be stable in the 'healthy' state before being added to the
   cluster. Only takes effect if all servers are running Raft protocol version 3
-  or higher. Must be a duration value such as `30s`.
+  or higher. Must be a duration value such as `30s`. `"0s"` makes a healthy server
+  a voter at once.
 
 - `target_voters` `(int: 0)` - The number of voters autopilot keeps with
   [standby servers](/docs/configuration/server#role) (Norca): `0`, `1`, `3`,

@@ -105,7 +105,8 @@ parameters {
   resulting volume will be somewhere between `capacity_min` and `capacity_max`;
   the exact behavior is up to the storage provider. If you want to specify an
   exact size, you should set `capacity_min` and `capacity_max` to the same
-  value. Accepts human-friendly suffixes such as `"100GiB"`. This field may not
+  value; `capacity_min` must not be above `capacity_max`. Accepts human-friendly
+  suffixes such as `"100GiB"`, and a comma only between thousands. This field may not
   be supported by all storage providers. Only allowed on **volume creation**.
   A plugin with the `GET_CAPACITY` capability is asked first: the create is
   refused when it reports less available, or a largest volume size below
@@ -117,7 +118,8 @@ parameters {
   resulting volume will be somewhere between `capacity_min` and `capacity_max`;
   the exact behavior is up to the storage provider. If you want to specify an
   exact size, you should set `capacity_min` and `capacity_max` to the same
-  value. Accepts human-friendly suffixes such as `"100GiB"`. This field may not
+  value; `capacity_min` must not be above `capacity_max`. Accepts human-friendly
+  suffixes such as `"100GiB"`, and a comma only between thousands. This field may not
   be supported by all storage providers. Only allowed on **volume creation**.
 
 - `capability` <code>([Capability][capability]: &lt;required&gt;)</code> -

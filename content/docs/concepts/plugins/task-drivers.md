@@ -188,6 +188,9 @@ returned by the `StartTask` function. If no error was returned, it is
 expected that the driver can now operate on the task by referencing the task
 ID. **If an error occurs, the Norca client will mark the task as `lost`.**
 
+A plugin that a killed agent left behind is ended and started again by the next
+agent. Its tasks are recovered through `RecoverTask`.
+
 When the client was killed while `StartTask` ran, there is no `TaskHandle` to
 recover. The client cannot ask an external driver plugin for the process that
 may be left: it logs a warning and calls `StartTask` with a new task ID. See

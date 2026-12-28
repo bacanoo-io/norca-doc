@@ -79,6 +79,8 @@ The topics added by Norca and their ACLs are listed under
     `&topic=Deployment:web` would include deployment events for redis and web.
   - To only subscribe to `Node` events a topic parameter of `?topic=Node` without a
     separator value would be used. `?topic=Node:*` is also valid.
+  - `Job` or `Job:*` beside another key of the same topic, such as `Job:redis`, stands
+    for all jobs.
 
 ### Event Topics
 

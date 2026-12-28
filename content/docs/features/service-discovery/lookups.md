@@ -263,6 +263,8 @@ or in a group service with checks, so it can never be met; only a group service 
 waited for by its own group
 ```
 
+The job is accepted when another group of it registers the service too and does not wait for it itself.
+
 A lookup of a service of another job is not checked this way; a lookup of a service that never appears
 simply times out.
 

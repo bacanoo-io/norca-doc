@@ -139,8 +139,8 @@ Full reference of the job block: [discovery](/docs/job-specification/discovery).
 
 - The topology order applies within the caller's region, the only region a lookup reads.
 - The discovery settings are copied into every registration of the service. If several jobs register
-  the same service name with different settings, the settings of the most recently modified
-  registration apply.
+  the same service name with different settings, the settings of the instance that was
+  registered last apply.
 - Changing `default_overflow_fraction` does not change stored jobs until they are submitted again.
 
 ## Design

@@ -46,7 +46,9 @@ The table below shows this endpoint's support for
 
 - `Config` `(ACLAuthMethodConfig: <required>)` - The raw configuration to use for
   the auth method. This parameter is part of the auth method configuration, not
-  specific to Norca.
+  specific to Norca. A method of the type `OIDC` needs `OIDCDiscoveryURL` and
+  `OIDCClientID`; one of the type `JWT` needs one of `JWTValidationPubKeys`,
+  `JWKSURL` and `OIDCDiscoveryURL`.
 
   - `OIDCDiscoveryURL` `(string: <required>)` - The OIDC Discovery URL, without
     any `.well-known` component (base path).

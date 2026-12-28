@@ -65,9 +65,12 @@ configuration, Norca will automatically connect and configure with Consul.
 - `ca_file` `(string: "")` - Specifies an optional path to the CA certificate
   used for Consul communication. This defaults to the system bundle if
   unspecified. Will default to the `CONSUL_CACERT` environment variable if set.
+  `CONSUL_CAPATH` and `CONSUL_TLS_SERVER_NAME` are used too when `ssl` is `true`.
 
 - `cert_file` `(string: "")` - Specifies the path to the certificate used for
   Consul communication. If this is set then you need to also set `key_file`.
+  Without both, `CONSUL_CLIENT_CERT` and `CONSUL_CLIENT_KEY` are used if set. The
+  certificate and the key are taken from the same place.
 
 - `checks_use_advertise` `(bool: false)` - Specifies if Consul health checks
   should bind to the advertise address. By default, this is the first [HTTP
@@ -99,6 +102,7 @@ configuration, Norca will automatically connect and configure with Consul.
 
 - `key_file` `(string: "")` - Specifies the path to the private key used for
   Consul communication. If this is set then you need to also set `cert_file`.
+  The default is the one of `cert_file`.
 
 - `namespace` `(string: "")` - Specifies the Consul namespace
   used by the Consul integration. If non-empty, this namespace will be used on
@@ -129,13 +133,13 @@ configuration, Norca will automatically connect and configure with Consul.
 
 - `ssl` `(bool: false)` - Specifies if the transport scheme should use HTTPS to
   communicate with the Consul agent. Will default to the `CONSUL_HTTP_SSL`
-  environment variable if set.
+  environment variable if set. A value here wins over the variable.
 
 - `tags` `(array<string>: [])` - Specifies optional Consul tags to be
   registered with the Norca server and agent services.
 
 - `timeout` `(string: "5s")` - Specifies a time limit for requests made against
-  Consul. This is specified using a label suffix like `"10s"`.
+  Consul. This is specified using a label suffix like `"10s"`. Must be above 0.
 
 - `token` `(string: "")` - Specifies the token used to provide a per-request ACL
   token. This option overrides the Consul Agent's default token. If the token is

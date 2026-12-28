@@ -62,7 +62,8 @@ The `docker` driver supports the following configuration in the job spec. **Only
 
 - `image_pull_timeout` - (Optional) A time duration that controls how long Norca
   will wait before cancelling an in-progress pull of the Docker image as specified
-  in `image`. Defaults to `"5m"`.
+  in `image`. Defaults to `"5m"`. Tasks that wait for the same image share one pull, and
+  each has its own limit.
 
 - `args` - (Optional) A list of arguments to the optional `command`. If no
   `command` is specified, the arguments are passed directly to the container.
@@ -1263,7 +1264,8 @@ plan.
     Norca may still remove the dead container.
 
   - `dangling_containers` block for controlling dangling container detection
-    and cleanup:
+    and cleanup. Stopped containers that could not be removed with their task are
+    removed too, unless `container` is `false`:
 
     - `enabled` - Defaults to `true`. Enables dangling container handling.
 

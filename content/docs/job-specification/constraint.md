@@ -76,6 +76,7 @@ all groups (and tasks) in the job.
   distinct_property
   regexp
   set_contains
+  set_contains_all
   set_contains_any
   version
   semver
@@ -196,6 +197,8 @@ constraint {
   }
   ```
 
+- `"set_contains_all"` - The same as `"set_contains"`.
+
 - `"set_contains_any"` - Specifies a contains constraint against the attribute. The
   attribute and the list being checked are split using commas. This will check
   that the given attribute contains **any** of the specified elements.
@@ -247,6 +250,15 @@ constraint {
   nodes that don't have that attribute set.**
 
 - `"is_not_set"` - Specifies that a given attribute must not be present.
+
+  `is_set` and `is_not_set` have no `value`, so their short form names the attribute
+  itself:
+
+  ```hcl
+  constraint {
+    is_set = "${attr.driver.docker}"
+  }
+  ```
 
 ## `constraint` Examples
 
@@ -324,6 +336,8 @@ constraint {
   set_contains = "redis,cypress,nginx"
 }
 ```
+
+`set_contains_all` and `set_contains_any` have the same short form.
 
 [job]: /docs/job-specification/job/ 'Norca job Job Specification'
 [group]: /docs/job-specification/group/ 'Norca group Job Specification'

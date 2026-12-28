@@ -82,6 +82,8 @@ refer to the [`text/template` package documentation](https://pkg.go.dev/text/tem
   > Note that where
   > possible, the `NORCA_SECRETS_DIR` is mounted `noexec`, so **rendered templates
   > can't be used as self-executing scripts.**
+  It cannot be [a file that Norca writes](/docs/job-specification/secret#reserved-names)
+  into the `secrets/` directory itself.
 
 - `env` `(bool: false)` - Specifies the template should be read back in as
   environment variables for the task ([example](#environment-variables)).
@@ -154,7 +156,7 @@ refer to the [`text/template` package documentation](https://pkg.go.dev/text/tem
   configuration has a `min` lower than `client.template.wait_bounds.min` or a `max`
   greater than `client.template.wait_bounds.max`, **the client's bounds will be enforced,**
   and the template `wait` will be adjusted before being sent to the template
-  engine.
+  engine. `min` and `max` can't be negative.
 
   ```hcl
   wait {

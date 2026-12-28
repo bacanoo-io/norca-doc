@@ -124,6 +124,8 @@ name that starts with a letter, at most 63 characters.
 
 ### `scale` Parameters
 
+The paths are plain names of fields with dots between them, without lists.
+
 - `spec_path` `(string: <required>)` - The dotted path of the replica count in
   the spec; must start with `spec.`.
 

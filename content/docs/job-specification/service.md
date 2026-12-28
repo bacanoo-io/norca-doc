@@ -118,8 +118,8 @@ Connect][connect] integration.
     field may be a numeric port or a port label specified in the same group's network block.
 
   - `driver` - Advertise the port determined by the driver (e.g. Docker).
-    The `port` may be a numeric port or a port label specified in the driver's
-    `ports` field.
+    The `port` may be a numeric port between 1 and 65535 or a port label specified in
+    the driver's `ports` field.
 
   - `host` - Advertise the host port for this service. `port` must match a port
     _label_ specified in the [`network`][network] block.

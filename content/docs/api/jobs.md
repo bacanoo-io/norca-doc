@@ -162,6 +162,7 @@ releases; a kept mark holds for the job as it was read, as for the owner mark (`
   a periodic launch: this endpoint ignores it. A registration through the RPC
   with a `ParentID` is refused with `400`, unless the stored job of that ID has
   the same parent (a new version of a child keeps its parent).
+  A `null` in a list or a map of the job gives the status `400` and the place of the entry.
 
 - `Submission` `(JobSubmission: <optional>)` - Specifies the original HCL/HCL2/JSON
   definition of the job. This data is useful for reference only, it is not considered
@@ -1813,6 +1814,7 @@ policies](/docs/concepts/workload-identity#changing-a-job-with-associated-polici
   a periodic launch: this endpoint ignores it. A registration through the RPC
   with a `ParentID` is refused with `400`, unless the stored job of that ID has
   the same parent (a new version of a child keeps its parent).
+  A `null` in a list or a map of the job gives the status `400` and the place of the entry.
 
 - `EnforceIndex` `(bool: false)` - If set, the job will only be registered if the
   passed `JobModifyIndex` matches the current job's index. If the index is zero,

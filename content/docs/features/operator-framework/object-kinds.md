@@ -172,7 +172,8 @@ scale {
 }
 ```
 
-`spec_path` must start with `spec.` and `status_path` with `status.`.
+`spec_path` must start with `spec.` and `status_path` with `status.`. Both are plain names
+of fields with dots between them, without lists.
 
 ## Objects
 

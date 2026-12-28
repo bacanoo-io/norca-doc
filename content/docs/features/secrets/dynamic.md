@@ -43,7 +43,7 @@ sequenceDiagram
 ```
 
 - **Engines.** A `SecretEngine` of a namespace names the service of its operator and its **roles**, with
-  their `ttl`, `max_ttl`, a `config` passed to the operator, and the `params` a job may send. Engines
+  their `ttl`, `max_ttl` (at most 100 years), a `config` passed to the operator, and the `params` a job may send. Engines
   are kept in Raft. Everything in an engine is stored in Raft and shown to readers, so **`config` must
   hold nothing secret.**
 - **The job of the operator is pinned on the engine.** The leader calls only the instances of that
@@ -272,8 +272,10 @@ the [PostgreSQL operator](#the-postgresql-operator) a real one. The rules of the
 - **Refusing a request:** return `&secrets.Invalid{Reason: "..."}`, for example for a param out of the bounds of
   the role. The task fails instead of waiting or starting on its fallback. Any other error counts as an
   outage.
-- **Never log the items.** A failure answers with a status only, so an error can't carry a credential to
-  the servers.
+- **Never log the items, and keep them out of your errors.** A failure answers with a status only, so an
+  error can't carry a credential to the servers, but the SDK writes the reason to the log of the operator.
+- **End a credential at `MaxExpire` yourself.** The leader does not name it to `Revoke` any more after that
+  time.
 - **Keep no state the leader needs:** after a failure the leases are the truth.
 
 The job of the operator is a service with `mtls { mode = "app" }`, and it keeps the admin credential of its

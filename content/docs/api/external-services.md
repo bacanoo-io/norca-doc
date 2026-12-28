@@ -87,9 +87,10 @@ it**.
   - `HTTP` `(string: <required for http>)` - The `http://` or `https://` URL of an `http` check.
   - `Method`, `Header`, `Body` - The request of an `http` check (`GET` by default).
   - `TLSSkipVerify`, `TLSServerName` - TLS settings of an `https` check.
-  - `TCP` `(string: <required for tcp>)` - The `host:port` of a `tcp` check.
+  - `TCP` `(string: <required for tcp>)` - The `host:port` of a `tcp` check, with a port from 1 to
+    65535 or the name of one.
   - `Interval`, `Timeout` `(int: 10s)` - Of `http` and `tcp` checks; the interval is at least one
-    second, the timeout at most the interval.
+    second, the timeout at most the interval and not negative.
   - `InitialStatus` `(string: "passing")` - `passing`, `warning` or `critical`.
 
 ### Sample Payload

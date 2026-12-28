@@ -84,9 +84,9 @@ ignores the result of `DestroyTask` when it clears the task handle, so
 returning an error would not cause another attempt; it would only keep a task
 in the driver that the client has already dropped. A container left running
 is removed by the dangling container reconciler (`gc.dangling_containers` in
-the [plugin configuration](/docs/drivers/docker)); a stopped container that
-could not be removed holds disk space until it is removed in Docker. Nothing
-was changed.
+the [plugin configuration](/docs/drivers/docker)). Nothing was changed for the
+report. Since then the reconciler also removes a stopped container that could
+not be removed with its task.
 
 ### 1.5 Opening the log FIFO blocks
 

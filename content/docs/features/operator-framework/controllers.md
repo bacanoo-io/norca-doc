@@ -32,7 +32,7 @@ separate module: projects use `replace` directives to a Norca checkout
 | `CommonStatus`, `Condition` | Status conventions: `observedGeneration` and the `Ready`, `Progressing`, `Degraded` conditions. |
 | Owner helpers | `SetOwner`, `ListOwnedJobs`, `AdoptJobs`, `SetObjectOwner`, `SetManagedBy`, `PreserveScaledCounts`. |
 | `Backend` | The calls to the servers (`controller.NewBackend` over an API client): Variables, objects, events and jobs. `RegisterJob` registers a job unconditionally; `EnforceRegisterJob(ctx, job, modifyIndex)` registers it only while the stored job's `JobModifyIndex` is `modifyIndex` (`0`: the job must not exist) and otherwise returns an error wrapping `ErrConflict`. |
-| `controller/webhook` | Serves the [type-bound webhooks](/docs/features/operator-framework/ecosystem#type-bound-webhooks) of a kind. |
+| `controller/webhook` | Serves the [type-bound webhooks](/docs/features/operator-framework/ecosystem#type-bound-webhooks) of a kind. A client has 10 seconds for the headers of a request and 2 minutes for all of it. |
 | `controller/envtest` | Starts a real dev agent from the `norca` binary for tests. |
 | `controller/fake` | In-memory backend for unit tests without an agent. |
 
@@ -489,8 +489,10 @@ load balancers it keeps.
   from the `norca` binary (`NORCA_BINARY`, or `norca` on the `PATH`), on
   loopback ports with a temporary data directory, killed after
   `MaxLifetime` (default 30 minutes) at the latest. `envtest.StartT` skips the
-  test when no binary is found; `Options.ACL` bootstraps ACLs and hands out the
-  management token.
+  test when no binary is found, and ends the agent before the time limit of
+  `go test`; `Options.ACL` bootstraps ACLs and hands out the management token.
+  The client of the agent takes no `NORCA_*` settings from the environment of the
+  developer, as they are for another cluster.
 
 ```go
 func TestReconcile(t *testing.T) {

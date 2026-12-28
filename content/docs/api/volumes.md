@@ -480,7 +480,9 @@ The table below shows this endpoint's support for
 This endpoint accepts a `X-Nomad-CSI-Secrets` header to set secrets
 for deleting the volume as comma-separated key-value pairs (see the
 example below). These secrets will be merged with any secrets already
-stored when the CSI volume was created.
+stored when the CSI volume was created. The names and values are percent-encoded: write `%2C` for
+a comma and `%25` for a percent sign. An entry that is not `key=value` gives the
+status 400.
 
 ### Parameters
 
@@ -689,7 +691,9 @@ The table below shows this endpoint's support for
 This endpoint accepts a `X-Nomad-CSI-Secrets` header to set secrets
 for deleting the snapshot as comma-separated key-value pairs (see the
 example below). These secrets will be merged with any secrets already
-stored when the CSI snapshot was created.
+stored when the CSI snapshot was created. The names and values are percent-encoded: write `%2C` for
+a comma and `%25` for a percent sign. An entry that is not `key=value` gives the
+status 400.
 
 ### Parameters
 
@@ -729,7 +733,9 @@ The table below shows this endpoint's support for
 This endpoint accepts a `X-Nomad-CSI-Secrets` header to set secrets
 for listing the snapshots as comma-separated key-value pairs (see the
 example below). These secrets will be merged with any secrets already
-stored when the CSI snapshot was created.
+stored when the CSI snapshot was created. The names and values are percent-encoded: write `%2C` for
+a comma and `%25` for a percent sign. An entry that is not `key=value` gives the
+status 400.
 
 ### Parameters
 
