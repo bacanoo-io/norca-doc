@@ -2,7 +2,7 @@
 title: "Multi-Region"
 linkTitle: "Multi-region"
 description: "Norca runs in several regions as several clusters: **every region is its own cluster**."
-weight: 14
+weight: 15
 origin: "norca-deployer/doc/multi-region.md"
 aliases:
   - /docs/federation/
@@ -57,9 +57,13 @@ security:
 
 Each plan joins the servers of its own inventory (`retry_join`), bootstraps the ACLs of its own region, and writes what it manages (ACL policies, node pools, namespaces, secrets, its Rigger stack) into its own cluster.
 
+The machines of all regions can be in one [inventory directory](/docs/deployer/inventory), next to the directories of the plans. Each plan then names it with `inventory.dir` and reads the files of its own region, and what the machines of all regions have in common is written once. The regions stay clusters of their own: the directory shares files, not state.
+
 Plans in one directory share the CA and the gossip key. That works, since the regions never talk to each other, but a stolen CA key or gossip key is then one of every region. The management token is of each region: its default file names the region (`.norca-deployer/management-token-<region>`), so the plans of several regions in one directory never read each other's token. A plan that sets `security.acl.management_token_output` itself needs a file of its own in each region.
 
 What `apply` writes into the cluster of a region is recorded with the region of the plan, so the plans of several regions in one directory do not skip each other's writes.
+
+**Two regions with the same private addresses need a directory for each plan.** Behind [bastions](/docs/deployer/configuration#bastions), a node in each of two regions can have the address `10.0.0.11`. The deployer stores the key of a node under its address, in `.norca-deployer/known_hosts` next to the plan. When both plans are in one directory, the second region is refused with a changed host key. If the plans must share a directory, give the nodes of one region a [`known_hosts_file`](/docs/deployer/security#ssh-host-keys) of their own that has their keys.
 
 ## Region links
 

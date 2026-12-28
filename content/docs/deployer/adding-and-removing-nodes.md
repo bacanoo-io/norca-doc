@@ -2,7 +2,7 @@
 title: "Adding and Removing Nodes"
 linkTitle: "Adding and removing nodes"
 description: "The inventory of the plan is the desired set of nodes."
-weight: 9
+weight: 10
 origin: "norca-deployer/doc/adding-and-removing-nodes.md"
 ---
 
@@ -34,11 +34,13 @@ Node Status (6):
 
 A node recorded during a failed apply shows `installing v0.2.0 (its agent was never healthy)`.
 
+The list knows a node by its name, not by the file it is written in. A node that moves from the plan into an [inventory directory](/docs/deployer/inventory), or from one file there to another, stays the same node.
+
 Clusters installed before the list existed get it on their next `apply`; nodes removed from those plans earlier are not known to it.
 
 ## Adding a node
 
-Add the node to `inventory.masters` or `inventory.clients` and run `apply`.
+Add the node to `inventory.masters` or `inventory.clients` and run `apply`. With an [inventory directory](/docs/deployer/inventory), add it to a file of the region.
 
 - **Client:** only the new node is installed. Other nodes do not change and are not restarted.
 - **Server:** the new server is started first; it joins the running servers through its join list and becomes a Raft peer. Every server's configuration changes (join list, `bootstrap_expect`), so the existing servers then restart one at a time with health, leader and peer checks. The clients' configuration lists the servers too, so every client restarts as well (in batches; allocations keep running). One `apply` is enough. **Keep an odd number of servers and add them one plan change at a time.**
@@ -47,7 +49,7 @@ The new node gets a certificate from the existing CA, the existing gossip key an
 
 ## Removing a node
 
-Move the node from `masters`/`clients` to `inventory.decommission`:
+Move the node from `masters`/`clients` to `inventory.decommission` (with an [inventory directory](/docs/deployer/inventory), to `decommission` in a file of the region):
 
 ```yaml
 inventory:
@@ -57,7 +59,23 @@ inventory:
       purge_data: true            # also delete data, log and application directories
 ```
 
-An entry needs the hostname or host of a node in the installed list. It may give its own connection settings (another user or key); the rest of the node (hostname, platform, architecture, paths) still comes from the list, and so do the SSH port and the host key checking (with its `known_hosts_file`) when the entry does not set them. For a node that is not in the list (installed before the list existed, or from another state directory), give `role` (`master` or `client`), `hostname` and the connection settings explicitly, like an inventory entry.
+An entry needs the hostname or host of a node in the installed list. Each key that the entry sets under `connection` counts, and the others stay as the node was installed. Two groups belong together: a key or a password of the entry replaces all stored credentials, and with another `ssh_user` the stored `become` keys do not count. `become: false` alone does not switch off a stored `become`. The rest of the node (hostname, platform, architecture, paths) still comes from the list. For a node that is not in the list (installed before the list existed, or from another state directory), give `role` (`master` or `client`), `hostname` and the connection settings explicitly, like an inventory entry.
+
+### A node behind a bastion
+
+The list of installed nodes keeps the name of the [bastion](/docs/deployer/configuration#bastions) of a node and its `forward_port`. An entry takes them from there, and it can set them itself:
+
+| `connection` of the entry | How the deployer reaches the node |
+| --- | --- |
+| without `bastion` and `forward_port` | As it was installed |
+| only `forward_port` | Through this port of the stored bastion |
+| another `bastion` | Through a tunnel, or through the `forward_port` of the entry. The stored port belongs to the old bastion and is not used |
+| the stored `bastion` without `forward_port` | As it was installed. A stored port stays |
+| `bastion: ""` | Directly |
+
+The user and the key are the stored ones when the entry has none. To change from a stored port to a tunnel through the same bastion, add the machine to `bastions` once more under another name, with a login, and use this name in the entry.
+
+`apply` and `plan` stop with an error when the inventory no longer has the stored bastion, when the way leads to a node of the plan now, when two entries have the same way, or when two entries (one by name, one by host) are the same installed node. Nothing is changed then. Put the bastion back, or write another way into the entry. An entry with `unreachable: true` needs no way to the machine.
 
 The removal runs in the post-cluster stage, after the remaining nodes were rolled out and after the ACL bootstrap; with ACLs the management token is required. Clients go first, then servers one at a time.
 
@@ -78,7 +96,7 @@ A server that runs a client too (`client_settings`) is drained and its allocatio
 
 Several servers can leave in one `apply`; they leave one after the other.
 
-**Uninstall** removes the service, `norca.hcl`, the TLS files, the binary and `/var/lib/norca-deployer`; on Windows the service, the binary, the configuration and the TLS files. On Linux it also kills what the agent leaves running when it stops (the service keeps the task executors and log plugins over a restart of the agent) and, with cgroup v2, what still runs in the cgroups of its tasks. With `purge_data` the data directory (after unmounting allocation mounts), the log directory and the application directory are deleted too. **Host packages, CNI plugins, sysctl and firewall settings are left in place.**
+**Uninstall** removes the [programs](/docs/deployer/host-packages-and-scripts#programs) of the deployer (with and without `purge_data`), the service, `norca.hcl`, the TLS files, the binary and `/var/lib/norca-deployer`; on Windows the service, the binary, the configuration and the TLS files. On Linux it also kills what the agent leaves running when it stops (the service keeps the task executors and log plugins over a restart of the agent) and, with cgroup v2, what still runs in the cgroups of its tasks. With `purge_data` the data directory (after unmounting allocation mounts), the log directory and the application directory are deleted too. **Host packages, CNI plugins, sysctl and firewall settings are left in place.**
 
 The deployer connects to the leaving node before it changes anything for it. A node that cannot be reached, or whose uninstall fails, fails the `apply`: it is not purged or removed from Raft, it stays in the list of installed nodes, and the next `apply` tries again. A machine that is gone for good (deleted, its disk wiped) gets `unreachable: true`: it is taken out of the cluster without a connection (a client is drained and purged, a server is removed from Raft and Serf) and forgotten, and nothing is uninstalled. Do not use it for a machine that may come back: its agent would join the cluster again.
 

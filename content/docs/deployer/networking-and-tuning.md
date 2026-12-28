@@ -2,7 +2,7 @@
 title: "Networking and Tuning"
 linkTitle: "Networking and tuning"
 description: "**Listen address.** Without `bind_address`, the agent gets an `addresses` block: RPC and Serf on the node's cluster address (or the matched interface, see below), HTTP on that address and on `127.0.0.1` (used by the local CLI and by the deployer)."
-weight: 7
+weight: 8
 origin: "norca-deployer/doc/networking-and-tuning.md"
 ---
 
@@ -413,6 +413,21 @@ Paths are set per platform in `paths.linux` / `paths.windows`, and per node in `
 | `cni_bin_dir` | `/opt/cni/bin` | `C:\Program Files\norca\cni` |
 | `cni_config_dir` | `/opt/cni/config` | `C:\ProgramData\norca\cni\config` |
 | `apps_dir` | `/opt/norca/apps` | `C:\norca\apps` |
+| `programs_dir` | `/opt/norca/programs` | `C:\norca-programs` |
+
+**Windows:** `config_dir`, `tls_dir`, `data_dir` and `log_dir` get rights of their own, so they cannot be a directory of the system or the root of a drive, and `apps_dir`, `programs_dir` and the CNI directories cannot be in `config_dir`, `tls_dir` or `log_dir`. A plan with `config_dir: C:\ProgramData\norca` needs another `cni_config_dir` too, because the default is in it. See [the rights of the directories](/docs/deployer/windows#the-rights-of-the-directories).
+
+**The directory of the programs:** `programs_dir` holds the [programs](/docs/deployer/host-packages-and-scripts#programs) of the plan. A node that gets a program must have a directory of its own for them, which is not one of these, does not contain one and is not inside one:
+
+- on Linux `/bin`, `/sbin`, `/lib` (also `/lib32`, `/lib64` and the like), `/libexec`, `/usr`, `/etc`, `/boot`, `/dev`, `/proc`, `/sys`, `/run`, `/var`, `/root`, `/home`, `/tmp`
+- on Windows `C:\Windows`, `C:\Program Files`, `C:\Program Files (x86)`, `C:\ProgramData`, `C:\Users`
+- the other directories of the table, and the `custom_host_volumes` that jobs can write
+
+So directories below `/opt` and `/srv` and mount points of your own are left, and other drives on Windows. The root is refused, on Windows that of every drive (`D:\`): the directory gets rights of its own, and the files of the whole drive would lose theirs. `validate` compares the paths as they are written. `apply` compares them again on the node with all links resolved. It also checks that every directory on the way belongs to root and that nobody else can write to it (on Windows: to the Administrators, SYSTEM or TrustedInstaller). A directory that a group can write is refused too. If a test fails, the node stops before a program is uploaded.
+
+Give the programs a directory of their own. The deployer makes it, with all missing directories above it, and deletes it with the last program. A `programs_dir` that was there before stays, but it gets the owner root and the mode 0755 (on Windows an access list of its own, which replaces the rights that the directory and the files in it had from above). So `/srv` itself, or a data directory such as `D:\data`, is a poor choice: use a directory in it.
+
+**Systems with `/opt` as a link into `/var`:** such a `programs_dir` is refused, because it leads into a directory of the system. If only `/opt` is a link, set another one, such as `/srv/programs`. On systems made with ostree (such as Fedora CoreOS), `/srv` and `/usr/local` are links into `/var` too, and none of these works, nor does the target of a link, such as `/var/opt/norca/programs`. What works there is a real directory directly below `/`, such as `/programs`, or a mount point there. The root of these systems is usually read-only, so the image of the system must bring that directory. Without it, the deployer cannot place programs on such a node: use a Norca job, or put the program into the image.
 
 **Native application volumes:** `client_settings.native_app_volumes.enable_defaults: true` creates `bin/` (0755), `work/` (0770), `config/` (0750) and `data/` (0750) under `apps_dir` and registers them as host volumes `native-apps-bin`, `native-apps-work`, `native-apps-config` (read-only) and `native-apps-data`. Jobs using `exec` or `raw_exec` can mount them.
 

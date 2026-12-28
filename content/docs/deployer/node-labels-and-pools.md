@@ -2,7 +2,7 @@
 title: "Node Labels, Pools and Resources"
 linkTitle: "Node labels and pools"
 description: "The scheduler places allocations by the attributes of the nodes."
-weight: 8
+weight: 9
 origin: "norca-deployer/doc/node-labels-and-pools.md"
 ---
 
@@ -46,6 +46,8 @@ Meta keys may contain letters, digits, `_`, `.` and `-`. The datacenter (`datace
 - lists (`drivers`, `host_networks`, `custom_host_volumes`) and blocks (`reserved`, `drain_on_shutdown`, `native_app_volumes`) come from the defaults only when the node has none;
 - `driver_options` is merged by driver: the block of a driver that the node sets replaces the one of the defaults, so a node can refuse what the defaults allow;
 - booleans (`enable_raw_exec`) are on when either turns them on.
+
+For nodes of an [inventory directory](/docs/deployer/inventory#which-value-counts) the last three rules differ: a written `false` or an empty list of the node wins, and blocks are joined key by key.
 
 ```yaml
 client_defaults:

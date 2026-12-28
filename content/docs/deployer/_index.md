@@ -15,7 +15,8 @@ A single-binary installer and lifecycle tool for [Norca](https://github.com/baca
 - **Security:** an internal CA with mTLS certificates (`server.<region>.norca`, `client.<region>.norca`), gossip encryption (`AUTO_GENERATE`), ACL bootstrap with the management token stored locally, encrypted with AES-256-GCM when a master key exists. Optional SPIFFE IDs in all certificates, and intermediate CAs for systems with a PKI of their own. Secrets in the plan can be inline `!enc:v1:...` values.
 - **Artifacts:** the Norca binary (the musl build on Alpine) and the CNI plugins are downloaded on the deployer machine (SHA-256 verified and cached) or taken from local files, then copied to the nodes. The nodes need no internet access.
 - **Host packages** in one block per package manager: APT repositories (deb822 with `Signed-By` keyring, pin priority, repository auth) and local `.deb` files, with `apt-mark hold`; dnf repositories (`gpgcheck`, priority, package filters, auth) and local `.rpm` files, with versionlock; apk repositories (their RSA keys, tagged repositories) and local `.apk` files, with the version in `/etc/apk/world` as the hold. Versions are pinned in every block.
-- **Scripts** in the phases `pre_install`, `post_packages` and `post_install`: bash or sh on Linux nodes, Windows PowerShell on Windows nodes, with a timeout and an environment that may hold secrets. A script runs again only when the script or its environment changed.
+- **Programs** that are one file, from an `https` URL or from the operator machine: downloaded once, compared with their SHA-256 and placed in a directory of the nodes that only root can write.
+- **Scripts** in the phases `pre_install`, `post_packages` and `post_install`: bash or sh on Linux nodes, Windows PowerShell on Windows nodes, with a timeout and an environment that may hold secrets. A script runs again only when the script, its environment or a program that it names changed.
 - **Network exposure:** by default the agent listens only on each node's cluster address (and on loopback for the local CLI). Firewall rules on Linux nodes (ufw, firewalld, nftables or iptables) limit the API, the cluster ports and the allocation ports to given CIDRs; `default_deny` denies the rest without locking out SSH.
 - **Tuning:** sysctl, kernel modules and log rotation.
 - **Node labels and resources:** meta labels and node class (with cluster-wide `client_defaults`), node pools, host networks, reserved resources, drain on shutdown, the dynamic port range (kept in step with the firewall), and `extra` for other agent settings.
@@ -143,6 +144,7 @@ NORCA_E2E_SSH=127.0.0.1:2222 NORCA_E2E_USER=deploy NORCA_E2E_PASSWORD=... \
   {{< card link="getting-started" title="Getting started" icon="play" >}}
   {{< card link="how-apply-works" title="How apply works" icon="refresh" >}}
   {{< card link="configuration" title="Configuration reference" icon="adjustments" >}}
+  {{< card link="inventory" title="Inventory directory" icon="folder" >}}
   {{< card link="security" title="Security" icon="shield-check" >}}
   {{< card link="supported-platforms" title="Supported systems" icon="server" >}}
   {{< card link="host-packages-and-scripts" title="Host packages and scripts" icon="cube" >}}
@@ -176,7 +178,7 @@ flowchart LR
     Engine -- "norca CLI on the first server" --> API["Norca HTTP API<br/>ACL bootstrap, secrets, Rigger stack"]
 ```
 
-- **Plan:** one file per region. YAML and HCL use the same keys.
+- **Plan:** one file per region, whose machines may be in an [inventory directory](/docs/deployer/inventory). YAML and HCL use the same keys.
 - **Engine:** validates the plan, prepares every node in parallel, restarts what changed in a safe order and finishes with the post-cluster tasks: ACL bootstrap, secrets, the Rigger stack and GitOps.
 - **Transport:** native Go SSH and SFTP. On Linux, `become` runs commands through `sudo`; on Windows, commands run as PowerShell.
 - **Local state:** the CA, the gossip key, the ACL management token, trusted host keys and downloaded artifacts live next to the plan file.

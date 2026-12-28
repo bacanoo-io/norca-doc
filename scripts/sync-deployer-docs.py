@@ -7,7 +7,7 @@ Usage:
   python3 scripts/sync-deployer-docs.py --check [norca-deployer checkout]
 
 The checkout defaults to ../norca-deployer. The deployer's README.md, doc/*.md
-and examples/nodes/ are the only source of content/docs/deployer: a sync is a
+and the plans of EXAMPLES are the only source of content/docs/deployer: a sync is a
 plain overwrite of that directory, so never edit the pages here; change the
 deployer's files and sync again. --check builds every page in memory and
 exits 1 with the list of the files of content/docs/deployer that differ from
@@ -24,7 +24,7 @@ What a sync does:
   site, and links to source files to GitHub;
 - generates the section index (_index.md) from README.md, the Architecture
   part of doc/README.md and one card per page;
-- generates the example pages from examples/nodes/ (the HCL and YAML plans
+- generates the example pages from examples/nodes/ and examples/inventory/ (the HCL and YAML plans
   as tabs, HCL first, further files below them).
 
 Markers in the deployer's Markdown (GitHub-flavoured Markdown that renders on
@@ -60,25 +60,26 @@ PAGES = [
     ('getting-started.md', 'getting-started', 1, 'Getting started'),
     ('how-apply-works.md', 'how-apply-works', 2, 'How apply works'),
     ('configuration.md', 'configuration', 3, 'Configuration reference'),
-    ('security.md', 'security', 4, 'Security'),
-    ('host-packages-and-scripts.md', 'host-packages-and-scripts', 5, 'Host packages and scripts'),
-    ('libvirt.md', 'libvirt', 6, 'libvirt on the hosts'),
-    ('networking-and-tuning.md', 'networking-and-tuning', 7, 'Networking and tuning'),
-    ('node-labels-and-pools.md', 'node-labels-and-pools', 8, 'Node labels and pools'),
-    ('adding-and-removing-nodes.md', 'adding-and-removing-nodes', 9, 'Adding and removing nodes'),
-    ('secrets-and-policies.md', 'secrets-and-policies', 10, 'Secrets and ACL policies'),
-    ('rigger.md', 'rigger', 11, 'Rigger stacks'),
-    ('server-roles.md', 'server-roles', 12, 'Server roles'),
-    ('multi-datacenter.md', 'multi-datacenter', 13, 'Several datacenters'),
-    ('multi-region.md', 'multi-region', 14, 'Multi-region'),
-    ('windows.md', 'windows', 15, 'Windows nodes'),
-    ('node-scaling-machines.md', 'node-scaling-machines', 16, 'Scaled machines'),
-    ('supported-platforms.md', 'supported-platforms', 17, 'Supported systems'),
+    ('inventory.md', 'inventory', 4, 'Inventory directory'),
+    ('security.md', 'security', 5, 'Security'),
+    ('host-packages-and-scripts.md', 'host-packages-and-scripts', 6, 'Host packages and scripts'),
+    ('libvirt.md', 'libvirt', 7, 'libvirt on the hosts'),
+    ('networking-and-tuning.md', 'networking-and-tuning', 8, 'Networking and tuning'),
+    ('node-labels-and-pools.md', 'node-labels-and-pools', 9, 'Node labels and pools'),
+    ('adding-and-removing-nodes.md', 'adding-and-removing-nodes', 10, 'Adding and removing nodes'),
+    ('secrets-and-policies.md', 'secrets-and-policies', 11, 'Secrets and ACL policies'),
+    ('rigger.md', 'rigger', 12, 'Rigger stacks'),
+    ('server-roles.md', 'server-roles', 13, 'Server roles'),
+    ('multi-datacenter.md', 'multi-datacenter', 14, 'Several datacenters'),
+    ('multi-region.md', 'multi-region', 15, 'Multi-region'),
+    ('windows.md', 'windows', 16, 'Windows nodes'),
+    ('node-scaling-machines.md', 'node-scaling-machines', 17, 'Scaled machines'),
+    ('supported-platforms.md', 'supported-platforms', 18, 'Supported systems'),
 ]
 PAGE_OF = {src: slug for src, slug, _, _ in PAGES}
 # The order of the cards on the index: the supported systems come right
 # after the security page.
-CARD_ORDER = ['getting-started', 'how-apply-works', 'configuration', 'security', 'supported-platforms',
+CARD_ORDER = ['getting-started', 'how-apply-works', 'configuration', 'inventory', 'security', 'supported-platforms',
               'host-packages-and-scripts', 'libvirt', 'networking-and-tuning', 'node-labels-and-pools',
               'adding-and-removing-nodes', 'secrets-and-policies', 'rigger', 'server-roles', 'multi-datacenter',
               'multi-region', 'windows', 'node-scaling-machines']
@@ -121,7 +122,7 @@ GITOPS_ANCHORS = {
 }
 
 # Example plans: slug, title, description, files (label, path, language). The
-# plans are in examples/nodes/ of the deployer; examples/platform/ describes a
+# plans are in examples/nodes/ and examples/inventory/ of the deployer; examples/platform/ describes a
 # feature that is not built yet and is not published.
 EXAMPLES = [
     ('single-node', 'Single node', 'One machine running the Norca server and client: TLS, gossip encryption, ACLs, host packages, a script.',
@@ -140,11 +141,18 @@ EXAMPLES = [
      [('YAML', 'examples/nodes/add-node.yaml', 'yaml')]),
     ('decommission-node', 'Removing nodes', 'Clients and servers taken out of a running cluster: drain, Raft removal, uninstall.',
      [('YAML', 'examples/nodes/decommission-node.yaml', 'yaml')]),
+    ('inventory', 'Inventory directory', 'Two regions whose machines are in one inventory directory: defaults for all regions and for one, and files per region. The plan here is the one of us-east.',
+     [('HCL', 'examples/inventory/us-east/cluster.hcl', 'hcl')] + [
+         (f, 'examples/inventory/' + f, f.rsplit('.', 1)[1]) for f in (
+             'inventory/defaults.hcl', 'inventory/us-east/defaults.hcl', 'inventory/us-east/servers.hcl',
+             'inventory/us-east/clients-db.hcl', 'inventory/us-east/clients-web.hcl', 'eu-west/cluster.hcl',
+             'inventory/eu-west/nodes.yaml')]),
 ]
 EXAMPLE_FILES = {}
 for slug, _, _, files in EXAMPLES:
     for _, path, _ in files:
         EXAMPLE_FILES.setdefault(path.replace('examples/', '', 1), slug)
+EXAMPLE_FILES['inventory'] = 'inventory'  # a link to the directory
 
 LINK_RE = re.compile(r'\]\(([^)\s]+)\)')
 
@@ -329,7 +337,7 @@ def build():
 
     cards = ['{{< cards >}}']
     # The icon of each card, in the order of CARD_ORDER.
-    icons = ['play', 'refresh', 'adjustments', 'shield-check', 'server', 'cube', 'chip', 'globe-alt', 'tag',
+    icons = ['play', 'refresh', 'adjustments', 'folder', 'shield-check', 'server', 'cube', 'chip', 'globe-alt', 'tag',
              'switch-horizontal', 'key', 'cube', 'user-group', 'server', 'globe', 'desktop-computer', 'cloud-upload']
     assert len(icons) == len(PAGES), 'one icon per page'
     parts = {}

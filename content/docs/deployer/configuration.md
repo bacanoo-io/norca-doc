@@ -75,6 +75,7 @@ The body of the block is taken as it is written, one level of indentation less: 
 | `host_packages` | | Packages of the Linux nodes, one block per package manager (`apt`, `dnf`, `apk`) |
 | `libvirt` | | libvirt, QEMU and KVM on the VM hosts, and live migration between them over TLS |
 | `hosts` | | Names in `/etc/hosts` of the Linux nodes: the servers and hosts of your own |
+| `programs` | | Programs that are one file, placed on the nodes: downloaded by the deployer, or local files |
 | `scripts` | | Scripts run on the nodes (bash or sh on Linux, PowerShell on Windows) |
 | `client_defaults` | | Client settings merged into every node that runs a client |
 | `node_pools` | | Node pool descriptions |
@@ -100,7 +101,7 @@ The body of the block is taken as it is written, one level of indentation less: 
 | --- | --- | --- |
 | `version` | `v0.1.0` | Release tag with its `v` (`v1.2.3`) for `official` and `custom-url` |
 | `source` | `official` | `official`: GitHub release archive verified with `SHA256SUMS` (Alpine nodes get the `_musl` archive). `custom-url`: same layout under `download_base_url`. `local-path`: binary or archive from the operator machine. `host-package`: the binary comes from a package installed by `host_packages` (apt, dnf or apk) |
-| `download_base_url` | GitHub releases of Norca (`official`) | Base URL for `official` / `custom-url`; required for `custom-url` |
+| `download_base_url` | GitHub releases of Norca (`official`) | Base URL for `official` / `custom-url`; required for `custom-url`. A download, and the binary in it, can have 1 GiB at most |
 | `local_binary_path` | | File for `local-path`: a binary or a `.tar.gz` / `.zip` archive; `{os}` and `{arch}` are replaced, and `{musl}` is `_musl` for an Alpine node and empty for the others (`norca_{os}_{arch}{musl}`) |
 | `checksum_sha256` | | Optional digest the artifact must match. It is the digest of one file, so it is valid only while the plan needs one file: the archive of one platform, or with `local-path` one local file that several platforms share (a static build for glibc and Alpine nodes). A second file (nodes of another architecture, Alpine nodes next to others, an install script with a glibc and an Alpine family) is an error that names `checksums_sha256`. Not together with `checksums_sha256` |
 | `checksums_sha256` | | Optional digest per platform, keyed by the platform part of the archive names: `linux_amd64`, `linux_arm64`, `linux_amd64_musl` (the Alpine build), `windows_amd64`, ... A platform without an entry is checked as without any digest: with the `SHA256SUMS` of the release (with `local-path`, not at all) |
@@ -113,7 +114,7 @@ The body of the block is taken as it is written, one level of indentation less: 
 | `install` | `true` | Install the CNI reference plugins on Linux nodes that run a client |
 | `version` | `v1.9.1` | Plugins release, with its `v` |
 | `source` | `official` | `official`, `custom-url` or `local-path` |
-| `download_base_url` | GitHub releases of containernetworking/plugins (`official`) | For `official` / `custom-url`; required for `custom-url` |
+| `download_base_url` | GitHub releases of containernetworking/plugins (`official`) | For `official` / `custom-url`; required for `custom-url`. A download can have 1 GiB at most |
 | `local_archive_path` | | Archive for `local-path`; `{arch}` is replaced |
 | `checksum_sha256` | | Optional digest of the archive; valid only while the plan needs the archive of one architecture, as `release.checksum_sha256` |
 | `checksums_sha256` | | Optional digest per architecture: `linux_amd64`, `linux_arm64`, ... (no `_musl`: the plugins serve every C library). A missing one is checked with the `.sha256` file next to the archive. Not together with `checksum_sha256` |
@@ -127,7 +128,7 @@ The body of the block is taken as it is written, one level of indentation less: 
 
 ## paths
 
-`paths.linux` and `paths.windows` take `bin_dir`, `config_dir`, `data_dir`, `log_dir`, `tls_dir`, `cni_bin_dir`, `cni_config_dir` and `apps_dir`. The defaults are listed in [Networking and tuning](/docs/deployer/networking-and-tuning#paths-and-volumes). A node can override them with `path_overrides`.
+`paths.linux` and `paths.windows` take `bin_dir`, `config_dir`, `data_dir`, `log_dir`, `tls_dir`, `cni_bin_dir`, `cni_config_dir`, `apps_dir` and `programs_dir`. The defaults are listed in [Networking and tuning](/docs/deployer/networking-and-tuning#paths-and-volumes). A node can override them with `path_overrides`.
 
 ## tuning
 
@@ -511,9 +512,29 @@ See [DNS of the hosts: the consul domain](/docs/deployer/networking-and-tuning#d
 | `apk.repositories[]` | | `name`, `url`, `key_file`, or `key` with `key_name` (an RSA public key, installed under that name; none for a repository signed by a key apk has), `tagged`, `roles`; no credentials (`auth` is refused) |
 | `apk.install[]` | | `name`, `version` (`version-rN`), `hold` (the version in `/etc/apk/world`), `repository` (a tagged repository), `file` (`.apk`), `sha256`, `roles`, `hosts` |
 
-A node takes only the block of its package manager (`apt` on Debian and Ubuntu, `dnf` on RHEL, Rocky Linux and AlmaLinux, `apk` on Alpine). A key of another block's repositories (`suite` in `dnf`, `baseurl` in `apt`, `tagged` in `apt`) is an error, and so is `repository` in a package of `apt` or `dnf`. The lists `repositories` and `install` directly under `host_packages` are refused: they belong into `apt`.
+A node takes only the block of its package manager (`apt` on Debian and Ubuntu, `dnf` on RHEL, Rocky Linux and AlmaLinux, `apk` on Alpine). A key of another block's repositories (`suite` in `dnf`, `baseurl` in `apt`, `tagged` in `apt`) is an error, and so is `repository` in a package of `apt` or `dnf`. The lists `repositories` and `install` directly under `host_packages` are refused: they belong in `apt`.
 
 See [Host packages and scripts](/docs/deployer/host-packages-and-scripts).
+
+## programs[]
+
+Programs that are one file, such as an exporter or a tool of your own. See [Programs](/docs/deployer/host-packages-and-scripts#programs).
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `name` | | Unique, also without regard to capitals: letters, digits, `_`, `.` and `-`, not `.` or `-` first. The name of the file on the node, with `.exe` added on Windows |
+| `url` | | Where the deployer downloads the file: `https` only, without credentials in it. The file can have 1 GiB at most, and so can the program that `extract` takes out of it |
+| `file` | | A file on the operator machine, relative to the plan. Exactly one of `url` and `file` |
+| `extract` | | The one file to take out of a `.tar.gz`, `.tgz` or `.zip`: its name, or the end of its path in the archive (`bin/tool`) when the name is there more than once. For Windows it can leave out the `.exe`: `tool` takes `tool.exe`, and `tool` only when there is no `tool.exe`. Without it the file is copied as it is |
+| `checksum_sha256` | | The SHA-256 of the file of `url` or `file` (the archive, not the program in it), when all nodes need the same file. Checked for `file` too |
+| `checksums_sha256` | | The digest per platform (`linux_amd64`, `linux_arm64`, `linux_amd64_musl`, `windows_amd64`). A `url` needs this key or `checksum_sha256` |
+| `auth.username`, `auth.password` | | HTTP basic authentication for the host of `url`; the password can be an `!enc:` secret |
+| `roles` | all | `master`, `client` |
+| `hosts` | all | Host addresses or hostnames of nodes of the plan |
+
+`{os}`, `{arch}` and `{musl}` in `url` and `file` are replaced, as in `release.local_binary_path`: `linux` or `windows`, `amd64` or `arm64`, and `_musl` on Alpine nodes (nothing on others). With `{musl}` the Alpine nodes get a file of their own, which needs its own digest. `validate` cannot know which nodes are Alpine, so `apply` reports a digest that is missing for them, before it changes any node. Without `{musl}` they get the file of the other Linux nodes, which is right for a static program.
+
+The programs go into `programs_dir` of `paths` (see [Paths and volumes](/docs/deployer/networking-and-tuning#paths-and-volumes)).
 
 ## hosts
 
@@ -558,6 +579,7 @@ Present: the nodes it selects become VM hosts. See [libvirt on the hosts](/docs/
 | `roles` | all | `master`, `client` |
 | `hosts` | all | Host addresses or hostnames of nodes of the plan (another one is an error) |
 | `env` | | Environment variables; values may be `!enc:` secrets |
+| `programs` | | Names of [programs](#programs): their digests on the node are a part of the digest of the script, so it runs again when one of them changes |
 | `timeout` | `600` | Seconds; then the script is stopped (on Windows with the processes it started) and the node fails |
 | `always` | `false` | Run on every apply |
 
@@ -814,7 +836,11 @@ A Variable is written again only when its items changed since the last `apply`.
 
 ## inventory
 
-`inventory.masters` lists the servers (at least one), `inventory.clients` the dedicated clients, and `inventory.decommission` the nodes to remove (see below). Each server or client entry:
+`inventory.masters` lists the servers (at least one), `inventory.clients` the dedicated clients, `inventory.decommission` the nodes to remove, and `inventory.bastions` the machines through which the deployer reaches the others (see below).
+
+`inventory.dir` names a directory with the machines in place of these lists. The path is relative to the plan. The plans of all regions can share the directory: each plan reads the files of its own region, and the defaults that they have in common. See [Inventory directory](/docs/deployer/inventory).
+
+Each server or client entry:
 
 | Key | Default | Description |
 | --- | --- | --- |
@@ -851,9 +877,9 @@ Nodes to take out of the cluster and uninstall; see [Adding and removing nodes](
 | --- | --- | --- |
 | `hostname` / `host` | | The node; for a node in the installed list one of them is enough |
 | `role` | from the installed list | `master` or `client`; required for a node not in the list |
-| `connection` and other node keys | from the installed list | Required for a node not in the list. An entry with its own `connection` keeps the `ssh_port` and `host_key_checking` of the installed node when it does not set them; the node keys it does not set (`platform`, `arch`, paths) are the installed node's, and for a node not in the list the defaults of a node |
+| `connection` and other node keys | from the installed list | Required for a node not in the list. Each key that the entry sets under `connection` counts, and the others are the installed node's; the node keys it does not set (`platform`, `arch`, paths) are the installed node's, and for a node not in the list the defaults of a node. For `bastion` and `forward_port` see [Adding and removing nodes](/docs/deployer/adding-and-removing-nodes#a-node-behind-a-bastion) |
 | `drain_deadline` | `600` | Seconds a client's allocations have to move |
-| `purge_data` | `false` | Also delete `data_dir`, `log_dir` and `apps_dir` |
+| `purge_data` | `false` | Also delete `data_dir`, `log_dir` and `apps_dir`. The [programs](#programs) are deleted in both cases |
 | `unreachable` | `false` | The machine is gone for good: it is taken out of the cluster without a connection to it, nothing is uninstalled, and it is forgotten. Without it a node that cannot be reached fails the `apply`. Cannot be combined with `purge_data` |
 
 ### connection
@@ -862,8 +888,10 @@ Nodes to take out of the cluster and uninstall; see [Adding and removing nodes](
 | --- | --- | --- |
 | `mode` | `ssh` | `ssh` or `local` (the operator machine itself) |
 | `ssh_user` | | SSH user |
-| `ssh_port` | `22` | SSH port |
-| `ssh_key_path` | | Private key file, relative to the plan (`~` is expanded) |
+| `ssh_port` | `22` | SSH port on the node, also with a `bastion` or a `forward_port`. The firewall rules of the node keep it open |
+| `bastion` | | Name of the [bastion](#bastions) through which the deployer reaches the node. `""` is a direct connection, also when the defaults of an [inventory directory](/docs/deployer/inventory) have a bastion |
+| `forward_port` | | Port of the bastion that leads to the SSH server of the node. The deployer connects to this port and does not log in to the bastion |
+| `ssh_key_path` | | Private key file, relative to the plan, or to the file of the [inventory directory](/docs/deployer/inventory#paths-and-secrets) that it is written in (`~` is expanded) |
 | `ssh_private_key` | | Private key inline (may be `!enc:`) |
 | `ssh_key_passphrase` | | Key passphrase (may be `!enc:`) |
 | `ssh_password` | | Password (may be `!enc:`) |
@@ -871,7 +899,57 @@ Nodes to take out of the cluster and uninstall; see [Adding and removing nodes](
 | `become_method` | detected | `sudo` or `doas`; without it `sudo` when the node has it, else `doas` |
 | `become_password` | | sudo password (may be `!enc:`), given to sudo on stdin and never to the command itself; not with `doas`, which does not read one |
 | `host_key_checking` | `tofu` | `tofu`, `strict` or `off` |
-| `known_hosts_file` | | Known hosts file for `strict`, relative to the plan (`~` is expanded). A `@cert-authority` line trusts the host certificates its authority signed (the connection asks for the certificate); with `tofu`, a host certificate of an authority not in the file is trusted by its key, which is recorded as a plain key |
+| `known_hosts_file` | | Known hosts file for `strict`, relative as `ssh_key_path` is (`~` is expanded). A `@cert-authority` line trusts the host certificates its authority signed (the connection asks for the certificate); with `tofu`, a host certificate of an authority not in the file is trusted by its key, which is recorded as a plain key |
+
+### bastions
+
+A bastion is a machine with SSH that is open to the deployer, while the nodes behind it are not. Each entry of `inventory.bastions` describes one. In HCL the name is the label of the block, in YAML the key `name` of a list item.
+
+```hcl
+inventory {
+  bastions "us-east" {
+    host              = "bastion.us-east.example.com"
+    ssh_user          = "jump"
+    ssh_key_path      = "~/.ssh/jump"
+    host_key_checking = "strict"
+    known_hosts_file  = "known_hosts"
+  }
+
+  masters {
+    hostname = "us-east-server-1"
+    host     = "10.1.0.11"
+    connection {
+      ssh_user = "deploy"
+      become   = true
+      bastion  = "us-east"
+    }
+  }
+}
+```
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `name` | | Name that `connection.bastion` of a node uses (required, unique) |
+| `host` | | Address of the bastion (required) |
+| `ssh_port` | `22` | SSH port of the bastion |
+| `ssh_user`, `ssh_key_path`, `ssh_private_key`, `ssh_key_passphrase`, `ssh_password` | | The login to the bastion, as in [`connection`](#connection) |
+| `host_key_checking`, `known_hosts_file` | `tofu` | The check of the key of the bastion, as in [`connection`](#connection) |
+
+A node uses a bastion in one of two ways:
+
+| `connection` of the node | What the deployer does |
+| --- | --- |
+| `bastion = "us-east"` | It logs in to the bastion and opens the connection to `host` and `ssh_port` of the node from there, as `ssh -J` does. The bastion needs a user, and a key or a password. Its SSH server must allow TCP forwarding (`AllowTcpForwarding`) |
+| `bastion = "us-east"` and `forward_port = 2201` | It connects to port 2201 of the bastion, which leads to the node. It does not log in to the bastion, which then needs only `host`. Each node has a port of its own |
+
+- `host` stays the address of the node itself. It names the node in the output, and the other nodes use it.
+- The connection to the node is encrypted from end to end. The bastion never sees the credentials of a node, and a node never sees those of the bastion.
+- All nodes of a run share one session with the bastion. The deployer opens it before it changes any node. If the login fails, it is tried once and reported once, and all nodes behind the bastion count as unreachable. When only clients or leaving nodes need the bastion, a warning says so at the start, and the servers are still set up.
+- If the session breaks during a run, the commands on these nodes fail, and the error names the bastion. The next `apply` continues.
+- If a node behind the bastion stops answering, its commands end after two to three minutes, and the error names the node. A command that runs for long without output is not cut.
+- Only the SSH connections of the deployer to the nodes go through the bastion. For the API of the cluster, [`workbook`](/docs/gitops/platform-workbook) and [`gitops`](/docs/gitops/stack-bindings) have `proxy` blocks.
+
+`validate` refuses a name that is not in `bastions`, a `forward_port` without a `bastion`, two nodes with the same port of a bastion, a `forward_port` that is the SSH port of a node without a `bastion` or of a bastion, a `bastion` with `mode: local`, and a bastion that needs a login and has no user or credentials. A bastion with only a `host` may be a router, so its port 22 can lead to a node. The [host keys](/docs/deployer/security#host-keys-behind-a-bastion) are checked in both ways. Two regions whose nodes have the same private addresses [need a directory for each plan](/docs/deployer/multi-region#one-plan-per-region).
 
 ### server_settings
 
@@ -954,7 +1032,7 @@ Norca refuses by default what would give a job power over the node it runs on. `
 | `exec2.allow_root` | `false` | Tasks with `user = "root"`. The sandbox stays, but the files that it opens to a task are open with the rights of root |
 
 - A key that is not set is not written, and the default of Norca applies. `allow_caps: []` is another value than no key: no capabilities at all. So is `allow_runtimes: []`: a job may name no runtime, and gets the default one of the daemon; a task with a GPU does not start then. `args_allowlist: []` and `allow_log_drivers: []` are refused, because Norca reads an empty list as "every one".
-- A node that sets the block of a driver takes that block whole in place of the one of `client_defaults`; the other drivers keep theirs. So a node refuses what the defaults allow with `allow_privileged: false`, or with an empty block (`docker: {}`), and gets no permission that its own block does not name. The limit goes the same way: a `qemu` block of the node without `args_allowlist` allows every argument again, and a `docker` block without `allow_log_drivers` every log driver.
+- A node that sets the block of a driver takes that block whole in place of the one of `client_defaults`; the other drivers keep theirs. So a node refuses what the defaults allow with `allow_privileged: false`, or with an empty block (`docker: {}`), and gets no permission that its own block does not name. The limit goes the same way: a `qemu` block of the node without `args_allowlist` allows every argument again, and a `docker` block without `allow_log_drivers` every log driver. In an [inventory directory](/docs/deployer/inventory#which-value-counts) the blocks are joined key by key instead, so a node refuses there with the key itself (`allow_privileged: false`).
 - `validate` checks paths and the names of capabilities (`net_raw`, `NET_RAW` and `CAP_NET_RAW` are the same), because an agent does not start with a plugin configuration that is wrong. It cannot check the kernel: the agent of a node whose kernel does not know a capability in `allow_caps` of `exec` or `java` does not start.
 - Options of a driver that is not in `drivers` are not written, and `validate` warns about them. On Windows `allow_devices` and `allow_seccomp_profiles` are not written, and on Linux `allow_credential_specs` is not, with a warning.
 - `exec2.allow_root` is written as the client option `user.checked_drivers`, without `exec2` in it.

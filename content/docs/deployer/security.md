@@ -1,7 +1,7 @@
 ---
 title: "Security"
 description: "With `security.tls_enabled: true`, HTTP and RPC use mutual TLS."
-weight: 4
+weight: 5
 origin: "norca-deployer/doc/security.md"
 ---
 
@@ -164,7 +164,9 @@ The first of these that is set is the key. When it cannot be read or is not a ke
 `norca-deployer secret encrypt '<value>'` prints an `"!enc:v1:aes-gcm:..."` value (AES-256-GCM) in double quotes. In YAML the value must stay quoted: unquoted, `!enc:...` (like `!generate:...`, `!nkey-seed:...` and `!file:...`) is a YAML tag, which YAML reads as an empty value, so the deployer refuses such a value with the path of its key. These fields accept encrypted values:
 
 - `connection.ssh_password`, `ssh_key_passphrase`, `ssh_private_key`, `become_password`
+- `inventory.bastions[].ssh_password`, `ssh_key_passphrase`, `ssh_private_key`
 - `host_packages.apt.repositories[].auth.password`
+- `programs[].auth.password`
 - `scripts[].env` values
 - `security.gossip_encryption_key`
 
@@ -190,10 +192,30 @@ An encrypted value that cannot be decrypted is an error; it is never sent as is.
 
 When the known hosts files have keys of the node, the deployer asks the node only for those key types, so a file with only the node's `ssh-ed25519` line (from `ssh-keyscan -t ed25519` or a first OpenSSH login) works although the node also has an ECDSA key. A key marked `@revoked` is refused as revoked.
 
+### Host keys behind a bastion
+
+The deployer can reach a node through a [bastion](/docs/deployer/configuration#bastions). It then checks two keys: that of the bastion under the address of the bastion, and that of the node under `host` and `ssh_port` of the node, whichever way the connection takes. Credentials are sent only after the check. The bastion forwards the encrypted connection, so it cannot read what goes to a node. The private keys stay on the operator machine.
+
+**Use `strict` for nodes with a `forward_port`.** A mistyped port leads to another machine, and on the first contact `tofu` trusts the key it sees. The deployer finds a part of these mistakes: a key that a known hosts file already has for another machine is an error for such a node, also with `tofu`. A machine has keys of several types, so on the first contact the deployer connects once for each type that the files have, before it logs in. A key marked `@revoked` that it sees there refuses the node too, whatever key the node shows at the login. The other order is found too: if a wrong port was contacted first, the machine that it leads to is refused when the deployer connects to it for the first time under its own address.
+
+The deployer cannot find these mistakes:
+
+- Two ports are swapped from the beginning. The deployer knows neither machine yet.
+- The port leads to a machine that no known hosts file has, or whose keys in the files are out of date.
+- The files know the other machine only through a `@cert-authority` line.
+
+With `strict` and a `known_hosts_file` that has the keys of the nodes, each of them is an error.
+
+If two addresses do lead to one machine, add its key for the second address to the `known_hosts_file`.
+
+The key of a node is stored under its address, without the name of the bastion. So two regions with the same private addresses [need a directory for each plan](/docs/deployer/multi-region#one-plan-per-region), or a `known_hosts_file` of their own.
+
 ## Files
 
 - `init` writes the plan with mode 0600 and overwrites an existing file only with `--force`.
 - `secret create-key` never overwrites an existing key: the key decrypts your existing secrets. **Do not lose it: with it gone, the encrypted CA key and the encrypted link root key cannot be read.**
 - `ca_dir` of `security.region_links`: `link-root.pem` (mode 0644, public) and `link-root.key` (mode 0600, encrypted with the master key when there is one), and during a rotation `link-root-next.pem`, `link-root-next.key` (the same modes) and `link-rotation.json` (mode 0644). The root is replaced only by a rotation; a key in the clear is rewritten, encrypted, once a master key exists.
 - The key files of `pki issue-intermediate` and `pki issue-node-ca` (`certs/*-ca-key.pem`, mode 0600) are plain text: the operator or the PKI that uses them needs the key itself.
+- The [programs](/docs/deployer/host-packages-and-scripts#programs) of the plan are in `programs_dir` on the nodes, which root owns with mode 0755 like the files in it (on Windows the Administrators and SYSTEM, and other users can read and run). Every directory above it must be as safe, since who can rename one of them can replace a program that a service runs as root. `apply` checks that on the node, with all links resolved, before it uploads a program. On Windows it also tests the files that are in the directory already. A digest is required for every `url` and is compared twice: after the download, and on the node before the program takes its place. The password of a `url` goes only to its host, not to a host that it redirects to, and is in no log and no error; the query of a `url`, which can have a token, is not shown either.
+- On a Windows node, only the Administrators, SYSTEM and the account of the service can open the configuration, the keys, the state and the logs of Norca. The deployer sets these rights before it writes the first secret. The files of the tasks in `data_dir\alloc` stay open to all users of the node. See [the rights of the directories](/docs/deployer/windows#the-rights-of-the-directories), also for what to change on nodes that an earlier version made.
 - On the nodes, the TLS directory is 0700, keys are 0600, and script environment files are 0600 and deleted after use. The files of the admission webhooks are in the TLS directory of the servers: `admission-<name>-ca.pem` and `admission-<name>.pem` (0644), `admission-<name>-key.pem` (0600). The key that signs the backups is `backup-signing-key.pem` (0600) there, and the [registry credentials](/docs/deployer/configuration#registry-credentials) of the Docker driver are `docker-auth.json` (0600) on the nodes that run a client.
