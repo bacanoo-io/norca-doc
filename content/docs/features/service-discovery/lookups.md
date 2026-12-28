@@ -431,7 +431,8 @@ list.
 **Not on a service of the own group.** A gate on a service that the task's own group registers, in a
 task or in a group service with checks, can never be met: the service registers only once the task
 runs. Rigger refuses such a call when it renders the job and asks for `wait = false`, which reads the
-service without waiting.
+service without waiting. The call is accepted when another group of the job registers the service too
+and does not wait for it itself.
 
 **A difference between the gate and the list: health.** The gate counts **healthy** instances. The
 template lists what `nomadService` gives: every instance, unless the client sets

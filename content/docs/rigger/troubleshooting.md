@@ -268,8 +268,8 @@ for a machine. An apply on the servers keeps its full log with its operation:
   `service_ref`, or a service name with `wait = true`, a `min` or a `timeout`) on a service that the
   same group registers. The service registers only once the task runs, so the gate could never be met.
   Give the call
-  `wait = false`: the template then reads the service without waiting. Only a group service without
-  checks can be waited for by its own group.
+  `wait = false`: the template then reads the service without waiting. The call can wait when the group
+  service has no checks, or when another group of the job registers the service without a wait for it.
 
 **`service_lookup "svc-..." of task "..." waits for service "...", which group "..." registers in a task or in a group service with checks, so it can never be met`**
 : Norca refused the job. A label `svc-` and six hex characters is one Rigger generated: in a Rigger

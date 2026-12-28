@@ -51,6 +51,14 @@ New values of `max_files` and `max_file_size` count for running tasks at once. A
 task runs on, and its output is dropped until they can be written again. The log
 of the agent says so, and how many bytes are missing.
 
+**The output is collected by a process of its own,** which goes on when the client restarts. When
+this process ends while the task runs, for example because the node has no memory left, the client
+starts another one at once, and the task gets an event. The task runs on. What the process had read
+and not written yet, up to about 100 milliseconds of output, is missing. The output of a `docker` task
+goes through a second process first, which the driver starts again in the same way. Docker keeps the
+output, so none is missing then, but up to the last 10 seconds of it can be there twice. On Windows
+no other process is started: there the event says that the output is lost until the task starts again.
+
 ## `logs` Parameters
 
 - `max_files` `(int: 10)` - Specifies the maximum number of rotated files Norca

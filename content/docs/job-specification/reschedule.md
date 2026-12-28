@@ -45,7 +45,8 @@ job "docs" {
 
 - `attempts` `(int: <varies>)` - Specifies the number of reschedule attempts
   allowed in the configured interval. Defaults vary by job type, see below
-  for more information.
+  for more information. A negative number is refused. Use `0` with `unlimited = false`
+  for no reschedule attempts.
 
 - `interval` `(string: <varies>)` - Specifies the sliding window which begins
   when the first reschedule attempt starts and ensures that only `attempts`
