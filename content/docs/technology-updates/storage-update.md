@@ -191,6 +191,27 @@ the raft log (append at the end, delete from the start). In exchange it compacts
 and badly sized compaction shows up as latency spikes and write stalls. **The configuration is therefore
 part of the design, not an afterthought.**
 
+### The Badger version of Norca
+
+Norca uses its own version of Badger v4.9.6, [`bacanoo-io/badger`](https://github.com/bacanoo-io/badger),
+since 2026-12-27. In `norca/go.mod`:
+
+```go
+replace github.com/dgraph-io/badger/v4 => github.com/bacanoo-io/badger/v4 v4.9.6-norca.2
+```
+
+Its changes are about a full disk, a damaged file and a sync that did not reach the disk:
+
+| Before | Now |
+| --- | --- |
+| On a full disk a write could end the process, because files are written through a memory map. | On Linux, the space is reserved before the write. A full disk gives an error. |
+| On Windows a sync of a memory-mapped file did nothing. | The sync writes the file to the disk. |
+| A failed sync of the value log was only logged. | The writer gets the error. |
+| A damaged or incomplete table file ended the process. | Opening the store gives an error that names the file. |
+| When the manifest, the list of the table files, had lost entries, the tables that it did not name were removed. The rest opened, and could be an empty database. | When a table is there that is newer than what the manifest names, opening the store gives an error and changes nothing. A manifest that ends exactly after an entry is not recognized. |
+
+The file `NORCA.md` of its branch `norca` lists every change.
+
 ### Data layout
 
 - Raft log: key = prefix `l/` + the 8-byte big-endian index, value = the encoded `raft.Log` (the
@@ -454,7 +475,7 @@ matters more than write speed, as a fallback, and for comparisons:
 | Component | License | Note |
 | --- | --- | --- |
 | `bacanoo-io/raft` (fork of `hashicorp/raft`) | MPL 2.0 | every version including the current `main` (`LICENSE` and the SPDX header of every Go file); copyright IBM Corp. from 2025-11 |
-| Badger v4 (`github.com/dgraph-io/badger/v4`) | Apache 2.0 | its dependencies (for example `ristretto`, `flatbuffers`, `klauspost/compress`) are listed in `THIRD_PARTY_NOTICES.md` when they are added |
+| Badger v4 (`github.com/dgraph-io/badger/v4`, used as [`bacanoo-io/badger`](#the-badger-version-of-norca)) | Apache 2.0 | its dependencies (for example `ristretto`, `flatbuffers`, `klauspost/compress`) are listed in `THIRD_PARTY_NOTICES.md` when they are added |
 
 None of them is a HashiCorp product under BSL; the raft fork is MPL code. `THIRD_PARTY_NOTICES.md` is
 regenerated with every dependency change; it lists `raft-boltdb` (MPL 2.0) and `bbolt` (MIT) for the
