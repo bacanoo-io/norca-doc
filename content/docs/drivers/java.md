@@ -82,6 +82,9 @@ The `java` driver supports the following configuration in the job spec:
   allowed capabilities configured with [`allow_caps`][allow_caps]. A task that opens
   a port below 1024 needs `cap_add = ["net_bind_service"]`. `ping` may need
   `net_raw`, which `allow_caps` does not have by default.
+  The rights to files are the ones of the user too: the task writes into a volume or a
+  directory of the node only where their owner and mode let it. For a CSI volume, see
+  [`mount_group`](/docs/job-specification/volume).
 
 ```hcl
 config {
