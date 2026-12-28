@@ -134,8 +134,12 @@ v1.5.0). What Norca gets from the update:
 1. **MessagePack.** Upstream moved to `go-msgpack/v2` (1.6.0). The fork keeps the transport and the
    log encoding helpers on `hashicorp/go-msgpack` v1.1.5, the codec Norca uses, so the raft messages
    stay byte for byte what they are today.
-2. Each change is a separate commit with a `Norca:` line in the message; the fork tags its releases as
-   `v<upstream>-norca.<n>` (for example `v1.8.0-norca.1`).
+2. **Fixes of the replication and of the leader check** (since `v1.8.0-norca.2`), see
+   [Raft protocol: fixes in the library](/docs/technology-updates/raft#fixes-in-the-library). They
+   change neither the messages nor the format on the disk.
+
+Each change is a separate commit. The fork tags its releases as `v<upstream>-norca.<n>`, for example
+`v1.8.0-norca.2`.
 
 ### Metrics library
 
@@ -165,7 +169,7 @@ Norca uses the fork through a `replace` directive, so the import path stays `git
 and `raft-autopilot`, which imports raft by that path, needs no fork:
 
 ```text
-replace github.com/hashicorp/raft => github.com/bacanoo-io/raft v1.8.0-norca.1
+replace github.com/hashicorp/raft => github.com/bacanoo-io/raft v1.8.0-norca.2
 ```
 
 `raft-boltdb` goes away with the move to Badger.

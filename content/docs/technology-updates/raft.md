@@ -11,9 +11,11 @@ lists what Norca changed, fixed and added around Raft since then, and what was e
 | Area | Change | Status |
 | --- | --- | --- |
 | [Raft library](#raft-library) | The `bacanoo-io/raft` fork: upstream 1.8.0, the MessagePack codec of Norca kept | Done |
+| [Fixes in the library](#fixes-in-the-library) | Replication that goes on after an error, and a leader check that counts only new answers of voters | Done |
 | [Log and stable store](#log-and-stable-store) | Badger by default, BoltDB as an option; values above 4 KB in the value log | Done |
 | [Protocol version](#protocol-version-3-only) | Raft protocol 3 only; the `raft_protocol` option removed | Done |
 | [Consistent reads](#consistent-reads) | Linearizable reads with `?consistent`, confirmed by a quorum | Done |
+| [Leader with a disk that hangs](#leader-with-a-disk-that-hangs) | The leader ends its process after 30 seconds, so another server can lead | Done |
 | [Server roles](#server-roles) | Voters, observers and standbys; autopilot decides the votes from the role | Done: observers, standby failover, backups from observers |
 | [Observability](#observability) | Raft internals of every server in the metrics store and on the server page | Done |
 | [Evaluated, not taken](#evaluated-not-taken-raft-v4) | The "v4" extension of the fork (asynchronous disk writes, read index, typed futures) | Not taken |
@@ -25,7 +27,7 @@ Norca uses the [`bacanoo-io/raft`](https://github.com/bacanoo-io/raft) fork inst
 and `raft-autopilot` needs no fork:
 
 ```text
-replace github.com/hashicorp/raft => github.com/bacanoo-io/raft v1.8.0-norca.1
+replace github.com/hashicorp/raft => github.com/bacanoo-io/raft v1.8.0-norca.2
 ```
 
 - **Upstream 1.8.0** instead of 1.5.0: the pre-vote extension (fewer needless elections when a server
@@ -33,7 +35,7 @@ replace github.com/hashicorp/raft => github.com/bacanoo-io/raft v1.8.0-norca.1
   transport, and `CommitIndex()` and `CurrentTerm()` for diagnostics. Upstream can also keep the
   commit index in the log store for a faster start. The Badger store has the interface for it, but
   Norca does not turn it on: a server learns the commit index from the leader after its start.
-- **One Norca change in the fork:** the transport and the log encoding helpers keep
+- **The codec of Norca is kept:** the transport and the log encoding helpers keep
   `hashicorp/go-msgpack` v1.1.5, the codec of everything else Norca stores and sends, so the Raft
   messages and the encoded configuration stay byte for byte what they were. The network transport
   encodes and decodes time values in the builtin format on both sides.
@@ -41,6 +43,24 @@ replace github.com/hashicorp/raft => github.com/bacanoo-io/raft v1.8.0-norca.1
 
 The details, the measurements before and after and the licence notes are in
 [Storage update: the raft fork](/docs/technology-updates/storage-update#2-the-raft-fork).
+
+### Fixes in the library
+
+A review of the library found five faults that upstream 1.8.0 has too. They are fixed in the fork. The
+messages between the servers, the format on the disk, the API and the configuration did not change.
+
+| What went wrong | Now |
+| --- | --- |
+| A follower refused one request of the pipeline, for example because its log store returned an error once. It got no more entries after that, although its heartbeats went on, and the leader could not shut down cleanly. | The leader closes the pipeline and goes on in the normal mode, so the follower catches up. |
+| A follower deleted entries of an old leader, and the write of the new ones failed once. It still believed in the deleted entries, refused every request of the leader, and stayed behind until a restart or a snapshot. | The end of the log is always what the store holds, so the next request succeeds. |
+| The leader check (`VerifyLeader`) counted every answer that arrived, also one to a request from before the check. After a pause of its machine, an old leader could confirm itself with such answers while another server led already. | An answer counts only when its request was sent after the check began. |
+| The leader check also counted the answers of servers without a vote, and the leader counted itself when it had no vote any more. | Only voters confirm the leader. |
+| A failed or late answer in the pipeline counted as a contact with the follower, so a leader could keep its lease longer than it may. | Only a real answer counts as a contact. |
+
+The leader check matters for [consistent reads](#consistent-reads). A single check takes as long as
+before. When many run at once, one that begins while a heartbeat is on its way waits for that one and for
+the next, so it can take two round trips. With 16 checks at a time, in memory, the median went from
+34 to 55 microseconds.
 
 ## Log and stable store
 
@@ -61,6 +81,10 @@ The details, the measurements before and after and the licence notes are in
   three changes. A write on a full disk returns an error and no longer ends the agent, which goes on when
   there is space again. A damaged file gives an error that names it. On Windows a write is on the disk
   when it is confirmed.
+- **A failed write leaves nothing behind.** When a write into the store fails, as on a disk error, the
+  store hides its entries at once and deletes them before the next write. Before, some of them could
+  stay, although Raft counted them as not written. After a later write and a restart, such a server could
+  have old entries at the end of its log.
 - `norca operator raft info/logs/state` read both formats.
 
 The data layout, the profiles against compaction spikes and the results are in
@@ -96,15 +120,35 @@ cut off from its quorum may answer with stale values until it steps down. Norca 
   (Raft `VerifyLeader`), and only after its first barrier as leader. A write is acknowledged only
   after the leader applied it, so the answer includes **every write acknowledged before the request**;
 - **a leader that lost its quorum answers with an error instead of stale values;**
-- the cost is one round trip from the leader to the other servers per read
-  (metric `norca.server.rpc.consistent_read`).
+- the leader is ready for such reads only in the Raft term whose barrier has passed. A server that loses
+  the leadership and gets it back at once waits until its state has the writes of the leader in between.
+  This holds for the default reads too;
+- the cost is one round trip from the leader to the other servers per read, or two when many consistent
+  reads run at the same time (metric `norca.server.rpc.consistent_read`).
 
 > [!NOTE]
 > `?stale` and `?consistent` contradict each other: a request with both is answered with
 > `400 Bad Request`.
 
-The modes are described in [the HTTP API overview](/docs/api#consistency-modes). No change of the
-Raft library was needed.
+The modes are described in [the HTTP API overview](/docs/api#consistency-modes). They rely on the leader
+check of the Raft library, see [the fixes](#fixes-in-the-library).
+
+## Leader with a disk that hangs
+
+Raft writes to the disk from its main thread, but the heartbeats of a leader have threads of their own.
+A leader whose disk does not answer therefore stayed the leader for as long as the disk hung. It could
+neither write nor step down, and the region took no changes although other servers could lead it.
+
+**Norca watches the writes into the Raft store.** When one has not returned for 30 seconds:
+
+- **the leader closes its connections, logs the reason, and the agent exits with code 1.** The other
+  servers elect a new leader. Tasks on the same machine go on, and the next agent finds them;
+- a server that is not the leader only logs an error. If it becomes the leader while the same write still
+  hangs, it ends then.
+
+The time in which the whole machine is paused does not count, as for a live migration of a VM. The watch
+costs about 5 ns per write. What this means for the operation of the servers is described at
+[`raft_store`](/docs/configuration/server#raft-store-disk).
 
 ## Server roles
 
@@ -168,8 +212,8 @@ apply futures, a replication status with automatic promotion of nonvoters, a tel
 `ProtocolVersionMax = 4`.
 
 > [!IMPORTANT]
-> **It is not part of Norca.** Norca keeps the fork's tag `v1.8.0-norca.1`; the review below explains
-> why.
+> **It is not part of Norca.** The tags of the fork that Norca uses do not contain it. The review below
+> explains why.
 
 The review found:
 

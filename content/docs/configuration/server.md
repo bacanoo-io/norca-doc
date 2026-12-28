@@ -265,6 +265,19 @@ server {
   > cluster from the leader's snapshot. **Switch one server at a time;** servers of
   > one cluster may use different stores.
 
+  <a id="raft-store-disk"></a>A server writes each change of the state into this store. When a write does not
+  return for 30 seconds, the server logs the error `the disk of the Raft store does
+  not answer`. **If this server is the leader of the region, its agent also ends its
+  own process, with exit code 1.** Otherwise it would stay the leader, and the region
+  would take no changes. The other servers then elect a new leader. The time is fixed.
+
+  - Run the agent under a service manager that starts it again, such as systemd with
+    `Restart=on-failure`. Tasks on the same machine go on.
+  - Do not freeze the file system of `data_dir` for more than 30 seconds on the
+    leader, as for a snapshot of its volume. Use a server that is not the leader.
+  - In a region with one server the process ends too, although no other one can lead.
+  - An agent with `-dev` has its state in memory and does not do this.
+
 - `raft_boltdb` - A nested object for the BoltDB raft log
   (`raft_store = "boltdb"`):
     - `no_freelist_sync` `(bool: false)` - Do not write the free list of the

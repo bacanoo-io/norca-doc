@@ -661,7 +661,8 @@ The three read modes are:
   every write acknowledged before the request started. Followers forward the
   read to the leader, and the leader confirms with a quorum of servers that it
   is still the leader before it answers. The trade-off is one extra round trip
-  from the leader to the other servers per read; a leader that lost its quorum
+  from the leader to the other servers per read, or two when many such reads run
+  at the same time; a leader that lost its quorum
   answers with an error instead of possibly stale values. Use it for reads
   that must not miss a recent write, for example before acting on a lock,
   a token or a secret.
