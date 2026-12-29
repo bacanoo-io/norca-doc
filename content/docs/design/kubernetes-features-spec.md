@@ -6,6 +6,11 @@ status: "In progress"
 
 **Status:** In progress · 2026-10-25 (items 1–7 implemented; item 8: phases 1–4 implemented, the UI of phase 4 included (2026-10-26)) · Starting point: Nomad v1.6.5 (MPL 2.0) · Related document: [development plan](/docs/design/development-plan)
 
+> [!IMPORTANT]
+> Every region is its own cluster. The parts of this plan about operation across regions (federation, the
+> authoritative region, replication, forwarding and failover between regions) are withdrawn. The
+> [feature pages](/docs/features) say what applies.
+
 Status per item:
 
 - **1.** Namespace quotas: Implemented

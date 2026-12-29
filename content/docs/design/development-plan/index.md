@@ -8,6 +8,11 @@ status: "In progress"
 
 **Status:** In progress · 2026-10-25
 
+> [!IMPORTANT]
+> Every region is its own cluster. The parts of this plan about operation across regions (federation, the
+> authoritative region, replication, forwarding and failover between regions) are withdrawn. The
+> [feature pages](/docs/features) say what applies.
+
 Progress: autoscaler phases 1–3 implemented, phase 4 (node pools with cloud providers) postponed; dependency updates and the NATS bridge implemented (multiregion deployments were implemented and removed on 2026-12-04: a job runs in one region); the Kubernetes features have their status in [kubernetes-features-spec.md](/docs/design/kubernetes-features-spec).
 
 ## Summary and goals

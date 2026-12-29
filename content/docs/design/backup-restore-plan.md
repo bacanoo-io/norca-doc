@@ -6,6 +6,11 @@ status: "In progress"
 
 **Status:** In progress · 2026-10-29 (phases 1–4 implemented, the web UI in the new UI; destinations of the types `s3` and `directory`; `age` is the only encryption mode, the `kms` mode is reserved) · Feature page: [backup and restore](/docs/features/backup-restore) · Starting point: Nomad v1.6.5 (MPL 2.0) · Related document: [development plan](/docs/design/development-plan)
 
+> [!IMPORTANT]
+> Every region is its own cluster. The parts of this plan about operation across regions (federation, the
+> authoritative region, replication, forwarding and failover between regions) are withdrawn. The
+> [feature pages](/docs/features) say what applies.
+
 In every region, Norca automatically backs up the cluster state on a schedule to one or more S3-compatible stores or shared directories. Backups can be browsed, compared and restored in the web UI. A restore can be selective (a single job, a single Variables path), full (an entire region returned to an earlier state), or the building of a new cluster from a backup. The schedule and the stores live in the server configuration; manual backup, versioning and restore live in the UI.
 
 ## Table of contents
