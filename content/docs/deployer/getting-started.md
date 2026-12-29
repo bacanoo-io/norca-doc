@@ -70,10 +70,12 @@ norca-deployer secret encrypt 'ssh-password'     # paste the "!enc:v1:..." outpu
 
 ```sh
 norca-deployer validate -c cluster-deploy.yaml
-norca-deployer plan -c cluster-deploy.yaml       # dry run: nodes, release, rollout settings
+norca-deployer plan -c cluster-deploy.yaml       # connects to the nodes and shows what apply will change
 ```
 
 `validate` does not connect to the nodes. What depends on them, such as which block of `host_packages` each node takes, is a `[WARN]` line there; `apply` checks it against each node before it changes anything (see [Host packages and scripts](/docs/deployer/host-packages-and-scripts#which-block-a-node-takes)).
+
+`plan` connects to the nodes as `apply` does, and changes nothing. For a new cluster it lists everything as new. If the nodes do not exist yet, `plan --offline` shows the content of the plan alone. [See the changes first with plan](/docs/deployer/how-apply-works#see-the-changes-first-with-plan) explains the output.
 
 ### Deploy.
 
@@ -94,6 +96,8 @@ export NORCA_TOKEN=$(cat .norca-deployer/management-token-global)
 norca node status
 ```
 
+From the machine of the deployer, `norca-deployer status -c cluster-deploy.yaml` shows the nodes, the servers, the clients and the certificates at a glance (see [Status of a cluster](/docs/deployer/status)).
+
 {{% /steps %}}
 
 ## A local development node
@@ -110,9 +114,10 @@ To test your own Norca build, switch `release.source` to `local-path` and point 
 
 ## Updating
 
-Change the plan and run `apply` again. Only nodes whose binary, certificate, `norca.hcl` or service unit changed are restarted: servers one at a time with health checks, clients in batches. Upgrading Norca is a change of `release.version`.
+Change the plan, look at the changes with `plan`, and run `apply` again. Only nodes whose binary, certificate, `norca.hcl` or service unit changed are restarted: servers one at a time with health checks, clients in batches. Upgrading Norca is a change of `release.version`.
 
 ```sh
+norca-deployer plan  -c cluster-deploy.yaml                   # show the changes
 norca-deployer apply -c cluster-deploy.yaml                   # roll out changes
 norca-deployer apply -c cluster-deploy.yaml --force-restart   # restart every agent (rolling)
 norca-deployer apply -c cluster-deploy.yaml --adopt           # the Rigger stack and the workbook take over, once

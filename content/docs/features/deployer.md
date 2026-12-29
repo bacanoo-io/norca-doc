@@ -21,9 +21,10 @@ preinstalled on them, and they need no internet access.**
 ## How it works
 
 ```shell
-norca-deployer init  -c cluster-deploy.yaml   # a sample plan
-norca-deployer plan  -c cluster-deploy.yaml   # what would change (dry run)
-norca-deployer apply -c cluster-deploy.yaml   # install or update, safe to run again
+norca-deployer init   -c cluster-deploy.yaml   # a sample plan
+norca-deployer plan   -c cluster-deploy.yaml   # read the nodes and show what an apply will change
+norca-deployer apply  -c cluster-deploy.yaml   # install or update, safe to run again
+norca-deployer status -c cluster-deploy.yaml   # how the cluster is
 ```
 
 **`apply` compares every node with the plan and changes only what differs.**
@@ -46,6 +47,7 @@ applies the Rigger stack of the plan.
 | VM hosts | The `libvirt` block: libvirt, QEMU/KVM and RBD drivers for the coming built-in VM driver, live migration over TLS with a CA per region |
 | Network | Agents listen on the cluster address only; firewall rules (ufw, firewalld, iptables) for the API, cluster and allocation ports |
 | Scheduling labels | Node meta and class, node pools, host networks, reserved resources, drain on shutdown |
+| Checks | `plan` shows the changes on the nodes and in the cluster before an `apply`, `status` shows the health of the cluster and the ends of the certificates, and the GitOps daemon can compare the nodes with the plan on a schedule |
 | Lifecycle | Adding nodes, decommissioning (drain, Raft removal, uninstall), a record of the installed nodes |
 | After the bootstrap | Secrets and Variables (also generated passwords and NATS NKeys), ACL policies bound to jobs, a stack of Rigger modules |
 | GitOps | Rigger stacks applied from Forgejo, Gitea, GitHub and GitLab repositories, read into memory: on demand, on `apply` and on webhooks; a binding that applies needs signed commits or tags |

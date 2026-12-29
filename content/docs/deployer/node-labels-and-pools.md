@@ -2,7 +2,7 @@
 title: "Node Labels, Pools and Resources"
 linkTitle: "Node labels and pools"
 description: "The scheduler places allocations by the attributes of the nodes."
-weight: 9
+weight: 10
 origin: "norca-deployer/doc/node-labels-and-pools.md"
 ---
 
@@ -59,7 +59,7 @@ client_defaults:
     memory: 512
 ```
 
-`norca-deployer plan` prints the resulting labels of every node.
+`norca-deployer plan --offline` prints the resulting labels of every node. `norca-deployer plan` prints only the names of the `meta` keys, because a value can be a secret.
 
 A node can be kept out of the [rebalancer](/docs/deployer/configuration#rebalancer) with a meta entry; the rebalancer never drains a node that has it, whatever its `trigger` is:
 

@@ -27,7 +27,7 @@ Clients and servers taken out of a running cluster: drain, Raft removal, uninsta
 #
 # Clients are removed first, then servers one at a time.
 #
-#   norca-deployer plan  -c examples/nodes/decommission-node.yaml   # shows the node as "decommission"
+#   norca-deployer plan  -c examples/nodes/decommission-node.yaml   # reads the nodes, shows the leaving ones as "decommission"
 #   norca-deployer apply -c examples/nodes/decommission-node.yaml
 #
 # Safety net: apply keeps a list of the nodes it installed

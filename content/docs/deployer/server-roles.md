@@ -2,7 +2,7 @@
 title: "Server Roles: Voters, Standbys and Observers"
 linkTitle: "Server roles"
 description: "The role of each server in the Raft cluster (voter, standby, observer) and the autopilot section that lets a standby take the vote of a failed voter."
-weight: 13
+weight: 14
 origin: "norca-deployer/doc/server-roles.md"
 ---
 

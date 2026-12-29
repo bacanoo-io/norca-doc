@@ -12,7 +12,7 @@ Two regions whose machines are in one inventory directory: defaults for all regi
 ```hcl
 # The plan of the region us-east. Its nodes are in ../inventory/us-east.
 #
-#   norca-deployer plan  -c examples/inventory/us-east/cluster.hcl
+#   norca-deployer plan  -c examples/inventory/us-east/cluster.hcl   # --offline: without the nodes
 #   norca-deployer apply -c examples/inventory/us-east/cluster.hcl
 
 metadata {

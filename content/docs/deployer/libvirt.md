@@ -1,7 +1,7 @@
 ---
 title: "libvirt on the hosts"
 description: "The libvirt block prepares the VM hosts of a cluster: the libvirt library, the daemon with QEMU and KVM, RBD support, the headers, and live migration over TLS with a libvirt CA per region, certificates, firewall rules and a restart that waits for a running migration. Keys, the migration address, what validate and apply do, removal and limits."
-weight: 7
+weight: 8
 origin: "norca-deployer/doc/libvirt.md"
 ---
 

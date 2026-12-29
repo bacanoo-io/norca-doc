@@ -2,7 +2,7 @@
 title: "One Region over Several Datacenters"
 linkTitle: "Several datacenters"
 description: "A region can span several datacenters: availability zones of a cloud region, or buildings of a campus."
-weight: 14
+weight: 15
 origin: "norca-deployer/doc/multi-datacenter.md"
 ---
 

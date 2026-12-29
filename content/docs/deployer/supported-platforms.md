@@ -2,7 +2,7 @@
 title: "Supported Systems and Package Managers"
 linkTitle: "Supported systems"
 description: "What the deployer installs Norca on, in one place."
-weight: 18
+weight: 19
 origin: "norca-deployer/doc/supported-platforms.md"
 ---
 

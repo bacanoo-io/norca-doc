@@ -59,28 +59,29 @@ SRC = None  # set by main()
 PAGES = [
     ('getting-started.md', 'getting-started', 1, 'Getting started'),
     ('how-apply-works.md', 'how-apply-works', 2, 'How apply works'),
-    ('configuration.md', 'configuration', 3, 'Configuration reference'),
-    ('inventory.md', 'inventory', 4, 'Inventory directory'),
-    ('security.md', 'security', 5, 'Security'),
-    ('host-packages-and-scripts.md', 'host-packages-and-scripts', 6, 'Host packages and scripts'),
-    ('libvirt.md', 'libvirt', 7, 'libvirt on the hosts'),
-    ('networking-and-tuning.md', 'networking-and-tuning', 8, 'Networking and tuning'),
-    ('node-labels-and-pools.md', 'node-labels-and-pools', 9, 'Node labels and pools'),
-    ('adding-and-removing-nodes.md', 'adding-and-removing-nodes', 10, 'Adding and removing nodes'),
-    ('secrets-and-policies.md', 'secrets-and-policies', 11, 'Secrets and ACL policies'),
-    ('rigger.md', 'rigger', 12, 'Rigger stacks'),
-    ('server-roles.md', 'server-roles', 13, 'Server roles'),
-    ('multi-datacenter.md', 'multi-datacenter', 14, 'Several datacenters'),
-    ('multi-region.md', 'multi-region', 15, 'Multi-region'),
-    ('windows.md', 'windows', 16, 'Windows nodes'),
-    ('node-scaling-machines.md', 'node-scaling-machines', 17, 'Scaled machines'),
-    ('supported-platforms.md', 'supported-platforms', 18, 'Supported systems'),
+    ('status.md', 'status', 3, 'Status of a cluster'),
+    ('configuration.md', 'configuration', 4, 'Configuration reference'),
+    ('inventory.md', 'inventory', 5, 'Inventory directory'),
+    ('security.md', 'security', 6, 'Security'),
+    ('host-packages-and-scripts.md', 'host-packages-and-scripts', 7, 'Host packages and scripts'),
+    ('libvirt.md', 'libvirt', 8, 'libvirt on the hosts'),
+    ('networking-and-tuning.md', 'networking-and-tuning', 9, 'Networking and tuning'),
+    ('node-labels-and-pools.md', 'node-labels-and-pools', 10, 'Node labels and pools'),
+    ('adding-and-removing-nodes.md', 'adding-and-removing-nodes', 11, 'Adding and removing nodes'),
+    ('secrets-and-policies.md', 'secrets-and-policies', 12, 'Secrets and ACL policies'),
+    ('rigger.md', 'rigger', 13, 'Rigger stacks'),
+    ('server-roles.md', 'server-roles', 14, 'Server roles'),
+    ('multi-datacenter.md', 'multi-datacenter', 15, 'Several datacenters'),
+    ('multi-region.md', 'multi-region', 16, 'Multi-region'),
+    ('windows.md', 'windows', 17, 'Windows nodes'),
+    ('node-scaling-machines.md', 'node-scaling-machines', 18, 'Scaled machines'),
+    ('supported-platforms.md', 'supported-platforms', 19, 'Supported systems'),
 ]
 PAGE_OF = {src: slug for src, slug, _, _ in PAGES}
 # The order of the cards on the index: the supported systems come right
 # after the security page.
-CARD_ORDER = ['getting-started', 'how-apply-works', 'configuration', 'inventory', 'security', 'supported-platforms',
-              'host-packages-and-scripts', 'libvirt', 'networking-and-tuning', 'node-labels-and-pools',
+CARD_ORDER = ['getting-started', 'how-apply-works', 'status', 'configuration', 'inventory', 'security',
+              'supported-platforms', 'host-packages-and-scripts', 'libvirt', 'networking-and-tuning', 'node-labels-and-pools',
               'adding-and-removing-nodes', 'secrets-and-policies', 'rigger', 'server-roles', 'multi-datacenter',
               'multi-region', 'windows', 'node-scaling-machines']
 assert sorted(CARD_ORDER) == sorted(PAGE_OF.values()), 'one card per page'
@@ -113,6 +114,7 @@ GITOPS_ANCHORS = {
     ('gitops.md', 'notifications'): 'daemon#notifications',
     ('gitops.md', 'metrics'): 'daemon#metrics',
     ('gitops.md', 'gitops-daemon'): 'daemon',
+    ('gitops.md', 'check-the-nodes'): 'daemon#check-the-nodes',
     ('gitops.md', 'status-retries-and-pause'): 'status-and-lifecycle',
     ('gitops.md', 'signed-commits-and-tags'): 'security#signed-commits-and-tags',
     ('gitops.md', 'unsigned-stacks'): 'stack-bindings#unsigned-stacks',
@@ -337,7 +339,7 @@ def build():
 
     cards = ['{{< cards >}}']
     # The icon of each card, in the order of CARD_ORDER.
-    icons = ['play', 'refresh', 'adjustments', 'folder', 'shield-check', 'server', 'cube', 'chip', 'globe-alt', 'tag',
+    icons = ['play', 'refresh', 'chart-bar', 'adjustments', 'folder', 'shield-check', 'server', 'cube', 'chip', 'globe-alt', 'tag',
              'switch-horizontal', 'key', 'cube', 'user-group', 'server', 'globe', 'desktop-computer', 'cloud-upload']
     assert len(icons) == len(PAGES), 'one icon per page'
     parts = {}

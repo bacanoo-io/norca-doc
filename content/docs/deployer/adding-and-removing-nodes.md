@@ -2,7 +2,7 @@
 title: "Adding and Removing Nodes"
 linkTitle: "Adding and removing nodes"
 description: "The inventory of the plan is the desired set of nodes."
-weight: 10
+weight: 11
 origin: "norca-deployer/doc/adding-and-removing-nodes.md"
 ---
 
@@ -22,7 +22,7 @@ The list complements the comparison with the nodes themselves. Comparing a node 
 | Node in the list with another role than in the plan | `apply` stops: a node cannot switch between server and client in place |
 | Node under `decommission` | Removed from the cluster and uninstalled, then removed from the list |
 
-`norca-deployer plan` shows the result of this comparison:
+`norca-deployer plan` shows the result of this comparison under `Node Status`, also with `--offline`:
 
 ```text
 Node Status (6):
@@ -31,6 +31,8 @@ Node Status (6):
   - norca-worker-03      10.8.0.22       client new
   - norca-worker-02      10.8.0.21       client decommission
 ```
+
+After it, `plan` shows [what an `apply` will change](/docs/deployer/how-apply-works#see-the-changes-first-with-plan) on each node, and it names each check of the table at which the `apply` stops.
 
 A node recorded during a failed apply shows `installing v0.2.0 (its agent was never healthy)`.
 
@@ -75,7 +77,7 @@ The list of installed nodes keeps the name of the [bastion](/docs/deployer/confi
 
 The user and the key are the stored ones when the entry has none. To change from a stored port to a tunnel through the same bastion, add the machine to `bastions` once more under another name, with a login, and use this name in the entry.
 
-`apply` and `plan` stop with an error when the inventory no longer has the stored bastion, when the way leads to a node of the plan now, when two entries have the same way, or when two entries (one by name, one by host) are the same installed node. Nothing is changed then. Put the bastion back, or write another way into the entry. An entry with `unreachable: true` needs no way to the machine.
+`apply` stops when the inventory no longer has the stored bastion, when the way leads to a node of the plan now, when two entries have the same way, or when two entries (one by name, one by host) are the same installed node. Nothing is changed then. `plan` names the reason under `An apply stops:`, and `plan --offline` ends with it as an error. Put the bastion back, or write another way into the entry. An entry with `unreachable: true` needs no way to the machine.
 
 The removal runs in the post-cluster stage, after the remaining nodes were rolled out and after the ACL bootstrap; with ACLs the management token is required. Clients go first, then servers one at a time.
 
@@ -96,9 +98,9 @@ A server that runs a client too (`client_settings`) is drained and its allocatio
 
 Several servers can leave in one `apply`; they leave one after the other.
 
-**Uninstall** removes the [programs](/docs/deployer/host-packages-and-scripts#programs) of the deployer (with and without `purge_data`), the service, `norca.hcl`, the TLS files, the binary and `/var/lib/norca-deployer`; on Windows the service, the binary, the configuration and the TLS files. On Linux it also kills what the agent leaves running when it stops (the service keeps the task executors and log plugins over a restart of the agent) and, with cgroup v2, what still runs in the cgroups of its tasks. With `purge_data` the data directory (after unmounting allocation mounts), the log directory and the application directory are deleted too. **Host packages, CNI plugins, sysctl and firewall settings are left in place.**
+**Uninstall** removes the [programs](/docs/deployer/host-packages-and-scripts#programs) of the deployer (with and without `purge_data`), the service, `norca.hcl`, the TLS files, the binary and `/var/lib/norca-deployer`; on Windows the service, the binary, the configuration, the TLS files and `C:\ProgramData\norca-deployer`. On Linux it also kills what the agent leaves running when it stops (the service keeps the task executors and log plugins over a restart of the agent) and, with cgroup v2, what still runs in the cgroups of its tasks. With `purge_data` the data directory (after unmounting allocation mounts), the log directory and the application directory are deleted too. On Windows a directory that is still there afterwards, for example because a file in it is open, fails the uninstall, and the error names it. **Host packages, CNI plugins, sysctl and firewall settings are left in place.** With firewalld, the record of the ports that the deployer opened (`/var/lib/norca-deployer/firewalld`) stays with the rules, so that the deployer still knows its own ports if the node is added again.
 
-The deployer connects to the leaving node before it changes anything for it. A node that cannot be reached, or whose uninstall fails, fails the `apply`: it is not purged or removed from Raft, it stays in the list of installed nodes, and the next `apply` tries again. A machine that is gone for good (deleted, its disk wiped) gets `unreachable: true`: it is taken out of the cluster without a connection (a client is drained and purged, a server is removed from Raft and Serf) and forgotten, and nothing is uninstalled. Do not use it for a machine that may come back: its agent would join the cluster again.
+The deployer connects to the leaving node before it changes anything for it. `norca-deployer plan` connects to it too, and says before the `apply` whether the node answers and [what goes from the machine](/docs/deployer/how-apply-works#nodes-that-leave). A node that cannot be reached, or whose uninstall fails, fails the `apply`: it is not purged or removed from Raft, it stays in the list of installed nodes, and the next `apply` tries again. A machine that is gone for good (deleted, its disk wiped) gets `unreachable: true`: it is taken out of the cluster without a connection (a client is drained and purged, a server is removed from Raft and Serf) and forgotten, and nothing is uninstalled. Do not use it for a machine that may come back: its agent would join the cluster again.
 
 ```yaml
 inventory:
