@@ -121,7 +121,10 @@ job "docs" {
   - **Priority only has an effect when job preemption is enabled.**
     It does not have an effect on which of multiple pending jobs is run first.
 
-- `region` `(string: "global")` - The region in which to execute the job.
+- `region` `(string: <optional>)` - The region the job is meant for. It does not
+  choose where the job runs: a job always runs in the region of the servers it is
+  sent to, and they refuse a job that names another region. Without it, the job
+  takes the region of the servers. See [the region of a job](#the-region-of-a-job).
 
 - `reschedule` <code>([Reschedule][]: nil)</code> - Allows to specify a
   rescheduling strategy. Norca will then attempt to schedule the task on another
@@ -162,6 +165,28 @@ job "docs" {
   > parameter like this, since the token could be checked into source control
   > accidentally. Users should set the `CONSUL_HTTP_TOKEN` environment variable when
   > running the job instead.
+
+### The region of a job
+
+Every region is its own cluster, and its servers never pass a job on to another
+region. So `region` is a guard against running a job in the wrong region, not a way
+to choose one:
+
+| `region` in the job | What happens |
+| --- | --- |
+| Left out | The job takes the region of the servers. |
+| The region of the servers | The job runs. |
+| Another region | The job is refused: `region <b> is not served here: every region is its own cluster; ...` |
+| `"global"` | The same as left out, whatever the region of the servers is called. |
+
+To run a job in another region, send it to an address of that region. Leave `region`
+out of a job that runs in several regions.
+
+The [`-region` flag](/docs/commands/job/run) and `NORCA_REGION` count only when the job
+names no region, and are checked in the same way.
+
+In a Rigger stack, a job has to be of the region of the stack: see [the region of a
+stack](/docs/rigger/stack-language#the-region-of-a-stack).
 
 ## `job` Examples
 

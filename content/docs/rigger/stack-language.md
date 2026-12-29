@@ -54,17 +54,41 @@ rigger {
 ```
 
 - `stack.hcl` has exactly one `rigger` block ("One rigger block").
-- **A stack is applied in its region.** A stack without `region` is of the region of the servers it
-  is applied by (of the cluster `norca rigger` talks to), so one stack serves every region;
-  `rigger stack validate`, which talks to no cluster, evaluates it in `global`, and `rigger stack
-  render --region <r>` in the region it is given. A stack that names a
-  region is refused by the servers of another region (`region <b> is not served here: every region is
-  its own cluster; ...`): send it to an address of its region.
+- **A stack is applied in its region**, which is that of the servers when it names none: see [the
+  region of a stack](#the-region-of-a-stack).
 - A `registry` block names a **git** repository; each name once ("Duplicate registry"). A source
   `<name>/<module>` whose `<name>` is no registry of the stack is the module of the global registry.
 - One `trust` block per registry, and one without `registry` ("Duplicate trust"). The keys are PEM
   public keys of the cosign format (`rigger key generate` writes them). The lock file records which of
   them signed each module.
+
+### The region of a stack
+
+Every region is its own cluster, and its servers never pass a stack on to another region. So
+`region` does not choose where a stack is applied. It is a guard against applying it in the wrong
+region:
+
+| `region` in the `rigger` block | What happens |
+| --- | --- |
+| Left out | The stack is of the region of the servers it is applied by, the cluster `norca rigger` talks to. One stack serves every region this way. |
+| The region of the servers | The stack is applied. |
+| Another region | The stack is refused: `region <b> is not served here: every region is its own cluster; ...` Send it to an address of its region. |
+| `"global"` | A region name like any other: servers of a region with another name refuse the stack. |
+
+The region of the stack, named or not, also decides what the stack holds:
+
+- **Its values**: the file `regions/<region>.vars.hcl` of that region is read, and no other. See
+  [values per region](#values-per-region).
+- **`rigger.region`** in the stack and in its modules.
+- **Its services**: a job can look up only the services of its own region.
+
+A job of a stack may leave its own [`region`](/docs/job-specification/job#the-region-of-a-job) out, or
+name the region of the stack. `"global"` in a job is the same as left out. A release with a job of
+another region is refused: `the resources of a release must be in the region of the release`.
+
+Two commands work without a cluster: `rigger stack validate` evaluates a stack without `region` in
+`global` and in each region that has a file in `regions/`, and `rigger stack render --region <r>` in
+the region it is given.
 
 ## module blocks: releases
 
